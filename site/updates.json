@@ -1,5 +1,15 @@
 [
  {
+  "version": "3.6.7",
+  "date": "2026-12-23",
+  "title": "About comes to life",
+  "changes": [
+   "Every box on the About page now moves as you reach it: the clock ticks all the way round, posters are dealt out, and the big screen runs through its titles",
+   "The “I’ve got 2 hr” slider on About is real, so you can drag it"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.6.6",
   "date": "2026-12-23",
   "title": "A new About page",
