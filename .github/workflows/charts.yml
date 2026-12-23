@@ -1,0 +1,91 @@
+# Fresh charts every hour. Fetches the data, saves it to the live-site branch, and Cloudflare publishes that to
+# tenner.stream. (This file has to sit on main, the default branch, for GitHub to run its timetable; the site itself and
+# scripts/fetch-data.mjs are on live-site.)
+name: Hourly charts
+
+on:
+  schedule:
+    # GitHub drops many scheduled runs when it's busy, so it's asked three times an hour; a try that finds the live
+    # chart under 40 minutes old stops straight away
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to save the new data to live-site
+  actions: write    # only for the keepalive step below
+
+concurrency: { group: charts, cancel-in-progress: false }
+
+jobs:
+  charts:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Is the live chart already fresh?
+        id: gate
+        run: |
+          go=yes
+          if [ "${{ github.event_name }}" = schedule ]; then
+            mins=$(curl -s -m 20 "https://tenner.stream/data/trending.json?v=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(Math.round((Date.now()-Date.parse(JSON.parse(s).generatedAt))/60000)||0)}catch{console.log(99999)}})')
+            if [ "$mins" -lt 40 ] 2>/dev/null; then go=no; echo "The live chart is $mins minutes old, so this try isn't needed"; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        if: steps.gate.outputs.go == 'yes'
+        with: { ref: live-site, fetch-depth: 2 }
+
+      - uses: actions/setup-node@v5
+        if: steps.gate.outputs.go == 'yes'
+        with: { node-version: 22 }
+
+      - name: Fetch the latest charts
+        if: steps.gate.outputs.go == 'yes'
+        env:
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          WATCHMODE_API_KEY: ${{ secrets.WATCHMODE_API_KEY }}
+          SITE_URL: https://tenner.stream
+        run: |
+          # without the key the script would write made-up sample data, which must never go live
+          [ -n "$TMDB_TOKEN" ] || { echo "::error::TMDB_TOKEN is missing from the repository's secrets"; exit 1; }
+          node scripts/fetch-data.mjs
+
+      - name: Check the data before it goes live
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          node -e '
+            const fs = require("fs"), read = (n) => JSON.parse(fs.readFileSync("site/data/" + n, "utf8"));
+            for (const n of fs.readdirSync("site/data")) if (n.endsWith(".json") && read(n).sample) throw new Error(n + " is sample data");
+            const t = read("trending.json");
+            if (t.overall.tv.length < 5 || t.overall.movie.length < 5) throw new Error("the chart is too short");
+            if (read("browse.json").items.length < 100) throw new Error("the Browse list is too short");
+            if (Object.keys(read("titles.json").items).length < 300) throw new Error("too few title details");
+            console.log("Chart made at " + t.generatedAt);
+          '
+
+      # Saves only the data and the share pages. If the last commit was this job's own, it's replaced, so the repository
+      # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
+      # this run fails instead, and the next one starts from that change.
+      - name: Publish
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          bot='41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'; git config user.email "$bot"
+          was=$(git rev-parse HEAD)
+          git add -f site/data site/t   # share pages are in .gitignore, hence -f
+          if git diff --cached --quiet; then echo "Nothing has changed"; exit 0; fi
+          msg="Hourly charts: $(date -u +'%Y-%m-%d %H:%M') UTC"
+          if [ "$(git log -1 --format=%ae)" = "$bot" ] && git log -1 --format=%s | grep -q '^Hourly charts: '; then
+            git commit -q --amend --reset-author -m "$msg"
+          else
+            git commit -q -m "$msg"
+          fi
+          git push --force-with-lease="live-site:$was" origin HEAD:live-site
+
+      # GitHub pauses scheduled workflows after 60 days without a commit; re-enabling it every run keeps it going
+      - name: Keep the timetable alive
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/charts.yml/enable"
