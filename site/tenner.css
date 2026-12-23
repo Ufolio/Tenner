@@ -400,3 +400,9 @@ main:has(>.wash){position:relative;z-index:0;max-width:none}.wash+.bk{margin-top
 .glance .col .cp{flex:none}@media(min-width:761px) and (max-width:900px){.app .glance .hues{gap:4px;flex-wrap:nowrap;margin-left:auto}}
 /* The Name box and the colours are as wide as the two photo buttons, so every row of the Profile card ends and starts in line */
 .app #acName{flex:0 1 224px;width:224px;height:32px;margin-left:auto}@media(min-width:901px){.app .glance .hues{width:224px;gap:0;justify-content:space-between}}@media(max-width:760px){.app #acName{height:44px}}
+/* The card that says you’re signed in or out */
+.note-card{width:min(320px,calc(100vw - 40px));margin:auto;padding:32px 24px 28px;animation:card-in .28s cubic-bezier(.2,.8,.2,1);transition:opacity .2s ease,transform .2s ease}.note-card.bye{opacity:0;transform:scale(.97)}.note-card::backdrop{transition:opacity .2s ease}.note-card.bye::backdrop{opacity:0}
+.note-card .ok{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 16px;border-radius:50%;background:#30b352;color:#fff}.note-card .ok svg{width:28px;height:28px;margin:0}.app .note-card h2{font-size:var(--t3);font-weight:700}
+.app .note-card .btn{position:absolute;right:12px;top:12px;border-radius:50%}.note-card .btn svg{width:16px;height:16px;margin:0;border-radius:0}.note-card .btn .ring{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--acc);stroke-width:2;transform:rotate(-90deg)}.ring circle{stroke-dasharray:100;animation:run-down 5s linear forwards}
+@keyframes card-in{from{opacity:0;transform:scale(.94)}}@keyframes run-down{to{stroke-dashoffset:100}}
+.note-card:focus{outline:none}

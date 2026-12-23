@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.6.5",
+  "date": "2026-12-23",
+  "title": "Hello and goodbye",
+  "changes": [
+   "Signing in and out each show a card to say it’s done. It closes by itself after five seconds"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.6.4",
   "date": "2026-12-23",
   "title": "One look throughout",

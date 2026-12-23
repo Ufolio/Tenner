@@ -50,7 +50,7 @@
   async function enter({ token, user }) {
     put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now())), sessionStorage.setItem('tenner-here', '1');
     dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync();
-    if (/^\?in\b/.test(location.search)) { sessionStorage.setItem('tenner-hello', '1'); if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.replace('./'); }   // back to where you were
+    sessionStorage.setItem('tenner-hello', '1'); if (/^\?in\b/.test(location.search)) { if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.replace('./'); } else dispatchEvent(new Event('tn:in'));   // back to where you were, with a welcome
   }
 
   // the page is drawn inside `hold`, so the posters behind it keep drifting; it fades in only when it's a different page
@@ -132,7 +132,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   }
   async function signOut(clear) {
     if (clear && !await A.sync()) { toast('Your latest changes couldn’t be saved to your account, so nothing was removed. Try again in a moment'); return; }
-    try { await A.call('POST', '/auth/logout'); } catch {} A.forget(); if (clear) A.wipe(); draw();
+    A.call('POST', '/auth/logout').catch(() => {}); A.forget(); if (clear) A.wipe(); dispatchEvent(new Event('tn:out'));
   }
   const act = {
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; b.setAttribute('aria-checked', remember); },
@@ -155,7 +155,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   };
   main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'); if (!b) return; try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { msg(says(x)); } });
   main.addEventListener('change', async (e) => { if (e.target.id !== 'acName') return; const name = e.target.value.trim(); if (!name) { e.target.value = me?.user.name || ''; return; } try { await change('PATCH', '/me', { name }, 'Saved'); } catch (x) { toast(says(x)); } });
-  addEventListener('tn:out', () => { draw(); toast('Signed out. Your Watchlist is still on this device'); });
+  addEventListener('tn:out', () => draw());
   addEventListener('storage', (e) => { if (e.key === 'tenner-session') { me = null; draw(); } });
 
   const draw = () => { if (A.token() && f.mode !== 'reset') { inside(); if (!me) load(); } else { me = null; stats = ''; out(); } };
@@ -166,6 +166,6 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   draw();
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify') }).then(async (d) => {
     const u = A.user(); if (u && u.created !== d.user.created && !confirm(`This link signs you in as ${d.verified || d.user.name}, in place of ${u.name || 'your account'}, and adds what’s on this device to that account. Carry on?`)) return;
-    await enter(d); toast('Email confirmed. You’re in');
+    await enter(d);
   }).catch((e) => msg(A.token() && e.status === 400 ? 'That link has expired. Send a new one below' : says(e)));
 })();

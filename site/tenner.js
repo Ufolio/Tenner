@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.6.4';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.6.5';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -664,8 +664,6 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   setInterval(() => { if (s.view === 'christmas' && !document.hidden) draw(); }, 2e4);   // the countdown
   // just signed in on the account page, and back here
-  const hello = () => { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); const u = st.account.user(); if (u) say(`Signed in${u.name ? ` as ${u.name}` : ''}`); };
-  addEventListener('pageshow', (e) => { if (e.persisted) { draw(); hello(); } });
-  addEventListener('tn:out', () => say('Signed out. Your Watchlist is still on this device'));
-  route(); settled = s.q; now(); arm(); shared(); loadAll(); hello();
+  addEventListener('pageshow', (e) => { if (e.persisted) draw(); });
+  route(); settled = s.q; now(); arm(); shared(); loadAll();
 })();
