@@ -1,0 +1,38 @@
+/account.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/advent.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/app.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/browse.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/home.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/links.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/list.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/person.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/qrcode.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/settings.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/sheet.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/shell.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/tonight.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/updates.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/sw.js
+  Cache-Control: no-cache
+/*.css
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/*.png
+  Cache-Control: public, max-age=86400
+/*.webp
+  Cache-Control: public, max-age=86400
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

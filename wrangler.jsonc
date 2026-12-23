@@ -1,0 +1,14 @@
+// The main site (tenner.stream) on Cloudflare Workers. The domain itself is attached in the Cloudflare dashboard.
+// worker/ (search) and tv/ (Tenner TV) are separate Workers with their own wrangler.toml.
+{
+  "name": "tenner-site",
+  "main": "site-worker/index.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "site",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": true
+  }
+}
