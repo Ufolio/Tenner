@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.3.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.3.1';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -148,12 +148,12 @@
 
   // ---------- pieces ----------
   const im = (src, cls = '') => `<img ${cls ? `class="${cls}" ` : ''}src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
-  const ps = (t, w = 'w342') => `<span class="ps">${t.img ? im(IMG + w + t.img) : `<b>${esc(t.title)}</b>`}</span>`;
+  const ps = (t, w = 'w342', n = 0) => `<span class="ps">${t.img ? im(IMG + w + t.img) : `<b>${esc(t.title)}</b>`}${n ? `<span class="rk">${n}</span>` : ''}</span>`;
   const badge = (t) => { const k = best(t); return k ? im(ico(k), 'ico') : ''; };
   const act = (a, v) => `data-a="${a}"${v === undefined ? '' : ` data-v="${esc(v)}"`}`;
-  const cardOf = (t, o = {}) => t ? `<a class="card" data-k="${t.k}" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${ps(t)}<span class="cap">${o.n ? `<span class="rk" data-n="${o.n}">${o.n}</span>` : ''}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${badge(t)}${esc(o.sub ?? (t.soon ? when(t.soon) : t.g[0] || W[t.type]))}</span></span></span></a>` : '';
+  const cardOf = (t, o = {}) => t ? `<a class="card" data-k="${t.k}" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${ps(t, 'w342', o.n)}<span class="cap"><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${badge(t)}${esc(o.sub ?? (t.soon ? when(t.soon) : t.g[0] || W[t.type]))}</span></span></span></a>` : '';
   const move = (m) => !P.moves || !m ? '' : m === 'new' ? '<span class="mv">New</span>' : `<span class="mv ${m > 0 ? 'up' : 'dn'}" title="${m > 0 ? 'Up' : 'Down'} ${Math.abs(m)}"><i aria-hidden="true">${m > 0 ? '▲' : '▼'}</i>${Math.abs(m)}</span>`;
-  const row = (t, o = {}) => `<a class="li" data-k="${t.k}" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${o.n ? `<span class="no" data-n="${o.n}">${o.n}</span>` : ''}${ps(t, 'w154')}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${esc([o.n ? '' : W[t.type], t.g[0], t.year].filter(Boolean).join(', '))}</span></span><span class="rt">${move(o.mv)}${P.ratings !== false && t.r ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</span></a>`;
+  const row = (t, o = {}) => `<a class="li" data-k="${t.k}" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${o.n ? `<span class="no">${o.n}</span>` : ''}${ps(t, 'w154')}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${esc([o.n ? '' : W[t.type], t.g[0], t.year].filter(Boolean).join(', '))}</span></span><span class="rt">${move(o.mv)}${P.ratings !== false && t.r ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</span></a>`;
   const seg = (a, now, arr, label) => `<div class="seg${a === 'kind' ? ' tk' : ''}" role="group" aria-label="${label}">${arr.map(([v, n]) => `<button type="button" ${act(a, v)} aria-pressed="${now === v}">${n}</button>`).join('')}</div>`;
   const pop = (a, now, arr, label) => `<select class="pop" data-s="${a}" aria-label="${label}">${arr.map(([v, n]) => `<option value="${esc(v)}"${now === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const btn = (a, label, o = {}) => `<button type="button" class="btn ${o.c || ''}" ${act(a, o.v)}${o.al ? ` aria-label="${esc(o.al)}" title="${esc(o.al)}"` : ''}>${label}</button>`;

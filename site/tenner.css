@@ -242,14 +242,12 @@ html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden
 .app .page .hd h2{font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-.018em}.app .cols .hd h2{font-size:20px}.app h1{font-size:30px}
 .page section>.hd{margin-bottom:12px}.page section>.hd .ico{width:26px;height:26px}
 @media(max-width:760px){.app .cols .hd h2{font-size:24px}.app h1{font-size:32px}}
-/* Chart numbers: big, and cut out of the poster they stand on. Each is its own step round the ring in Tenner's logo */
-.cap:has(.rk){position:relative;margin-top:15px}
-.rk{position:absolute;left:-3px;bottom:calc(100% + 5px);z-index:1;font-size:104px;line-height:.74;font-weight:900;letter-spacing:-.075em;color:var(--n);pointer-events:none;isolation:isolate}
-.rk:before{content:attr(data-n);position:absolute;left:0;top:0;z-index:-1;-webkit-text-stroke:13px var(--win);color:var(--win)}
-.cols .li .no{width:42px;font-size:34px;line-height:1;font-weight:900;letter-spacing:-.06em;text-align:center;color:var(--n)}
-[data-n]{--n:#ff453a}[data-n="2"]{--n:#ff7a1a}[data-n="3"]{--n:#ffb300}[data-n="4"]{--n:#ffd60a}[data-n="5"]{--n:#8ee03c}[data-n="6"]{--n:#30d158}[data-n="7"]{--n:#22cfc3}[data-n="8"]{--n:#2f9bff}[data-n="9"]{--n:#7d7aff}[data-n="10"]{--n:#d05cf5}
-[data-theme=light] [data-n="3"]{--n:#f59f00}[data-theme=light] [data-n="4"]{--n:#e0b000}[data-theme=light] [data-n="5"]{--n:#6fbf1f}[data-theme=light] [data-n="6"]{--n:#1fae49}[data-theme=light] [data-n="7"]{--n:#12aaa0}
-@media(max-width:760px){.rk{font-size:92px}}
+/* Chart numbers: a frosted glass tab in the corner of the poster */
+.ps:has(.rk){position:relative}
+.rk{position:absolute;left:0;top:0;min-width:46px;height:46px;padding:0 10px;display:grid;place-items:center;font-size:27px;line-height:1;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#fff;background:rgba(20,20,24,.56);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);border-radius:0 0 12px 0;pointer-events:none}
+.cols .li .no{width:34px;font-size:26px;line-height:1;font-weight:700;letter-spacing:-.03em;text-align:center;color:var(--ink)}
+@media(max-width:760px){.rk{min-width:42px;height:42px;font-size:25px}}
+@media(prefers-reduced-transparency:reduce){.rk{background:#1c1c1f;-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* Tonight */
 .page>.hd{position:relative;z-index:1}
 .ton{position:relative;isolation:isolate;text-align:center;display:flex;flex-direction:column;align-items:center;gap:20px}

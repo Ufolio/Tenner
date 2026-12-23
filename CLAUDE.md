@@ -82,8 +82,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Night is black (`#000`), Day is white (`#fff`)**, every page, sidebar and bar included; only boxes and buttons are tinted.
 - **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 30px on
   computers and 44px on phones.
-- **Chart numbers** (`.rk`, `.no`): big and heavy, cut out of the poster, each a step round the logo's colour ring. Never
-  animated.
+- **Chart numbers:** a frosted glass tab in the poster's top left corner, with no border (`.rk`), and plain numbers in lists
+  (`.no`). Never animated.
 - **The All, Shows and Films switch** is a gold cinema ticket (`.seg.tk`). Other switches stay plain.
 - **The Christmas calendar** has painted doors that swing open, snow, lights and a countdown. Doors people have opened are kept in `tenner-advent-YYYY`.
 - **Tonight** has energy: a reel that spins and lands on a pick, and a deck of cards to throw. All of it stops when animations are off.
