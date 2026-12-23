@@ -1,5 +1,17 @@
 [
  {
+  "version": "3.4.0",
+  "date": "2026-12-23",
+  "title": "Better on your phone",
+  "changes": [
+   "The top bar folds away as you scroll, so there’s more room for posters",
+   "Tonight has its own tab",
+   "A title opens on its big picture, with Watch front and centre",
+   "Swipe the splash on Home to see the next title"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.3.2",
   "date": "2026-12-23",
   "title": "The simple switch is back",

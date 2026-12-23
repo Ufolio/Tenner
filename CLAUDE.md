@@ -86,6 +86,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   (`.no`). Never animated.
 - **The Christmas calendar** has painted doors that swing open, snow, lights and a countdown. Doors people have opened are kept in `tenner-advent-YYYY`.
 - **Tonight** has energy: a reel that spins and lands on a pick, and a deck of cards to throw. All of it stops when animations are off.
+- **Phones:** the page runs under a glass header (`--hd` is its height) that folds to the services as you scroll down
+  (`.fold`), six tabs, and title pages that open on their picture (`.wash`) with Back in the header.
 - **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
 - **Type:** San Francisco on Apple devices, Inter elsewhere. Title Case for headings and buttons, sentence case for the rest.
 - **Nothing off the page:** no element may run past the edge of the screen (check 320, 375, 390, 430, 768, 1100, 1440px).

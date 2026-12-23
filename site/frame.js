@@ -22,7 +22,7 @@
   const link = (k, n, now, c = '') => `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
   const side = (now, q = '') => { const c = count(); return `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('')}</nav><div class="nav foot">${link('settings', 'Settings', now)}</div>`; };
-  const tabs = (now) => NAV.filter(([k]) => k !== 'tonight').map(([k, n]) => link(k, n, now)).join('');
+  const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand };
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');
