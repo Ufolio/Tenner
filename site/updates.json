@@ -1,5 +1,17 @@
 [
  {
+  "version": "2.124.0",
+  "date": "2026-12-23",
+  "title": "Merry Christmas from Tenner",
+  "changes": [
+   "A Christmas greeting for anyone new to Tenner",
+   "Poster rows line up with their headings on phones",
+   "Scores and dates are easier to read over bright pictures",
+   "The Tenner TV trial has closed, so its links have gone"
+  ],
+  "notes": ""
+ },
+ {
   "version": "2.123.5",
   "date": "2026-11-22",
   "title": "Bug fixes and improvements",

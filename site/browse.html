@@ -46,8 +46,9 @@
   try{if(!(JSON.parse(localStorage.getItem("tenner-settings")||"{}").anim)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("still")}catch(e){document.documentElement.classList.add("still")}
   try{if(sessionStorage.getItem("tenner-logo"))document.documentElement.classList.add("logo-seen");else sessionStorage.setItem("tenner-logo","1")}catch(e){document.documentElement.classList.add("logo-seen")}
   ["pageswap","pagereveal"].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(function(){})});if(document.documentElement.classList.contains("still"))v.skipTransition()})});</script>
-  <link rel="stylesheet" href="styles.css?v=2.123.5&b=d52ed2a">
-  <link rel="stylesheet" href="browse.css?v=2.123.5&b=d52ed2a">
+  <link rel="stylesheet" href="styles.css?v=2.124.0&b=d52ed2a">
+<link rel="stylesheet" href="festive.css?v=2.124.0&b=d52ed2a">
+  <link rel="stylesheet" href="browse.css?v=2.124.0&b=d52ed2a">
 </head>
 <body class="browse">
   <a class="skip" href="#grid">Skip to the titles</a>
@@ -91,7 +92,7 @@
     <nav class="side-links" aria-label="Site information">
       <a class="side-link" href="mailto:support@tenner.stream">Support</a>
       <a class="side-link" href="legal.html">Privacy and Terms</a>
-      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.123.5</a>
+      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.124.0</a>
     </nav>
   </header>
 
@@ -241,10 +242,11 @@
   </dialog>
 
 
-  <script src="shell.js?v=2.123.5&b=d52ed2a" defer></script>
-  <script src="links.js?v=2.123.5&b=d52ed2a" defer></script>
-  <script src="sheet.js?v=2.123.5&b=d52ed2a" defer></script>
-  <script src="person.js?v=2.123.5&b=d52ed2a" defer></script>
-  <script src="browse.js?v=2.123.5&b=d52ed2a" defer></script>
+  <script src="shell.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="festive.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="links.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="sheet.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="person.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="browse.js?v=2.124.0&b=d52ed2a" defer></script>
 </body>
 </html>

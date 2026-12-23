@@ -6,6 +6,8 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /browse.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/festive.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /home.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /links.js

@@ -45,8 +45,8 @@
   try{if(!(JSON.parse(localStorage.getItem("tenner-settings")||"{}").anim)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("still")}catch(e){document.documentElement.classList.add("still")}
   try{if(sessionStorage.getItem("tenner-logo"))document.documentElement.classList.add("logo-seen");else sessionStorage.setItem("tenner-logo","1")}catch(e){document.documentElement.classList.add("logo-seen")}
   ["pageswap","pagereveal"].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(function(){})});if(document.documentElement.classList.contains("still"))v.skipTransition()})});</script>
-  <link rel="stylesheet" href="styles.css?v=2.123.5&b=d52ed2a">
-  <link rel="stylesheet" href="about.css?v=2.123.5&b=d52ed2a">
+  <link rel="stylesheet" href="styles.css?v=2.124.0&b=d52ed2a">
+  <link rel="stylesheet" href="about.css?v=2.124.0&b=d52ed2a">
 
 </head>
 <body class="about">
@@ -91,7 +91,7 @@
     <nav class="side-links" aria-label="Site information">
       <a class="side-link" href="mailto:support@tenner.stream">Support</a>
       <a class="side-link" href="legal.html">Privacy and Terms</a>
-      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.123.5</a>
+      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.124.0</a>
     </nav>
   </header>
 
@@ -190,7 +190,7 @@
     <nav class="more-links" aria-label="Site information">
       <a href="mailto:support@tenner.stream">Support</a><a href="legal.html#privacy">Privacy Policy</a><a href="legal.html#terms">Terms of Service</a><a href="legal.html#cookies">Cookies</a>
     </nav>
-    <p class="more-ver"><a class="side-ver-text" href="updates.html" title="Update centre">Tenner 2.123.5</a></p>
+    <p class="more-ver"><a class="side-ver-text" href="updates.html" title="Update centre">Tenner 2.124.0</a></p>
   </main>
 
   <script>/* the live bits, from the hour's chart: the hero's picture, the top five, the try-it chart and the deck */
@@ -264,6 +264,6 @@
     if(document.readyState==='loading') addEventListener('DOMContentLoaded',function(){load(false)}); else load(false);
     addEventListener('tn:check',function(){load(true)});   /* a new hour, a new chart */
   })();</script>
-  <script src="shell.js?v=2.123.5&b=d52ed2a" defer></script>
+  <script src="shell.js?v=2.124.0&b=d52ed2a" defer></script>
 </body>
 </html>
