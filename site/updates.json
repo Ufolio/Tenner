@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.0.2",
+  "date": "2026-12-23",
+  "title": "Every Top 10 has ten",
+  "changes": [
+   "A show listed twice for two seasons no longer leaves its chart one short"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.0.1",
   "date": "2026-12-23",
   "title": "Clearer headings",

@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.0.1';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.0.2';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -39,7 +39,10 @@
     if (trending) {
       made = Date.parse(trending.generatedAt) || 0;
       const byName = (x, type) => { const n = fold(clean(x.title)); for (const t of T.values()) if (t.type === type && fold(t.title) === n) return t; return null; };   // a chart entry Netflix names but TMDB has no number for
-      const row = (l, type, s) => { const out = [], had = new Set(); for (const x of l || []) { const t = chartItem({ ...x, type }) || byName(x, type); if (!t || !t.img || had.has(t.k)) continue; had.add(t.k); if (s) { on(t, s); if (url(x.url)) (t.at ||= {})[s] = x.url; } out.push({ k: t.k, mv: x.mv }); } return out.slice(0, 10); };
+      const row = (l, type, s) => { const out = [], had = new Set(); for (const x of l || []) { const t = chartItem({ ...x, type }) || byName(x, type); if (!t || !t.img || had.has(t.k)) continue; had.add(t.k); if (s) { on(t, s); if (url(x.url)) (t.at ||= {})[s] = x.url; } out.push({ k: t.k, mv: x.mv }); }
+        // Netflix can list a show twice (two seasons): the next most popular on that service makes it up to ten
+        if (out.length && out.length < 10 && s) out.push(...[...T.values()].filter((t) => t.type === type && t.img && t.s.includes(s) && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 10 - out.length).map((t) => ({ k: t.k })));
+        return out.slice(0, 10); };
       for (const s of trending.services || []) ch[s.key] = { tv: row(s.tv, 'tv', s.key), movie: row(s.movie, 'movie', s.key) };
       ch.all = { tv: row(trending.overall?.tv, 'tv'), movie: row(trending.overall?.movie, 'movie') };
     }
