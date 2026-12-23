@@ -83,6 +83,9 @@ function checkTrending(d) {
 }
 
 // ---------- TMDB ----------
+// TMDB gives two keys, and either will do: the long "API Read Access Token", or the short "API Key" (32 characters)
+const tmdbSecret = (process.env.TMDB_TOKEN || process.env.TMDB_API_KEY || '').replace(/^Bearer\s+/i, '').replace(/[\s"']/g, '');
+const tmdbShort = /^[0-9a-f]{32}$/i.test(tmdbSecret);
 const TMDB = 'https://api.themoviedb.org/3';
 const IMG = 'https://image.tmdb.org/t/p';
 
@@ -90,8 +93,8 @@ function tmdb(path, params = {}) {
   const url = new URL(TMDB + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const headers = {};
-  if (process.env.TMDB_TOKEN) headers.authorization = `Bearer ${process.env.TMDB_TOKEN}`;
-  else url.searchParams.set('api_key', process.env.TMDB_API_KEY);
+  if (!tmdbShort) headers.authorization = `Bearer ${tmdbSecret}`;
+  else url.searchParams.set('api_key', tmdbSecret);
   return getJSON(url, headers);
 }
 
@@ -930,6 +933,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else {
     // 1. The chart. If TMDB has a bad hour, keep the chart that's live (it says how old it is); with nothing live to
     //    fall back on, the run fails and GitHub keeps the last deployment up.
+    console.log(`TMDB key type: ${tmdbShort ? 'short API key' : /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(tmdbSecret) ? 'long access token' : 'not recognised as either TMDB key'}`);
     let built = null;
     try { built = await buildTrending(); checkTrending(built.data); }
     catch (err) { warn('Chart', `TMDB failed (${err.message}), so keeping the live chart`); built = null; }
