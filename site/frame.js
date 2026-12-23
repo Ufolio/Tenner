@@ -69,7 +69,7 @@
   // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
   const card = (h, t) => {
     document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.setAttribute('aria-describedby', 'noteP');
-    d.innerHTML = `<button type="button" class="btn sq" aria-label="Close" title="Close">${I.x}<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg></button><span class="ok" aria-hidden="true">${I.tick}</span><h2 id="noteH">${h}</h2><p class="dim" id="noteP">${t}</p>`;
+    d.innerHTML = `<button type="button" class="btn sq" aria-label="Close" title="Close">${I.x}<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg></button><span class="ok" aria-hidden="true">${I.tick}</span><h2 id="noteH">${esc(h)}</h2><p class="dim" id="noteP">${esc(t)}</p>`;
     const shut = () => { if (d.classList.contains('bye')) return; d.classList.add('bye'); setTimeout(() => d.close(), 200); }, end = setTimeout(shut, 5000);
     d.addEventListener('close', () => { clearTimeout(end); d.remove(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) shut(); });
     document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus();   // the card has the focus, so its X isn't outlined until Tab is pressed
