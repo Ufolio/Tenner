@@ -15,7 +15,7 @@
 //   node scripts/fetch-data.mjs           fetch real data
 //   node scripts/fetch-data.mjs --sample  write fictional sample data (no keys needed)
 
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -34,6 +34,8 @@ export const SERVICES = [
   { key: 'paramount', label: 'Paramount+',  match: /^paramount plus/ },
   // TMDB's 350 is the subscription (Apple TV+ until Apple renamed it "Apple TV"); its 2, also "Apple TV", is the store
   { key: 'appletv',   label: 'Apple TV',    match: /^apple ?tv plus/, ids: [350] },
+  // the free UK services together (Channel 4, BBC iPlayer, ITVX, 5), found by TMDB's numbers only
+  { key: 'free',      label: 'Free to watch', match: /(?!)/, ids: [103, 38, 41, 333], logo: 'free.svg' },
 ];
 const RESELLER = /\b(amazon|apple tv|roku premium|roku) channel\b/;
 
@@ -127,12 +129,16 @@ async function buildTrending() {
     if (p.logo_path && (!logos[s.key] || prio < logos[s.key].prio)) logos[s.key] = { prio, url: `${IMG}/w154${p.logo_path}` };
   }
 
+  // The site has its own choice of logo for each service: keep it, and use TMDB's only for a service without one.
+  const kept = Object.fromEntries(((await liveCopy('trending.json'))?.services || []).map((s) => [s.key, s.logo]));
+  const logoOf = (s) => s.logo || kept[s.key] || logos[s.key]?.url || null;
+
   // 2. Most popular titles currently streaming on each service in the UK.
   const services = await Promise.all(SERVICES.map(async (s) => {
     const providerIds = [...ids[s.key]];
     if (!providerIds.length) {
       console.warn(`! No TMDB provider matched ${s.label}. Check the regex in SERVICES.`);
-      return { key: s.key, label: s.label, logo: logos[s.key]?.url || null, providerIds, movie: [], tv: [] };
+      return { key: s.key, label: s.label, logo: logoOf(s), providerIds, movie: [], tv: [] };
     }
     const q = {
       watch_region: REGION,
@@ -145,7 +151,7 @@ async function buildTrending() {
     };
     const [m, t] = await Promise.all([tmdb('/discover/movie', q), tmdb('/discover/tv', q)]);
     return {
-      key: s.key, label: s.label, logo: logos[s.key]?.url || null, providerIds,
+      key: s.key, label: s.label, logo: logoOf(s), providerIds,
       movie: m.results.slice(0, PER_LIST).map((r) => toItem(r, 'movie')),
       tv: t.results.slice(0, PER_LIST).map((r) => toItem(r, 'tv')),
     };
@@ -453,7 +459,7 @@ export async function buildLinks(items, old) {
       asked++;
       try {
         const res = await getJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`,
-          { 'user-agent': 'Tenner/1.0 (https://github.com/danseacroft-lang/Tenner)', accept: 'application/sparql-results+json' }, 3);
+          { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, 3);
         const found = {};
         // matches by TMDB ID first: if the two IDs lead to different entries, TMDB's own wins
         for (const b of (res.results?.bindings || []).sort((x, y) => !!y.t - !!x.t)) {
@@ -488,7 +494,7 @@ function linkStats(titles) {
 // once a day, a slice per run, reusing the live copy in between. Providers are stored once in a shared table.
 const TITLE_V = 1;
 const hoursAgo = (t) => (Date.now() - t) / 3600e3;
-export async function buildTitles(chartKeys, catalogueKeys, prev) {
+export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new Set()) {
   const old = prev?.v === TITLE_V ? prev : null;
   const providers = { ...(old?.providers || {}) }, items = {};
   const want = [...new Set([...chartKeys, ...catalogueKeys])];
@@ -523,6 +529,8 @@ export async function buildTitles(chartKeys, catalogueKeys, prev) {
       g: (d.genres || []).map((g) => g.name).slice(0, 3), tl: d.tagline || undefined,
       im: d.imdb_id || d.external_ids?.imdb_id || undefined,   // its IMDb ID, for finding its links on Wikidata
       f: ids(gb.flatrate), fr: ids([...(gb.free || []), ...(gb.ads || [])]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logo,
+      // wide artwork for New's banners; and the final season (fs) and last episode's date (fe), carried over as they are
+      bd: (newKeys.has(k) && d.backdrop_path) || old?.items?.[k]?.bd, fs: old?.items?.[k]?.fs, fe: old?.items?.[k]?.fe,
     }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
   }
   // everything else we still want and already had carries over untouched
@@ -530,7 +538,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev) {
   // keep only the services something still uses
   const used = new Set(Object.values(items).flatMap((x) => [...(x.f || []), ...(x.fr || []), ...(x.re || []), ...(x.bu || [])]));
   for (const id of Object.keys(providers)) if (!used.has(+id)) delete providers[id];
-  return { v: TITLE_V, generatedAt: new Date().toISOString(), logo: `${IMG}/w92`, providers, items, refreshed: fetched.filter(([, d]) => d).length };
+  return { v: TITLE_V, generatedAt: new Date().toISOString(), logo: `${IMG}/w154`, providers, items, refreshed: fetched.filter(([, d]) => d).length };
 }
 
 // ---------- Watchmode (daily) ----------
@@ -581,7 +589,7 @@ export async function buildNew() {
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving: await buildLeaving(key) };
+  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving: await buildLeaving(key), leavingAt: new Date().toISOString(), lv: 2 };
 }
 
 // Leaving soon: Watchmode's calendar of titles about to leave a service (the free plan shows the next ten). The dates
@@ -594,7 +602,7 @@ async function buildLeaving(key) {
     const dateOf = (r) => { for (const [f, v] of Object.entries(r)) if (/date|leav|expir|end/i.test(f) && /^\d{4}-?\d{2}-?\d{2}/.test(String(v))) return String(v).replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, '$1-$2-$3'); return null; };
     const today = new Date().toISOString().slice(0, 10);
     return list.map((r) => ({ r, s: serviceFor(r.source_name || r.source || r.service || '') })).filter(({ s }) => s).map(({ r, s }) => ({
-      title: r.title || r.name, type: (r.tmdb_type || r.type) === 'movie' ? 'movie' : 'tv', date: dateOf(r), service: s.key,
+      title: r.title || r.name, type: (r.tmdb_type || r.type) === 'movie' ? 'movie' : 'tv', season: r.season_number || null, date: dateOf(r), service: s.key,
       poster: r.poster_url || r.poster || null, id: r.tmdb_id || null,
       url: r.tmdb_id ? `https://www.themoviedb.org/${(r.tmdb_type || r.type) === 'movie' ? 'movie' : 'tv'}/${r.tmdb_id}/watch?locale=${REGION}` : null,
     })).filter((x) => x.title && x.date && x.date >= today).sort((a, b) => a.date.localeCompare(b.date));
@@ -633,6 +641,30 @@ export async function buildPrices(films, prev) {
 // i id, t 'tv'|'movie', n title, d first date, r rating (when 20+ votes), v votes, p popularity, img poster path,
 // g genre ids, s services it was found on.
 const PAGES = 5;
+// Seasonal titles (xm: 1), found by TMDB's keyword. The dates match shell.js, which shows a season only when its key matches.
+export function seasonNow(now = new Date()) {
+  const md = now.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }).slice(5);
+  return md >= '11-02' && md <= '12-26' ? 'christmas' : md >= '10-17' && md <= '11-01' ? 'halloween' : null;
+}
+async function markSeason(season, ids, byId, more, base) {
+  const kw = (await tmdb('/search/keyword', { query: season })).results?.find((k) => k.name.toLowerCase() === season)?.id;
+  if (!kw) throw new Error('no keyword');
+  const jobs = [];
+  for (const s of SERVICES) {
+    const providerIds = [...(ids[s.key] || [])]; if (!providerIds.length) continue;
+    for (const type of ['tv', 'movie']) for (let page = 1; page <= 2; page++)
+      jobs.push(async () => ({ type, key: s.key, res: await tmdb(`/discover/${type}`, { ...base, page, with_keywords: kw, with_watch_providers: providerIds.join('|'), with_watch_monetization_types: 'flatrate|free|ads' }) }));
+  }
+  for (const { type, key, res } of await pool(jobs)) for (const r of res.results || []) {
+    if (!r.poster_path) continue;
+    const id = `${type[0]}${r.id}`; let it = byId.get(id);
+    if (!it) { more[id] = [clip(r.overview), r.backdrop_path || '']; it = catalogueItem(r, type); byId.set(id, it); }
+    if (!it.s.includes(key)) it.s.push(key);
+    it.xm = 1;
+  }
+}
+const catalogueItem = (r, type) => ({ i: r.id, t: type, n: type === 'movie' ? r.title : r.name, d: (type === 'movie' ? r.release_date : r.first_air_date) || '',
+  r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) / 10 : 0, v: r.vote_count, p: Math.round(r.popularity), img: r.poster_path, g: r.genre_ids || [], s: [] });
 async function pool(tasks, limit = 8) {
   const out = []; let next = 0;
   await Promise.all(Array.from({ length: limit }, async () => { while (next < tasks.length) { const i = next++; out[i] = await tasks[i](); } }));
@@ -657,15 +689,18 @@ export async function buildCatalogue(ids) {
       // the details Browse shows when you hover a poster (description and artwork), kept in their own file so the
       // catalogue stays small; Browse fetches them only when someone first hovers
       more[id] = [clip(r.overview), r.backdrop_path || ''];
-      it = { i: r.id, t: type, n: type === 'movie' ? r.title : r.name, d: (type === 'movie' ? r.release_date : r.first_air_date) || '',
-        r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) / 10 : 0, v: r.vote_count, p: Math.round(r.popularity), img: r.poster_path, g: r.genre_ids || [], s: [] };
+      it = catalogueItem(r, type);
       byId.set(id, it);
     }
     if (!it.s.includes(key)) it.s.push(key);
   }
+  const season = seasonNow();
+  if (season) {
+    try { await markSeason(season, ids, byId, more, base); } catch (err) { warn('Season', `couldn't look up ${season} titles (${err.message})`); }
+  }
   const genres = {};
   for (const g of [...gm.genres, ...gt.genres]) genres[g.id] = g.name;
-  const cat = { generatedAt: new Date().toISOString(), region: REGION, img: `${IMG}/w342`, genres, items: [...byId.values()] };
+  const cat = { generatedAt: new Date().toISOString(), region: REGION, ...(season ? { season } : {}), img: `${IMG}/w342`, genres, items: [...byId.values()] };
   return { cat, more: { generatedAt: cat.generatedAt, img: `${IMG}/w780`, items: more } };
 }
 // a description cut to its first sentences, about 320 characters at most, ending cleanly
@@ -783,7 +818,6 @@ export async function buildTitlePages() {
     const k = `${x.t[0]}${x.i}`, m = more?.items?.[k];
     put(k, { title: x.n, year: (x.d || '').slice(0, 4), overview: m?.[0], art: m?.[1] && more.img ? more.img + m[1] : x.img && browse.img ? browse.img + x.img : null });
   }
-  await rm(join(ROOT, 'site', 't'), { recursive: true, force: true });
   let n = 0;
   for (const [k, x] of Object.entries(titles.items)) {
     const t = info.get(k); if (!t?.title) continue;
@@ -813,6 +847,31 @@ export async function buildTitlePages() {
   }
   console.log(`Title pages: ${n}`);
   return n;
+}
+
+// ---------- Featured: the homepage's big banner, chosen once a day ----------
+// This week's most talked-about titles (TMDB) that are on Tenner's services, then the UK chart; each with up to eight
+// wordless pictures (bds), which the homepage prefers to the usual artwork.
+export async function buildFeatured(data, cat) {
+  const prev = await liveCopy('featured.json'), day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+  if (prev?.v === 2 && prev.day === day && prev.items?.length >= 12) return prev;
+  const on = new Map((cat?.items || []).map((x) => [`${x.t[0]}${x.i}`, x.s])), picks = new Map();
+  const pages = await Promise.all([1, 2, 3, 4].map((page) => tmdb('/trending/all/week', { page, language: 'en-GB' })));
+  for (const r of pages.flatMap((p) => p.results || [])) {
+    if (r.media_type !== 'movie' && r.media_type !== 'tv') continue;
+    const k = `${r.media_type[0]}${r.id}`; if (on.has(k) && r.backdrop_path && r.poster_path) picks.set(k, { ...toItem(r, r.media_type), on: on.get(k) });
+  }
+  for (const t of ['tv', 'movie']) for (const { mv, top, ...it } of data.overall[t]) { const k = `${t[0]}${it.id}`; if (it.backdrop && !picks.has(k)) picks.set(k, it); }
+  const items = await pool([...picks.values()].slice(0, 24).map((it) => async () => {
+    let bds = [];
+    try {
+      const im = await tmdb(`/${it.type}/${it.id}/images`, { include_image_language: 'null' });
+      bds = (im.backdrops || []).filter((b) => !b.iso_639_1 && b.width >= 1280 && !it.backdrop.endsWith(b.file_path)).sort((x, y) => y.vote_average - x.vote_average || y.vote_count - x.vote_count).slice(0, 8).map((b) => b.file_path);
+    } catch { /* the usual artwork will do */ }
+    return { ...it, bds };
+  }));
+  if (items.length < 12) throw new Error(`only ${items.length} titles found`);
+  return { v: 2, day, from: 'trending', generatedAt: new Date().toISOString(), items };
 }
 
 // ---------- main ----------
@@ -948,6 +1007,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (keep) newList = prev;
     }
 
+    // 2a. The homepage's banner; yesterday's carries on if it can't be made.
+    try { await write('featured.json', await buildFeatured(data, catalogue)); }
+    catch (err) { const prev = await liveCopy('featured.json'); warn('Featured', `not rebuilt (${err.message})`); if (prev) await write('featured.json', prev); }
+
     // 3a. At the cinema; the live copy carries on for up to three days if TMDB has a bad moment.
     try { await write('cinema.json', await buildCinema()); }
     catch (err) {
@@ -972,7 +1035,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       for (const it of newList?.items || []) { const k = it.id && key(it.type, it.id); if (k) chartKeys.add(k); }
       const catalogueKeys = new Set((catalogue?.items || []).map((x) => `${x.t[0]}${x.i}`));
       const prevTitles = await liveCopy('titles.json');
-      const titles = await buildTitles(chartKeys, catalogueKeys, prevTitles);
+      const newKeys = new Set([...(newList?.items || []), ...(newList?.leaving || [])].map((it) => it.id && key(it.type, it.id)).filter(Boolean));
+      const titles = await buildTitles(chartKeys, catalogueKeys, prevTitles, newKeys);
       try {   // each title's own link on each service (see buildLinks); kept from the last run if Wikidata is down
         const oldLn = Object.fromEntries(Object.entries(prevTitles?.items || {}).filter(([, x]) => x.ln).map(([k, x]) => [k, x.ln]));
         const { ln, asked, answered } = await buildLinks(titles.items, oldLn);

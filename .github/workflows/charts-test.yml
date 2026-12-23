@@ -1,0 +1,40 @@
+# Tries the chart update on the charts-test branch only: Cloudflare makes a preview of it, and tenner.stream isn't touched.
+name: Chart update test
+on:
+  push:
+    branches: [charts-test]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: charts-test, cancel-in-progress: true }
+jobs:
+  test:
+    if: github.ref == 'refs/heads/charts-test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Check the script on made-up data
+        run: |
+          node --check scripts/fetch-data.mjs
+          cp -r . /tmp/sample && node /tmp/sample/scripts/fetch-data.mjs --sample
+      - name: Are the keys there?
+        id: keys
+        env: { T: '${{ secrets.TMDB_TOKEN }}', W: '${{ secrets.WATCHMODE_API_KEY }}' }
+        run: |
+          [ -n "$W" ] || echo "::notice::WATCHMODE_API_KEY isn't set yet"
+          if [ -n "$T" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "::notice::TMDB_TOKEN isn't set yet, so real data wasn't tried"; fi
+      - name: Fetch the real charts
+        if: steps.keys.outputs.go == 'yes'
+        run: node scripts/fetch-data.mjs
+        env:
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          WATCHMODE_API_KEY: ${{ secrets.WATCHMODE_API_KEY }}
+          SITE_URL: https://tenner.stream
+      - name: Save them to this branch for the preview
+        if: steps.keys.outputs.go == 'yes'
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f site && git commit -qm "Chart data test" && git push origin HEAD:charts-test
