@@ -1,5 +1,18 @@
 [
  {
+  "version": "3.2.0",
+  "date": "2026-12-23",
+  "title": "Tonight comes to life",
+  "changes": [
+   "Pick for Me: spin the reel and let Tenner choose something that fits your evening",
+   "Discover is now a stack of cards you can throw left or right",
+   "The big picture on Home starts with a different trending title each visit",
+   "Crisper, slightly larger text on every page",
+   "Browse has its own big search box"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.1.0",
   "date": "2026-12-23",
   "title": "Big, bright chart numbers",

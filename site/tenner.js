@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.1.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.2.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -84,7 +84,7 @@
   const brand = (n) => window.tnLinks?.brand(n || '') || n || '';
 
   // ---------- where you are ----------
-  const s = { view: 'home', id: null, q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: 0, still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: 120, wl: 'todo', season: null, long: false, alerts: '' };
+  const s = { view: 'home', id: null, q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: 120, wl: 'todo', season: null, long: false, alerts: '' };
   function route() {
     const p = new URLSearchParams(location.search), h = decodeURIComponent(location.hash.slice(1)), t = p.get('t'), who = p.get('p');
     s.menu = ''; s.season = null; s.long = false; s.id = null; s.max = 120;
@@ -106,7 +106,7 @@
   }
   const back = () => { if (history.state?.n) history.back(); else go(''); };
   addEventListener('popstate', () => { lastLayer = null; route(); draw(); const y = history.state?.y || 0; body.scrollTop = y; });
-  const focusFind = () => { const f = [...document.querySelectorAll('.find input')].find((x) => x.offsetWidth); if (f) { f.focus(); f.select(); } };
+  const focusFind = () => { const f = [...document.querySelectorAll('.wide-f input, .find input')].sort((a, b) => !!b.closest('.wide-f') - !!a.closest('.wide-f')).find((x) => x.offsetWidth); if (f) { f.focus(); f.select(); } };
 
   // ---------- which titles count ----------
   let P = st.prefs.get(), mine = [], savedSet = new Set(), seenMap = {}, hiddenMap = {}, prog = {};
@@ -192,13 +192,15 @@
     for (let i = 1; i < heroes.length; i++) { const n = (hi + i) % heroes.length, p = fetchPic(heroes[n]); if (p.ok === 1) { s.hero = n; draw(); return; } if (!p.ok) return; }
   }
   function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); } }); }
-  function warm() { setTimeout(() => { if (navigator.connection?.saveData) return; heroes.slice(1, 3).forEach(fetchPic); }, 1200); }
+  function warm() { setTimeout(() => { if (navigator.connection?.saveData) return; [1, 2].forEach((i) => heroes.length > i && fetchPic(heroes[(hi + i) % heroes.length])); }, 1200); }
   const claim = (t) => { for (const k of mine.length ? order() : ['all', ...S.map((x) => x[0])]) { const i = (ch[k]?.[t.type] || []).findIndex((x) => x.k === t.k); if (i >= 0) return `No. ${i + 1} ${W[t.type]} ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`; } return mine.length ? `Trending on ${NAME[best(t)]}` : 'Trending in the UK'; };
   function pickHeroes() {
     const pl = popular(), inn = new Set(pl.map((t) => t.k)), out = new Map();
     for (const k of feat) if (inn.has(k)) out.set(k, T.get(k));
     for (const t of pl) { if (out.size >= 8) break; out.set(t.k, t); }
-    heroes = [...out.values()].filter((t) => t.bd && t.ov).slice(0, 8); hi = Math.min(s.hero, Math.max(0, heroes.length - 1));
+    const was = heroes[s.hero]?.k; heroes = [...out.values()].filter((t) => t.bd && t.ov).slice(0, 8);
+    const at = heroes.findIndex((t) => t.k === was); if (at >= 0) s.hero = at; else if (heroes.length) s.hero %= heroes.length;
+    hi = Math.min(s.hero, Math.max(0, heroes.length - 1));
     const h = s.view === 'home' ? heroes[hi] : null;
     if (h && nowLayer !== h.k) { lastLayer = nowLayer; nowLayer = h.k; }
     if (!h) { nowLayer = null; lastLayer = null; }
@@ -217,6 +219,49 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
 
   // ---------- the pages ----------
   const fitsTime = (t) => t.rt && t.rt <= s.time && (s.who === 'me' || (s.who === 'two' ? t.r >= 7.5 : ['U', 'PG'].includes(t.c)));
+  // ---------- Tonight: a reel of what fits that spins and lands on one, and a deck of cards to throw left or right ----------
+  const tonights = () => popular().filter((t) => fitsTime(t) && !seen(t.k));
+  const deckOf = () => { const sk = st.swipes.map(); return popular().filter((x) => x.ov && !savedSet.has(x.k) && !seen(x.k) && !sk[x.k]).slice(0, 3); };
+  const N = 14;   // the reel repeats every 14 posters, four times over, so it can drift and spin without an end showing
+  let reel = [], reelFor = '';
+  function reelOf(f) {
+    const key = [s.time, s.who, s.kind, s.genre, mine, f.length].join('|');
+    if (key !== reelFor && !s.spin) {
+      reelFor = key; s.pick = ''; s.at = 0;
+      const mix = (k) => (+k.slice(1) * 2654435761) % 4294967296, top = f.slice(0, 60).sort((a, b) => mix(a.k) - mix(b.k)).slice(0, N);
+      reel = top.length ? Array.from({ length: N }, (_, i) => top[i % top.length].k) : [];
+    }
+    return [...reel, ...reel, ...reel, ...reel];
+  }
+  function spin() {
+    if (s.spin) return; const f = tonights(), strip = $('.strip', body); if (!f.length || !strip) return;
+    const good = f.slice(0, 250).filter((t) => t.r >= 6.5), l = (good.length > 5 ? good : f).filter((t, i, z) => t.k !== s.pick || z.length < 2), t = l[Math.floor(Math.random() * l.length)];
+    const p = strip.firstElementChild, w = p.offsetWidth, step = p.nextElementSibling ? p.nextElementSibling.offsetLeft - p.offsetLeft : w;
+    let cur = s.at || (-new DOMMatrixReadOnly(getComputedStyle(strip).transform).m41 - w / 2) / step; cur = N / 2 + ((cur - N / 2) % N + N) % N;
+    const to = Math.round(cur) + N + 5 + Math.floor(Math.random() * 5); reel[to % N] = t.k; if (t.bd) new Image().src = `${IMG}w300${t.bd}`;
+    const land = () => { s.at = to; s.pick = t.k; s.spin = 0; draw(); };
+    if (calm()) { land(); return; }
+    const y = body.scrollTop; s.pick = ''; s.spin = to; now(); body.scrollTop = y;
+    const at = (i) => `translateX(${-i * step - w / 2}px)`, a = strip.animate([{ transform: at(cur) }, { transform: at(to + .16), offset: .9, easing: 'ease-in-out' }, { transform: at(to) }], { duration: 3000, easing: 'cubic-bezier(.16,.72,.12,1)' });
+    a.finished.then(() => { land(); if (s.view === 'tonight' && s.mode === 'time') party($('.reel', body)); }, () => { s.spin = 0; draw(); });
+  }
+  // a short burst in the colours of the logo when the reel lands or a title is saved from the deck
+  function party(el) {
+    if (calm() || !el?.isConnected) return; const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, box = document.createElement('div'); box.className = 'party'; app.append(box);
+    const all = Array.from({ length: 36 }, (_, i) => {
+      const e = document.createElement('i'), g = Math.random() * Math.PI * 2, d = 120 + Math.random() * 220, dx = Math.cos(g) * d, dy = Math.sin(g) * d * .8 - 60; e.style.cssText = `left:${x}px;top:${y}px;background:${RING[i % RING.length]}`; box.append(e);
+      return e.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) rotate(${g * 200}deg)`, opacity: 1, offset: .45, easing: 'ease-in' }, { transform: `translate(${dx * 1.15}px,${dy + 190}px) rotate(${g * 420}deg)`, opacity: 0 }], { duration: 1100 + Math.random() * 500, easing: 'cubic-bezier(.1,.8,.3,1)', fill: 'forwards' }).finished;
+    });
+    Promise.allSettled(all).then(() => box.remove());
+  }
+  const RING = ['#ff453a', '#ff7a1a', '#ffd60a', '#30d158', '#22cfc3', '#2f9bff', '#7d7aff', '#d05cf5'];
+  let throwing = false;
+  function toss(k, yes, from = '') {
+    if (throwing) return; const c = $('.dc.c0', body), done = () => { throwing = false; if (c) c.style.cssText = ''; st.swipes.set(k, yes); if (yes && !savedSet.has(k)) save(k); draw(); };
+    if (!c || c.dataset.k !== k || calm()) { done(); return; }
+    throwing = true; c.style.transition = 'none'; c.style.setProperty(yes ? '--y' : '--n', 1); const d = yes ? 1 : -1; if (yes) party(c);
+    c.animate([{ transform: from || 'none', opacity: 1 }, { transform: `translate(${d * Math.min(innerWidth, 900) * .8}px,40px) rotate(${d * 24}deg)`, opacity: 0 }], { duration: 330, easing: 'cubic-bezier(.4,0,.7,.6)', fill: 'forwards' }).finished.then(done, done);
+  }
   const chartShelf = (k) => kinds().map((w) => shelf(`Top ${W[w]}s${k === 'all' ? '' : ` on ${NAME[k]}`}`, chart(k, w).map((x) => cardOf(x.t, { n: x.n })), { ic: k === 'all' ? '' : k, all: '#top10' }));
   const arrived = () => fresh.filter((x) => x.date <= today()).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).sort((a, b) => a.date < b.date ? 1 : -1);
   const coming = () => fresh.filter((x) => x.date > today()).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).sort((a, b) => a.date < b.date ? -1 : 1);
@@ -262,11 +307,18 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
       if (!data.titles) return wait('Tonight');
       const head = `<div class="hd"><h1>Tonight</h1><div class="r">${seg('mode', s.mode, [['time', 'By Time'], ['deck', 'Discover']], 'How to choose')}</div></div>`;
       if (s.mode === 'time') {
-        const f = popular().filter((t) => fitsTime(t) && !seen(t.k)).slice(0, 48);
-        return `<main class="page" data-k="ton">${head}<section><div class="time"><b>${mins(s.time)}</b><input class="rng" type="range" min="20" max="200" step="10" value="${s.time}" data-i="time" aria-label="How long have you got?" aria-valuetext="${mins(s.time)}" style="--v:${(s.time - 20) / 1.8}%">${seg('who', s.who, [['me', 'Just Me'], ['two', 'Two of Us'], ['fam', 'Family']], 'Who is watching')}</div><p class="dim" style="margin:8px 0 20px">${{ me: 'Everything that fits', two: 'Scoring 7.5 or higher', fam: 'Rated U or PG' }[s.who]}</p>${f.length ? `<div class="grid">${f.map((t) => cardOf(t, { sub: `${mins(t.rt)}${t.type === 'tv' ? ' an episode' : ''}` })).join('')}</div>` : none('Nothing Fits', 'Try a little longer, or change who’s watching.')}</section></main>`;
+        const f = tonights(), rl = reelOf(f), won = s.pick && !s.spin ? T.get(s.pick) : null, w = won && watch(won), glow = won || f.find((t) => t.bd), at = s.spin || s.at;
+        return `<main class="page" data-k="ton">${head}<section class="ton${won ? ' won' : ''}${s.spin ? ' go' : ''}">${glow?.bd ? `<div class="aura" data-k="au-${glow.k}" style="background-image:url(${IMG}w300${glow.bd})"></div>` : ''}
+<div class="time" data-k="time"><p class="big">I’ve got <b>${mins(s.time)}</b></p><input class="rng" type="range" min="20" max="200" step="10" value="${s.time}" data-i="time" aria-label="How long have you got?" aria-valuetext="${mins(s.time)}" style="--v:${(s.time - 20) / 1.8}%">${seg('who', s.who, [['me', 'Just Me'], ['two', 'Two of Us'], ['fam', 'Family']], 'Who is watching')}</div>
+${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="strip${at ? ' on' : ''}" style="--i:${at || 0}">${rl.map((k, i) => `<span class="rp${won && i === at ? ' win' : ''}" data-k="r${i}"><img src="${IMG}w342${T.get(k).img}" alt="" draggable="false"></span>`).join('')}</div></div>
+<div class="res" data-k="res" role="status">${won ? `<h2 data-k="w-${won.k}">${esc(won.title)}</h2><p class="sb" data-k="s-${won.k}">${badge(won)}${esc([mins(won.rt) + (won.type === 'tv' ? ' an episode' : ''), won.g[0], won.r ? `★ ${won.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="dim">Start now and finish at ${new Date(Date.now() + won.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>` : `<h2 data-k="ask">${s.spin ? 'Here We Go…' : 'Can’t Decide?'}</h2><p class="dim">${s.spin ? 'Finding tonight’s pick' : `${many(f.length, 'title')} ${{ me: 'fit', two: 'fit, all scoring 7.5 or higher', fam: 'fit, all rated U or PG' }[s.who]}. Let Tenner choose`}</p>`}</div>
+<div class="acts" data-k="acts">${won && w?.href ? `<a class="btn pri big" data-k="watch" href="${esc(w.href)}" target="_blank" rel="noopener">${esc(w.label)}</a><a class="btn big" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : won ? `<a class="btn pri big" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : ''}<button type="button" class="btn big${won ? '' : ' pri'}" data-k="spin" ${act('spin')} aria-disabled="${!!s.spin}">${won ? 'Spin Again' : 'Pick for Me'}</button></div></section>
+<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></div><div class="grid">${f.slice(0, 48).map((t) => cardOf(t, { sub: `${mins(t.rt)}${t.type === 'tv' ? ' an episode' : ''}` })).join('')}</div></section>` : `${none('Nothing Fits', 'Try a little longer, or change who’s watching.')}</section>`}</main>`;
       }
-      const sk = st.swipes.map(), t = popular().find((x) => x.ov && !savedSet.has(x.k) && !seen(x.k) && !sk[x.k]);
-      return `<main class="page" data-k="deck">${head}<section>${t ? `<div class="disc" data-k="${t.k}"><a class="dp" href="?t=${t.k}" ${act('go', '?t=' + t.k)} aria-label="${esc(t.title)}">${ps(t, 'w500')}</a><div><h2>${esc(t.title)}</h2><p class="sb">${badge(t)}${esc([W[t.type], t.g[0], t.year].filter(Boolean).join(', '))}</p></div><p class="ov">${esc(t.ov)}</p><div class="acts">${btn('skip', 'Skip', { v: t.k })}${btn('want', 'Add to Watchlist', { c: 'pri', v: t.k })}</div></div>` : none('You’ve Seen Them All', 'Change the services above, or go round again.', btn('again', 'Start Again'))}</section></main>`;
+      const l = deckOf(), t = l[0];
+      return `<main class="page" data-k="deck">${head}<section class="ton">${t ? `${t.bd ? `<div class="aura" data-k="au-${t.k}" style="background-image:url(${IMG}w300${t.bd})"></div>` : ''}<div class="deck" data-k="cards">${l.map((x, i) => `<a class="dc c${i}" data-k="${x.k}" href="?t=${x.k}" ${act('go', '?t=' + x.k)} draggable="false"${i ? ' tabindex="-1" aria-hidden="true"' : ` aria-label="${esc(x.title)}"`}><img src="${IMG}w500${x.img}" alt="" draggable="false"><i class="yes" aria-hidden="true">Watchlist</i><i class="no" aria-hidden="true">Skip</i></a>`).reverse().join('')}</div>
+<div class="res" data-k="res"><h2 data-k="n-${t.k}">${esc(t.title)}</h2><p class="sb" data-k="m-${t.k}">${badge(t)}${esc([W[t.type], t.g[0], t.year, t.r ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="ov">${esc(t.ov)}</p></div>
+<div class="acts" data-k="acts">${btn('skip', 'Skip', { v: t.k, c: 'big' })}${btn('want', 'Add to Watchlist', { c: 'pri big', v: t.k })}</div>` : none('You’ve Seen Them All', 'Change the services above, or go round again.', btn('again', 'Start Again'))}</section></main>`;
     },
     browse() {
       if (!data.browse) return wait('Browse');
@@ -284,7 +336,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
       l = l.filter((t) => (t.r || 0) >= +s.min);
       if (s.sort !== 'pop') l = l.slice().sort({ top: (a, b) => (b.r || 0) - (a.r || 0), new: (a, b) => (b.date || String(b.year || '')).localeCompare(a.date || String(a.year || '')), az: (a, b) => a.title.localeCompare(b.title, 'en-GB') }[s.sort]);
       const cut = l.slice(0, s.max);
-      return `<main class="page" data-k="br"><div class="hd wrap"><div><h1>${q ? 'Search Results' : 'Browse'}</h1><p class="dim" role="status">${busy && !l.length ? 'Searching…' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`}</p></div><label class="find phone">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" placeholder="Shows, Films and People" aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off"></label><div class="r flt">${btn('lucky', 'Surprise Me')}${pop('min', s.min, [['0', 'Any Score'], ['6', '6 and Up'], ['7', '7 and Up'], ['8', '8 and Up']], 'Score')}${pop('sort', s.sort, [['pop', q ? 'Best Match' : 'Popular'], ['top', 'Top Rated'], ['new', 'Newest'], ['az', 'A to Z']], 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}</div></div>${people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : ''}${cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : none('No Matches', 'Check the spelling, or clear the filters.', btn('clear', 'Clear Filters'))}</main>`;
+      return `<main class="page" data-k="br"><div class="hd wrap"><div><h1>${q ? 'Search Results' : 'Browse'}</h1><p class="dim" role="status">${busy && !l.length ? 'Searching…' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`}</p></div><label class="find wide-f">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" placeholder="Search Shows, Films and People" aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off"></label><div class="r flt">${btn('lucky', 'Surprise Me')}${pop('min', s.min, [['0', 'Any Score'], ['6', '6 and Up'], ['7', '7 and Up'], ['8', '8 and Up']], 'Score')}${pop('sort', s.sort, [['pop', q ? 'Best Match' : 'Popular'], ['top', 'Top Rated'], ['new', 'Newest'], ['az', 'A to Z']], 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}</div></div>${people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : ''}${cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : none('No Matches', 'Check the spelling, or clear the filters.', btn('clear', 'Clear Filters'))}</main>`;
     },
     watchlist() {
       const all = s.wl === 'seen' ? st.seen.list() : st.saved.all().filter((x) => !seen(x.k));
@@ -421,7 +473,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); draw(); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
-    skip(k) { st.swipes.set(k, false); draw(); }, want(k) { st.swipes.set(k, true); if (!savedSet.has(k)) save(k); }, again() { st.swipes.clear(); draw(); },
+    spin, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
     lucky() { const l = popular().filter((t) => !seen(t.k) && (t.r || 0) >= Math.max(6, +s.min)), t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); },
     menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + 200 > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); },
     seen(k) { const t = T.get(k), y = !seen(k); st.seen.set(asSaved(t), y ? 1 : 0); if (y && P.seenoff !== false && savedSet.has(k)) st.saved.toggle(asSaved(t)); s.menu = ''; say(y ? 'Marked as watched' : 'Marked as not watched'); },
@@ -464,6 +516,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   }
   const slide = (e, d) => { const r = $('.row', e.closest('.shelf')); r.scrollBy({ left: d * r.clientWidth * .8, behavior: calm() ? 'auto' : 'smooth' }); };
   app.addEventListener('click', (e) => {
+    if (Date.now() - dragged < 250 && e.target.closest('.dc')) { e.preventDefault(); return; }   // the end of a throw, not a tap
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
   });
@@ -483,11 +536,26 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   // pictures ease in as they arrive; one that's missing leaves its title's name
   app.addEventListener('load', (e) => { if (e.target.nodeName === 'IMG') e.target.dataset.ok = ''; }, true);
   app.addEventListener('error', (e) => { const i = e.target; if (i.nodeName === 'IMG' && i.closest('.ps')) i.closest('.ps').classList.add('gone'); }, true);
+  // throwing the top card: it follows your finger, and goes once it's far or fast enough
+  let drag = null, dragged = 0;
+  app.addEventListener('pointerdown', (e) => { const c = e.target.closest('.dc.c0'); if (c && !throwing && e.isPrimary && !e.button) drag = { c, x: e.clientX, t: e.timeStamp, d: 0 }; });
+  addEventListener('pointermove', (e) => {
+    if (!drag || !e.isPrimary) return; drag.d = e.clientX - drag.x; if (Math.abs(drag.d) < 6 && !drag.on) return;
+    if (!drag.on) { drag.on = true; drag.c.style.transition = 'none'; try { drag.c.setPointerCapture(e.pointerId); } catch {} }
+    const d = drag.d; drag.c.style.transform = drag.at = `translateX(${d}px) rotate(${d / 18}deg)`; drag.c.style.setProperty('--y', Math.min(1, Math.max(0, d / 90))); drag.c.style.setProperty('--n', Math.min(1, Math.max(0, -d / 90)));
+  });
+  const drop = (e) => {
+    const g = drag; drag = null; if (!g?.on) return; dragged = Date.now(); const v = g.d / Math.max(1, e.timeStamp - g.t);
+    if (e.type === 'pointerup' && (Math.abs(g.d) > 90 || (Math.abs(v) > .5 && Math.abs(g.d) > 30))) toss(g.c.dataset.k, g.d > 0, g.at); else g.c.style.cssText = '';
+  };
+  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  app.addEventListener('dragstart', (e) => { if (e.target.closest('.dc')) e.preventDefault(); });
   app.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') held = !!e.target.closest('.hero .tx, .dots'); });
   document.documentElement.addEventListener('pointerleave', () => { held = false; });
   addEventListener('keydown', (e) => {
     const typed = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if (e.key === 'Escape') { if (s.menu) { s.menu = ''; draw(); } else if (!typed && !$('dialog[open]') && ['title', 'person'].includes(s.view)) back(); return; }
+    if (!typed && s.view === 'tonight' && s.mode === 'deck' && !e.metaKey && !e.altKey && !e.target.closest('.seg') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const t = deckOf()[0]; if (t) { e.preventDefault(); toss(t.k, e.key === 'ArrowRight'); } return; }
     if ((e.key === '/' && !typed && !e.metaKey && !e.ctrlKey) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); if (side.offsetWidth) focusFind(); else A.find(); }
   });
   ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:marks', 'tn:swiped', 'tn:account'].forEach((n) => addEventListener(n, draw));
