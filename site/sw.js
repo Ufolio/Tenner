@@ -1,14 +1,14 @@
 // Tenner's service worker: lets the installed app open instantly and still work with no connection.
 // Pages, scripts, styles and the hourly data: the network first (so a new deploy or a new hour always wins), with the
-// last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's posters: from the cache, the most recent
-// 60 or so. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
+// last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
+// 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-2.50.3', IMGS = 'tenner-img-v1', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v1';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-2.123.5', IMGS = 'tenner-img-v1', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v1';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev', ONAIR = 'https://tenner-tv.danseacroft.workers.dev/api/onair';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
-const DATA = ['trending', 'titles', 'trail', 'week', 'new', 'prices', 'cinema', 'browse', 'browse-more'].map((n) => `data/${n}.json`);
-const CORE = ['./', 'index.html', 'charts.html', 'home.css', 'new.css', 'home.js', 'advent.css', 'advent.js', 'tonight.js', 'browse.html', 'about.html', 'settings.html', 'settings.css', 'settings.js', 'legal.html', 'legal.css', 'discover.html', 'account.html', 'account.css', 'account.js', 'styles.css', 'browse.css', 'about.css', 'discover.css', 'contact.html', 'contact.css', 'contact.js', 'list.html', 'list.js', 'shell.js', 'links.js', 'sheet.js', 'app.js', 'browse.js', 'person.js', 'discover.js',
+const DATA = ['trending', 'featured', 'spotlight', 'titles', 'trail', 'week', 'new', 'prices', 'cinema', 'browse', 'browse-more'].map((n) => `data/${n}.json`);
+const CORE = ['./', 'index.html', 'charts.html', 'home.css', 'new.css', 'home.js', 'advent.css', 'advent.js', 'tonight.js', 'browse.html', 'about.html', 'settings.html', 'settings.css', 'settings.js', 'legal.html', 'legal.css', 'account.html', 'account.css', 'account.js', 'styles.css', 'browse.css', 'about.css', 'updates.html', 'updates.css', 'updates.js', 'updates.json', 'list.html', 'list.js', 'shell.js', 'links.js', 'qrcode.js', 'sheet.js', 'app.js', 'browse.js', 'person.js',
   'logo.svg', 'favicon.svg', 'favicon.ico'];
 
 self.addEventListener('install', (e) => {
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (e) => {
     if (/\.(png|svg|jpg|webp)$/.test(url.pathname)) { e.respondWith(cacheFirst(e, SHELL)); return; }
     e.respondWith(networkFirst(e)); return;
   }
-  if (url.hostname === 'image.tmdb.org') { e.respondWith(caches.match(req, { cacheName: KEEP }).then((hit) => hit || cacheFirst(e, IMGS, 60))); return; }
+  if (url.hostname === 'image.tmdb.org') { e.respondWith(artwork(e)); return; }
   if ((url.origin === APIS && /^\/(title|credits|more)\/[mt]\d+$|^\/season\/t\d+\/\d+$|^\/collection\/\d+$/.test(url.pathname)) || url.href.startsWith(ONAIR)) e.respondWith(apiFirst(e));
 });
 // the search API: the network first; with no connection, the copy kept from last time (or the Watchlist's own copy)
@@ -51,8 +51,8 @@ const trim = (c, max) => c.keys().then((keys) => Promise.all(keys.slice(0, Math.
 
 async function networkFirst(e) {
   const req = e.request, c = await caches.open(SHELL);
-  // scripts and styles carry the version (?v=1.2.3) and the hourly data a time stamp: one copy of each, whatever the stamp
-  const key = new URL(req.url); key.searchParams.delete('v'); if (key.pathname.includes('/data/')) key.search = '';
+  // scripts and styles carry the version and the commit (?v=1.2.3&b=abc1234) and the hourly data a time stamp: one copy of each, whatever the stamp
+  const key = new URL(req.url); key.searchParams.delete('v'); key.searchParams.delete('b'); if (key.pathname.includes('/data/')) key.search = '';
   const fromCache = async () => (await c.match(key.toString(), { ignoreSearch: req.mode === 'navigate' })) || (req.mode === 'navigate' ? c.match('./') : null);
   // pages always ask the server whether there's a newer copy (a quick "not changed" if not), so a new version's page
   // arrives at once, and with it that version's own scripts and styles
@@ -68,13 +68,40 @@ async function networkFirst(e) {
     return (await fromCache()) || Response.error();
   }
 }
-async function cacheFirst(e, name, max) {
+// TMDB's artwork: the Watchlist's own copy, then the last 400 or so pictures seen (a page full of rows is well over a
+// hundred, so scrolling back up never waits on the network again), then the network. A patchy signal gets a second try
+// a moment later; with no connection at all, the same picture at another size if one's kept. The oldest are let go now
+// and then (about one new picture in 25), not after every one, so a fast scroll isn't held up tidying the cache.
+const IMG_MAX = 400;
+async function artwork(e) {
+  const req = e.request, c = await caches.open(IMGS);
+  const hit = (await caches.match(req, { cacheName: KEEP })) || (await c.match(req));
+  if (hit) return hit;
+  let res;
+  try { res = await fetch(req); } catch {
+    try { await new Promise((r) => setTimeout(r, 1200)); res = await fetch(req); } catch { return (await otherSize(req.url)) || Response.error(); }
+  }
+  if (res.ok || res.type === 'opaque') {
+    const copy = res.clone();
+    e.waitUntil(c.put(req, copy).then(() => (Math.random() < .04 ? trim(c, IMG_MAX) : null)).catch(() => {}));
+  }
+  return res;
+}
+async function otherSize(u) {
+  const file = u.slice(u.lastIndexOf('/'));
+  for (const n of [KEEP, IMGS]) {
+    const c = await caches.open(n), k = (await c.keys()).find((r) => r.url.endsWith(file));
+    if (k) return c.match(k);
+  }
+  return null;
+}
+async function cacheFirst(e, name) {
   const req = e.request, c = await caches.open(name), hit = await c.match(req);
   if (hit) return hit;
   const res = await fetch(req);
   if (res.ok || res.type === 'opaque') {   // straight to the page; the copy is saved alongside
     const copy = res.clone();
-    e.waitUntil(c.put(req, copy).then(() => max && trim(c, max)));
+    e.waitUntil(c.put(req, copy));
   }
   return res;
 }
@@ -84,14 +111,15 @@ self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data?.json() || {}; } catch { d = { title: 'Tenner', body: e.data?.text() || '' }; }
   // the morning's alert carries how many Watchlist shows have a new episode today: the Home Screen icon shows it too
   if (Number.isInteger(d.badge) && self.navigator.setAppBadge) (d.badge ? self.navigator.setAppBadge(d.badge) : Promise.resolve()).catch(() => {});
-  e.waitUntil(self.registration.showNotification(d.title || 'Tenner', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-96.png', tag: d.tag || 'tenner', data: { url: d.url || '/' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'Tenner', { body: d.body || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || 'tenner', data: { url: d.url || '/' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL(e.notification.data?.url || '/', self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     const open = list.find((c) => new URL(c.url).origin === self.location.origin);
-    return open ? open.focus().then((c) => c.navigate(url)) : self.clients.openWindow(url);
+    // a window Tenner's worker doesn't control yet can't be sent anywhere: a new one opens instead
+    return open ? open.focus().then((c) => c.navigate(url)).then((c) => c || self.clients.openWindow(url)).catch(() => self.clients.openWindow(url)) : self.clients.openWindow(url);
   }));
 });
 

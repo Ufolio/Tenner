@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, shrink-to-fit=no">
   <title>Watchlist · Tenner</title>
   <meta name="description" content="A Watchlist shared from Tenner: the UK’s top ten shows and films, every hour.">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -34,25 +34,28 @@
   <meta name="twitter:card" content="summary_large_image">
 
   <script>/* Night is the default; Day or Auto only when chosen */
-  function tnTheme(t){var r=document.documentElement;if(t==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",t);
-    var c=t==="auto"?null:(t==="light"?"#ffffff":"#000000");document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){if(!m.dataset.c)m.dataset.c=m.content;m.content=c||m.dataset.c;});}
-  try{var a=JSON.parse(localStorage.getItem("tenner-account")||"null");if(a&&!a.picture&&a.hue!=null&&a.hue!=210)document.documentElement.style.setProperty("--menu","hsl("+a.hue+" 72% 56%)")}catch(e){}
+  function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
+    if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
+  /* your account's colour as the accent (links, highlights, glows): a deeper shade by day, a lighter one by night, both legible */
+  function tnMe(a){var r=document.documentElement,s=r.style,h=a&&a.hue!=null?+a.hue:210;if([265,330,5,30,145,175].indexOf(h)<0){r.removeAttribute("data-me");return}
+    r.setAttribute("data-me","");s.setProperty("--me-h",h);s.setProperty("--me-d","hsl("+h+" 80% "+(h<20||h>=215?44:h<35||h>=200?36:26)+"%)");s.setProperty("--me-n","hsl("+h+" 90% "+(h>=225&&h<=280?72:64)+"%)")}
+  try{tnMe(JSON.parse(localStorage.getItem("tenner-account")||"null"))}catch(e){}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}
   try{if(!(JSON.parse(localStorage.getItem("tenner-settings")||"{}").anim)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("still")}catch(e){document.documentElement.classList.add("still")}
-  addEventListener("pagereveal",function(e){if(e.viewTransition&&document.documentElement.classList.contains("still")){e.viewTransition.ready.catch(function(){});e.viewTransition.skipTransition()}});</script>
-  <link rel="stylesheet" href="styles.css?v=2.50.3">
-  <link rel="stylesheet" href="legal.css?v=2.50.3">
-  <link rel="stylesheet" href="settings.css?v=2.50.3">
-  <link rel="stylesheet" href="account.css?v=2.50.3">
+  try{if(sessionStorage.getItem("tenner-logo"))document.documentElement.classList.add("logo-seen");else sessionStorage.setItem("tenner-logo","1")}catch(e){document.documentElement.classList.add("logo-seen")}
+  ["pageswap","pagereveal"].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(function(){})});if(document.documentElement.classList.contains("still"))v.skipTransition()})});</script>
+  <link rel="stylesheet" href="styles.css?v=2.123.5&b=d52ed2a">
+  <link rel="stylesheet" href="settings.css?v=2.123.5&b=d52ed2a">
+  <link rel="stylesheet" href="account.css?v=2.123.5&b=d52ed2a">
   <meta name="robots" content="noindex">
 </head>
 <body class="legal">
   <a class="skip" href="#main">Skip to the page</a>
 
   <!-- the bar at the top: the logo, the tabs (a floating bar at the bottom on phones) and the round button -->
-  <div class="top-row">
+  <header class="top-row">
     <div class="top-brand">
-      <a class="lt-logo" href="./" aria-label="Tenner, home"><img src="logo.svg" alt="" width="36" height="36"></a>
+      <a class="lt-logo" href="./" aria-label="Tenner, home"><span class="tm" aria-hidden="true"><i class="tm-glow"></i><i class="tm-ring"></i><svg viewBox="0 0 64 64"><path class="tm-one" pathLength="1" d="M13 22.5 19.5 18v28"/><path class="tm-play" d="M36.1 27.4 43.5 32l-7.4 4.6z"/></svg></span></a>
       <span class="brand-name">Tenner</span>
     </div>
     <nav class="tabbar" aria-label="Pages"><div class="tabs" role="tablist" id="tabs"><span class="tab-ind" id="tabInd" aria-hidden="true"></span>
@@ -61,17 +64,17 @@
         <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M3.4 10.2 12 3.3l8.6 6.9V20.6h-5.8v-5.8H9.2v5.8H3.4z"/></svg>
         <span>Home</span></button>
       <button type="button" role="tab" data-tab="new" aria-selected="false" tabindex="-1">
-        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5l1.8 4.9 4.9 1.8-4.9 1.8-1.8 4.9-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z"/></svg>
-        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M10.5 2.5l2.1 5.4 5.4 2.1-5.4 2.1-2.1 5.4-2.1-5.4L3 10l5.4-2.1z"/><path class="solid" d="M18 13.5l1.1 2.4 2.4 1.1-2.4 1.1L18 20.5l-1.1-2.4-2.4-1.1 2.4-1.1z"/></svg>
+        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4"/><path style="fill:currentColor;stroke:none" d="M12.00 9.70 12.97 12.27 15.71 12.39 13.57 14.11 14.29 16.76 12.00 15.25 9.71 16.76 10.43 14.11 8.29 12.39 11.03 12.27z"/></svg>
+        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" fill-rule="evenodd" d="M6 4.5h12a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3zM10.94 11.94 7.91 12.07 10.29 13.96 9.47 16.88 12.00 15.20 14.53 16.88 13.71 13.96 16.09 12.07 13.06 11.94 12.00 9.10z"/><path d="M8 2.6v3.6M16 2.6v3.6"/></svg>
         <span>New</span></button>
+      <button type="button" role="tab" data-tab="top10" aria-selected="false" tabindex="-1">
+        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5v1.2a3.6 3.6 0 0 0 3.4 3.6M16.5 6h3v1.2a3.6 3.6 0 0 1-3.4 3.6M12 14v3"/><path d="M8.5 17h7v3.5h-7z"/></svg>
+        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M6.8 3.2h10.4v6.3a5.2 5.2 0 0 1-10.4 0z"/><path d="M7.2 5.8H4.4v1.4a3.6 3.6 0 0 0 3.4 3.6M16.8 5.8h2.8v1.4a3.6 3.6 0 0 1-3.4 3.6M12 14v3"/><rect class="solid" x="7.6" y="16.4" width="8.8" height="4.8" rx="1.2"/></svg>
+        <span>Top 10s</span></button>
       <button type="button" role="tab" data-tab="browse" aria-selected="false" tabindex="-1">
-        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
-        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="3" y="3" width="8" height="8" rx="2.2"/><rect class="solid" x="13" y="3" width="8" height="8" rx="2.2"/><rect class="solid" x="3" y="13" width="8" height="8" rx="2.2"/><rect class="solid" x="13" y="13" width="8" height="8" rx="2.2"/></svg>
+        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.8"/><path d="M15.6 8.4l-2 5.2-5.2 2 2-5.2z"/></svg>
+        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" fill-rule="evenodd" d="M12 2.4a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2zM16.2 7.8l-5.9 2.5-2.5 5.9 5.9-2.5z"/></svg>
         <span>Browse</span></button>
-      <button type="button" role="tab" data-tab="discover" aria-selected="false" tabindex="-1">
-        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3" width="10.5" height="15" rx="2.6" transform="rotate(12 13.85 10.5)"/><rect x="4.5" y="5.8" width="10.5" height="15" rx="2.6"/></svg>
-        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><rect class="solid" x="8.6" y="3" width="10.5" height="15" rx="2.6" transform="rotate(12 13.85 10.5)" opacity=".45"/><rect class="solid" x="4.2" y="5.5" width="11" height="15.6" rx="2.8"/></svg>
-        <span>Discover</span></button>
       <button type="button" role="tab" data-tab="watchlist" aria-selected="false" tabindex="-1">
         <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17L12 16.6 6.5 20.5z"/></svg>
         <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M6 3h12v18.4l-6-4.2-6 4.2z"/></svg>
@@ -85,14 +88,12 @@
       <button type="button" class="tb-btn" id="thBtn" aria-haspopup="menu" aria-controls="thPop" aria-expanded="false" aria-label="Theme" title="Theme"><span id="thIc" style="display:contents"></span></button>
     </div>
     <a class="side-about side-settings" href="settings.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14.2 2.6h-4l-.4 2.5A7.6 7.6 0 0 0 7.2 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>Settings</span></a>
-    <div class="side-links" aria-label="Site information">
-      <a class="side-link" href="legal.html#terms">Terms of Service</a>
-      <a class="side-link" href="legal.html#privacy">Privacy Policy</a>
-      <a class="side-link" href="legal.html#cookies">Cookies</a>
-      <a class="side-link" href="contact.html">Contact</a>
-      <span class="side-ver">Tenner 2.50.3</span>
-    </div>
-  </div>
+    <nav class="side-links" aria-label="Site information">
+      <a class="side-link" href="mailto:support@tenner.stream">Support</a>
+      <a class="side-link" href="legal.html">Privacy and Terms</a>
+      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.123.5</a>
+    </nav>
+  </header>
 
   <div class="tb-pop th-pop" id="thPop" role="menu" aria-labelledby="thH" popover>
     <div class="tb-head"><h2 id="thH">Theme</h2></div>
@@ -103,11 +104,11 @@
   <main id="main" class="lwrap set acct ls" tabindex="-1">
     <div class="ac-me"><span id="lsAv"></span><div class="ac-who"><h1 id="lsH">Watchlist</h1><p class="ls-sub" id="lsSub">Loading…</p></div></div>
     <ol class="cl nw-cl ls-list" id="lsGrid"></ol>
-    <a class="btn btn-tinted ls-cta" href="./">See what’s in the UK Top 10 on Tenner</a>
+    <a class="btn btn-tinted ls-cta" href="charts.html#top10"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 19.5v-7M12 19.5v-14M18.5 19.5v-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>See the UK’s Top 10s on Tenner</a>
   </main>
 
 
-  <script src="shell.js?v=2.50.3" defer></script>
-  <script src="list.js?v=2.50.3" defer></script>
+  <script src="shell.js?v=2.123.5&b=d52ed2a" defer></script>
+  <script src="list.js?v=2.123.5&b=d52ed2a" defer></script>
 </body>
 </html>

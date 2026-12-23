@@ -1,0 +1,47 @@
+[
+ {
+  "version": "2.123.5",
+  "date": "2026-11-22",
+  "title": "Bug fixes and improvements",
+  "changes": [],
+  "notes": ""
+ },
+ {
+  "version": "2.123.4",
+  "date": "2026-11-20",
+  "title": "Bug fixes and improvements",
+  "changes": [],
+  "notes": ""
+ },
+ {
+  "version": "2.123.3",
+  "date": "2026-11-19",
+  "title": "Bug fixes and improvements",
+  "changes": [],
+  "notes": ""
+ },
+ {
+  "version": "2.123.2",
+  "date": "2026-11-18",
+  "title": "Bug fixes and improvements",
+  "changes": [],
+  "notes": ""
+ },
+ {
+  "version": "2.123.1",
+  "date": "2026-11-18",
+  "title": "Security update",
+  "changes": [],
+  "notes": "We’ve been following the news about malicious code that found its way into some JavaScript websites over the past 24 hours. We take this kind of thing seriously, so we’ve made several behind-the-scenes changes to strengthen security, reliability and performance, including tighter checks on the links that move your Watchlist to another device. Your privacy and security matter to us. We’ll keep watching the situation and make any further changes needed to keep Tenner secure and private."
+ },
+ {
+  "version": "2.123.0",
+  "date": "2026-11-17",
+  "title": "Seasonal favourites on Home",
+  "changes": [
+   "Home's seasonal row and Browse's seasonal collection change by themselves: from two weeks before Christmas, Halloween, New Year, Valentine's, Easter and the summer holidays they show that season's favourites",
+   "Between seasons they show the all-time favourites, the titles viewers around the world love most"
+  ],
+  "notes": ""
+ }
+]
