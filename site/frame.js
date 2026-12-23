@@ -12,6 +12,8 @@
     gear: svg('<path d="M2.500 5.500h6M13 5.500h2.500M2.500 12.500H5M9.500 12.500h6"/><circle cx="10.800" cy="5.500" r="2.200"/><circle cx="7.200" cy="12.500" r="2.200"/>'), find: svg('<circle cx="8" cy="8" r="5"/><path d="M11.800 11.800L15.500 15.500"/>', 16),
     all: svg(GRID, 20), prev: svg('<path d="M11 4L6 9l5 5"/>', 16), next: svg('<path d="M7 4l5 5-5 5"/>', 16), share: svg('<path d="M9 11V2.500M6 5l3-3 3 3M5.500 8h-2v7.500h11V8h-2"/>', 16),
     user: svg('<circle cx="9" cy="6.200" r="3"/><path d="M3.200 15.200c.7-3 2.900-4.400 5.800-4.400s5.100 1.400 5.800 4.400"/>'), tv: svg('<rect x="2" y="3.500" width="14" height="9.500" rx="2"/><path d="M6.500 15.500h5"/>'), film: svg('<rect x="2.500" y="3.500" width="13" height="11" rx="2"/><path d="M6 3.500v11M12 3.500v11M2.500 9h13"/>'),
+    play: svg('<path d="M5.500 3.500v11l9-5.500z"/>'),
+    out: svg('<path d="M11 5.500V4a1.500 1.500 0 0 0-1.500-1.500h-5A1.500 1.500 0 0 0 3 4v10a1.500 1.500 0 0 0 1.500 1.500h5A1.500 1.500 0 0 0 11 14v-1.500M7.500 9H16M13.500 6.500 16 9l-2.500 2.500"/>'),
     sun: svg('<circle cx="9" cy="9" r="3"/><path d="M9 2v1.500M9 14.500V16M2 9h1.500M14.500 9H16M4.100 4.100l1 1M12.900 12.900l1 1M4.100 13.900l1-1M12.900 5.100l1-1"/>'), bell: svg('<path d="M9 2.500c2.700 0 4.200 2 4.200 4.600 0 2.800 1.300 3.500 1.300 5.200h-11c0-1.700 1.300-2.400 1.300-5.200C4.800 4.500 6.300 2.500 9 2.500zM7.500 15h3"/>'), data: svg('<path d="M9 2.500v8M5.800 7.500L9 10.700l3.200-3.200M3 12v3h12v-3"/>'), x: svg('<path d="M5 5l8 8M13 5l-8 8"/>', 16),
     tick: svg('<path d="M4 9.500l3.500 3.500L14 5.500"/>', 14), plus: svg('<path d="M9 3.500v11M3.500 9h11"/>', 14),
     more: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.400"/><circle cx="8" cy="8" r="1.400"/><circle cx="13" cy="8" r="1.400"/></svg>',
@@ -23,11 +25,11 @@
   const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
   const link = (k, n, now, c = '') => `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
-  // the way in to your account: Sign In, then your picture or initial (small: for the phone's header)
+  // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
   const me = (small, now) => {
     const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? '<a class="btn in-now" href="account.html?in">Sign In</a>' : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
     const name = u.name || 'Account', face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" style="--h:${+(u.hue ?? 210) || 0}">${esc(name.trim()[0]?.toUpperCase() || '?')}</span>`;
-    return small ? `<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a>`;
+    return small ? `<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a><button type="button" class="sign-in out" data-out>${I.out}Sign Out</button>`;
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
   const wall = (l) => { const n = Math.ceil(l.length / 2), row = (x) => x.length > 5 ? `<div>${[...x, ...x, ...x, ...x].map((p) => `<img src="https://image.tmdb.org/t/p/w342${esc(p)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''; return `<div class="wall" aria-hidden="true">${row(l.slice(0, n))}${row(l.slice(n))}</div>`; };
@@ -40,6 +42,8 @@
   const side = (now, q = '') => { const c = count(); return `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('')}</nav><div class="nav foot">${foot(now)}</div>`; };
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me, wall, tally };
+  // Sign Out, on every page. It doesn't wait for the network, and everything saved stays on this device
+  addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; const A = window.tnStore.account; A.call('POST', '/auth/logout').catch(() => {}); A.forget(); dispatchEvent(new Event('tn:out')); });
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');
   const page = document.body.dataset.page === 'account' ? 'account' : 'settings';

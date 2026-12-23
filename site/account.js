@@ -63,9 +63,9 @@
   const field = (id, type, auto, label, x = '') => `<input class="in" id="${id}" type="${type}" autocomplete="${auto}" placeholder="${label}" aria-label="${label}" ${x}>`;
   function out() {
     const up = f.mode === 'up', T = { in: ['Sign In', 'Your Watchlist and settings on every device.'], up: ['Create an Account', 'Free, and it keeps every device in step.'], check: ['Check Your Inbox', f.fresh ? `We’ve sent a link to ${f.email}. Tap it to confirm your email and finish making your account.` : `${f.email} isn’t confirmed yet. Tap the link we emailed you, or have it sent again.`], reset: ['Choose a New Password', 'Then you’re straight back in.'] }[f.mode];
-    const form = f.mode === 'check' ? '<button type="button" class="btn wide-b" data-a="resend">Send It Again</button>'
+    const form = f.mode === 'check' ? '<button type="button" class="btn" data-a="resend">Resend</button>'
       : `${f.mode === 'reset' ? '' : '<div class="gbtn"></div><p class="or dim" hidden>or</p>'}<form novalidate>${up ? field('nm', 'text', 'given-name', 'Your name', 'maxlength="40"') : ''}${field('em', 'email', up ? 'email' : 'username', 'Email', `value="${esc(f.email)}" ${f.mode === 'reset' ? 'readonly' : ''}`)}${field('pw', 'password', f.mode === 'in' ? 'current-password' : 'new-password', f.mode === 'in' ? 'Password' : 'Password (8 or more characters)')}
-${f.mode === 'reset' ? '' : `<button type="button" class="li keep" role="switch" aria-checked="${remember}" data-a="remember"><span class="cp">Remember me</span><span class="sw"></span></button>`}<button class="btn pri wide-b">${{ in: 'Sign In', up: 'Create Account', reset: 'Save and Sign In' }[f.mode]}</button>${f.mode !== 'reset' && window.PublicKeyCredential ? `<button type="button" class="btn wide-b" data-a="passkey">${up ? 'Use a Passkey Instead' : 'Sign In with a Passkey'}</button>` : ''}</form>`;
+${f.mode === 'reset' ? '' : `<button type="button" class="li keep" role="switch" aria-checked="${remember}" data-a="remember"><span class="cp">Remember me</span><span class="sw"></span></button>`}<div class="acts"><button class="btn pri">${{ in: 'Sign In', up: 'Create', reset: 'Save' }[f.mode]}</button>${f.mode !== 'reset' && window.PublicKeyCredential ? `<button type="button" class="btn" data-a="passkey">Use Passkey</button>` : ''}</div></form>`;
     putIn(f.mode, `<main class="page acct"><section class="you"><img class="face" src="icon-192.png" alt=""><h1>${T[0]}</h1><p>${esc(T[1])}</p></section><section class="box sign">${form}<p class="msg" role="status">${esc(f.note || '')}</p><p>${f.mode === 'in' ? '<button type="button" class="link" data-a="forgot">Forgot password?</button>' : ''}<button type="button" class="link" data-a="${f.mode === 'in' ? 'up' : 'in'}">${f.mode === 'in' ? 'Create an account' : f.mode === 'up' ? 'I already have an account' : 'Back to sign in'}</button></p></section></main>`);
     f.note = ''; const g = $('.gbtn'); if (g) google(g, () => {}, (e) => msg(says(e)));
   }
@@ -155,6 +155,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   };
   main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'); if (!b) return; try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { msg(says(x)); } });
   main.addEventListener('change', async (e) => { if (e.target.id !== 'acName') return; const name = e.target.value.trim(); if (!name) { e.target.value = me?.user.name || ''; return; } try { await change('PATCH', '/me', { name }, 'Saved'); } catch (x) { toast(says(x)); } });
+  addEventListener('tn:out', () => { draw(); toast('Signed out. Your Watchlist is still on this device'); });
   addEventListener('storage', (e) => { if (e.key === 'tenner-session') { me = null; draw(); } });
 
   const draw = () => { if (A.token() && f.mode !== 'reset') { inside(); if (!me) load(); } else { me = null; stats = ''; out(); } };

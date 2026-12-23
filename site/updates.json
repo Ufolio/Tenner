@@ -1,5 +1,16 @@
 [
  {
+  "version": "3.6.3",
+  "date": "2026-12-23",
+  "title": "Sign Out in the sidebar",
+  "changes": [
+   "Sign In becomes Sign Out once you’re signed in. Your Watchlist stays on your device",
+   "Every button is now the same size",
+   "Rows in Settings, your account and episode lists no longer light up when you point at them"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.6.2",
   "date": "2026-12-23",
   "title": "Your account, to match",

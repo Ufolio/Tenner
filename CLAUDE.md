@@ -93,10 +93,12 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   preview) and a sheet on phones (`sheetOf`, a `<dialog>` over the page you were on, with tabs). Both are made from `parts()`:
   add a setting there and it appears in both.
 - **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.
-- **Row highlights** are straight, never rounded, and end exactly where the hairlines do.
+- **One design language, and it is Apple's** (the owner's standing rule). Every page looks like part of the same app: check any change against Apple's Human Interface Guidelines and the shared parts already in `tenner.css` before adding a style, and never bring in another look. Use the installed design skills (`design:design-system`, `design:design-critique`, `design:accessibility-review`) to check work.
+- **Every button is one size** (`.btn`: 108 wide; 32 tall, 40 on touch tablets, 44 on phones). Labels stay short enough to fit; the full wording goes in `aria-label`.
+- **Rows in a box don't highlight on hover** (the owner asked for it out). Only the switch, tick or button inside responds.
 - **My Tenner** (`tally()`): what you've watched in numbers, favourite genres and services, for everyone, signed in or not. It
   lives in Settings: the first card on computers, the Account tab on phones. Not a page of its own.
-- **Signing in** starts from every page: `tnFrame.me()` is Sign In in the sidebar and the phone header, then your picture or initial.
+- **Signing in** starts from every page: `tnFrame.me()` is Sign In in the sidebar and the phone header, then your picture or initial. In the sidebar Sign Out (`data-out`, handled in `frame.js`) takes Sign In's place.
 - **Phones:** the page runs under a glass header (`--hd` is its height) that folds to the services as you scroll down
   (`.fold`), six tabs, and title pages that open on their picture (`.wash`) with Back in the header.
 - **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
