@@ -1,5 +1,16 @@
 [
  {
+  "version": "3.6.4",
+  "date": "2026-12-23",
+  "title": "One look throughout",
+  "changes": [
+   "Titles, section headings and cards are the same size and shape on every page",
+   "The Name box on your account lines up with the buttons under it",
+   "A shared list that can’t be found now says what to do next"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.6.3",
   "date": "2026-12-23",
   "title": "Sign Out in the sidebar",

@@ -1,0 +1,40 @@
+// Run after every push: node scripts/check-live.mjs
+// Checks that tenner.stream is serving this version and that everything automatic behind it is running: the hourly chart job,
+// and the age and contents of every data file it makes. Exits 1 if anything is wrong.
+import { readFileSync } from 'node:fs';
+const SITE = 'https://tenner.stream', RUNS = 'https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml';
+const bad = [], ok = (good, what) => { console.log(`${good ? '  ok ' : 'FAIL '} ${what}`); if (!good) bad.push(what); };
+const text = async (u) => { const r = await fetch(`${u}${u.includes('?') ? '&' : '?'}x=${Date.now()}`, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`${u} answered ${r.status}`); return r.text(); };
+const json = async (u) => JSON.parse(await text(u)), data = (n) => json(`${SITE}/data/${n}.json`), hours = (t) => (Date.now() - Date.parse(t)) / 36e5, age = (h) => h < 1 ? `${Math.round(h * 60)} min` : `${h.toFixed(1)} h`;
+const part = async (name, f) => { try { await f(); } catch (e) { ok(false, `${name}: ${e.message}`); } };
+const fresh = (name, t, max) => { const h = hours(t); ok(h < max, `${name} made ${age(h)} ago (at most ${max} h)`); };
+
+await Promise.all([
+  part('version', async () => {
+    const want = readFileSync(new URL('../site/tenner.js', import.meta.url), 'utf8').match(/VER = '([\d.]+)'/)[1];
+    let got = ''; for (let i = 0; i < 12 && got !== want; i++) { if (i) await new Promise((r) => setTimeout(r, 5000)); got = (await text(`${SITE}/`)).match(/tenner\.js\?v=([\d.]+)/)?.[1]; }
+    ok(got === want, `site is serving ${got} (this version is ${want})`);
+  }),
+  part('charts', async () => {
+    const d = await data('trending'); fresh('charts', d.generatedAt, 2); ok(!d.sample, 'charts are real, not sample data');
+    ok(d.overall.tv.length >= 10 && d.overall.movie.length >= 10, `UK charts: ${d.overall.tv.length} shows, ${d.overall.movie.length} films`);
+    for (const s of d.services) ok((s.tv?.length ?? 0) >= 10 && (s.movie?.length ?? 0) >= 10, `${s.label}: ${s.tv?.length ?? 0} shows, ${s.movie?.length ?? 0} films`);
+    ok(d.services.length >= 6, `${d.services.length} services`);
+    ok((await text(`${SITE}/t/t${d.overall.tv[0].id}/`)).includes('og:title'), 'share page for the No. 1 show');
+  }),
+  part('Browse', async () => { const d = await data('browse'); fresh('Browse', d.generatedAt, 2); ok(d.items.length >= 100, `Browse has ${d.items.length} titles`); }),
+  part('title details', async () => { const d = await data('titles'); fresh('title details', d.generatedAt, 2); ok(Object.keys(d.items).length >= 300, `details for ${Object.keys(d.items).length} titles`); if (d.links?.checked) fresh('links to each service', d.links.checked, 48); }),
+  part('prices', async () => fresh('rent and buy prices', (await data('prices')).generatedAt, 2)),
+  part('This Week', async () => fresh('This Week', (await data('week')).generatedAt, 2)),
+  part('New', async () => fresh('New', (await data('new')).generatedAt, 36)),
+  part('hero titles', async () => fresh('hero titles', (await data('featured')).generatedAt, 36)),
+  part('cinema', async () => fresh('cinema', (await data('cinema')).generatedAt, 36)),
+  part('Netflix', async () => { const d = await data('netflix-status'); ok(d.ok, `Netflix's own Top 10 read (week to ${d.week})`); fresh('Netflix Top 10', d.fetchedAt, 36); }),
+  part('hourly job', async () => {
+    const h = process.env.GITHUB_TOKEN ? { headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {}, get = async (u) => { const r = await fetch(u, h); if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
+    const [w, r] = await Promise.all([get(RUNS), get(`${RUNS}/runs?per_page=5&status=completed`)]);
+    ok(w.state === 'active', `hourly job is ${w.state}`); fresh('its last run', r.workflow_runs[0].created_at, 3); ok(r.workflow_runs[0].conclusion === 'success', `its last run: ${r.workflow_runs.map((x) => x.conclusion).join(', ')}`);
+  }),
+]);
+console.log(bad.length ? `\n${bad.length} PROBLEM${bad.length > 1 ? 'S' : ''}` : '\nEverything is live, fresh and running');
+process.exit(bad.length ? 1 : 0);

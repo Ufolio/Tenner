@@ -94,6 +94,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   add a setting there and it appears in both.
 - **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.
 - **One design language, and it is Apple's** (the owner's standing rule). Every page looks like part of the same app: check any change against Apple's Human Interface Guidelines and the shared parts already in `tenner.css` before adding a style, and never bring in another look. Use the installed design skills (`design:design-system`, `design:design-critique`, `design:accessibility-review`) to check work.
+- **Type and corners come from one scale:** `--t1` page title, `--t2` section title, `--t3` card title, weight 700; corners 8px for controls and artwork, 12px for cards.
 - **Every button is one size** (`.btn`: 108 wide; 32 tall, 40 on touch tablets, 44 on phones). Labels stay short enough to fit; the full wording goes in `aria-label`.
 - **Rows in a box don't highlight on hover** (the owner asked for it out). Only the switch, tick or button inside responds.
 - **My Tenner** (`tally()`): what you've watched in numbers, favourite genres and services, for everyone, signed in or not. It
@@ -112,6 +113,11 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js`, and a note in `site/updates.json`.
 - After each update: a quick code check, and remove any code that's no longer used.
 - Test what you change (Playwright on phone and computer sizes, both themes); run the worker's auth tests after touching accounts.
+
+## After every push: check it's live and running (the owner's standing rule)
+Run `node scripts/check-live.mjs` once the push is out. It checks tenner.stream is serving the new version, that the hourly chart job
+(`charts.yml` on `main`) is on and succeeding, and that every chart and data file is fresh and full. Anything that FAILs gets fixed
+before the update is called done. A new data file or automatic job gets a line in that script.
 
 ## Runs by itself (keep it that way)
 - **Hourly** (`update.yml`): charts, Browse, New, cinema and title details rebuilt and deployed; keeps its own schedule alive.
