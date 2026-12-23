@@ -1,5 +1,17 @@
 [
  {
+  "version": "3.5.0",
+  "date": "2026-12-23",
+  "title": "Everything lines up",
+  "changes": [
+   "Tenner fills big screens, with larger posters and more of them",
+   "On a tablet the sidebar is a slim rail, so all your services fit",
+   "A title’s page has its big picture on computers too",
+   "Even spacing everywhere, and posters that share the same edges from row to row"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.4.0",
   "date": "2026-12-23",
   "title": "Better on your phone",
