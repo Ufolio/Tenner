@@ -5,6 +5,7 @@
   "main": "site-worker/index.js",
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
+  "previews": {},
   "assets": {
     "directory": "site",
     "binding": "ASSETS",
