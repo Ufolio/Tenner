@@ -599,18 +599,24 @@ export async function buildNew() {
 // are mostly American, so the page says so. A missing or changed answer just means no Leaving soon section.
 async function buildLeaving(key) {
   try {
-    const json = await getJSON('https://api.watchmode.com/v1/title-leaving-dates/', { 'X-API-Key': key }, 2);
-    const list = Array.isArray(json) ? json : json.titles || json.results || json.leaving || json.releases || json.data || [];
-    if (!list[0]) console.log('Leaving dates: none listed; the answer was', Array.isArray(json) ? 'an empty list' : JSON.stringify(json).slice(0, 200));
-    if (list[0]) console.log('Leaving dates fields:', Object.keys(list[0]).join(', '));
-    const dateOf = (r) => { for (const [f, v] of Object.entries(r)) if (/date|leav|expir|end/i.test(f) && /^\d{4}-?\d{2}-?\d{2}/.test(String(v))) return String(v).replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, '$1-$2-$3'); return null; };
-    const today = new Date().toISOString().slice(0, 10);
-    return list.map((r) => ({ r, s: serviceFor(r.source_name || r.source || r.service || '') })).filter(({ s }) => s).map(({ r, s }) => ({
-      title: r.title || r.name, type: (r.tmdb_type || r.type) === 'movie' ? 'movie' : 'tv', season: r.season_number || null, date: dateOf(r), service: s.key,
-      poster: r.poster_url || r.poster || null, id: r.tmdb_id || null,
-      url: r.tmdb_id ? `https://www.themoviedb.org/${(r.tmdb_type || r.type) === 'movie' ? 'movie' : 'tv'}/${r.tmdb_id}/watch?locale=${REGION}` : null,
-    })).filter((x) => x.title && x.date && x.date >= today).sort((a, b) => a.date.localeCompare(b.date));
-  } catch (err) { console.log('Leaving soon skipped:', err.message); return []; }
+    const head = { 'X-API-Key': key };
+    const json = await getJSON('https://api.watchmode.com/v1/title-leaving-dates/', head, 2), list = json.leaving_dates || [];
+    if (!list.length) { console.log('Leaving soon: none listed; fields:', Object.keys(json).join(', ')); return []; }
+    // each entry names its service by Watchmode's number only, so the names come from its list of services
+    const names = Object.fromEntries((await getJSON('https://api.watchmode.com/v1/sources/', head, 2)).map((x) => [x.id, x.name]));
+    const today = new Date().toISOString().slice(0, 10), seen = new Set();
+    const rows = list.map((r) => ({ r, s: serviceFor(names[r.provider_id] || ''), date: String(r.leaving_date || '').slice(0, 10) }))
+      .filter(({ r, s, date }) => s && r.title && date >= today && (r.region === REGION || r.region === 'US'))
+      .filter(({ r, s }) => { const k = `${r.id}:${s.key}:${r.season || 0}`; return !seen.has(k) && seen.add(k); });
+    console.log(`Leaving soon: ${rows.length} of ${list.length} listed are on Tenner's services`);
+    const out = await pool(rows.slice(0, 40).map(({ r, s, date }) => async () => {
+      const type = /movie/.test(r.title_type || r.type || '') ? 'movie' : 'tv';
+      let hit = null; try { hit = await matchTmdb(r.title, type); } catch { /* the name alone will do */ }
+      return { title: r.title, type, season: r.season || null, date, service: s.key, poster: hit?.poster_path ? `${IMG}/w342${hit.poster_path}` : null, id: hit?.id || null,
+        url: hit ? `https://www.themoviedb.org/${type}/${hit.id}/watch?locale=${REGION}` : null };
+    }));
+    return out.sort((x, y) => x.date.localeCompare(y.date));
+  } catch (err) { warn('Leaving soon', `skipped (${err.message})`); return []; }
 }
 
 // ---------- What it costs to rent or buy: new films to buy or rent, from Watchmode ----------
