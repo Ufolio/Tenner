@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.6.9",
+  "date": "2026-12-23",
+  "title": "About, ready and waiting",
+  "changes": [
+   "The About page’s pictures and animations are fetched quietly after your first page has loaded, so they’re ready when you open it. Not on a slow connection or with data saver on"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.6.8",
   "date": "2026-12-23",
   "title": "Nothing added on the way",

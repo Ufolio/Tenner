@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.6.8">
+  <link rel="stylesheet" href="tenner.css?v=3.6.9">
 </head>
 <body data-page="about">
   <div class="app" id="app">
@@ -39,7 +39,7 @@
         <div class="cdb "><section class="c n7"><div class="seven"><img class="ico" src="svc/netflix.webp" alt="Netflix" title="Netflix"><img class="ico" src="svc/disney.webp" alt="Disney+" title="Disney+"><img class="ico" src="svc/prime.webp" alt="Prime Video" title="Prime Video"><img class="ico" src="svc/hbomax.webp" alt="HBO Max" title="HBO Max"><img class="ico" src="svc/paramount.webp" alt="Paramount+" title="Paramount+"><img class="ico" src="svc/appletv.webp" alt="Apple TV" title="Apple TV"><img class="ico" src="svc/free.svg" alt="Free to Watch" title="Free to Watch"></div><h2><b class="n">7</b> Places to watch.</h2><p>Six big streamers, and everything that’s free. Pick yours, and Tenner shows only those.</p></section></div>
         <div class="cdb w7"><section class="c n6"><nav class="six" aria-label="Tenner’s pages"></nav><h2><b class="n">6</b> Pages. That’s the lot.</h2><p>Everything Tenner does is one tap away.</p></section></div>
         <div class="cdb w5"><section class="c n5"><ul class="wd"><li>Netflix</li><li>Letterboxd</li><li>IMDb</li><li>Trakt</li><li>Tenner</li></ul><h2><b class="n">5</b> Ways to bring it all.</h2><p>Import what you’ve already watched, rated and saved.</p></section></div>
-        <div class="cdb w5"><section class="c n4"><ul class="wd"><li>BBC iPlayer</li><li>ITVX</li><li>Channel 4</li><li>5</li></ul><h2><b class="n">4</b> Free players.</h2><p>With a Top 10 of their own.</p></section></div>
+        <div class="cdb w5"><section class="c n4"><ul class="wd"><li>BBC iPlayer</li><li>ITVX</li><li>Channel 4</li><li>5</li></ul><h2><b class="n">4</b> Free players.</h2><p>Sharing one Top 10 between them.</p></section></div>
         <div class="cdb w7"><section class="c n3"><div class="folk" aria-hidden="true"><span><i></i></span><span><i></i><i></i></span><span><i></i><i></i><i></i></span></div><h2><b class="n">3</b> Kinds of night in.</h2><p>Just you, two of you, or the whole family.</p></section></div>
         <div class="cdb "><section class="c n2"><div class="sld"><b aria-hidden="true">I’ve got <i>2 hr</i></b><input class="rng" type="range" min="20" max="200" step="10" value="120" aria-label="How long have you got?" aria-valuetext="2 hr"></div><h2><b class="n">2</b> Hours to spare?</h2><p>Slide to the time you’ve got. Tonight finds what fits, or picks for you.</p></section></div>
         <div class="cdb "><section class="c n1"><svg class="dial" viewBox="0 0 400 400" aria-hidden="true"></svg><h2><b class="n">1</b> Hour. Then it’s all new.</h2><p>Every chart is rebuilt every hour, day and night.</p></section></div>
@@ -51,8 +51,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.6.8"></script>
-  <script src="frame.js?v=3.6.8"></script>
-  <script src="about.js?v=3.6.8"></script>
+  <script src="store.js?v=3.6.9"></script>
+  <script src="frame.js?v=3.6.9"></script>
+  <script src="about.js?v=3.6.9"></script>
 </body>
 </html>

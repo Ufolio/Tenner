@@ -41,7 +41,32 @@
   const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}`;
   const side = (now, q = '') => { const c = count(); return `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('')}</nav><div class="nav foot">${foot(now)}</div>`; };
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
-  window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me, wall, tally };
+  // About's pictures: which trending title is on its screen, the eight on box 8's, and ten posters. The pick is random, and
+  // kept until About uses it, so what was fetched ahead of time is what About shows
+  const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
+  function aboutPics(d) {
+    const art = (u, size) => { const m = /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[\w-]+\.(?:jpg|png|webp))$/.exec(u || ''); return m && `https://image.tmdb.org/t/p/${size}${m[1]}`; };
+    const shows = d.overall?.tv || [], wide = (d.overall?.movie || []).concat(shows).map((x) => art(x.backdrop, 'w1280')).filter(Boolean);
+    let n = -1; try { n = wide.indexOf(sessionStorage.getItem('tenner-about')); } catch { /* storage off */ }
+    if (n < 0) n = Math.floor(Math.random() * wide.length);
+    return { screen: wide[n], haze: art(wide[n], 'w300'), posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10),
+      reel: Array.from({ length: Math.min(8, wide.length) }, (_, i) => { const u = wide[(n + 1 + i) % wide.length]; return i ? art(u, 'w780') : u; }) };
+  }
+  window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
+  // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
+  const src = document.currentScript.src;
+  if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
+    if (lite() || document.hidden) return;
+    try {
+      const p = aboutPics(await (await fetch('data/trending.json')).json()); if (!p.screen) return;
+      sessionStorage.setItem('tenner-about', p.screen);
+      fetch(src.replace('frame.js', 'about.js'), { priority: 'low' }).catch(() => {});
+      const todo = [p.screen, p.haze, ...p.posters, ...(still() ? p.reel.slice(0, 1) : p.reel)];
+      const next = () => { const u = todo.shift(); if (!u) return; const i = new Image(); i.fetchPriority = 'low'; i.onload = i.onerror = next; i.src = u; };
+      next(); next();   // two at a time, behind anything the page itself wants
+    } catch { /* no connection: About fetches its own */ }
+  }, 3000));
   // Sign Out, on every page. It doesn't wait for the network, and everything saved stays on this device
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; const A = window.tnStore.account; A.call('POST', '/auth/logout').catch(() => {}); A.forget(); dispatchEvent(new Event('tn:out')); });
   // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do

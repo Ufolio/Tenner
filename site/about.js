@@ -1,10 +1,8 @@
 // The About page's moving parts: what's on the cinema screen, today's posters, the dial, the boxes (on phones they
 // slide in as you scroll, from the left, then the right), and what each box does as you reach it. The words are all in about.html, so the page reads without this.
 (() => {
-  const $ = (s) => document.querySelector(s), page = $('.ab');
-  const art = (u, size) => { const m = /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[\w-]+\.(?:jpg|png|webp))$/.exec(u || ''); return m && `https://image.tmdb.org/t/p/${size}${m[1]}`; };
+  const $ = (s) => document.querySelector(s), page = $('.ab'), { still, lite, aboutPics } = window.tnFrame, quiet = still();
   const going = new Map(), stop = (el) => { cancelAnimationFrame(going.get(el)); going.delete(el); }, ease = (x) => x < .5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2;   // what's running, by its element
-  let reel = [];
   const pic = (src, cls = '') => { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.className = cls; i.src = src; return i; };
 
   // the audience: three rows, darkest at the front
@@ -39,23 +37,20 @@
 
   fetch('data/trending.json').then((r) => r.json()).then((d) => {
     made = Date.parse(d.generatedAt) || 0; dial();
-    const shows = d.overall?.tv || [], films = d.overall?.movie || [];
-    $('.fan').append(...shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10).map((u) => pic(u)));
-    // a different trending title on the screen each visit, and another in the "big screen" box
-    const wide = films.concat(shows).map((x) => x.backdrop).filter((u) => art(u, 'w300')), n = Math.floor(Math.random() * wide.length);
-    if (!wide.length) return;
-    $('.scr').prepend(pic(art(wide[n], 'w1280')));
-    for (const g of document.querySelectorAll('.haze')) g.append(pic(art(wide[n], 'w300')));
-    reel = Array.from({ length: Math.min(8, wide.length) }, (_, i) => art(wide[(n + 1 + i) % wide.length], i ? 'w780' : 'w1280'));
-    $('.big8').append(pic(reel[0], 'on'));
+    const p = aboutPics(d); try { sessionStorage.removeItem('tenner-about'); } catch { /* storage off */ }   // a different title next time
+    $('.fan').append(...p.posters.map((u) => pic(u)));
+    if (!p.screen) return order();
+    $('.scr').prepend(pic(p.screen));
+    for (const g of document.querySelectorAll('.haze')) g.append(pic(p.haze));
+    const first = pic(p.reel[0], 'on'); $('.big8').append(first);
+    if (!quiet && !lite()) first.onload = first.onerror = () => { first.onload = first.onerror = null; $('.big8').append(...p.reel.slice(1).map((u) => pic(u))); };   // the rest are in before you scroll down to them
     order();
   }).catch(() => {});   // no connection and nothing kept: the page stands without its pictures
 
   // each thing in a box has its turn, counted from 0
   function order() { for (const l of document.querySelectorAll('.fan,.ntf,.seven,.six,.wd,.folk')) [...l.children].forEach((x, i) => x.style.setProperty('--i', i)); }
 
-  let still = matchMedia('(prefers-reduced-motion: reduce)').matches; try { still ||= localStorage.getItem('tenner-motion') === '0'; } catch { /* storage off */ }
-  if (still || !('IntersectionObserver' in window)) return;
+  if (quiet || !('IntersectionObserver' in window)) return;
   order();
   const root = $('.body'), boxes = document.querySelectorAll('.ab .cdb');
   // phones: each box waits off the side until its place scrolls into view
@@ -76,14 +71,14 @@
     // the slider runs up through the evening and back to two hours
     n2: { el: rng, ms: 2900, step(t) { time(t < 1500 ? 20 + 180 * ease(t / 1500) : 200 - 80 * ease((t - 1500) / 1400)); }, end() {} },
     // the big screen goes through its eight titles
-    n8: { el: $('.big8'), ms: 5000, start() { if (navigator.connection?.saveData) return; const have = $('.big8').children.length; if (have) reel.slice(have).forEach((u) => $('.big8').append(pic(u))); }, step(t) { frame(Math.min(7, Math.floor(t / 625))); }, end() { frame(0); } },
+    n8: { el: $('.big8'), ms: 5000, step(t) { frame(Math.min(7, Math.floor(t / 625))); }, end() { frame(0); } },
   };
   function frame(i) {
     const l = $('.big8').children, p = l[i]; if (!p?.complete || !p.naturalWidth) return;   // one that hasn't arrived is passed over
     [...l].forEach((x, j) => x.classList.toggle('on', j === i)); document.querySelectorAll('.dts i').forEach((x, j) => x.classList.toggle('on', j === i));
   }
   function run(a) {
-    stop(a.el); a.start?.(); const t0 = performance.now();
+    stop(a.el); const t0 = performance.now();
     const go = (now) => { const t = Math.min(a.ms, Math.max(0, now - t0)); a.step(t); if (t < a.ms) going.set(a.el, requestAnimationFrame(go)); else { going.delete(a.el); a.end(); } };
     going.set(a.el, requestAnimationFrame(go));
   }
