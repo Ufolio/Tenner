@@ -128,7 +128,12 @@ before the update is called done. A new data file or automatic job gets a line i
   takes a waiting push's place.
   It also writes a small page per title (`site/t/<key>/`, not in git) whose tags give shared links that title's artwork and
   name; the sheet's Share uses it, and it sends people on to `/?t=<key>`.
-- **On every push**: the site (`update.yml`), the search/accounts Worker (`api.yml`) and Tenner TV (`tv.yml`) deploy themselves.
+- **On a push to `live-site`**: Cloudflare deploys the site itself, in a minute or three.
+- **The search/accounts Worker (`worker/`) does not deploy itself.** `api.yml` is switched off, because it has never been checked
+  against the live service's settings and database: leave it off, and update the Worker by hand in Cloudflare. Keep `worker/`
+  the same on `main` and `live-site`, and the same as what's live. `update.yml`, `tv.yml` and `watchdog.yml` are off too; the
+  hourly job is `charts.yml` on `main`. What follows about Tenner TV and the watchdog describes them as they were.
+- **Tenner TV when it was live:**
   Tenner TV runs `node tv/test.mjs` first; a failing test stops the deploy, so what's live keeps working.
 - **Tenner TV** (`tv/`, tv.tenner.stream): listings from the open Freeview EPG feed, built every 3 hours by
   `scripts/fetch-tv.mjs` into compact day files (only the fields a programme has; Sky pictures as just their id), TVmaze
