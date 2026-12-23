@@ -14,7 +14,8 @@
 
 import { linkAlerts } from './auth.js';
 
-const SITE = 'https://tenner.stream';
+// the site's data, straight from its own Worker rather than round through the domain
+export const DATA = 'https://tenner-site.danseacroft.workers.dev';
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -59,11 +60,12 @@ export const quietNow = (q, hour = ukNow().hour) => !!q && (q[0] > q[1] ? hour >
 // ---------- the hourly run ----------
 export async function pushRun(env, force = false) {
   if (!ready(env)) return;
-  const r = await fetch(`${SITE}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
+  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
   if (!r.ok) return;
   const fresh = await r.json();
-  if (!force && fresh.generatedAt && (await env.PUSH.get('meta:new')) === fresh.generatedAt) return;   // nothing new since last time
+  if (!force && fresh.generatedAt && (await env.PUSH.get('meta:new')) === fresh.generatedAt && (await env.PUSH.get('meta:held')) !== fresh.generatedAt) return;   // nothing new since last time
   await env.PUSH.put('meta:new', fresh.generatedAt || String(Date.now()));
+  await env.PUSH.delete('meta:held');   // someone's quiet hours held an alert back: this run tries again
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
   for (let i = 0; i < ids.length; i += 10) {
@@ -76,7 +78,7 @@ export async function pushRun(env, force = false) {
 export async function pushSend(req, env) {
   if (req.headers.get('x-tenner-run') !== await sha(env.VAPID_JWK || '')) return new Response('No', { status: 403 });
   const { ids, kind } = await req.json();
-  const r = await fetch(`${SITE}/data/new.json`); if (!r.ok) return new Response('No list', { status: 502 });
+  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }); if (!r.ok) return new Response('No list', { status: 502 });
   await (kind === 'morning' ? morningBatch : sendBatch)(env, ids, await r.json());
   return new Response('OK');
 }
@@ -95,7 +97,7 @@ export async function pushMorning(env, force = false) {
   const { day, hour } = ukNow();
   if (!force && (hour < 9 || (await env.PUSH.get('meta:morning')) === day)) return;
   await env.PUSH.put('meta:morning', day);
-  const r = await fetch(`${SITE}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
+  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
   const fresh = r.ok ? await r.json() : {};
   await priceDrops(env, day).catch(() => {});
   let cursor; const ids = [];
@@ -109,7 +111,7 @@ export async function pushMorning(env, force = false) {
 // Cheaper to rent or buy: the site's prices (data/prices.json: popular new films to buy or rent) against the
 // day before's. A drop of a tenth or more is kept for the day's batches (meta:drops); today's prices are remembered.
 async function priceDrops(env, day) {
-  const r = await fetch(`${SITE}/data/prices.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
+  const r = await fetch(`${DATA}/data/prices.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
   if (!r.ok) return;
   const items = (await r.json())?.items || {}, was = (await env.PUSH.get('meta:prices', 'json')) || {}, now = {}, drops = [];
   for (const [k, x] of Object.entries(items)) {
@@ -141,12 +143,14 @@ const ukTime = (t) => {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
 };
 export async function nextEpisode(env, id) {
-  const key = new Request(`https://tenner-cache/next/${id}`), hit = await caches.default.match(key);
+  const key = new Request(`https://tenner-cache/next2/${id}`), hit = await caches.default.match(key);
   if (hit) return hit.json();
   const r = await fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
   if (!r.ok) return null;
   const d = await r.json(), n = d.next_episode_to_air;
-  const out = { title: d.name || '', nx: n?.air_date ? [n.air_date, n.season_number, n.episode_number] : null };
+  const lastSeason = n && n.season_number === Math.max(0, ...(d.seasons || []).map((x) => x.season_number));
+  const ending = /Ended|Canceled/.test(d.status || '') || d.in_production === false || /\bfinal\b/i.test((d.seasons || []).find((x) => x.season_number === n?.season_number)?.name || '');
+  const out = { title: d.name || '', nx: n?.air_date ? [n.air_date, n.season_number, n.episode_number] : null, fin: !!(n?.episode_type === 'finale' && lastSeason && ending) };   // fin: the very last episode
   await caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'cache-control': 'public, max-age=43200' } }));
   return out;
 }
@@ -157,7 +161,7 @@ const dayName = (iso, today) => {
 };
 async function morningBatch(env, ids, fresh) {
   const { day } = ukNow(), last = new Date(Date.parse(day) + 3 * 864e5).toISOString().slice(0, 10);
-  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV' };
+  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to watch' };
   const leaving = (fresh.leaving || []).filter((x) => x.id && x.date >= day && x.date <= last);
   // On Freeview today (Tenner TV's list, rebuilt every three hours), and what's got cheaper (pushMorning)
   const air = await fetch('https://tenner-tv.danseacroft.workers.dev/api/onair', { cf: { cacheTtl: 900 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -177,8 +181,8 @@ async function morningBatch(env, ids, fresh) {
       if (e?.title) names[k] = e.title;
       if (!e?.nx || e.nx[0] !== day) continue;
       const tag = `e${k}:${e.nx[1]}:${e.nx[2]}`;
-      if (!seen.has(tag)) hits.push({ tag, k, ep: 1, short: `${e.title} S${e.nx[1]} E${e.nx[2]}`,
-        title: `New episode of ${e.title} today`, body: `Season ${e.nx[1]}, episode ${e.nx[2]} is out today.` });
+      if (!seen.has(tag)) hits.push({ tag, k, ep: 1, short: `${e.title} S${e.nx[1]} E${e.nx[2]}${e.fin ? ' (the finale)' : ''}`,
+        title: e.fin ? `The series finale of ${e.title} is out today` : `New episode of ${e.title} today`, body: e.fin ? `Season ${e.nx[1]}, episode ${e.nx[2]}: the very last one.` : `Season ${e.nx[1]}, episode ${e.nx[2]} is out today.` });
     }
     if (air?.titles) {
       for (const k of [...want].filter((k) => k[0] === 'm').slice(0, 60)) names[k] = await filmName(env, k.slice(1)).catch(() => '');
@@ -208,13 +212,14 @@ async function morningBatch(env, ids, fresh) {
 }
 async function sendBatch(env, ids, fresh) {
   const today = new Date().toISOString().slice(0, 10), since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
-  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV' };
+  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to watch' };
   const arrived = (fresh.items || []).filter((x) => x.id && x.date <= today && x.date >= since);
   for (const id of ids) {
-    const s = await env.PUSH.get(id, 'json'); if (!s || !wants(s, 'a') || quietNow(s.al?.quiet)) continue;   // quiet: told next hour after
+    const s = await env.PUSH.get(id, 'json'); if (!s || !wants(s, 'a')) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []);
     const hits = arrived.filter((x) => want.has(`${x.type === 'movie' ? 'm' : 't'}${x.id}`) && !seen.has(`${x.type[0]}${x.id}:${x.season || 0}`));
     if (!hits.length) continue;
+    if (quietNow(s.al?.quiet)) { if (fresh.generatedAt) await env.PUSH.put('meta:held', fresh.generatedAt, { expirationTtl: 2 * 86400 }); continue; }   // quiet hours: told once they're over
     const what = (x) => `${x.title}${x.season ? ` season ${x.season}` : ''}`;
     const msg = hits.length === 1
       ? { title: `${what(hits[0])} is on ${label[hits[0].service] || 'streaming'}`, body: hits[0].season > 1 ? 'A new season from your Watchlist has landed.' : 'From your Watchlist, ready to watch now.', url: `/?t=${hits[0].type === 'movie' ? 'm' : 't'}${hits[0].id}` }

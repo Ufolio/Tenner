@@ -15,6 +15,7 @@
 //   GET  /me                      → { user, data, passkeys, sessions }
 //   PATCH /me                     { name?, hue? }
 //   PUT  /me/data                 { data } → { data } (merged with what's stored, and the result for this device)
+//   POST /me/photo                { image } → { user }; DELETE /me/photo (up to 150 KB, kept in D1, served at /photo/:id)
 //   POST /me/share                { on } → { share_id }
 //   POST /me/handoff              → { token, to }: a session for Tenner TV, handed over in the address it opens
 //   DELETE /me/sessions/:id (sign out one other device), DELETE /me/sessions (every other device)
@@ -114,6 +115,9 @@ async function newSession(env, userId, req) {
   await env.DB.prepare('INSERT INTO sessions (token, user_id, label, created, seen) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), userId, label, now(), now()).run();
   return t;
 }
+// a colour for a new account's initials: blues, purples, pinks and greens
+const START_HUES = [200, 220, 250, 285, 310, 350, 15, 160, 190];
+const startHue = () => START_HUES[Math.floor(Math.random() * START_HUES.length)];
 const publicUser = (u) => ({ name: u.name, picture: u.picture || null, hue: u.hue, google: !!u.google_sub, email: u.email || null, share_id: u.share_id || null, created: u.created });
 
 // ---------- merging what a device has with what the account has ----------
@@ -234,7 +238,7 @@ const verifyGoogle = (token, env) => verifyIdToken(token, { keys: 'https://www.g
 export async function authRoute(req, env, ctx, url, json, cors, origin) {
   if (!env.DB) return json({ error: 'Accounts aren’t set up yet' }, 503, cors);
   const p = url.pathname, m = req.method;
-  const body = ['POST', 'PUT', 'PATCH'].includes(m) ? await req.json().catch(() => ({})) : {};
+  const body = ['POST', 'PUT', 'PATCH'].includes(m) ? await req.json().catch(() => ({})) || {} : {};
   const ok = (o, status = 200) => json(o, status, cors);
   const fail = (msg, status = 400) => json({ error: msg }, status, cors);
   const rpId = rpFor(origin), rpHash = await sha(rpId);
@@ -268,7 +272,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const { alg, jwk } = coseToJwk(ad.cose), credId = b64u(ad.credId);
       const me = await sessionUser(req, env);
       if (me && me.id !== ch.user_id) throw new Error('Something went wrong');
-      if (!me) await env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(ch.user_id, ch.name, Math.floor(Math.random() * 360), now()).run();
+      if (!me) await env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(ch.user_id, ch.name, startHue(), now()).run();
       const ua = req.headers.get('user-agent') || '', label = /iPhone|iPad|Mac/.test(ua) ? 'iCloud Keychain' : /Android/.test(ua) ? 'Google Password Manager' : /Windows/.test(ua) ? 'Windows Hello' : 'Passkey';
       await env.DB.prepare('INSERT INTO passkeys (id, user_id, jwk, alg, counter, label, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(credId, ch.user_id, JSON.stringify(jwk), alg, ad.counter, label, now()).run();
       if (me) return ok({ ok: true });
@@ -301,7 +305,14 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const g = await verifyGoogle(body.credential, env), me = await sessionUser(req, env);
       const owner = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?').bind(g.sub).first();
       if (me) {   // linking Google to the account you're signed in to
-        if (owner && owner.id !== me.id) return fail('That Google account is already linked to another Tenner account', 409);
+        if (owner && owner.id !== me.id) {
+          if (!body.replace) {   // say whose it is, so the page can ask before that account is replaced
+            const d = await env.DB.prepare('SELECT data FROM userdata WHERE user_id = ?').bind(owner.id).first().catch(() => null);
+            let titles = 0; try { titles = (JSON.parse(d?.data || '{}').watchlist || []).length; } catch {}
+            return json({ error: 'That Google account is already linked to another Tenner account', other: { name: owner.name, created: owner.created, titles } }, 409, cors);
+          }
+          await eraseUser(env, ctx, owner.id);
+        }
         await env.DB.prepare('UPDATE users SET google_sub = ?, email = ?, picture = COALESCE(picture, ?) WHERE id = ?').bind(g.sub, g.email || null, g.picture || null, me.id).run();
         return ok({ ok: true });
       }
@@ -309,7 +320,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (!u) {
         const id = rand(16);
         await env.DB.prepare('INSERT INTO users (id, name, picture, hue, google_sub, email, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .bind(id, String(g.given_name || g.name || 'You').slice(0, 40), g.picture || null, Math.floor(Math.random() * 360), g.sub, g.email || null, now()).run();
+          .bind(id, String(g.given_name || g.name || 'You').slice(0, 40), g.picture || null, startHue(), g.sub, g.email || null, now()).run();
         u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first();
       }
       return ok({ token: await newSession(env, u.id, req), user: publicUser(u) });
@@ -345,7 +356,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (mm[1] === 'resend') {
         if (email) {
           const row = await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ?').bind(email).first();
-          if (row && !await isVerified(env, email)) await sendVerify(env, row.user_id, email);
+          if (row && !await isVerified(env, email, row.user_id)) await sendVerify(env, row.user_id, email);
         }
         return ok({ ok: true });
       }
@@ -356,9 +367,9 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         // An address that was never confirmed, on an account with other ways in (a passkey, Google): someone may have
         // attached your email to their own account. Proving the address gives you an account of your own instead of theirs.
         const pw = await env.DB.prepare('SELECT email FROM passwords WHERE user_id = ?').bind(r.user_id).first();
-        if (pw && !await isVerified(env, pw.email) && await ways(env, { id: r.user_id, google_sub: (await env.DB.prepare('SELECT google_sub FROM users WHERE id = ?').bind(r.user_id).first())?.google_sub }) > 1) {
+        if (pw && !await isVerified(env, pw.email, r.user_id) && await ways(env, { id: r.user_id, google_sub: (await env.DB.prepare('SELECT google_sub FROM users WHERE id = ?').bind(r.user_id).first())?.google_sub }) > 1) {
           const uid = rand(16);
-          await env.DB.batch([env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(uid, pw.email.split('@')[0].slice(0, 40), Math.floor(Math.random() * 360), now()),
+          await env.DB.batch([env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(uid, pw.email.split('@')[0].slice(0, 40), startHue(), now()),
             env.DB.prepare('UPDATE passwords SET user_id = ? WHERE user_id = ?').bind(uid, r.user_id),
             env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(r.user_id), env.DB.prepare('DELETE FROM verifies WHERE user_id = ?').bind(r.user_id)]);
           r.user_id = uid;
@@ -377,7 +388,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         if (!name) return fail('Add your name first');
         if (await env.DB.prepare('SELECT 1 FROM passwords WHERE email = ?').bind(email).first()) return fail('There’s already an account with that email. Sign in instead', 409);
         const uid = rand(16), salt = rand(16);
-        await env.DB.batch([env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(uid, name, Math.floor(Math.random() * 360), now()),
+        await env.DB.batch([env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(uid, name, startHue(), now()),
           env.DB.prepare('INSERT INTO passwords (user_id, email, salt, hash, created) VALUES (?, ?, ?, ?, ?)').bind(uid, email, salt, await pwHash(salt, key), now())]);
         if (env.RESEND_API_KEY) { await sendVerify(env, uid, email); return ok({ verify: email }); }   // signed in once they've clicked the link
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
@@ -391,14 +402,18 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         return fail('That email and password don’t match', 401);
       }
       await env.DB.prepare('UPDATE passwords SET fails = 0 WHERE user_id = ?').bind(row.user_id).run();
-      if (env.RESEND_API_KEY && !await isVerified(env, email)) return json({ error: 'Confirm your email first: tap the link we sent you', unverified: email }, 403, cors);
+      if (env.RESEND_API_KEY && !await isVerified(env, email, row.user_id)) return json({ error: 'Confirm your email first: tap the link we sent you', unverified: email }, 403, cors);
       const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row.user_id).first();
       return ok({ token: await newSession(env, row.user_id, req), user: publicUser(u) });
     }
 
     // ---- everything else needs you signed in
     const me = await sessionUser(req, env);
-    if (!me) return fail('Signed out', 401);
+    if (!me) {
+      const t = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+      if (t.length >= 20 && await goneTable(env).then(async () => env.DB.prepare('SELECT 1 FROM gone WHERE token = ?').bind(await hashToken(t)).first()).catch(() => null)) return json({ error: 'That account has been deleted', deleted: true }, 401, cors);
+      return fail('Signed out', 401);
+    }
     if (p === '/auth/logout' && m === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(me.token).run(); return ok({ ok: true }); }
     if (p === '/me' && m === 'GET') {
       const [d, pks, ss] = await Promise.all([
@@ -409,12 +424,31 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         passkeys: pks.results.map((x) => ({ id: x.id, label: x.label, created: x.created, used: x.used })),
         sessions: ss.results.map((x) => ({ id: x.id, label: x.label, created: x.created, seen: x.seen, here: x.token === me.token })),
         ...await (async () => { const pw = (await env.DB.prepare('SELECT email FROM passwords WHERE user_id = ?').bind(me.id).first())?.email || null;
-          return { password: pw, password_ok: !pw || !env.RESEND_API_KEY || await isVerified(env, pw) }; })(), mail: !!env.RESEND_API_KEY });
+          return { password: pw, password_ok: !pw || !env.RESEND_API_KEY || await isVerified(env, pw, me.id) }; })(), mail: !!env.RESEND_API_KEY });
     }
     if (p === '/me' && m === 'PATCH') {
-      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 40) : null, hue = Number.isFinite(+body.hue) ? ((+body.hue % 360) + 360) % 360 : null;
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 40) : null, hue = typeof body.hue === 'number' && Number.isFinite(body.hue) ? ((Math.round(body.hue) % 360) + 360) % 360 : null;
       if (name !== null && !name) return fail('Your name can’t be empty');
       await env.DB.prepare('UPDATE users SET name = COALESCE(?, name), hue = COALESCE(?, hue) WHERE id = ?').bind(name, hue, me.id).run();
+      return ok({ user: publicUser(await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(me.id).first()) });
+    }
+    if (p === '/me/photo') await photosTable(env);
+    if (p === '/me/photo' && m === 'POST') {
+      const img = photoCheck(body.image);
+      if (!img) return fail('That photo couldn\u2019t be used. Try another photo');
+      const id = rand(12), pic = `${url.origin}/photo/${id}`, old = await env.DB.prepare('SELECT id FROM photos WHERE user_id = ?').bind(me.id).first();
+      if (old) ctx.waitUntil(caches.default.delete(new Request(`https://tenner-cache/photo/${old.id}`)));
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM photos WHERE user_id = ?').bind(me.id),
+        env.DB.prepare('INSERT INTO photos (id, user_id, type, data, created) VALUES (?, ?, ?, ?, ?)').bind(id, me.id, img.type, img.b64, now()),
+        env.DB.prepare('UPDATE users SET picture = ? WHERE id = ?').bind(pic, me.id)
+      ]);
+      return ok({ user: publicUser(await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(me.id).first()) });
+    }
+    if (p === '/me/photo' && m === 'DELETE') {
+      const old = await env.DB.prepare('SELECT id FROM photos WHERE user_id = ?').bind(me.id).first();
+      if (old) ctx.waitUntil(caches.default.delete(new Request(`https://tenner-cache/photo/${old.id}`)));
+      await env.DB.batch([env.DB.prepare('DELETE FROM photos WHERE user_id = ?').bind(me.id), env.DB.prepare('UPDATE users SET picture = NULL WHERE id = ?').bind(me.id)]);
       return ok({ user: publicUser(await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(me.id).first()) });
     }
     if (p === '/me/data' && m === 'PUT') {
@@ -424,7 +458,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (text.length > 400000) return fail('That’s too much to keep', 413);
       await env.DB.prepare('INSERT INTO userdata (user_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated').bind(me.id, text, now()).run();
       ctx.waitUntil(syncAlerts(env, me.id, merged.watchlist.map((x) => x.k), alertPrefs(merged.settings)));   // alerts on all your devices watch the same list
-      return ok({ data: merged });
+      return ok({ data: merged, user: publicUser(me) });
     }
     // Tenner TV (another site, so its own storage): tenner.stream, signed in, asks for a session of its own to hand over
     // in the address it sends you to (tv.tenner.stream only). It shows in your devices as Tenner TV, signed out separately
@@ -457,12 +491,12 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const salt = rand(16);
       await env.DB.prepare('INSERT INTO passwords (user_id, email, salt, hash, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, salt = excluded.salt, hash = excluded.hash, fails = 0')
         .bind(me.id, email, salt, await pwHash(salt, key), now()).run();
-      if (env.RESEND_API_KEY && !await isVerified(env, email)) { await sendVerify(env, me.id, email); return ok({ verify: email }); }
+      if (env.RESEND_API_KEY && !await isVerified(env, email, me.id)) { await sendVerify(env, me.id, email); return ok({ verify: email }); }
       return ok({ ok: true });
     }
     if (p === '/me/verify' && m === 'POST') {   // send the link again
       const pw = await env.DB.prepare('SELECT email FROM passwords WHERE user_id = ?').bind(me.id).first();
-      if (pw && env.RESEND_API_KEY && !await isVerified(env, pw.email)) await sendVerify(env, me.id, pw.email);
+      if (pw && env.RESEND_API_KEY && !await isVerified(env, pw.email, me.id)) await sendVerify(env, me.id, pw.email);
       return ok({ ok: true });
     }
     if (p === '/me/password' && m === 'DELETE') {
@@ -479,16 +513,82 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       return ok({ ok: true });
     }
     if (p === '/me' && m === 'DELETE') {
-      const subs = (await env.DB.prepare('SELECT sub_key FROM pushsubs WHERE user_id = ?').bind(me.id).all()).results;
-      await env.DB.batch(['DELETE FROM passkeys WHERE user_id = ?', 'DELETE FROM passwords WHERE user_id = ?', 'DELETE FROM resets WHERE user_id = ?', 'DELETE FROM verified WHERE user_id = ?', 'DELETE FROM verifies WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM userdata WHERE user_id = ?', 'DELETE FROM pushsubs WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
-        .map((q) => env.DB.prepare(q).bind(me.id)));
-      if (env.PUSH) for (const s of subs) { const v = await env.PUSH.get(s.sub_key, 'json'); if (v) { delete v.user; await env.PUSH.put(s.sub_key, JSON.stringify(v)); } }
+      if (me.google_sub) return fail('Unlink Google from your account first, then you can delete it', 409);
+      await eraseUser(env, ctx, me.id);
       return ok({ ok: true });
     }
     return fail('Not found', 404);
   } catch (err) {
     return fail(err.message || 'Something went wrong');
   }
+}
+// ---------- profile photos, and closing an account ----------
+const PHOTO_MAX = 15e4;   // bytes
+// an account and everything in it, gone. Its sessions are remembered so its other devices know to clear themselves
+async function eraseUser(env, ctx, id) {
+  await photosTable(env);
+  const pic = await env.DB.prepare('SELECT id FROM photos WHERE user_id = ?').bind(id).first();
+  if (pic) ctx.waitUntil(caches.default.delete(new Request(`https://tenner-cache/photo/${pic.id}`)));
+  const subs = (await env.DB.prepare('SELECT sub_key FROM pushsubs WHERE user_id = ?').bind(id).all()).results;
+  await goneTable(env).then(() => env.DB.batch([
+    env.DB.prepare('DELETE FROM gone WHERE at < ?').bind(now() - SESSION_IDLE),
+    env.DB.prepare('INSERT OR IGNORE INTO gone (token, at) SELECT token, ? FROM sessions WHERE user_id = ?').bind(now(), id)
+  ])).catch(() => {
+  });
+  await env.DB.batch(['DELETE FROM passkeys WHERE user_id = ?', 'DELETE FROM passwords WHERE user_id = ?', 'DELETE FROM resets WHERE user_id = ?', 'DELETE FROM verified WHERE user_id = ?', 'DELETE FROM verifies WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM userdata WHERE user_id = ?', 'DELETE FROM pushsubs WHERE user_id = ?', 'DELETE FROM photos WHERE user_id = ?', 'DELETE FROM users WHERE id = ?'].map((q) => env.DB.prepare(q).bind(id)));
+  if (env.PUSH) for (const s of subs) {
+    const v = await env.PUSH.get(s.sub_key, 'json');
+    if (v) {
+      delete v.user;
+      await env.PUSH.put(s.sub_key, JSON.stringify(v));
+    }
+  }
+}
+let goneReady = null;
+const goneTable = (env) => goneReady ||= env.DB.prepare('CREATE TABLE IF NOT EXISTS gone (token TEXT PRIMARY KEY, at INTEGER NOT NULL)').run().catch((e) => {
+  goneReady = null;
+  throw e;
+});
+let photosReady = null;
+const photosTable = (env) => photosReady ||= env.DB.prepare('CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL)').run().catch((e) => {
+  photosReady = null;
+  throw e;
+});
+// a real JPEG, PNG or WebP by its first bytes, whatever it says it is
+function photoCheck(v) {
+  const m = String(v || '').match(/^(?:data:image\/(?:jpeg|png|webp);base64,)?([A-Za-z0-9+/]+={0,2})$/);
+  if (!m || m[1].length > Math.ceil(PHOTO_MAX / 3) * 4) return null;
+  let b;
+  try {
+    b = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+  const at = (i, ...xs) => xs.every((x, j) => b[i + j] === x);
+  const type = at(0, 255, 216, 255) ? 'image/jpeg' : at(0, 137, 80, 78, 71, 13, 10, 26, 10) ? 'image/png' : at(0, 82, 73, 70, 70) && at(8, 87, 69, 66, 80) ? 'image/webp' : null;
+  return type && b.length >= 100 ? { type, b64: m[1] } : null;
+}
+// GET /photo/:id  a profile photo, for anyone with its address
+export async function photoGet(req, env, ctx, url) {
+  const id = (url.pathname.match(/^\/photo\/([\w-]{16})$/) || [])[1];
+  const none = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=300' } });
+  if (!id || req.method !== 'GET' || !env.DB) return none();
+  const cache = caches.default, key = new Request(`https://tenner-cache/photo/${id}`);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  await photosTable(env);
+  const row = await env.DB.prepare('SELECT type, data FROM photos WHERE id = ?').bind(id).first();
+  if (!row) return none();
+  const res = new Response(Uint8Array.from(atob(row.data), (c) => c.charCodeAt(0)), { headers: {
+    'content-type': row.type,
+    'cache-control': 'public, max-age=604800, immutable',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'",
+    'cross-origin-resource-policy': 'cross-origin',
+    'access-control-allow-origin': '*'
+  } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
 }
 // how many ways you have of signing in (passkeys, Google, a password): the last one can't be taken away
 async function ways(env, me) {
@@ -507,7 +607,7 @@ export async function sendMail(env, to, subject, { html, text, headers }) {
   if (!r.ok) console.log('Resend', r.status, (await r.text()).slice(0, 200));
   return r.ok;
 }
-const isVerified = async (env, email) => !!(await env.DB.prepare('SELECT 1 FROM verified WHERE email = ?').bind(email).first());
+const isVerified = async (env, email, userId) => !!(await env.DB.prepare('SELECT 1 FROM verified WHERE email = ? AND user_id = ?').bind(email, userId).first());
 // the welcome email with its "Confirm your email" link (a day to use it; at most one a minute and five a day)
 async function sendVerify(env, userId, email) {
   const last = await env.DB.prepare('SELECT MAX(created) AS t, COUNT(*) AS n FROM verifies WHERE user_id = ? AND created > ?').bind(userId, now() - 864e5).first();

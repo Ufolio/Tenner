@@ -5,13 +5,13 @@
 // Google account's). Every email has a one-tap unsubscribe link (and the List-Unsubscribe header mail apps show).
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
 import { sendMail } from './auth.js';
-import { nextEpisode, ukNow } from './push.js';
+import { DATA, nextEpisode, ukNow } from './push.js';
 
 const SITE = 'https://tenner.stream', API = 'https://tenner-api.danseacroft.workers.dev';
 const enc = new TextEncoder();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sign = async (env, uid) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`digest|${uid}|${env.RESEND_API_KEY}`)))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
-const LABEL = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV' };
+const LABEL = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to watch' };
 const MAX = 90;   // Resend's free plan sends 100 a day
 
 export async function digestOff(req, env, url) {
@@ -37,11 +37,11 @@ export async function digestRun(env, force = false) {
   const { day, hour } = ukNow(), sunday = new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
   if (!force && (!sunday || hour < 9 || (await env.PUSH.get('meta:digest')) === day)) return;
   await env.PUSH.put('meta:digest', day);
-  const get = (p) => fetch(`${SITE}/data/${p}?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const get = (p) => fetch(`${DATA}/data/${p}?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [fresh, week] = await Promise.all([get('new.json'), get('week.json')]);
   // everyone with the Sunday email on, and the confirmed address to send it to
   const { results = [] } = await env.DB.prepare(`SELECT u.id, u.name, d.data, COALESCE(v.email, CASE WHEN u.google_sub IS NOT NULL THEN u.email END) AS email
-    FROM userdata d JOIN users u ON u.id = d.user_id LEFT JOIN passwords p ON p.user_id = u.id LEFT JOIN verified v ON v.email = p.email
+    FROM userdata d JOIN users u ON u.id = d.user_id LEFT JOIN passwords p ON p.user_id = u.id LEFT JOIN verified v ON v.email = p.email AND v.user_id = u.id
     WHERE d.data LIKE '%"digest":true%'`).all();
   let sent = 0;
   for (const u of results) {
