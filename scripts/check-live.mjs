@@ -40,7 +40,7 @@ await Promise.all([
   part('cinema', async () => fresh('cinema', (await data('cinema')).generatedAt, 36)),
   part('Netflix', async () => { const d = await data('netflix-status'); ok(d.ok, `Netflix's own Top 10 read (week to ${d.week})`); fresh('Netflix Top 10', d.fetchedAt, 36); }),
   part('hourly job', async () => {
-    const h = process.env.GITHUB_TOKEN ? { headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {}, get = async (u) => { const r = await fetch(u, h); if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
+    const h = process.env.GITHUB_TOKEN ? { headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {}, get = async (u) => { let r = await fetch(u, h); if (r.status === 401) r = await fetch(u); /* a token that isn't for GitHub: the repo is public, so ask without it */ if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
     const [w, r] = await Promise.all([get(RUNS), get(`${RUNS}/runs?per_page=5&status=completed`)]);
     ok(w.state === 'active', `hourly job is ${w.state}`); fresh('its last run', r.workflow_runs[0].created_at, 3); ok(r.workflow_runs[0].conclusion === 'success', `its last run: ${r.workflow_runs.map((x) => x.conclusion).join(', ')}`);
   }),

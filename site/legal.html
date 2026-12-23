@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.7.4">
+  <link rel="stylesheet" href="tenner.css?v=3.7.5">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -53,6 +53,7 @@
             <ul>
               <li><strong>Your name</strong>, as you typed it (or your first name from Google), and the colour you choose for your initial;</li>
               <li><strong>How you sign in:</strong> the public half of each passkey you add (the private half never leaves your device or password manager); if you use Google, Google’s number for your account, your email address and your profile picture’s address; if you use an email and password, your email address and a scrambled copy of your password (it’s scrambled on your device before it’s sent, and again by us, so we never see or keep the password itself). We keep these only to recognise you, show which accounts are linked and, if you ask, email you a link to reset your password;</li>
+              <li><strong>Your photo,</strong> if you add one. It has a long random address, and anyone who has that address can open it. It’s deleted when you change it, remove it or delete your account, though copies already loaded can take up to a week to disappear;</li>
               <li><strong>What you keep in Tenner:</strong> your Watchlist, the titles you’ve loved, which way you swiped titles in Discover, where you’re up to in shows, what you’ve marked as watched or not interested, your notes on titles (only you can see them), your services and your settings, and any channels you pinned or reminders you set in the Tenner TV trial, which has now closed, so they’re the same on every device you sign in on;</li>
               <li><strong>Where you’re signed in:</strong> the kind of device (such as “iPhone”), when you signed in and when it was last used. The sign-in itself is a random code kept on your device; we store only a scrambled copy of it;</li>
               <li><strong>Your shared list link</strong>, if you turn sharing on. Anyone with the link can see your name, picture and Watchlist until you turn it off.</li>
@@ -80,7 +81,7 @@
             <h3>4. Third-party services</h3>
             <p>Like every website, Tenner relies on a few outside services. When your browser connects to them, they receive the technical details that any web request carries, such as your IP address and browser type. Each handles that information under its own privacy policy:</p>
             <ul>
-              <li><strong>Cloudflare</strong> hosts the website and its hourly charts, and runs Tenner’s search service. Cloudflare may log visitors’ IP addresses for security, to keep the service running and to turn away automated traffic. When you search all films, shows and people, or open a cast list, what you typed or opened is passed to TMDB to find the answer. The search service also keeps the push address and Watchlist of anyone who turns on alerts, and holds accounts for anyone who makes one (see section 2). Nothing else is stored against you. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s Privacy Policy</a>.</li>
+              <li><strong>Cloudflare</strong> hosts the website and its hourly charts, and runs Tenner’s search service. Cloudflare may log visitors’ IP addresses for security, to keep the service running and to turn away automated traffic. When you search all films, shows and people, or open a cast list, what you typed or opened is passed to TMDB to find the answer. If TMDB finds no good match, the words you typed are also sent to Wikipedia, to work out what you meant; nothing that identifies you goes with them. The search service also keeps the push address and Watchlist of anyone who turns on alerts, and holds accounts for anyone who makes one (see section 2). Nothing else is stored against you. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s Privacy Policy</a>.</li>
               <li><strong>GitHub</strong> runs the automated process that gathers the charts every hour. Your browser doesn’t contact GitHub while you use Tenner. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s Privacy Statement</a>.</li>
               <li><strong>TMDB</strong> (The Movie Database) supplies the posters, artwork and service logos, which your browser loads directly from TMDB’s image servers. See <a href="https://www.themoviedb.org/privacy-policy" target="_blank" rel="noopener">TMDB’s Privacy Policy</a>.</li>
               <li><strong>Google</strong> provides Sign in with Google. Its button loads from Google only on the Account page, and only Google’s sign-in is involved: if you use it, Google tells us your account number, name, email address and picture. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>.</li>
@@ -193,7 +194,7 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.7.4"></script>
-  <script src="frame.js?v=3.7.4"></script>
+  <script src="store.js?v=3.7.5"></script>
+  <script src="frame.js?v=3.7.5"></script>
 </body>
 </html>
