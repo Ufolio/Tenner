@@ -305,7 +305,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .mob,.end{transition:opacity .22s ease,visibility .22s}
 .fold .top:not(.slim){transform:translateY(-44px)}.fold .top:not(.slim) .mob,.fold .top:not(.slim) .end{opacity:0;visibility:hidden}.fold .top:not(.slim):has(*):before{bottom:34px}
 .app .body{padding-bottom:var(--tb);scroll-padding-bottom:var(--tb)}
-.pane>.tabs{position:absolute;left:0;right:0;bottom:0;z-index:5;background:var(--win)}
+.pane>.tabs{position:absolute;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--win) 84%,transparent);-webkit-backdrop-filter:blur(8px) saturate(1.8);backdrop-filter:blur(8px) saturate(1.8)}
 .app .tabs a{min-width:0;font-weight:500}.app .tabs a:active svg{transform:scale(.88)}.tabs svg{transition:transform .15s ease}
 .hero{touch-action:pan-y}
 .app .mob .brand,.app .mob .bk,.app .wide-f input{line-height:26px}
@@ -321,8 +321,21 @@ main:has(>.wash){position:relative;z-index:0;margin-top:calc(-1*var(--hd));paddi
 .app main[data-k=wl] .hd .r{width:100%;margin:12px 0 0}.app main[data-k=wl] .hd .seg{flex:1}.app main[data-k=wl] .hd .seg button{flex:1}
 .none .btn{margin-top:12px}.app main[data-k=ton]>.shelf,.app main[data-k=ton]>section:last-child{margin-top:32px}
 }
+/* Top 10 on a phone: pick a service, see its chart */
+@media(max-width:760px){
+.one>.hd{justify-content:space-between;margin:0}.app .page.one>*+*{margin-top:12px}
+.picks{position:relative;display:flex;gap:4px;margin:0 calc(-1*var(--m));padding:0 12px;overflow-x:auto;scrollbar-width:none}.picks::-webkit-scrollbar{display:none}
+.app .picks button{flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-radius:12px;font-size:12px;font-weight:500;color:var(--dim);white-space:nowrap;transition:background-color .2s ease,color .2s ease}
+.app .picks [aria-pressed=true]{background:var(--ctl2);color:var(--ink)}.picks .ico{width:48px;height:48px;transition:transform .15s ease}.picks button:active .ico{transform:scale(.94)}
+.topone{position:relative;height:min(58vw,300px);border-radius:12px;overflow:hidden;color:#fff;margin-bottom:4px}
+.topone>a:first-child{position:absolute;inset:0;display:flex;align-items:flex-end;gap:12px;padding:16px 132px 16px 16px}.topone>a:only-child{padding-right:16px}
+.topone img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}.topone>a:first-child:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 34%,rgba(0,0,0,.86))}
+.topone b,.topone .cp{position:relative;z-index:1}.topone b{font-size:64px;line-height:.78;font-weight:700;letter-spacing:-.04em}.topone .cp{min-width:0}.topone .nm{font-size:19px;font-weight:700;line-height:1.2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.app .topone .sb{color:rgba(255,255,255,.85)}
+.app .topone .btn{position:absolute;z-index:1;right:16px;bottom:16px;width:100px}
+.one .cols .li{min-height:76px;margin:0;width:100%;padding:8px 0}.one .cols .li .ps{width:42px;border-radius:6px}.one .cols .li+.li{border-top:1px solid var(--sep);border-radius:0}.one section>.dim{margin-top:16px;font-size:13px}
+}
 @media(max-width:350px){.app .tabs a{font-size:10px}}
-@media(max-width:760px) and (prefers-reduced-transparency:reduce){.app .top:has(*):before{background:var(--win);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(max-width:760px) and (prefers-reduced-transparency:reduce){.app .top:has(*):before,.app .pane>.tabs{background:var(--win);-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* Columns stretch and gutters stay fixed, so rows and grids share the same edges at every width */
 @media(min-width:761px){.app{--n:4}}@media(min-width:900px){.app{--n:5}}@media(min-width:1241px){.app{--n:6}}@media(min-width:1481px){.app{--n:7}}@media(min-width:1761px){.app{--n:8}}@media(min-width:2101px){.app{--n:10}}
 /* Sections sit further apart than the things inside them */
