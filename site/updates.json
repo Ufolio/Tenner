@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.3.2",
+  "date": "2026-12-23",
+  "title": "The simple switch is back",
+  "changes": [
+   "All, Shows and Films is a plain switch again"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.3.1",
   "date": "2026-12-23",
   "title": "New chart numbers",
@@ -15,7 +24,6 @@
   "changes": [
    "The Christmas calendar has painted doors that swing open, snow, fairy lights and a countdown",
    "Open every door you’ve missed in one go",
-   "Choose All, Shows or Films with a cinema ticket",
    "A wider sidebar, with more room to search"
   ],
   "notes": ""

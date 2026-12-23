@@ -84,7 +84,6 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   computers and 44px on phones.
 - **Chart numbers:** a frosted glass tab in the poster's top left corner, with no border (`.rk`), and plain numbers in lists
   (`.no`). Never animated.
-- **The All, Shows and Films switch** is a gold cinema ticket (`.seg.tk`). Other switches stay plain.
 - **The Christmas calendar** has painted doors that swing open, snow, lights and a countdown. Doors people have opened are kept in `tenner-advent-YYYY`.
 - **Tonight** has energy: a reel that spins and lands on a pick, and a deck of cards to throw. All of it stops when animations are off.
 - **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
