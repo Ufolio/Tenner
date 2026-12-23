@@ -115,6 +115,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - Test what you change (Playwright on phone and computer sizes, both themes); run the worker's auth tests after touching accounts.
 
 ## After every push: check it's live and running (the owner's standing rule)
+`site-worker/index.js` marks every page `no-transform`: without it Cloudflare adds its analytics and a cookie, and Tenner promises neither.
+
 Run `node scripts/check-live.mjs` once the push is out. It checks tenner.stream is serving the new version, that the hourly chart job
 (`charts.yml` on `main`) is on and succeeding, and that every chart and data file is fresh and full. Anything that FAILs gets fixed
 before the update is called done. A new data file or automatic job gets a line in that script.

@@ -15,6 +15,12 @@ await Promise.all([
     let got = ''; for (let i = 0; i < 12 && got !== want; i++) { if (i) await new Promise((r) => setTimeout(r, 5000)); got = (await text(`${SITE}/`)).match(/tenner\.js\?v=([\d.]+)/)?.[1]; }
     ok(got === want, `site is serving ${got} (this version is ${want})`);
   }),
+  part('nothing added', async () => {   // Cloudflare adds its analytics and a cookie-setting bot check to pages not marked no-transform
+    for (const p of ['/', '/about', '/legal.html']) {
+      const r = await fetch(`${SITE}${p}?x=${Date.now()}`, { headers: { 'user-agent': 'Mozilla/5.0 Chrome/140', accept: 'text/html' }, signal: AbortSignal.timeout(30000) }), t = await r.text();
+      ok(/no-transform/.test(r.headers.get('cache-control')) && !/cloudflareinsights|challenge-platform/.test(t) && !r.headers.get('set-cookie'), `${p} goes out with no tracking and no cookies added`);
+    }
+  }),
   part('charts', async () => {
     const d = await data('trending'); fresh('charts', d.generatedAt, 2); ok(!d.sample, 'charts are real, not sample data');
     ok(d.overall.tv.length >= 10 && d.overall.movie.length >= 10, `UK charts: ${d.overall.tv.length} shows, ${d.overall.movie.length} films`);

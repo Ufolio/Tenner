@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.6.8",
+  "date": "2026-12-23",
+  "title": "Nothing added on the way",
+  "changes": [
+   "Our hosting company was adding its own visitor counter and a cookie to Tenner’s pages. Pages now go out exactly as we wrote them, with neither"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.6.7",
   "date": "2026-12-23",
   "title": "About comes to life",
