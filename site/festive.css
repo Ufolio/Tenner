@@ -1,0 +1,16 @@
+/* The Christmas greeting (festive.js): an iOS alert, centred, on the same frosted card as every other popup */
+.mine-dlg.yule { --tone: #ff453a; width: min(320px, calc(100vw - 40px)); margin: auto; overflow: hidden; text-align: center; }
+.mine-dlg.yule form { position: relative; padding: 30px 20px 20px; }
+.yule-ic { position: relative; display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 14px; color: #fff;
+  background: linear-gradient(180deg, #ff6259, #c8102e); box-shadow: inset 0 0 0 .5px #ffffff40, 0 8px 22px -6px #c8102e99; }
+.yule-ic svg { width: 40px; height: 40px; }
+.mine-dlg.yule h2 { position: relative; outline: none; }
+.mine-dlg.yule p { position: relative; margin: 0 0 20px; font-size: 15px; text-wrap: balance; }
+.mine-dlg.yule .btn { position: relative; width: 100%; min-height: 44px; justify-content: center; }
+.yule-snow { position: absolute; inset: 0; pointer-events: none; -webkit-mask-image: linear-gradient(#000, transparent 62%); mask-image: linear-gradient(#000, transparent 62%); }
+.yule-snow i { position: absolute; top: -6px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: color-mix(in srgb, var(--label) 45%, transparent); animation: yuleFall var(--d) linear calc(-1 * var(--w)) infinite; }
+@keyframes yuleFall { to { transform: translate(18px, 300px); } }
+.still .yule-snow { display: none; }
+/* one thing at a time: the privacy note comes in once the greeting has gone */
+.yule-on .pv-note { opacity: 0; transform: translate(-50%, 16px) scale(.98); }

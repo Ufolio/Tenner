@@ -50,9 +50,10 @@
   ["pageswap","pagereveal"].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(function(){})});if(document.documentElement.classList.contains("still"))v.skipTransition()})});</script>
   <script>/* the charts start downloading now, alongside the scripts, rather than once they've all run (app.js asks for these same addresses) */
   (function(){var v="?v="+Math.floor(Date.now()/6e5);["trending","new","browse","week","cinema","trail"].forEach(function(n){var l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="";l.href="data/"+n+".json"+v;document.head.appendChild(l)})})();</script>
-  <link rel="stylesheet" href="styles.css?v=2.123.5&b=d52ed2a">
-  <link rel="stylesheet" href="home.css?v=2.123.5&b=d52ed2a">
-  <link rel="stylesheet" href="new.css?v=2.123.5&b=d52ed2a">
+  <link rel="stylesheet" href="styles.css?v=2.124.0&b=d52ed2a">
+<link rel="stylesheet" href="festive.css?v=2.124.0&b=d52ed2a">
+  <link rel="stylesheet" href="home.css?v=2.124.0&b=d52ed2a">
+  <link rel="stylesheet" href="new.css?v=2.124.0&b=d52ed2a">
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -96,7 +97,7 @@
     <nav class="side-links" aria-label="Site information">
       <a class="side-link" href="mailto:support@tenner.stream">Support</a>
       <a class="side-link" href="legal.html">Privacy and Terms</a>
-      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.123.5</a>
+      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.124.0</a>
     </nav>
   </header>
 
@@ -115,10 +116,11 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="shell.js?v=2.123.5&b=d52ed2a" defer></script>
-  <script src="links.js?v=2.123.5&b=d52ed2a" defer></script>
-  <script src="sheet.js?v=2.123.5&b=d52ed2a" defer></script>
-  <script src="person.js?v=2.123.5&b=d52ed2a" defer></script>
-  <script src="app.js?v=2.123.5&b=d52ed2a" defer></script>
+  <script src="shell.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="festive.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="links.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="sheet.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="person.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="app.js?v=2.124.0&b=d52ed2a" defer></script>
 </body>
 </html>
