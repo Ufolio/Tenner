@@ -2,28 +2,12 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, shrink-to-fit=no">
-  <title>About Tenner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>About · Tenner</title>
   <meta name="description" content="See what films and shows are trending on Netflix, Disney+, Apple TV, Paramount+, Prime Video and HBO Max, updated every hour.">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="favicon.ico" sizes="48x48">
-  <link rel="icon" href="icon-96.png" type="image/png" sizes="96x96">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#1e1e1f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="search" type="application/opensearchdescription+xml" title="Tenner" href="opensearch.xml">
-  <!-- pages start loading as you point at a link (Chrome and Edge): just the page, nothing runs until you click -->
-  <script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/t/*"}},{"not":{"selector_matches":"[target], [download]"}}]},"eagerness":"moderate"}]}</script>
-  <meta name="apple-mobile-web-app-title" content="Tenner">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <script>/* Apple devices draw Tenner in their own San Francisco, so Inter is fetched early only everywhere else */
-  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))["inter-latin","inter-tight-latin"].forEach(function(f){var l=document.createElement("link");l.rel="preload";l.as="font";l.type="font/woff2";l.crossOrigin="";l.href="fonts/"+f+".woff2";document.head.appendChild(l)});</script>
-  <link rel="preconnect" href="https://image.tmdb.org">
-
-  <!-- Link previews in WhatsApp, iMessage, Messenger etc. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Tenner">
   <meta property="og:title" content="Tenner: your top ten, every hour">
@@ -34,237 +18,27 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-
-  <script>/* Night is the default; Day or Auto only when chosen */
+  <script>/* Dark is the default; Light or Auto only when chosen */
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
-    if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
-  /* your account's colour as the accent (links, highlights, glows): a deeper shade by day, a lighter one by night, both legible */
-  function tnMe(a){var r=document.documentElement,s=r.style,h=a&&a.hue!=null?+a.hue:210;if([265,330,5,30,145,175].indexOf(h)<0){r.removeAttribute("data-me");return}
-    r.setAttribute("data-me","");s.setProperty("--me-h",h);s.setProperty("--me-d","hsl("+h+" 80% "+(h<20||h>=215?44:h<35||h>=200?36:26)+"%)");s.setProperty("--me-n","hsl("+h+" 90% "+(h>=225&&h<=280?72:64)+"%)")}
-  try{tnMe(JSON.parse(localStorage.getItem("tenner-account")||"null"))}catch(e){}
-  try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}
-  try{if(!(JSON.parse(localStorage.getItem("tenner-settings")||"{}").anim)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("still")}catch(e){document.documentElement.classList.add("still")}
-  try{if(sessionStorage.getItem("tenner-logo"))document.documentElement.classList.add("logo-seen");else sessionStorage.setItem("tenner-logo","1")}catch(e){document.documentElement.classList.add("logo-seen")}
-  ["pageswap","pagereveal"].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(function(){})});if(document.documentElement.classList.contains("still"))v.skipTransition()})});</script>
-  <link rel="stylesheet" href="styles.css?v=2.125.0&b=d52ed2a">
-  <link rel="stylesheet" href="about.css?v=2.125.0&b=d52ed2a">
-
+    if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#f3f3f5":"#1e1e1f"})}
+  try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
+  <link rel="stylesheet" href="tenner.css?v=3.0.0">
 </head>
-<body class="about">
-  <a class="skip" href="#main">Skip to the page</a>
-
-  <!-- the bar at the top: the logo, the tabs (a floating bar at the bottom on phones) and the round button -->
-  <header class="top-row">
-    <div class="top-brand">
-      <a class="lt-logo" href="./" aria-label="Tenner, home"><span class="tm" aria-hidden="true"><i class="tm-glow"></i><i class="tm-ring"></i><svg viewBox="0 0 64 64"><path class="tm-one" pathLength="1" d="M13 22.5 19.5 18v28"/><path class="tm-play" d="M36.1 27.4 43.5 32l-7.4 4.6z"/></svg></span></a>
-      <span class="brand-name">Tenner</span>
+<body data-page="about">
+  <div class="app" id="app">
+    <a class="skip" href="#main">Skip to the page</a>
+    <aside class="side" aria-label="Sidebar"></aside>
+    <div class="pane">
+      <div class="top"></div>
+      <div class="body" id="main" tabindex="-1"><main class="page form about"><section class="intro"><img src="icon-192.png" alt="" width="72" height="72"><h1>Tenner</h1><p>The UK’s Top 10s from the six biggest streamers and the free players, side by side and updated every hour. Free, and all in one place.</p><p class="svci"><img class="ico" src="svc/netflix.webp" alt="Netflix" title="Netflix"><img class="ico" src="svc/disney.webp" alt="Disney+" title="Disney+"><img class="ico" src="svc/prime.webp" alt="Prime Video" title="Prime Video"><img class="ico" src="svc/hbomax.webp" alt="HBO Max" title="HBO Max"><img class="ico" src="svc/paramount.webp" alt="Paramount+" title="Paramount+"><img class="ico" src="svc/appletv.webp" alt="Apple TV" title="Apple TV"><img class="ico" src="svc/free.svg" alt="Free to Watch" title="Free to Watch"></p><p class="acts"><a class="btn pri" href="./#top10">See the Top 10s</a><a class="btn" href="./#tonight">Find Something Tonight</a></p></section>
+<section><div class="hd"><h3>What It Does</h3></div><div class="box"><div class="li"><span class="cp">Live charts<span class="dim nt">The top 10 shows and films on each service, rebuilt every hour. Only what’s streaming in the UK makes the cut.</span></span></div><div class="li"><span class="cp">Your services<span class="dim nt">Choose the ones you pay for at the top, and everything reorganises around them.</span></span></div><div class="li"><span class="cp">Tonight<span class="dim nt">Say how long you’ve got and who’s watching, or go through ideas one at a time.</span></span></div><div class="li"><span class="cp">Your Watchlist<span class="dim nt">Save titles, keep your place in shows, and hear when something arrives or is about to leave.</span></span></div></div></section>
+<section><div class="hd"><h3>Free and Private</h3></div><div class="box"><div class="li"><span class="cp">Free, for good<span class="dim nt">Nothing to pay and nothing to unlock.</span></span></div><div class="li"><span class="cp">No adverts, no tracking<span class="dim nt">No analytics and no profiles.</span></span></div><div class="li"><span class="cp">No cookies<span class="dim nt">Not one, even with an account.</span></span></div></div></section>
+<section><div class="hd"><h3>Questions</h3></div><div class="box faq"><details><summary>How is the top 10 worked out?</summary><p>We use popularity from TMDB, which reflects what people are watching, searching for, rating and adding to their lists, and keep only the titles streaming on each service in the UK. It’s a strong guide to what’s popular, though not official viewing figures.</p></details><details><summary>Do I need an account?</summary><p>No. Everything works without one, and your Watchlist and settings are kept on your device. Sign in (with a passkey, Google or an email and password) and they stay in step on every phone and computer you use.</p></details><details><summary>Is Tenner part of Netflix or the other services?</summary><p>No. Tenner is independently run, with no big company behind it. The services’ names and logos belong to them. Popularity, artwork and where-to-watch details come from TMDB and JustWatch, and new releases from Watchmode.</p></details><details><summary>Can I suggest a feature?</summary><p>Please do. We read everything, and plenty of Tenner started as someone’s idea. <a href="mailto:support@tenner.stream">Email us</a>.</p></details></div></section><p class="dim foot-note"><a href="about.html">About</a><a href="updates.html">What’s New</a><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a></p></main></div>
+      <nav class="tabs" aria-label="Pages"></nav>
+      <div class="live" role="status"></div>
     </div>
-    <nav class="tabbar" aria-label="Pages"><div class="tabs" role="tablist" id="tabs"><span class="tab-ind" id="tabInd" aria-hidden="true"></span>
-      <button type="button" role="tab" data-tab="home" aria-selected="false" tabindex="-1">
-        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.4 12 4l8 6.4V20h-5v-5.6H9V20H4z"/></svg>
-        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M3.4 10.2 12 3.3l8.6 6.9V20.6h-5.8v-5.8H9.2v5.8H3.4z"/></svg>
-        <span>Home</span></button>
-      <button type="button" role="tab" data-tab="new" aria-selected="false" tabindex="-1">
-        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4"/><path style="fill:currentColor;stroke:none" d="M12.00 9.70 12.97 12.27 15.71 12.39 13.57 14.11 14.29 16.76 12.00 15.25 9.71 16.76 10.43 14.11 8.29 12.39 11.03 12.27z"/></svg>
-        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" fill-rule="evenodd" d="M6 4.5h12a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3zM10.94 11.94 7.91 12.07 10.29 13.96 9.47 16.88 12.00 15.20 14.53 16.88 13.71 13.96 16.09 12.07 13.06 11.94 12.00 9.10z"/><path d="M8 2.6v3.6M16 2.6v3.6"/></svg>
-        <span>New</span></button>
-      <button type="button" role="tab" data-tab="top10" aria-selected="false" tabindex="-1">
-        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5v1.2a3.6 3.6 0 0 0 3.4 3.6M16.5 6h3v1.2a3.6 3.6 0 0 1-3.4 3.6M12 14v3"/><path d="M8.5 17h7v3.5h-7z"/></svg>
-        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M6.8 3.2h10.4v6.3a5.2 5.2 0 0 1-10.4 0z"/><path d="M7.2 5.8H4.4v1.4a3.6 3.6 0 0 0 3.4 3.6M16.8 5.8h2.8v1.4a3.6 3.6 0 0 1-3.4 3.6M12 14v3"/><rect class="solid" x="7.6" y="16.4" width="8.8" height="4.8" rx="1.2"/></svg>
-        <span>Top 10s</span></button>
-      <button type="button" role="tab" data-tab="browse" aria-selected="false" tabindex="-1">
-        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.8"/><path d="M15.6 8.4l-2 5.2-5.2 2 2-5.2z"/></svg>
-        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" fill-rule="evenodd" d="M12 2.4a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2zM16.2 7.8l-5.9 2.5-2.5 5.9 5.9-2.5z"/></svg>
-        <span>Browse</span></button>
-      <button type="button" role="tab" data-tab="watchlist" aria-selected="false" tabindex="-1">
-        <svg class="i-o" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17L12 16.6 6.5 20.5z"/></svg>
-        <svg class="i-f" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M6 3h12v18.4l-6-4.2-6 4.2z"/></svg>
-        <span>Watchlist</span></button>
-    </div></nav>
-    <h2 class="side-h" id="sideMore">More</h2>
-    <a class="side-about" aria-current="page" href="about.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 11v5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor"/></svg><span>About</span></a>
-    <div class="top-act">
-      <a class="tb-btn tb-about tb-settings" href="settings.html" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14.2 2.6h-4l-.4 2.5A7.6 7.6 0 0 0 7.2 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></a>
-      <a class="tb-btn tb-about" href="about.html" aria-label="About Tenner" title="About" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/></svg></a>
-      <button type="button" class="tb-btn" id="thBtn" aria-haspopup="menu" aria-controls="thPop" aria-expanded="false" aria-label="Theme" title="Theme"><span id="thIc" style="display:contents"></span></button>
-    </div>
-    <a class="side-about side-settings" href="settings.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14.2 2.6h-4l-.4 2.5A7.6 7.6 0 0 0 7.2 6.6l-2.3-1-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>Settings</span></a>
-    <nav class="side-links" aria-label="Site information">
-      <a class="side-link" href="mailto:support@tenner.stream">Support</a>
-      <a class="side-link" href="legal.html">Privacy and Terms</a>
-      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.125.0</a>
-    </nav>
-  </header>
-
-  <div class="tb-pop th-pop" id="thPop" role="menu" aria-labelledby="thH" popover>
-    <div class="tb-head"><h2 id="thH">Theme</h2></div>
-    <div class="th-list"><button type="button" role="menuitemradio" data-mode="auto" aria-checked="false"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2z" fill="currentColor"/></svg></i><span><b>Auto</b><small>Follows your device</small></span><em aria-hidden="true"></em></button><button type="button" role="menuitemradio" data-mode="light" aria-checked="false"><i><svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg></i><span><b>Day</b><small>Light all the time</small></span><em aria-hidden="true"></em></button><button type="button" role="menuitemradio" data-mode="dark" aria-checked="false"><i><svg class="ic-moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.7A8.5 8.5 0 1 1 9.3 3.5a7 7 0 0 0 11.2 11.2Z"/></svg></i><span><b>Night</b><small>Dark all the time</small></span><em aria-hidden="true"></em></button></div>
   </div>
-
-
-  <!-- the opening: this hour's No. 1, full width beside the sidebar and melting into the page, with the promise in one line -->
-  <section class="ab-hero" aria-labelledby="h-about">
-    <div class="ab-hero-bg" aria-hidden="true"><img id="abArt" alt="" decoding="async" fetchpriority="high" hidden></div>
-    <div class="ab-ext" aria-hidden="true"><img id="abExt" alt="" decoding="async" hidden></div>
-    <div class="ab-hero-copy">
-      <p class="ab-eye">About Tenner</p>
-      <h1 id="h-about" data-title="About">Find your next <span class="grad">favourite.</span></h1>
-      <p class="ab-lede">The UK’s Top 10s from the six biggest streamers and the free players, side by side and updated every hour, with a quicker way to find something new. Free, and all in one place.</p>
-      <div class="ab-acts">
-        <a class="btn btn-tinted ab-btn" href="charts.html#top10"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 19.5v-7M12 19.5v-14M18.5 19.5v-10"/></svg>See the Top 10s</a>
-        <a class="btn btn-tinted btn-2nd ab-btn" href="./#discover"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3" width="10.5" height="15" rx="2.6" transform="rotate(12 13.85 10.5)"/><rect x="4.5" y="5.8" width="10.5" height="15" rx="2.6"/></svg>Start discovering</a>
-      </div>
-    </div>
-  </section>
-
-  <main id="main" class="awrap ab" tabindex="-1">
-
-    <!-- 1. the live charts: the hour's real top five, and the services it covers -->
-    <section class="ab-ch" aria-labelledby="h-live">
-      <div class="ab-copy">
-        <p class="ab-k ab-k1"><i class="ab-live" aria-hidden="true"></i><span id="abUpd">Live charts</span></p>
-        <h2 id="h-live">What everyone’s watching. <span class="dim">Right now.</span></h2>
-        <p>The top 10 shows and films on Netflix, Disney+, Prime Video, HBO Max, Paramount+ and Apple TV, rebuilt every hour from what people are watching, searching for and saving. Only what’s streaming in the UK makes the cut.</p>
-        <a class="btn btn-tinted ab-btn" href="charts.html#top10"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 19.5v-7M12 19.5v-14M18.5 19.5v-10"/></svg>See the Top 10s</a>
-      </div>
-      <div class="ab-vis ab-box">
-        <div class="ab-box-hd"><h3>Top shows in the UK</h3><span class="ab-pill" id="abHour">This hour</span></div>
-        <ol class="cl ab-cl" id="abTop"><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li></ol>
-        <ul class="ab-six" id="abSix" aria-label="The services"></ul>
-      </div>
-    </section>
-
-    <!-- 2. made for you: a little working list of what's popular on the services you tap (it doesn't change your settings) -->
-    <section class="ab-ch ab-flip" aria-labelledby="h-you">
-      <div class="ab-copy">
-        <p class="ab-k ab-k2">Made for you</p>
-        <h2 id="h-you">Your services. <span class="dim">Your picks.</span></h2>
-        <p>Tell Tenner which services you pay for, and Home, Browse and Discover stick to what you can watch tonight. The more you swipe in Discover, the better For you gets at picking for you.</p>
-        <a class="btn btn-tinted ab-btn" href="settings.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>Choose my services</a>
-      </div>
-      <div class="ab-vis ab-box">
-        <div class="ab-box-hd"><h3>Try it: tap your services</h3></div>
-        <div class="ab-pick" id="abPick" role="group" aria-label="Services to include"></div>
-        <ol class="cl ab-cl" id="abMine" aria-live="polite"><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li><li class="ab-sk" aria-hidden="true"><a><span class="cl-ph"></span><span class="cl-t"><b></b><small></small></span></a></li></ol>
-      </div>
-    </section>
-
-    <!-- 3. discovery: a small deck to swipe through, the way Discover works -->
-    <section class="ab-ch" aria-labelledby="h-disc">
-      <div class="ab-copy">
-        <p class="ab-k ab-k3">Discover</p>
-        <h2 id="h-disc">Swipe your way to <span class="dim">something new.</span></h2>
-        <p>Discover deals out ideas one at a time. Swipe right to save one to your Watchlist, or left to skip it. Try it here: drag the top card, or use the buttons.</p>
-        <a class="btn btn-tinted ab-btn" href="./#discover"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.6" y="3" width="10.5" height="15" rx="2.6" transform="rotate(12 13.85 10.5)"/><rect x="4.5" y="5.8" width="10.5" height="15" rx="2.6"/></svg>Start discovering</a>
-      </div>
-      <div class="ab-vis ab-deck-wrap">
-        <div class="ab-deck" id="abDeck" aria-hidden="true"></div>
-        <div class="ab-deck-acts">
-          <button type="button" class="ab-round" data-swipe="no" aria-label="Skip" title="Skip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
-          <button type="button" class="ab-round" data-swipe="yes" aria-label="Save" title="Save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3s-8-4.7-8-10.6a4.4 4.4 0 0 1 8-2.6 4.4 4.4 0 0 1 8 2.6c0 5.9-8 10.6-8 10.6z"/></svg></button>
-        </div>
-      </div>
-    </section>
-
-    <!-- the promise, kept short -->
-    <section class="ab-promise ab-box" aria-label="Free and private">
-      <div><i class="gi" style="--c:#30d158" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11.5" rx="1.6"/><path d="M3 9h18M12 9v11.5M12 9C10.5 5 6.5 5 7 7.5S12 9 12 9zm0 0c1.5-4 5.5-4 5-1.5S12 9 12 9z"/></svg></i><b>Free, for good</b><span>Nothing to pay and nothing to unlock.</span></div>
-      <div><i class="gi" style="--c:#0a84ff" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4.5 4.5l15 15"/></svg></i><b>No adverts, no tracking</b><span>No analytics and no profiles.</span></div>
-      <div><i class="gi" style="--c:#ff9f0a" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 12.5A8.5 8.5 0 1 1 11.5 3.5a3 3 0 0 0 3.5 3.5 3 3 0 0 0 3 3 2.5 2.5 0 0 0 2.5 2.5z"/><path d="M8.5 10h.01M8 15h.01M12.5 13.5h.01M15.5 16.5h.01" style="stroke-width:2.8"/></svg></i><b>No cookies</b><span>Not one, even with an account.</span></div>
-      <a class="ab-more" href="legal.html#privacy">Privacy Policy<span class="chev" aria-hidden="true"></span></a>
-    </section>
-
-    <section class="faq" aria-labelledby="h-faq">
-      <h2 id="h-faq">Questions</h2>
-      <div class="faq-list">
-        <details><summary>How is the top 10 worked out?</summary>
-          <div class="a"><p>We use popularity from TMDB, which reflects what people are watching, searching for, rating and adding to their lists, and keep only the titles streaming on each service in the UK. It’s a strong guide to what’s popular, though not official viewing figures.</p></div></details>
-        <details><summary>Do I need an account?</summary>
-          <div class="a"><p>No. Everything works without one, and your Watchlist and settings are kept on your device. Sign in (with a passkey, Google or an email and password) and they stay in step on every phone and computer you use.</p></div></details>
-        <details><summary>Is Tenner part of Netflix or the other services?</summary>
-          <div class="a"><p>No. Tenner is independently run, with no big company behind it. The services’ names and logos belong to them. Popularity, artwork and where-to-watch details come from TMDB and JustWatch, and new releases from Watchmode.</p></div></details>
-        <details><summary>Can I suggest a feature?</summary>
-          <div class="a"><p>Please do. We read everything, and plenty of Tenner started as someone’s idea. <a href="mailto:support@tenner.stream">Email us</a>.</p></div></details>
-      </div>
-    </section>
-
-    <nav class="more-links" aria-label="Site information">
-      <a href="mailto:support@tenner.stream">Support</a><a href="legal.html#privacy">Privacy Policy</a><a href="legal.html#terms">Terms of Service</a><a href="legal.html#cookies">Cookies</a>
-    </nav>
-    <p class="more-ver"><a class="side-ver-text" href="updates.html" title="Update centre">Tenner 2.125.0</a></p>
-  </main>
-
-  <script>/* the live bits, from the hour's chart: the hero's picture, the top five, the try-it chart and the deck */
-  (function(){
-    var SIX=['netflix','disney','prime','hbomax','paramount','appletv','free'];
-    var SHORT={prime:'Prime',free:'Free'};   /* names that fit under an icon */
-    var $=function(id){return document.getElementById(id)};
-    var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-    var still=document.documentElement.classList.contains('still');
-    var data=null, svc={}, picks=null;
-    var hue=function(t){var h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))%360;return h};
-    var link=function(x){return './?t='+(x.type==='movie'?'m':'t')+x.id};
-    var poster=function(x,cls){return x.poster?'<img class="'+(cls||'')+'" src="'+esc(x.poster)+'" alt="" loading="lazy" decoding="async">'
-      :'<span class="cl-ph '+(cls||'')+'" style="--h:'+hue(x.title||'')+'"></span>'};
-    function rows(l,unranked){ return l.slice(0,5).map(function(x,i){
-      var on=(x.on||[]).map(function(k){return svc[k]&&svc[k].label}).filter(Boolean)[0];
-      var sub=[on,x.type==='movie'?'Film':'Series',x.year].filter(Boolean).join(' · ');
-      return '<li><a href="'+link(x)+'">'+(unranked?'':'<span class="cl-n">'+(i+1)+'</span>')+poster(x)+'<span class="cl-t"><b>'+esc(x.title)+'</b><small>'+esc(sub)+'</small></span></a></li>';
-    }).join(''); }
-    function tile(s){ return s.logo?'<img src="'+esc(s.logo)+'" alt="">':'<b style="--h:'+hue(s.label)+'">'+esc(s.label.slice(0,1))+'</b>'; }
-    /* the try-it chart: one service, its chart; several, their charts together, most popular first */
-    function mine(){
-      var on=SIX.filter(function(k){return picks[k]&&svc[k]});
-      $('abPick').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',!!picks[b.dataset.k])});
-      if(!on.length){ $('abMine').innerHTML='<li class="ab-none">Pick a service or two to see what’s popular on them.</li>'; return; }
-      var seen={}, l=on.reduce(function(a,k){return a.concat((svc[k].tv||[]).map(function(x){return Object.assign({type:'tv'},x,{on:[k]})}))},[])
-        .sort(function(a,b){return (b.popularity||0)-(a.popularity||0)}).filter(function(x){return !seen[x.id]&&(seen[x.id]=1)});
-      $('abMine').innerHTML=rows(l,true);   /* the most popular on them, not a chart: no numbers */
-    }
-    /* the deck: three ideas from further down the charts; Skip and Save send the top card off and bring the next up */
-    var deck=[];
-    function drawDeck(){ $('abDeck').innerHTML=deck.slice(0,3).map(function(x,i){return '<div class="ab-card" style="--i:'+i+'">'+poster(x,'ab-card-art')+'<span class="ab-card-t">'+esc(x.title)+'</span></div>'}).reverse().join(''); }
-    var busy=false;
-    function send(yes){
-      var top=$('abDeck').lastElementChild; if(deck.length<2||busy) return;
-      navigator.vibrate&&navigator.vibrate(8);
-      var next=function(){ busy=false; deck.push(deck.shift()); drawDeck(); };
-      if(still||!top) return next();
-      busy=true; top.style.translate=top.style.rotate=''; top.classList.add(yes?'go-yes':'go-no'); setTimeout(next,320);
-    }
-    document.querySelectorAll('[data-swipe]').forEach(function(b){ b.addEventListener('click',function(){ send(b.dataset.swipe==='yes'); }); });
-    /* ← and → while the buttons have focus, the way Discover answers */
-    document.querySelector('.ab-deck-acts').addEventListener('keydown',function(e){ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); send(e.key==='ArrowRight'); } });
-    /* the top card follows the finger, tilting as it goes; let go past a third of its width (or flick it) and it's sent */
-    (function(){ var el=$('abDeck'), card=null, x0=0, t0=0, dx=0;
-      el.addEventListener('pointerdown',function(e){ var c=el.lastElementChild; if(!c||busy||deck.length<2||e.button>0) return;
-        card=c; x0=e.clientX; t0=e.timeStamp; dx=0; c.setPointerCapture(e.pointerId); c.style.transition='none'; });
-      el.addEventListener('pointermove',function(e){ if(!card) return; dx=e.clientX-x0;
-        card.style.translate=dx+'px '+Math.abs(dx)*.04+'px'; card.style.rotate=(dx/18)+'deg'; });
-      var end=function(e){ if(!card) return; var c=card, w=c.offsetWidth, v=dx/Math.max(1,e.timeStamp-t0); card=null;
-        c.style.transition='';
-        if(Math.abs(dx)>w/3||Math.abs(v)>.6&&Math.abs(dx)>24) send(dx>0); else { c.style.translate=''; c.style.rotate=''; } };
-      el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
-    })();
-    function load(bust){ fetch('data/trending.json'+(bust?'?v='+Date.now():'')).then(function(r){return r.json()}).then(function(d){
-      data=d; svc={}; (d.services||[]).forEach(function(s){svc[s.key]=s});
-      var o=d.overall||{}, tv=o.tv||[], mv=o.movie||[];
-      var lead=tv.concat(mv).filter(function(x){return x.backdrop})[0];
-      if(lead){ var im=$('abArt'); im.srcset=lead.backdrop+' 1280w, '+lead.backdrop.replace('/t/p/w1280/','/t/p/original/')+' 1920w'; im.sizes='100vw'; im.src=lead.backdrop; im.hidden=false; var ex=$('abExt'); ex.src=lead.backdrop; ex.hidden=false; }
-      if(d.generatedAt&&!d.sample){ var t=new Date(d.generatedAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); $('abUpd').textContent='Live · updated '+t; $('abHour').textContent='Updated '+t; }
-      $('abTop').innerHTML=rows(tv.map(function(x){return Object.assign({type:'tv'},x)}));
-      var six=SIX.filter(function(k){return svc[k]});
-      $('abSix').innerHTML=six.map(function(k){return '<li title="'+esc(svc[k].label)+'"><span class="ab-app">'+tile(svc[k])+'</span><span class="vh">'+esc(svc[k].label)+'</span></li>'}).join('');
-      if(!picks){ picks={}; var m=(window.tn&&window.tn.mine.get())||[]; (m.length?m:six.slice(0,2)).forEach(function(k){picks[k]=1}); }
-      $('abPick').innerHTML=six.map(function(k){return '<button type="button" data-k="'+k+'" aria-pressed="false" aria-label="'+esc(svc[k].label)+'"><span class="ab-app">'+tile(svc[k])+'<i aria-hidden="true"></i></span><small>'+esc(SHORT[k]||svc[k].label)+'</small></button>'}).join('');
-      $('abPick').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; picks[b.dataset.k]=!picks[b.dataset.k]; navigator.vibrate&&navigator.vibrate(6); mine(); };
-      mine();
-      var ids={}; deck=mv.slice(2).concat(tv.slice(5)).filter(function(x){return !ids[x.id]&&(ids[x.id]=1)}).slice(0,8); drawDeck();
-    }).catch(function(){ ['abTop','abMine'].forEach(function(id){ if($(id).querySelector('.ab-sk')) $(id).innerHTML='<li class="ab-none">The chart couldn’t load just now. It’ll be back in a moment.</li>'; }); }); }
-    /* shell.js (deferred) brings window.tn, for the services you've already chosen */
-    if(document.readyState==='loading') addEventListener('DOMContentLoaded',function(){load(false)}); else load(false);
-    addEventListener('tn:check',function(){load(true)});   /* a new hour, a new chart */
-  })();</script>
-  <script src="shell.js?v=2.125.0&b=d52ed2a" defer></script>
+  <script src="store.js?v=3.0.0"></script>
+  <script src="frame.js?v=3.0.0"></script>
 </body>
 </html>

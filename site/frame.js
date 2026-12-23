@@ -1,0 +1,32 @@
+// The frame round every page: icons, the sidebar and the phone's tabs. tenner.js draws the main site inside it; the
+// account, About, Privacy, Updates and shared-list pages carry <body data-page> and have it put round them here.
+(() => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const XMAS = () => { const [, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }).split('-').map(Number); return m === 12 && d <= 26; };
+  const svg = (p, z = 18) => `<svg width="${z}" height="${z}" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const GRID = '<rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.500"/><rect x="10" y="2.500" width="5.500" height="5.500" rx="1.500"/><rect x="2.500" y="10" width="5.500" height="5.500" rx="1.500"/><rect x="10" y="10" width="5.500" height="5.500" rx="1.500"/>';
+  const I = {
+    home: svg('<path d="M2.500 8L9 2.500 15.500 8v7.500h-4.500V11H7v4.500H2.500z"/>'), new: svg('<rect x="2.500" y="3.500" width="13" height="12" rx="2.500"/><path d="M2.500 7h13M6 2v3M12 2v3"/>'),
+    top10: svg('<path d="M3 15v-4M7 15V8M11 15V5M15 15V2.500"/>'), tonight: svg('<path d="M15 10.800A6.500 6.500 0 1 1 7.200 3a5.200 5.200 0 0 0 7.800 7.800z"/>'), browse: svg(GRID),
+    watchlist: svg('<path d="M4.500 2.500h9v13L9 12l-4.500 3.500z"/>'), christmas: svg('<path d="M9 1.800l3.200 4.400h-1.700l3.300 4.300h-1.900l3.100 3.700H3l3.100-3.700H4.200l3.300-4.300H5.800zM9 14.200v2"/>'),
+    gear: svg('<path d="M2.500 5.500h6M13 5.500h2.500M2.500 12.500H5M9.500 12.500h6"/><circle cx="10.800" cy="5.500" r="2.200"/><circle cx="7.200" cy="12.500" r="2.200"/>'), find: svg('<circle cx="8" cy="8" r="5"/><path d="M11.800 11.800L15.500 15.500"/>', 16),
+    all: svg(GRID, 20), prev: svg('<path d="M11 4L6 9l5 5"/>', 16), next: svg('<path d="M7 4l5 5-5 5"/>', 16), share: svg('<path d="M9 11V2.500M6 5l3-3 3 3M5.500 8h-2v7.500h11V8h-2"/>', 16),
+    tick: svg('<path d="M4 9.500l3.500 3.500L14 5.500"/>', 14), plus: svg('<path d="M9 3.500v11M3.500 9h11"/>', 14),
+    more: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.400"/><circle cx="8" cy="8" r="1.400"/><circle cx="13" cy="8" r="1.400"/></svg>',
+    play: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.200v9.600L10.500 6z"/></svg>', pause: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.500 1.500h2.500v9H2.500zM7 1.500h2.500v9H7z"/></svg>',
+  };
+
+  const NAV = [['home', 'Home'], ['new', 'New'], ['top10', 'Top 10'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
+  const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
+  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
+  const link = (k, n, now, c = '') => `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
+  const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
+  const side = (now, q = '') => { const c = count(); return `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('')}</nav><div class="nav foot">${link('settings', 'Settings', now)}</div>`; };
+  const tabs = (now) => NAV.filter(([k]) => k !== 'tonight').map(([k, n]) => link(k, n, now)).join('');
+  window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand };
+  if (!('page' in document.body.dataset)) return;
+  const app = document.querySelector('.app');
+  app.querySelector('.side').innerHTML = side('settings'); app.querySelector('.tabs').innerHTML = tabs('');
+  app.querySelector('.top').innerHTML = `<div class="mob">${brand}<a class="btn sq" href="./#search" aria-label="Search">${I.find}</a><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a></div>`;
+  app.querySelector('.side input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) location.href = `./#q=${encodeURIComponent(e.target.value.trim())}`; });
+})();

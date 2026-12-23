@@ -1,3 +1,10 @@
-(()=>{const{esc:l,hue:a,avatar:r,api:h}=window.tn,e=s=>document.querySelector(s),o=new URLSearchParams(location.search).get("u")||"";if(!/^[\w-]{8,24}$/.test(o)){e("#lsSub").textContent="This link doesn’t look right.";return}fetch(`${h}/share/${o}`).then(s=>s.json().then(t=>({ok:s.ok,d:t}))).then(({ok:s,d:t})=>{if(!s){e("#lsSub").textContent=t.error||"This list isn’t shared any more.";return}const i=t.name||"Someone";document.title=`${i}’s Watchlist · Tenner`,e("#lsAv").innerHTML=r(t,"av-xl"),e("#lsH").innerHTML=`${l(i)}’s <em class="grad">Watchlist</em>`,e("#lsSub").textContent=t.list.length?`${t.list.length} title${t.list.length===1?"":"s"} they want to watch. Tap one for where to watch it.`:"Nothing on it yet.",e("#lsGrid").innerHTML=t.list.map(n=>`<li><a href="./?t=${l(n.k)}">
-      ${n.poster?`<img src="${l(n.poster)}" alt="" loading="lazy">`:`<span class="cl-ph" style="background:hsl(${a(n.title)} 45% 35%)"></span>`}
-      <span class="cl-t"><b>${l(n.title)}</b><small>${l([n.type==="movie"?"Film":"Series",n.year].filter(Boolean).join(" · "))}</small></span></a></li>`).join("")}).catch(()=>{e("#lsSub").textContent="The list didn’t load. Check your connection."})})();
+// Someone's shared Watchlist (list.html?u=…): anyone with the link can see it
+(() => {
+  const { esc } = window.tnFrame, $ = (q) => document.querySelector(q), u = new URLSearchParams(location.search).get('u') || '', say = (t) => { $('#lsSub').textContent = t; };
+  if (!/^[\w-]{8,24}$/.test(u)) { say('This link doesn’t look right.'); return; }
+  fetch(`${window.tnStore.API}/share/${u}`).then(async (r) => {
+    const d = await r.json(); if (!r.ok) { say(d.error || 'This list isn’t shared any more.'); return; }
+    const l = d.list || [], n = d.name || 'Someone'; document.title = `${n}’s Watchlist · Tenner`; $('#lsH').textContent = `${n}’s Watchlist`; say(l.length ? `${l.length} title${l.length === 1 ? '' : 's'}` : 'Nothing on it yet.');
+    $('#lsGrid').innerHTML = l.filter((x) => /^[mt]\d{1,9}$/.test(x.k)).map((x) => `<a class="card" href="./?t=${x.k}"><span class="ps">${/^https:\/\//.test(x.poster || '') ? `<img src="${esc(x.poster)}" alt="" loading="lazy" data-ok>` : `<b>${esc(x.title)}</b>`}</span><span class="cap"><span class="cp"><span class="nm">${esc(x.title)}</span><span class="sb">${esc([x.type === 'movie' ? 'Film' : 'Show', x.year].filter(Boolean).join(', '))}</span></span></span></a>`).join('');
+  }).catch(() => say('The list didn’t load. Check your connection.'));
+})();

@@ -1,5 +1,18 @@
 [
  {
+  "version": "3.0.0",
+  "date": "2026-12-23",
+  "title": "A brand new Tenner",
+  "changes": [
+   "A completely new look, with big pictures of what’s trending",
+   "Choose one streaming service or several at the top, and every page reorganises around them",
+   "Tonight finds something that fits the time you’ve got",
+   "Pages open instantly, and going back takes you to where you were",
+   "Your Watchlist, progress and settings are all where you left them"
+  ],
+  "notes": ""
+ },
+ {
   "version": "2.125.0",
   "date": "2026-12-23",
   "title": "A big tidy-up",

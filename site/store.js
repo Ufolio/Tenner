@@ -1,0 +1,169 @@
+// Tenner's saved things (Watchlist, watched, progress, notes, services, settings) and the account that keeps them in
+// step. The names and shapes in localStorage are the ones Tenner has always used and the accounts Worker merges
+// (worker/src/auth.js), so nobody loses anything: never change one without the other. shell.js (the account, About and
+// legal pages) reads the same things.
+(() => {
+  const API = 'https://tenner-api.danseacroft.workers.dev';
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { return false; } };
+  const obj = (k) => { try { const x = JSON.parse(get(k) || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch { return {}; } };
+  const arr = (k) => { try { const x = JSON.parse(get(k) || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
+  const say = (n) => dispatchEvent(new Event(n));
+  const MONTHS4 = 120 * 864e5;
+  // when each thing last changed, so the newest wins when two devices meet
+  const sync = { get: () => ({ removed: {}, pat: {}, sat: 0, pfat: 0, ...obj('tenner-sync') }), edit(f) { const s = sync.get(); f(s); put('tenner-sync', JSON.stringify(s)); } };
+
+  const saved = {
+    all: () => arr('tenner-watchlist').filter((x) => typeof x?.k === 'string' && x.k),
+    has: (k) => saved.all().some((x) => x.k === k),
+    set(list) {
+      const keep = new Set(list.map((x) => x.k)), gone = saved.all().filter((x) => !keep.has(x.k));
+      if (gone.length) sync.edit((s) => { for (const x of gone) s.removed[x.k] = Date.now(); });
+      put('tenner-watchlist', JSON.stringify(list)); say('tn:saved');
+    },
+    toggle(t) {
+      const l = saved.all(), on = l.some((x) => x.k === t.k);
+      saved.set(on ? l.filter((x) => x.k !== t.k) : [{ k: t.k, type: t.type, title: t.title, year: t.year || null, poster: t.poster || null, at: Date.now() }, ...l].slice(0, 500));
+      return !on;
+    },
+  };
+  // watched, not interested and notes: { k: [value, when, title, year, poster] }
+  const marks = (key) => ({
+    map: () => obj(key), get(k) { const v = obj(key)[k]; return v?.[0] ? v : null; }, has(k) { return !!this.get(k); },
+    list: () => Object.entries(obj(key)).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => ({ k, v: v[0], at: v[1], title: v[2] || '', year: v[3] || null, poster: v[4] || null, type: k[0] === 'm' ? 'movie' : 'tv' })),
+    set(t, v) {
+      const m = obj(key), old = Date.now() - MONTHS4;
+      m[t.k] = [v || 0, Date.now(), String(t.title || '').slice(0, 200), t.year ? String(t.year).slice(0, 4) : null, t.poster || null];
+      for (const [k, x] of Object.entries(m)) if (!x?.[0] && x?.[1] < old) delete m[k];
+      const ks = Object.keys(m); if (ks.length > 1000) ks.sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - 1000).forEach((k) => delete m[k]);
+      put(key, JSON.stringify(m)); say('tn:marks');
+    },
+  });
+  const seen = marks('tenner-seen'), hidden = marks('tenner-hidden'), notes = marks('tenner-notes');
+  const stars = {
+    map: () => obj('tenner-stars'), has: (k) => !!obj('tenner-stars')[k]?.[0],
+    toggle(k) {
+      const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS4; m[k] = [on ? 1 : 0, Date.now()];
+      for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
+      put('tenner-stars', JSON.stringify(m)); say('tn:saved'); return on;
+    },
+  };
+  const swipes = {
+    map: () => obj('tenner-swipes'),
+    save(m) { const ks = Object.keys(m); if (ks.length > 1500) ks.sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - 1500).forEach((k) => delete m[k]); put('tenner-swipes', JSON.stringify(m)); say('tn:swiped'); },
+    set(k, yes) { const m = swipes.map(); m[k] = [yes ? 1 : 0, Date.now()]; swipes.save(m); },
+    clear() { const m = swipes.map(); for (const k in m) if (!m[k]?.[0]) delete m[k]; swipes.save(m); },
+  };
+  // how far you are in a show: [season, episode] last watched
+  const progress = {
+    all: () => obj('tenner-progress'), get(k) { const v = progress.all()[k]; return Array.isArray(v) && v.length === 2 ? v : null; },
+    set(k, v) { const m = progress.all(); if (v) m[k] = v; else delete m[k]; put('tenner-progress', JSON.stringify(m)); sync.edit((s) => { s.pat[k] = Date.now(); }); say('tn:saved'); },
+  };
+  const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); sync.edit((s) => { s.sat = Date.now(); }); say('tn:mine'); } };
+  const DEF = { anim: false, moves: true, ratings: true, trailers: 'here', autoplay: true, no18: false, digest: false, spoil: false, seenoff: true, hideni: true, notewl: true, stats: true, alarr: true, alep: true, alleave: true, altv: true, alprice: true, quiet: 'off' };
+  const prefs = {
+    get: () => { const p = { ...DEF, ...obj('tenner-settings') }; delete p.still; return p; },
+    set(k, v) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); sync.edit((s) => { s.pfat = Date.now(); }); say('tn:prefs'); },
+  };
+
+  // ---------- the account ----------
+  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', ALIVE = 'tenner-alive', HERE = 'tenner-here';
+  const brief = () => get(KEEP) === '0' && !!get(SES);   // signed in without "stay signed in": ends soon after the last window closes
+  let beat = 0;
+  const alive = () => {
+    if (!brief()) { clearInterval(beat); beat = 0; return; }
+    try { sessionStorage.setItem(HERE, '1'); } catch {} put(ALIVE, String(Date.now()));
+    beat ||= setInterval(alive, 3e4);
+  };
+  { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
+    if (brief() && !here && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
+      const t = get(SES); [SES, ACC, KEEP, ALIVE].forEach((k) => put(k, null));
+      fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers: { authorization: `Bearer ${t}` } }).catch(() => {});
+    } }
+  alive(); addEventListener('pagehide', () => { if (brief()) put(ALIVE, String(Date.now())); });
+
+  let busy = null, timer = 0, quiet = false;
+  const account = {
+    token: () => get(SES), stale: false,
+    user() { try { return get(SES) ? JSON.parse(get(ACC) || 'null') : null; } catch { return null; } },
+    forget() { [SES, ACC, ALIVE].forEach((k) => put(k, null)); alive(); say('tn:account'); },
+    async call(method, path, body) {
+      const t = get(SES), r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401 && t && get(SES) === t) { account.forget(); if (d.deleted) account.wipe(); }
+      if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong'), { status: r.status, data: d });
+      return d;
+    },
+    wipe() {
+      clearTimeout(timer);
+      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-seen', 'tenner-hidden', 'tenner-notes'].forEach((k) => put(k, null));
+      ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach(say);
+    },
+    local() {
+      const s = sync.get();
+      return { watchlist: saved.all(), removed: s.removed, progress: progress.all(), pat: s.pat, stars: stars.map(), swipes: swipes.map(), services: services.get(), sat: s.sat, settings: prefs.get(), pfat: s.pfat, seen: seen.map(), hidden: hidden.map(), notes: notes.map(), tips: obj('tenner-tips') };
+    },
+    // send what's here, get back both sides merged; anything changed here meanwhile goes round again
+    sync() {
+      const t = get(SES); if (!t) return Promise.resolve(null); if (busy) return busy;
+      const was = JSON.stringify(account.local()); let again = false;
+      busy = account.call('PUT', '/me/data', { data: JSON.parse(was) }).then(({ data, user }) => {
+        if (get(SES) !== t) return null;
+        if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
+        account.stale = false;
+        if (JSON.stringify(account.local()) !== was) again = true; else take(data);
+        return data;
+      }).catch(() => { if (get(SES) === t) account.stale = true; return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
+      return busy;
+    },
+  };
+  function take(d) {
+    if (!d) return;
+    const was = JSON.stringify(account.local()); quiet = true;
+    put('tenner-watchlist', JSON.stringify(d.watchlist || [])); put('tenner-progress', JSON.stringify(d.progress || {})); put('tenner-stars', JSON.stringify(d.stars || {}));
+    if (d.swipes) put('tenner-swipes', JSON.stringify(d.swipes));
+    for (const n of ['seen', 'hidden', 'notes']) if (d[n]) put(`tenner-${n}`, JSON.stringify(d[n]));
+    put('tenner-services', d.services?.length ? JSON.stringify(d.services) : null);
+    if (d.settings && Object.keys(d.settings).length) put('tenner-settings', JSON.stringify({ ...DEF, ...d.settings }));
+    if (d.tips && typeof d.tips === 'object') put('tenner-tips', JSON.stringify(d.tips));
+    put('tenner-sync', JSON.stringify({ removed: d.removed || {}, pat: d.pat || {}, sat: d.sat || 0, pfat: d.pfat || 0 }));
+    if (JSON.stringify(account.local()) !== was) ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach(say);
+    quiet = false;
+  }
+  const soon = () => { if (quiet || !get(SES)) return; clearTimeout(timer); timer = setTimeout(account.sync, 1200); };
+  ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach((e) => addEventListener(e, soon));
+  if (get(SES)) setTimeout(account.sync, 600);
+  // another window changed something
+  addEventListener('storage', (e) => {
+    const n = { 'tenner-watchlist': 'tn:saved', 'tenner-progress': 'tn:saved', 'tenner-stars': 'tn:saved', 'tenner-services': 'tn:mine', 'tenner-settings': 'tn:prefs', 'tenner-seen': 'tn:marks', 'tenner-hidden': 'tn:marks', 'tenner-notes': 'tn:marks', 'tenner-session': 'tn:account', 'tenner-account': 'tn:account' }[e.key];
+    if (n) { quiet = true; say(n); quiet = false; }
+  });
+
+  // ---------- Watchlist alerts (web push; worker/src/push.js) and the offline copy (sw.js) ----------
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const sub = async () => { try { return await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription() || null; } catch { return null; } };
+  const post = (path, body) => { const t = get(SES); return fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: JSON.stringify(body) }); };
+  const watch = async (s) => { if (!(await post('/push/subscribe', { sub: s.toJSON(), watch: saved.all().map((x) => x.k) })).ok) throw new Error('subscribe'); };
+  const alerts = {
+    async state() {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return apple && !installed() ? 'install' : 'unsupported';
+      return Notification.permission === 'denied' ? 'blocked' : (await sub()) ? 'on' : 'off';
+    },
+    async enable() {
+      const p = await Notification.requestPermission(); if (p !== 'granted') return p === 'denied' ? 'blocked' : 'off';
+      const reg = await navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready), { key } = await (await fetch(`${API}/push/key`)).json();
+      if (!key) throw new Error('Alerts aren’t ready yet');
+      const k = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((key.length + 3) % 4)), (c) => c.charCodeAt(0));
+      await watch(await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k })); return 'on';
+    },
+    async disable() { const s = await sub(); if (s) { post('/push/unsubscribe', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe().catch(() => {}); } return 'off'; },
+  };
+  const keep = () => navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type: 'keep', items: saved.all().map((x) => ({ k: x.k, poster: x.poster })) })).catch(() => {});
+  let later = 0;
+  addEventListener('tn:saved', () => { clearTimeout(later); later = setTimeout(async () => { keep(); const s = await sub(); if (s) watch(s).catch(() => {}); }, 1800); });
+  if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(keep).catch(() => {}));
+  if (installed()) navigator.serviceWorker?.ready.then(async (r) => { if (r.periodicSync && (await navigator.permissions?.query({ name: 'periodic-background-sync' }).catch(() => null))?.state === 'granted') await r.periodicSync.register('tenner-charts', { minInterval: 36e5 }); }).catch(() => {});
+
+  window.tnStore = { API, get, put, obj, saved, seen, hidden, notes, stars, swipes, progress, services, prefs, account, alerts };
+})();

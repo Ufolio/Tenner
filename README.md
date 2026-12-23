@@ -34,12 +34,10 @@ After that it rebuilds every hour on its own.
 
 | Tab | What |
 | --- | --- |
-| Top 10 (`./`) | Highlights, the neon top 10 row, the ten at a glance, and new this week. Pick Shows or Films, and a service (`#netflix`, `#disney`, `#prime`, `#hbomax`, `#paramount`, `#appletv`) |
-| New (`#new`) | Releases from the last and next seven days |
-| Browse (`browse.html`) | Search, collections and filters over each service's most popular titles |
-| About (`about.html`) | About Tenner and FAQs |
-| Privacy & Terms (`legal.html`) | Privacy Policy (with Cookies) and Terms of Service, each in its own scrolling box |
-| Contact (`contact.html`) | A compose sheet that opens your email app; the address is set once in `shell.js` (`contact`) |
+| Home (`./`) | The splash, the Top 10s, what's new, and rows picked for you. Choose services at the top and everything reorganises |
+| New, Top 10, Tonight, Browse, Watchlist, Settings (`#new`, `#top10`, …) | All drawn by `tenner.js`; a title is `?t=m603`, a person `?p=6384` |
+| Account (`account.html`) | Signing in, your profile, devices and sharing |
+| About, What's New, Privacy and Terms (`about.html`, `updates.html`, `legal.html`) | |
 
 To add a service, add a line to `SERVICES` at the top of `scripts/fetch-data.mjs`.
 

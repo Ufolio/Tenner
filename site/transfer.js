@@ -1,0 +1,92 @@
+// Backups, lists brought in from Letterboxd, IMDb, Trakt and Netflix, and moving to another device with a link or a
+// code. Fetched by tenner.js the first time it's needed. Files are read on the device: only titles' names, years and
+// IMDb numbers go to Tenner's search service, to find each one.
+window.tnTransfer = (say) => {
+  const { API, saved, progress, services, prefs, stars } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';
+  const KEYS = ['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'free'], many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const good = (k) => typeof k === 'string' && /^[mt]\d{1,9}$/.test(k), spot = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n > 0 && n < 1000);
+  const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
+  // the newest state is read again just before saving, so nothing you add meanwhile is lost
+  const add = (list) => { const all = saved.all(), had = new Set(all.map((x) => x.k)), l = list.filter((x) => !had.has(x.k) && had.add(x.k)), fit = l.slice(0, Math.max(0, 500 - all.length)); if (fit.length) saved.set([...fit, ...all]); return [fit.length, l.length - fit.length]; };
+  const item = (k, title, year, poster) => ({ k, type: k[0] === 'm' ? 'movie' : 'tv', title: String(title || '').slice(0, 200), year: +year || null, poster: /^https:\/\//.test(poster || '') ? poster : null, at: Date.now() });
+  function rest(p, s) { for (const [k, v] of Object.entries(p && typeof p === 'object' ? p : {}).slice(0, 5000)) if (good(k) && spot(v) && !progress.get(k)) progress.set(k, v); const l = KEYS.filter((k) => Array.isArray(s) && s.includes(k)); if (l.length && !services.get().length) services.set(l); }
+
+  async function find({ imdb, title, year, type }) {
+    const j = (u) => fetch(API + u).then((r) => r.ok ? r.json() : null).catch(() => null);
+    if (/^tt\d{1,10}$/.test(imdb || '')) { const x = await j(`/find/${imdb}`); if (x?.k) return x; }
+    if (!title) return null;
+    const l = ((await j(`/search?q=${encodeURIComponent(String(title).slice(0, 80))}`))?.results || []).filter((x) => !type || x.type === type), same = l.filter((x) => fold(x.title) === fold(title)), near = (x) => year && x.year && Math.abs(x.year - year) <= 1;
+    const x = same.find(near) || (year ? l.find(near) : null) || same[0] || l[0]; return x && { ...x, poster: x.poster ? IMG + x.poster : null };
+  }
+  function csv(t) {
+    const rows = []; let row = [], c = '', q = false;
+    for (let i = 0; i < t.length; i++) { const x = t[i];
+      if (q) { if (x !== '"') c += x; else if (t[i + 1] === '"') { c += '"'; i++; } else q = false; }
+      else if (x === '"') q = true; else if (x === ',') { row.push(c); c = ''; }
+      else if (x === '\n' || x === '\r') { if (x === '\r' && t[i + 1] === '\n') i++; row.push(c); if (row.some(Boolean)) rows.push(row); row = []; c = ''; } else c += x; }
+    row.push(c); if (row.some(Boolean)) rows.push(row);
+    const h = (rows.shift() || []).map((x) => x.replace(/^\uFEFF/, '').trim()); return rows.map((r) => Object.fromEntries(h.map((x, i) => [x, (r[i] || '').trim()])));
+  }
+  function other(t) {   // love: rated highly or watched a lot, for For You. Otherwise: onto the Watchlist
+    const out = [];
+    if (/^\s*\[/.test(t)) {
+      for (const x of JSON.parse(t)) { const v = x?.movie || x?.show, type = x?.movie ? 'movie' : 'tv'; if (v && !(x.rating != null && x.rating < 8)) out.push({ k: v.ids?.tmdb ? type[0] + v.ids.tmdb : null, imdb: v.ids?.imdb, title: v.title, year: v.year, type, love: x.rating != null || !!x.watched_at || !!x.plays }); }
+      return ['Trakt', out];
+    }
+    const l = csv(t), a = l[0] || {};
+    if ('Letterboxd URI' in a) { for (const x of l) { const r = 'Rating' in x; if (x.Name && !(r && !(+x.Rating >= 4))) out.push({ title: x.Name, year: +x.Year || null, type: 'movie', love: r }); } return ['Letterboxd', out]; }
+    if ('Const' in a) { for (const x of l) { const r = x['Your Rating']; if (!(r && +r < 8) && !/episode/i.test(x['Title Type'])) out.push({ imdb: x.Const, title: x.Title, year: +x.Year || null, type: /series/i.test(x['Title Type']) ? 'tv' : 'movie', love: !!r }); } return ['IMDb', out]; }
+    if ('Title' in a && 'Date' in a) { const n = new Map(); for (const x of l) { const m = x.Title.match(/^(.+?): (?:Season|Series|Limited Series|Part|Volume|Chapter|Collection|Book) /); if (m) n.set(m[1], (n.get(m[1]) || 0) + 1); } for (const [title, c] of n) if (c >= 3) out.push({ title, type: 'tv', love: true }); return ['Netflix', out]; }
+    return null;
+  }
+  async function bring(from, list) {
+    const l = list.slice(0, 300), found = []; let n = 0, loved = 0, lost = 0; const q = [...l]; say(`Matching ${many(l.length, 'title')} from ${from}…`);
+    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) ? x : await find(x); if (++n % 10 === 0) say(`Matching ${n} of ${l.length} from ${from}…`); if (!r?.k) lost++; else if (x.love) { if (!stars.has(r.k)) { stars.toggle(r.k); loved++; } } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
+    const [a, full] = add(found), p = [a && `${a} added to your Watchlist`, loved && `${loved} loved, for For You`, full && `${full} didn’t fit (500 is the most)`, lost && `${lost} not found`].filter(Boolean);
+    say(p.length ? `${from}: ${p.join(', ')}` : `Nothing new from ${from}`);
+  }
+
+  // ---------- another device: everything packed into a link's # part, which browsers never send anywhere ----------
+  const b64 = (u) => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const un = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const pack = async (t) => 'CompressionStream' in window ? `z${b64(new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()))}` : `j${b64(new TextEncoder().encode(t))}`;
+  async function unpack(s) {
+    if (s.length > 1e5) throw 0; const b = un(s.slice(1)); if (s[0] === 'j') return new TextDecoder().decode(b);
+    const r = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), out = [];
+    for (let n = 0; ;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > 524288) { r.cancel().catch(() => {}); throw 0; } out.push(value); }
+    return new Blob(out).text();
+  }
+  const make = async (art) => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}#take=${await pack(JSON.stringify({ v: 1, w: saved.all().map((x) => [x.k, x.title, x.year || 0, art && x.poster ? String(x.poster).replace(IMG, '') : 0]), p: progress.all(), s: services.get() }))}`;
+  const qr = () => window.qrcode ? Promise.resolve(window.qrcode) : new Promise((y, n) => { const e = document.createElement('script'); e.src = 'qrcode.js'; e.onload = () => y(window.qrcode); e.onerror = n; document.head.append(e); });
+
+  return {
+    save() {
+      const o = { tenner: 1, exported: new Date().toISOString(), watchlist: saved.all(), progress: progress.all(), services: services.get(), settings: prefs.get() }, a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })); a.download = `tenner-${new Date().toLocaleDateString('en-CA')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Backup saved');
+    },
+    async file(f) {
+      const t = await f.text().catch(() => ''); let o = null; try { o = JSON.parse(t); } catch {}
+      if (o?.tenner === 1) { const [n, full] = add((Array.isArray(o.watchlist) ? o.watchlist : []).filter((x) => good(x?.k)).map((x) => item(x.k, x.title, x.year, x.poster))); rest(o.progress, o.services); say(n ? `${many(n, 'title')} added${full ? `, ${full} didn’t fit` : ''}` : 'Everything in that backup was already here'); return; }
+      let l = null; try { l = other(t); } catch {}
+      if (!l) say('Tenner can’t read that file. Try a Tenner, Letterboxd, IMDb, Trakt or Netflix one'); else if (!l[1].length) say(`Nothing to bring in from that ${l[0]} file`); else await bring(...l);
+    },
+    async move(host) {
+      let u = await make(true); if (u.length > 1100) u = await make(false);
+      let code = '<p class="dim">Your Watchlist is too long for a code. Copy the link and open it on the other device.</p>';
+      if (u.length <= 2300) try { const q = (await qr())(0, 'L'); q.addData(u); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; code = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="Code for the link"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}"/></svg>`; } catch { code = '<p class="dim">The code didn’t load. Copy the link instead.</p>'; }
+      const e = document.createElement('dialog'); e.className = 'ask'; e.setAttribute('aria-label', 'Move to another device');
+      e.innerHTML = `<h2>Move to Another Device</h2><p class="dim">Point its camera at this code, or copy the link and open it there.</p>${code}<div class="acts"><button type="button" class="btn">Done</button><button type="button" class="btn pri">Copy Link</button></div>`;
+      host.append(e); e.addEventListener('close', () => e.remove());
+      e.addEventListener('click', async (x) => { const b = x.target.closest('.btn'); if (x.target === e || (b && !b.matches('.pri'))) e.close(); else if (b) try { await navigator.clipboard.writeText(u); b.textContent = 'Copied'; } catch { prompt('Copy this link', u); } });
+      e.showModal();
+    },
+    async take(s) {
+      let o = null; try { if (/^[jz][\w-]+$/.test(s)) o = JSON.parse(await unpack(s)); } catch {}
+      if (o?.v !== 1 || !Array.isArray(o.w) || o.w.length > 1000) { say('That link didn’t work. Make a new one on the other device'); return; }
+      const l = o.w.filter((x) => Array.isArray(x) && good(x[0])), had = new Set(saved.all().map((x) => x.k)), n = l.filter((x) => !had.has(x[0])).length, p = Object.entries(o.p || {}).filter(([k, v]) => good(k) && spot(v) && !progress.get(k)).length;
+      if (!n && !p) { rest(null, o.s); say('Everything in that link is already here'); return; }
+      if (!confirm(`Add ${[n && `${many(n, 'title')} to your Watchlist`, p && `where you’re up to in ${many(p, 'show')}`].filter(Boolean).join(' and ')} from your other device?`)) return;
+      const [a] = add(l.map((x) => item(x[0], x[1], x[2], typeof x[3] === 'string' && x[3] ? (x[3][0] === '/' ? IMG + x[3] : x[3]) : null))); rest(o.p, o.s); say(`${many(a, 'title')} added`);
+    },
+  };
+};

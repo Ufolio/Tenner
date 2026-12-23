@@ -1,30 +1,18 @@
 /account.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/advent.js
+/tenner.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/app.js
+/store.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/browse.js
+/frame.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/festive.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/home.js
+/transfer.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /links.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /list.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/person.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /qrcode.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/settings.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/sheet.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/shell.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/tonight.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /updates.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400

@@ -69,48 +69,27 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   (`<input type="checkbox" switch>` with a drawn fallback), the share sheet (`navigator.share`), passkeys, web push,
   `position: sticky`, `backdrop-filter`, scroll snap. Don't rebuild what the platform already does well.
 
-### Tenner's house style (learned the hard way: these are rules, not suggestions)
-- **One list design everywhere:** the homepage's chart list (`.cl` in styles.css): small poster, title, grey second
-  line, hairline separators, frosted hover, two columns on computers, one on phones. New This Week, Watchlist,
-  Cast & Crew Top 10 and Browse's list view all use it. Rows of posters use `.nr`.
-- **Glass tokens:** `--gl-fill`, `--gl-rim`, `--gl-hover` (defined for light, auto-dark and forced dark).
-- **Buttons (the owner's chosen design, use it for every button):** solid deep tinted fills (`--bt-fill` navy, `--bt-round`
-  dark grey for icon-only circles), no glass or rim, softly rounded rectangles, never capsules, circles when there's only an icon, an icon beside the words where there is one, and **white words and icons**, in Day and Night.
-  Regular weight (500) with font smoothing, never bold. Pills and badges that aren't buttons stay glass.
-- **The sidebar (computers):** its original shape (full height, against the window's edge, no rounded pane or rim), fixed
-  in place; a light frost (milky by day, smoky by night), regular-weight names and plain monochrome icons.
-- **My services:** the iOS Subscriptions card: round back button, centred title, Active / Inactive headings, a rounded
-  card per service (logo tile, name, grey line, note, chevron) and the all-six switch in its own card.
-- **One corner everywhere:** every button, search bar, box, card, panel, sheet and poster uses `--r` (9px) in
-  styles.css; never a one-off radius. Only icon-only circles, switches, app-icon logos and hairline-thin bars differ.
-- **One frost everywhere:** every box, bar, search box, sheet and popup uses `--fr-bg` (the page colour at 80%) over
-  `--fr-blur` (40px blur) with a `--fr-rim` edge, like the My services card; a box inside a frosted one uses the faint
-  `--fr-in` tint instead (never glass on glass). Buttons keep their deep tint, a touch see-through, over the same blur.
-- **Shows / Films / Both** is a native dropdown (`.dd` with a `<select>`) except where a segmented switch was approved
-  (Browse's search bar).
-- **The chart numbers never shine:** no rainbow sweep, colour turn (`hue-rotate`) or any other moving effect on the neon
-  ranks, on hover or otherwise. It was removed twice because it slowed the site; the glow is drawn once and stays still.
-- **Every new feature introduces itself once** (the owner's rule): call the shared tip from the feature's own code,
-  once its button or box is on the page:
-  `tn.tip({ id: 'live-picks', for: '#pickList', title: 'Your picks', text: 'What it is and how it works, in a sentence or two.' })`.
-  `id` is a new kebab-case name per feature (never reuse one); `for` is a selector or element to point at; `delay` (ms,
-  default 1200) is optional. The frosted box (`.ft` in styles.css, `tn.tip` in shell.js) points at the feature, waits until it's
-  on screen and the privacy note is away, shows one tip at a time, and is never shown again once seen: kept in
-  `tenner-tips` and synced with the account (`tips` in `worker/src/auth.js`). Works inside sheets too. Playwright skips tips
-  unless the test sets `window.tnTipsTest = true`.
-- **Selected states** (e.g. Browse collections) get Tenner's rainbow underline.
-- **Popups** look like iOS alerts or sheets: centred glass, blurred backdrop, one clear primary button, tap outside to close.
-- **Colour:** premium and restrained. No muddy greens or browns; Apple system colours (blue `#0a84ff`, pink `#ff375f`,
-  green `#30d158`, purple `#bf5af2`) and artwork colours, blurred.
-- **Type:** one text font everywhere (`--font`: San Francisco on Apple devices, Inter elsewhere), the owner's favourite (the About
-  page's lede). The display font (`--font-display`) is only for big headlines, 30px and up. Sentence case for buttons and labels.
+### Tenner's house style (3.0, the owner's approved redesign: native macOS and Apple TV app, tidy and unified)
+- **Where things are:** `site/tenner.js` draws the whole main site (Home, New, Top 10, Tonight, Browse, Watchlist, Christmas,
+  Settings, titles, people) from one state with one `draw()`; `store.js` keeps saved things and syncs the account (never
+  change its localStorage names or shapes without `worker/src/auth.js`); `frame.js` has the icons, sidebar and tabs every
+  page shares; `transfer.js` does backups, imports and moving device; `tenner.css` is the one stylesheet. The old site is
+  on the branch `claude/site-2.125.0`, and the design it was built from on `claude/new-design`.
+- **Services at the top:** the real app icons (`svc/`), one or several at once, and every page reorganises around them.
+- **The splash:** a big picture of a trending title that melts into the sidebar, toolbar and page, with the title's own logo.
+- **Quiet controls:** small corners (7px controls, 8px posters, 10px boxes), one blue for the main action, grey for the
+  rest, no gradients, glows, frosted cards or decoration. Grouped boxes with hairlines, the way System Settings does it.
+- **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 30px on
+  computers and 44px on phones.
+- **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
+- **Type:** San Francisco on Apple devices, Inter elsewhere. Title Case for headings and buttons, sentence case for the rest.
 - **Nothing off the page:** no element may run past the edge of the screen (check 320, 375, 390, 430, 768, 1100, 1440px).
 - **Writing:** plain British English, short and friendly, no jargon.
 - **Before shipping anything visual:** screenshot it on phone and computer, light and dark, and look at it critically.
 
 ## How we work
 - Merge and push without asking. Always `git pull --rebase` first (the site is also edited from another device).
-- Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/shell.js site/sw.js`.
+- Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js`, and a note in `site/updates.json`.
 - After each update: a quick code check, and remove any code that's no longer used.
 - Test what you change (Playwright on phone and computer sizes, both themes); run the worker's auth tests after touching accounts.
 

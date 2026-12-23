@@ -676,7 +676,7 @@ export async function buildPrices(films, prev) {
 // i id, t 'tv'|'movie', n title, d first date, r rating (when 20+ votes), v votes, p popularity, img poster path,
 // g genre ids, s services it was found on.
 const PAGES = 5;
-// Seasonal titles (xm: 1), found by TMDB's keyword. The dates match shell.js, which shows a season only when its key matches.
+// Seasonal titles (xm: 1), found by TMDB's keyword. The dates match frame.js, which shows a season only when its key matches.
 export function seasonNow(now = new Date()) {
   const md = now.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }).slice(5);
   return md >= '11-02' && md <= '12-26' ? 'christmas' : md >= '10-17' && md <= '11-01' ? 'halloween' : null;
