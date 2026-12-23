@@ -44,16 +44,23 @@ function rpFor(origin) {
 // ---------- a small CBOR reader (enough for WebAuthn) ----------
 function cbor(buf, at = 0) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  const read = () => {
+  const read = (depth = 0) => {
+    if (depth > 16 || at >= buf.length) throw new Error('CBOR');
     const ib = buf[at++], mt = ib >> 5, ai = ib & 31;
     let len = ai;
-    if (ai === 24) len = buf[at++]; else if (ai === 25) { len = dv.getUint16(at); at += 2; } else if (ai === 26) { len = dv.getUint32(at); at += 4; } else if (ai === 27) { len = Number(dv.getBigUint64(at)); at += 8; }
+    if (ai === 24) { if (at >= buf.length) throw new Error('CBOR'); len = buf[at++]; }
+    else if (ai === 25) { if (at + 2 > buf.length) throw new Error('CBOR'); len = dv.getUint16(at); at += 2; }
+    else if (ai === 26) { if (at + 4 > buf.length) throw new Error('CBOR'); len = dv.getUint32(at); at += 4; }
+    else if (ai === 27) { if (at + 8 > buf.length) throw new Error('CBOR'); len = Number(dv.getBigUint64(at)); at += 8; }
+    else if (ai > 27) throw new Error('CBOR');
+    // a declared length can never exceed the bytes that are left (a map needs two items per entry)
+    if ((mt === 2 || mt === 3 || mt === 4 || mt === 5) && (mt === 5 ? len * 2 : len) > buf.length - at) throw new Error('CBOR');
     if (mt === 0) return len;
     if (mt === 1) return -1 - len;
     if (mt === 2) { const v = buf.slice(at, at + len); at += len; return v; }
     if (mt === 3) { const v = dec.decode(buf.slice(at, at + len)); at += len; return v; }
-    if (mt === 4) { const a = []; for (let i = 0; i < len; i++) a.push(read()); return a; }
-    if (mt === 5) { const m = new Map(); for (let i = 0; i < len; i++) { const k = read(); m.set(k, read()); } return m; }
+    if (mt === 4) { const a = []; for (let i = 0; i < len; i++) a.push(read(depth + 1)); return a; }
+    if (mt === 5) { const m = new Map(); for (let i = 0; i < len; i++) { const k = read(depth + 1); m.set(k, read(depth + 1)); } return m; }
     if (mt === 7) return ai === 20 ? false : ai === 21 ? true : null;
     throw new Error('CBOR');
   };
@@ -460,13 +467,6 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       ctx.waitUntil(syncAlerts(env, me.id, merged.watchlist.map((x) => x.k), alertPrefs(merged.settings)));   // alerts on all your devices watch the same list
       return ok({ data: merged, user: publicUser(me) });
     }
-    // Tenner TV (another site, so its own storage): tenner.stream, signed in, asks for a session of its own to hand over
-    // in the address it sends you to (tv.tenner.stream only). It shows in your devices as Tenner TV, signed out separately
-    if (p === '/me/handoff' && m === 'POST') {
-      const t = rand(32);
-      await env.DB.prepare('INSERT INTO sessions (token, user_id, label, created, seen) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), me.id, 'Tenner TV', now(), now()).run();
-      return ok({ token: t, to: `https://tv.tenner.stream/#signin=${t}` });
-    }
     if (p === '/me/share' && m === 'POST') {
       const sid = body.on ? (me.share_id || rand(9)) : null;
       await env.DB.prepare('UPDATE users SET share_id = ? WHERE id = ?').bind(sid, me.id).run();
@@ -642,8 +642,9 @@ function resetMail(link) {
   return { html, text };
 }
 async function takeChallenge(env, id) {
-  const ch = await env.DB.prepare('SELECT * FROM challenges WHERE id = ?').bind(String(id || '')).first();
-  await env.DB.prepare('DELETE FROM challenges WHERE id = ? OR expires < ?').bind(String(id || ''), now()).run();
+  // consume the challenge in one step, so the same one can never be accepted twice
+  const ch = await env.DB.prepare('DELETE FROM challenges WHERE id = ? RETURNING *').bind(String(id || '')).first();
+  await env.DB.prepare('DELETE FROM challenges WHERE expires < ?').bind(now()).run();   // and sweep the expired ones
   if (!ch || ch.expires < now()) throw new Error('That took too long. Try again');
   return ch;
 }

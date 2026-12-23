@@ -7,7 +7,7 @@ workers_dev = true
 
 [vars]
 # Sites allowed to use it (comma-separated): tenner.stream, plus the old GitHub address while links to it are still around.
-ALLOWED_ORIGINS = "https://tenner.stream,https://www.tenner.stream,https://tv.tenner.stream,https://danseacroft-lang.github.io,http://localhost:8777,http://localhost:8778,http://localhost:8779,http://localhost:8780,http://127.0.0.1:8780"
+ALLOWED_ORIGINS = "https://tenner.stream,https://www.tenner.stream,https://danseacroft-lang.github.io,http://localhost:8777,http://localhost:8778,http://localhost:8779,http://localhost:8780,http://127.0.0.1:8780"
 
 # Sign in with Google: the OAuth client ID from Google Cloud (public, not a secret). Empty: the Google button stays hidden.
 GOOGLE_CLIENT_ID = "573684167951-69isfjep31v7kl8hs0083228flhbq53e.apps.googleusercontent.com"
