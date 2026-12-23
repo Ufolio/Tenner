@@ -11,6 +11,8 @@
     watchlist: svg('<path d="M4.500 2.500h9v13L9 12l-4.500 3.500z"/>'), christmas: svg('<path d="M9 1.800l3.200 4.400h-1.700l3.300 4.300h-1.900l3.100 3.700H3l3.100-3.700H4.200l3.300-4.300H5.800zM9 14.200v2"/>'),
     gear: svg('<path d="M2.500 5.500h6M13 5.500h2.500M2.500 12.500H5M9.500 12.500h6"/><circle cx="10.800" cy="5.500" r="2.200"/><circle cx="7.200" cy="12.500" r="2.200"/>'), find: svg('<circle cx="8" cy="8" r="5"/><path d="M11.800 11.800L15.500 15.500"/>', 16),
     all: svg(GRID, 20), prev: svg('<path d="M11 4L6 9l5 5"/>', 16), next: svg('<path d="M7 4l5 5-5 5"/>', 16), share: svg('<path d="M9 11V2.500M6 5l3-3 3 3M5.500 8h-2v7.500h11V8h-2"/>', 16),
+    user: svg('<circle cx="9" cy="6.200" r="3"/><path d="M3.200 15.200c.7-3 2.900-4.400 5.800-4.400s5.100 1.400 5.800 4.400"/>'), tv: svg('<rect x="2" y="3.500" width="14" height="9.500" rx="2"/><path d="M6.500 15.500h5"/>'), film: svg('<rect x="2.500" y="3.500" width="13" height="11" rx="2"/><path d="M6 3.500v11M12 3.500v11M2.500 9h13"/>'),
+    sun: svg('<circle cx="9" cy="9" r="3"/><path d="M9 2v1.500M9 14.500V16M2 9h1.500M14.500 9H16M4.100 4.100l1 1M12.900 12.900l1 1M4.100 13.900l1-1M12.900 5.100l1-1"/>'), bell: svg('<path d="M9 2.500c2.700 0 4.200 2 4.200 4.600 0 2.800 1.300 3.500 1.300 5.200h-11c0-1.700 1.300-2.400 1.300-5.200C4.800 4.500 6.300 2.500 9 2.500zM7.500 15h3"/>'), data: svg('<path d="M9 2.500v8M5.800 7.500L9 10.700l3.200-3.200M3 12v3h12v-3"/>'), x: svg('<path d="M5 5l8 8M13 5l-8 8"/>', 16),
     tick: svg('<path d="M4 9.500l3.500 3.500L14 5.500"/>', 14), plus: svg('<path d="M9 3.500v11M3.500 9h11"/>', 14),
     more: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.400"/><circle cx="8" cy="8" r="1.400"/><circle cx="13" cy="8" r="1.400"/></svg>',
     play: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.200v9.600L10.500 6z"/></svg>', pause: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.500 1.500h2.500v9H2.500zM7 1.500h2.500v9H7z"/></svg>',
@@ -21,12 +23,21 @@
   const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
   const link = (k, n, now, c = '') => `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
-  const side = (now, q = '') => { const c = count(); return `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('')}</nav><div class="nav foot">${link('settings', 'Settings', now)}</div>`; };
+  // the way in to your account: Sign In, then your picture or initial (small: for the phone's header)
+  const me = (small, now) => {
+    const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? '<a class="btn in-now" href="account.html?in">Sign In</a>' : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
+    const name = u.name || 'Account', face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" style="--h:${+(u.hue ?? 210) || 0}">${esc(name.trim()[0]?.toUpperCase() || '?')}</span>`;
+    return small ? `<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a>`;
+  };
+  const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}`;
+  const side = (now, q = '') => { const c = count(); return `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('')}</nav><div class="nav foot">${foot(now)}</div>`; };
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
-  window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand };
+  window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me };
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');
-  app.querySelector('.side').innerHTML = side('settings'); app.querySelector('.tabs').innerHTML = tabs('');
-  app.querySelector('.top').innerHTML = `<div class="mob">${brand}<a class="btn sq" href="./#search" aria-label="Search">${I.find}</a><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a></div>`;
+  const page = document.body.dataset.page === 'account' ? 'account' : 'settings';
+  app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
+  app.querySelector('.top').innerHTML = `<div class="mob">${brand}<a class="btn sq" href="./#search" aria-label="Search">${I.find}</a><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
+  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   app.querySelector('.side input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) location.href = `./#q=${encodeURIComponent(e.target.value.trim())}`; });
 })();

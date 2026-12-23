@@ -1,5 +1,19 @@
 [
  {
+  "version": "3.6.0",
+  "date": "2026-12-23",
+  "title": "New Settings, My Tenner and Sign In",
+  "changes": [
+   "My Tenner is in Settings: what you’ve watched, the hours, your favourite genres and where you watch most. No account needed",
+   "Sign In is on every page, and takes you back to where you were",
+   "On a computer, Settings opens on a wall of trending posters with everything on one page",
+   "A small Tenner beside it shows each change as you make it",
+   "Turn your services on and off by their icons",
+   "On a phone, Settings slides up over the page you’re on. Pull it down to close it"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.5.0",
   "date": "2026-12-23",
   "title": "Everything lines up",

@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.5.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.6.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -84,28 +84,37 @@
   const brand = (n) => window.tnLinks?.brand(n || '') || n || '';
 
   // ---------- where you are ----------
-  const s = { view: 'home', id: null, q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: 120, wl: 'todo', season: null, long: false, alerts: '' };
+  const s = { view: 'home', id: null, q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: 120, wl: 'todo', season: null, long: false, alerts: '', sheet: false, tab: 'you' };
+  const small = matchMedia('(max-width: 760px)');   // a phone: Settings is a sheet over the page you're on
+  let under = '';
   function route() {
     const p = new URLSearchParams(location.search), h = decodeURIComponent(location.hash.slice(1)), t = p.get('t'), who = p.get('p');
+    if (h.startsWith('take=')) { history.replaceState(history.state, '', base() + '#settings'); route(); transfer((x) => x.take(h.slice(5))); return; }
+    s.sheet = h === 'settings' && !t && !who && small.matches;
+    if (s.sheet) { if (s.view === 'settings') s.view = 'home'; s.menu = ''; return; }
     s.menu = ''; s.season = null; s.long = false; s.id = null; s.max = 120;
     if (/^[mt]\d{1,9}$/.test(t || '')) { s.view = 'title'; s.id = t; return; }
     if (/^\d{1,9}$/.test(who || '')) { s.view = 'person'; s.id = who; return; }
     s.q = '';
     if (h.startsWith('q=')) { s.view = 'browse'; s.q = h.slice(2).replace(/\+/g, ' ').slice(0, 80); return; }
     if (h === 'search') { s.view = 'browse'; setTimeout(focusFind, 60); return; }
-    if (h.startsWith('take=')) { s.view = 'settings'; history.replaceState(history.state, '', base() + '#settings'); transfer((t) => t.take(h.slice(5))); return; }
     if (h === 'discover') { s.view = 'tonight'; s.mode = 'deck'; return; }
     s.view = h === 'settings' || pages().some(([k]) => k === h) ? h : 'home';
   }
   const place = () => { try { history.replaceState({ ...history.state, y: body.scrollTop }, ''); } catch {} };
   const base = () => location.pathname.replace(/[^/]*$/, '');
   function go(to, y = 0) {   // to: '#new', '?t=m603', ''
-    place(); const from = history.state?.n || 0; lastLayer = null;
+    place(); const from = history.state?.n || 0; if (!s.sheet) under = location.href;
     if (to !== location.search + location.hash) history.pushState({ n: from + 1, tab: s.view === 'title' || s.view === 'person' ? history.state?.tab : s.view, y: 0 }, '', base() + to);
-    route(); arm(); draw(); body.scrollTop = y;
+    route(); if (!s.sheet) { lastLayer = null; arm(); } draw(); if (!s.sheet) body.scrollTop = y;
   }
   const back = () => { if (history.state?.n) history.back(); else go(''); };
-  addEventListener('popstate', () => { lastLayer = null; route(); draw(); const y = history.state?.y || 0; body.scrollTop = y; });
+  addEventListener('popstate', () => {
+    if (s.sheet && location.href === under) { s.sheet = false; draw(); return; }   // the page beneath hasn't moved
+    route(); draw(); if (s.sheet) return;
+    lastLayer = null; settled = s.q; body.scrollTop = history.state?.y || 0;
+  });
+  small.addEventListener('change', () => { if (location.hash === '#settings') { route(); draw(); } });
   const focusFind = () => { const f = [...document.querySelectorAll('.wide-f input, .find input')].sort((a, b) => !!b.closest('.wide-f') - !!a.closest('.wide-f')).find((x) => x.offsetWidth); if (f) { f.focus(); f.select(); } };
 
   // ---------- which titles count ----------
@@ -188,7 +197,7 @@
   }
   const arm = () => { clearInterval(timer); timer = setInterval(turn, 7000); };
   function turn() {
-    if (s.view !== 'home' || s.still || calm() || held || document.hidden || heroes.length < 2 || body.scrollTop > 300) return;
+    if (s.view !== 'home' || s.sheet || s.still || calm() || held || document.hidden || heroes.length < 2 || body.scrollTop > 300) return;
     for (let i = 1; i < heroes.length; i++) { const n = (hi + i) % heroes.length, p = fetchPic(heroes[n]); if (p.ok === 1) { s.hero = n; draw(); return; } if (!p.ok) return; }
   }
   function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); } }); }
@@ -363,16 +372,14 @@ ${missed.length > 1 ? `<div class="acts">${btn('allDoors', `Open All ${missed.le
 ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div class="grid">${xm.map((x) => cardOf(x)).join('')}</div></section>` : ''}</main>`;
     },
     settings() {
-      const u = st.account.user(), a = s.alerts, hid = st.hidden.list().length;
-      const note = { on: 'On for this device', off: 'When something you’ve saved arrives, returns or is about to leave', install: 'Add Tenner to your Home Screen (Share, then Add to Home Screen), then turn them on there', unsupported: 'This browser can’t show notifications from websites', blocked: 'Blocked in this browser’s settings' }[a] || '';
-      const box = (h, x) => `<section><div class="hd"><h3>${h}</h3></div><div class="box">${x}</div></section>`;
-      return `<main class="page form" data-k="set"><div class="hd"><h1>Settings</h1></div>
-<section><div class="box"><div class="li">${u ? (url(u.picture) ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase() || '?')}</span>`) : ''}<div class="cp"><h3>${u ? esc(u.name || 'Your account') : 'Tenner Account'}</h3><p class="dim">${u ? 'Your Watchlist is on every device you sign in on.' : 'Keeps your Watchlist on every device. Free.'}</p></div><a class="btn" href="account.html">${u ? 'Manage' : 'Sign In…'}</a></div></div></section>
-${box('My Services', S.map(([k, n]) => `<button type="button" class="li" role="switch" aria-checked="${!mine.length || mine.includes(k)}" ${act('mine', k)}>${im(ico(k), 'ico')}<span class="cp">${n}</span><span class="sw"></span></button>`).join(''))}
-${box('General', `<div class="li"><span class="cp">Appearance</span>${seg('theme', ({ light: 'light', auto: 'auto' })[st.get('tenner-theme')] || 'dark', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], 'Appearance')}</div>${sw('motion', '', 'Animations', st.get('tenner-motion') !== '0')}${sw('pref', 'moves', 'Chart movement', P.moves, 'Arrows for how far each title has moved')}${sw('pref', 'ratings', 'Star ratings', P.ratings)}${sw('trailers', '', 'Play trailers in Tenner', P.trailers !== 'youtube', 'Off opens them on YouTube')}${sw('pref', 'no18', 'Hide titles rated 18', P.no18)}${sw('pref', 'spoil', 'Spoiler shield', P.spoil, 'Blurs episodes you haven’t reached')}${sw('pref', 'seenoff', 'Watched leaves the Watchlist', P.seenoff)}`)}
-${box('Notifications', `<button type="button" class="li" role="switch" aria-checked="${a === 'on'}" ${act('alerts')} ${['install', 'unsupported', 'blocked', ''].includes(a) ? 'disabled' : ''}><span class="cp">Watchlist alerts<span class="dim nt">${note}</span></span><span class="sw"></span></button>${u ? `${sw('pref', 'digest', 'Sunday email', P.digest, 'New episodes, arrivals and what’s leaving')}${sw('pref', 'alarr', 'Arrivals and new seasons', P.alarr)}${sw('pref', 'alep', 'New episodes', P.alep)}${sw('pref', 'alleave', 'Leaving soon', P.alleave)}${sw('pref', 'alprice', 'Cheaper to rent or buy', P.alprice)}<div class="li"><span class="cp">Quiet hours</span>${pop('quiet', P.quiet || 'off', [['off', 'Off'], ['21-9', '9pm to 9am'], ['22-7', '10pm to 7am'], ['23-8', '11pm to 8am']], 'Quiet hours')}</div>` : ''}`)}
-${box('Your Data', `${hid ? `<div class="li"><span class="cp">Not Interested<span class="dim nt">${many(hid, 'title')} hidden</span></span>${btn('unhide', 'Show Again')}</div>` : ''}<div class="li"><span class="cp">Move to another device<span class="dim nt">With a code or a link, no account needed</span></span>${btn('move', 'Move…')}</div><div class="li"><span class="cp">Import<span class="dim nt">A Tenner backup, or your Letterboxd, IMDb, Trakt or Netflix file</span></span>${btn('import', 'Choose File…')}</div><div class="li"><span class="cp">Backup<span class="dim nt">Your Watchlist, progress and settings</span></span>${btn('export', 'Save File')}</div><div class="li"><span class="cp">Clear this device<span class="dim nt">${u ? 'Signs you out here. Your account keeps everything' : 'Removes your Watchlist and settings'}</span></span>${btn('wipe', 'Clear…')}</div>`)}
-<p class="dim foot-note"><a href="about.html">About</a><a href="updates.html">What’s New</a><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a><span>Tenner ${VER}</span></p></main>`;
+      const p = parts(), wall = [...(ch.all?.tv || []), ...(ch.all?.movie || [])].map((x) => T.get(x.k)).filter(allowed).slice(0, 20), half = Math.ceil(wall.length / 2);
+      const strip = (l) => l.length > 5 ? `<div>${[...l, ...l, ...l, ...l].map((t) => im(`${IMG}w342${t.img}`)).join('')}</div>` : '';
+      const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`;
+      return `<main class="page set" data-k="set"><div class="wall" aria-hidden="true">${strip(wall.slice(0, half))}${strip(wall.slice(half))}</div>
+<section class="you">${p.face}<h1>${p.name}</h1><p>${p.why}</p>${p.go}</section>
+<div class="glance"><section class="box mine"><h2>My Tenner</h2>${p.tally}</section><section class="box have"><h2>My Services</h2><p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}</section>
+<div class="cards"><div>${card('Appearance', p.look)}${card('Notifications', p.alerts)}</div><div>${card('Titles', p.titles)}${card('Your Data', p.data)}</div></div>
+<aside><h2>Preview</h2>${mini()}</aside></div>${p.foot}</main>`;
     },
     title() {
       const k = s.id, d = ask(`/title/${k}`), x = ask(`/more/${k}`), cr = ask(`/credits/${k}`), t = T.get(k);
@@ -409,6 +416,53 @@ ${facts.length ? `<section data-k="facts"><div class="hd"><h2>Information</h2></
 ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || String(t.year || '') })), { id: `known-${s.id}` })}${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const v = l(a).slice(0, 60); return v.length ? `<section data-k="${n}"><div class="hd"><h2>${n}</h2></div><div class="grid">${v.map(({ t, x }) => cardOf(t, { sub: [x.year, x.role].filter(Boolean).join(', ') })).join('')}</div></section>` : ''; }).join('')}</main>`;
     },
   };
+  // what you've watched, in numbers. Watched counts most towards your favourites, then loved, then saved
+  function myTenner() {
+    let eps = 0, m = 0; const films = st.seen.list().filter((x) => x.k[0] === 'm'), genres = {}, on = {};
+    const add = (k, w) => { const t = T.get(k); for (const g of t?.g || []) genres[g] = (genres[g] || 0) + w; for (const v of t?.s || []) on[v] = (on[v] || 0) + w; };
+    for (const [k, p] of Object.entries(prog)) { if (!Array.isArray(p)) continue; const t = T.get(k), n = (t?.sz || []).slice(0, p[0] - 1).reduce((a, b) => a + b, 0) + p[1]; eps += n; m += n * (t?.rt || 45); if (!seen(k)) add(k, 3); }
+    for (const x of films) m += T.get(x.k)?.rt || 110;
+    st.seen.list().forEach((x) => add(x.k, 3)); Object.entries(st.stars.map()).forEach(([k, v]) => v?.[0] && add(k, 2)); st.saved.all().forEach((x) => add(x.k, 1));
+    const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return { films: films.length, eps, hours: Math.round(m / 60), saved: st.saved.all().filter((x) => !seen(x.k)).length, genres: top(genres), on: top(on) };
+  }
+  function tally() {
+    const m = myTenner(), bars = (h, l, name) => l.length ? `<div><h3>${h}</h3>${l.map(([k, n]) => `<div class="li" data-k="${esc(k)}">${name(k)}<span class="bar"><i style="transform:scaleX(${(n / l[0][1]).toFixed(3)})"></i></span></div>`).join('')}</div>` : '';
+    return `<div class="sums">${[[m.films, m.films === 1 ? 'film watched' : 'films watched'], [m.eps, m.eps === 1 ? 'episode watched' : 'episodes watched'], [m.hours, m.hours === 1 ? 'hour, about' : 'hours, about'], [m.saved, 'on your Watchlist']].map(([n, w]) => `<div><b>${n.toLocaleString('en-GB')}</b><span class="dim">${w}</span></div>`).join('')}</div>${m.genres.length ? `<div class="favs">${bars('Favourite Genres', m.genres, (g) => `<span class="cp">${esc(g)}</span>`)}${bars('Where You Watch Most', m.on, (k) => `${im(ico(k), 'ico')}<span class="cp">${NAME[k]}</span>`)}</div>` : '<p class="dim">Mark what you’ve watched, or tick off episodes, and your favourites build up here.</p>'}`;
+  }
+  // ---------- Settings: a page on computers, a sheet on phones, both made of these ----------
+  function parts() {
+    const u = st.account.user(), a = s.alerts, hid = st.hidden.list().length, now = ({ light: 'light', auto: 'auto' })[st.get('tenner-theme')] || 'dark';
+    const note = { on: 'On for this device', off: 'When something you’ve saved arrives, returns or is about to leave', install: 'Add Tenner to your Home Screen (Share, then Add to Home Screen), then turn them on there', unsupported: 'This browser can’t show notifications from websites', blocked: 'Blocked in this browser’s settings' }[a] || '';
+    const line = (n, d, b) => `<div class="li"><span class="cp">${n}<span class="dim nt">${d}</span></span>${b}</div>`;
+    return {
+      face: u ? (url(u.picture) ? `<img class="av big" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av big" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase() || '?')}</span>`) : `<span class="av big">${I.user}</span>`,
+      name: u ? esc(u.name || 'Your Account') : 'Settings',
+      why: u ? 'Your Watchlist is on every device you sign in on.' : 'Sign in to keep your Watchlist on every device. Free.',
+      go: `<a class="btn ${u ? '' : 'pri'}" href="account.html${u ? '' : '?in'}">${u ? 'Manage Account' : 'Sign In…'}</a>`,
+      tally: tally(),
+      svcs: `<div class="apps">${S.map(([k, n]) => `<button type="button" role="switch" aria-checked="${!mine.length || mine.includes(k)}" ${act('mine', k)}><span>${im(ico(k), 'ico')}<i>${I.tick}</i></span>${n}</button>`).join('')}</div>`,
+      look: `<div class="looks" role="group" aria-label="Appearance">${[['light', 'Day'], ['dark', 'Night'], ['auto', 'Auto']].map(([v, n]) => `<button type="button" ${act('theme', v)} aria-pressed="${now === v}"><span class="${v}" aria-hidden="true"><b></b><i></i><i></i><i></i></span>${n}</button>`).join('')}</div>${sw('motion', '', 'Animations', st.get('tenner-motion') !== '0')}${sw('pref', 'moves', 'Chart movement', P.moves, 'Arrows for how far each title has moved')}${sw('pref', 'ratings', 'Star ratings', P.ratings)}`,
+      titles: `${sw('trailers', '', 'Play trailers in Tenner', P.trailers !== 'youtube', 'Off opens them on YouTube')}${sw('pref', 'spoil', 'Spoiler shield', P.spoil, 'Blurs episodes you haven’t reached')}${sw('pref', 'no18', 'Hide titles rated 18', P.no18)}${sw('pref', 'seenoff', 'Watched leaves the Watchlist', P.seenoff)}`,
+      alerts: `<button type="button" class="li" role="switch" aria-checked="${a === 'on'}" ${act('alerts')} ${['install', 'unsupported', 'blocked', ''].includes(a) ? 'disabled' : ''}><span class="cp">Watchlist alerts<span class="dim nt">${note}</span></span><span class="sw"></span></button>${u ? `${sw('pref', 'digest', 'Sunday email', P.digest, 'New episodes, arrivals and what’s leaving')}${sw('pref', 'alarr', 'Arrivals and new seasons', P.alarr)}${sw('pref', 'alep', 'New episodes', P.alep)}${sw('pref', 'alleave', 'Leaving soon', P.alleave)}${sw('pref', 'alprice', 'Cheaper to rent or buy', P.alprice)}<div class="li"><span class="cp">Quiet hours</span>${pop('quiet', P.quiet || 'off', [['off', 'Off'], ['21-9', '9pm to 9am'], ['22-7', '10pm to 7am'], ['23-8', '11pm to 8am']], 'Quiet hours')}</div>` : ''}`,
+      data: `${hid ? line('Not Interested', `${many(hid, 'title')} hidden`, btn('unhide', 'Show Again')) : ''}${line('Move to another device', 'With a code or a link, no account needed', btn('move', 'Move…'))}${line('Import', 'From Tenner, Letterboxd, IMDb, Trakt or Netflix', btn('import', 'Choose File…'))}${line('Backup', 'Your Watchlist, progress and settings', btn('export', 'Save File'))}${line('Clear this device', u ? 'Signs you out here. Your account keeps everything' : 'Removes your Watchlist and settings', btn('wipe', 'Clear…', { c: 'red' }))}`,
+      foot: `<p class="dim foot-note"><a href="about.html">About</a><a href="updates.html">What’s New</a><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a><span>Tenner ${VER}</span></p>`,
+    };
+  }
+  // a small Tenner that shows each choice as it's made
+  function mini() {
+    const type = s.kind || 'tv', from = mine.length ? order() : ['all'], had = new Set(), l = from.flatMap((k) => chart(k, type)).sort((a, b) => a.n - b.n).filter((x) => !had.has(x.t.k) && had.add(x.t.k)).slice(0, 4), t = l.find((x) => x.t.bd)?.t;
+    return `<div class="mini" aria-hidden="true"><div class="mp">${t ? `<img data-k="${t.k}" src="${IMG}w780${t.bd}" alt="">` : ''}<div class="ms">${S.filter(([k]) => !mine.length || mine.includes(k)).map(([k]) => `<img class="ico" data-k="${k}" src="${ico(k)}" alt="">`).join('')}</div>${t ? `<div class="mt"><b>${esc(t.title)}</b><span>${claim(t)}</span></div>` : ''}</div>
+<b>Top ${type === 'tv' ? 'Shows' : 'Films'}</b><div class="mr">${l.map((x) => `<div data-k="${x.t.k}">${ps(x.t, 'w342', x.n)}<span>${P.ratings !== false && x.t.r ? `★ ${x.t.r.toFixed(1)}` : ''} ${move(x.mv)}</span></div>`).join('')}</div>
+<b>Episodes</b><div class="me"><div><span>1</span>The One You’ve Seen${I.tick}</div><div><span>2</span><em${P.spoil ? ' class="blur"' : ''}>The One With the Twist</em></div></div></div>`;
+  }
+  const TABS = [['you', 'Account', 'user'], ['svcs', 'Services', 'tv'], ['look', 'Look', 'sun'], ['titles', 'Titles', 'film'], ['alerts', 'Alerts', 'bell'], ['data', 'Data', 'data']];
+  function sheetOf() {
+    const p = parts(), t = s.tab;
+    return `<div class="sh-t"><h2>Settings</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div>
+<div class="sh-n" role="group" aria-label="Settings">${TABS.map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
+<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div><h2>My Tenner</h2>${p.tally}${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
+  }
   const person = (p) => `<a class="card per" data-k="p${p.id}" href="?p=${p.id}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (p.known || [])[0] || '')}</span></a>`;
   function episodes(t) {
     const p = prog[t.k], nx = nextUp(t), sn = Math.min(s.season || nx?.[0] || p?.[0] || 1, t.sz.length), d = ask(`/season/${t.k}/${sn}`), n = t.sz[sn - 1] || 0, day = today();
@@ -454,17 +508,35 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     glows.classList.toggle('on', home); if (home) paint(glows, layers(h).map((k) => `<div class="glow" data-k="${k}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     paint(side, sideOf(tab, s.q));
     topEl.classList.toggle('over', home || (s.view === 'home' && !data.trending && !failed));
-    topEl.classList.toggle('slim', deep || s.view === 'settings');
-    paint(topEl, `<div class="mob">${deep ? `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>` : ''}<a class="brand" href="./" ${act('go', '')}><img src="icon-96.png" alt="">${deep ? '' : 'Tenner'}</a>${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}${btn('find', I.find, { c: 'sq', al: 'Search' })}<a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a></div>${s.view === 'settings' ? '' : `<div class="tool"><div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Streaming services. Choose one or more"><button type="button" class="svc all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services" title="All services">${I.all}</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} aria-pressed="${mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div><div class="end">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}</div></div>`}`);
+    topEl.classList.toggle('slim', deep);
+    paint(topEl, `<div class="mob">${deep ? `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>` : ''}<a class="brand" href="./" ${act('go', '')}><img src="icon-96.png" alt="">${deep ? '' : 'Tenner'}</a>${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}${btn('find', I.find, { c: 'sq', al: 'Search' })}<a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>${meOf(1)}</div>${s.view === 'settings' ? '' : `<div class="tool"><div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Streaming services. Choose one or more"><button type="button" class="svc all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services" title="All services">${I.all}</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} aria-pressed="${mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div><div class="end">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}</div></div>`}`);
     paint(body, V[s.view](h));
     paint(tabs, tabsOf(tab));
     paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}</div>` : '');
-    const t = s.view === 'title' ? T.get(s.id)?.title : s.view === 'person' ? asked.get(`/person/${s.id}`)?.d?.name : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : pages().find(([k]) => k === s.view)?.[1];
+    paintSheet(); const t = s.sheet ? 'Settings' : s.view === 'title' ? T.get(s.id)?.title : s.view === 'person' ? asked.get(`/person/${s.id}`)?.d?.name : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : pages().find(([k]) => k === s.view)?.[1];
     document.title = t ? `${t} · Tenner` : 'Tenner';
     const mark = $('.end-mark', body); if (mark) seenEnd.observe(mark);
-    if (s.view === 'settings' && drawnFor !== 'settings') st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });
-    drawnFor = s.view;
+    const on = s.sheet ? 'settings' : s.view; if (on === 'settings' && drawnFor !== on) st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });
+    drawnFor = on;
   }
+  // the sheet: a real dialog, so the page beneath can't be reached; pull it down, tap outside or go Back to close it
+  const sheet = document.createElement('dialog'), liveAt = live.parentNode; let shutting = 0, pull = null;
+  sheet.className = 'sheet'; sheet.tabIndex = -1; sheet.setAttribute('aria-label', 'Settings'); sheet.innerHTML = '<div class="sh"></div>'; app.append(sheet);
+  function paintSheet() {
+    if (s.sheet) {
+      paint(sheet.firstChild, sheetOf()); if (sheet.open && !shutting) return;
+      clearTimeout(shutting); shutting = 0; sheet.classList.remove('bye'); sheet.style.transform = ''; if (!sheet.open) { sheet.append(live); sheet.showModal(); sheet.focus(); }
+    } else if (sheet.open && !shutting) {
+      sheet.classList.add('bye'); shutting = setTimeout(() => { shutting = 0; liveAt.append(live); sheet.close(); sheet.classList.remove('bye'); sheet.style.transform = ''; }, calm() ? 0 : 240);
+    }
+  }
+  sheet.addEventListener('cancel', (e) => { if (e.target === sheet) { e.preventDefault(); back(); } });
+  sheet.addEventListener('close', (e) => { if (e.target === sheet && s.sheet) back(); });
+  sheet.addEventListener('click', (e) => { if (e.target === sheet && Date.now() - dragged > 250) back(); });
+  sheet.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.target.closest('.sh-t') && !e.target.closest('button')) { pull = { y: e.clientY, t: e.timeStamp, d: 0 }; try { sheet.setPointerCapture(e.pointerId); } catch {} } });
+  sheet.addEventListener('pointermove', (e) => { if (pull) { pull.d = Math.max(0, e.clientY - pull.y); sheet.style.transition = 'none'; sheet.style.transform = `translateY(${pull.d}px)`; } });
+  const letGo = (e) => { const g = pull; pull = null; if (!g) return; sheet.style.transition = ''; dragged = Date.now(); if (e.type === 'pointerup' && (g.d > 110 || (g.d > 30 && g.d / Math.max(1, e.timeStamp - g.t) > .5))) back(); else sheet.style.transform = ''; };
+  sheet.addEventListener('pointerup', letGo); sheet.addEventListener('pointercancel', letGo);
   let gl = [], glN = 0;
   function allGenres() { if (glN !== T.size + (data.titles ? 1e6 : 0)) { glN = T.size + (data.titles ? 1e6 : 0); const n = {}; for (const t of T.values()) for (const g of t.g) n[g] = (n[g] || 0) + 1; gl = Object.keys(n).filter((g) => n[g] > 3).sort(); } return s.genre && !gl.includes(s.genre) ? [...gl, s.genre].sort() : gl; }
   const seenEnd = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seenEnd.disconnect(); s.max += 120; draw(); } }, { root: body, rootMargin: '900px' });
@@ -480,7 +552,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   const A = {
     go: (v) => go(v), back, find: () => { if (s.view !== 'browse') go('#browse'); setTimeout(focusFind, 50); },
     allSvc() { setMine([]); refilter(); }, svc(k) { setMine(mine.includes(k) ? mine.filter((x) => x !== k) : [...mine, k]); refilter(); },
-    mine(k) { setMine(!mine.length ? S.map((x) => x[0]).filter((x) => x !== k) : mine.includes(k) ? mine.filter((x) => x !== k) : [...mine, k]); draw(); },
+    mine(k) { setMine(!mine.length ? S.map((x) => x[0]).filter((x) => x !== k) : mine.includes(k) ? mine.filter((x) => x !== k) : [...mine, k]); if (mine.length === 1 && mine[0] === k) say('Showing every service'); else draw(); }, tab(v) { s.tab = v; draw(); $('.sh-b', sheet).scrollTop = 0; },
     kind(v) { s.kind = v; st.put('tenner-kind', v || 'both'); refilter(); }, clear() { setMine([]); s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.min = '0'; if (s.q) go('#browse'); refilter(); },
     dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); draw(); },
@@ -595,6 +667,8 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   }
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   setInterval(() => { if (s.view === 'christmas' && !document.hidden) draw(); }, 2e4);   // the countdown
-  route(); settled = s.q; now(); arm(); shared(); loadAll();
-  addEventListener('hashchange', () => { route(); settled = s.q; draw(); toTop(); });
+  // just signed in on the account page, and back here
+  const hello = () => { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); const u = st.account.user(); if (u) say(`Signed in${u.name ? ` as ${u.name}` : ''}`); };
+  addEventListener('pageshow', (e) => { if (e.persisted) { draw(); hello(); } });
+  route(); settled = s.q; now(); arm(); shared(); loadAll(); hello();
 })();

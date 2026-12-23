@@ -89,6 +89,12 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Layout:** spacing comes from one scale (2 4 6 8 12 16 20 24 32 40 48 64). `--m` is the page margin, `--g` the gap between
   posters and `--n` how many fit across: columns stretch, gaps don't, and rows and grids share the same edges. Things that belong
   together sit 8 to 16 apart, sections 32 to 40. From 761 to 1100px the sidebar is a slim rail. Touch screens get 40px controls.
+- **Settings** is a page on computers (`V.settings`: poster wall, account, services as icons, cards, and `mini()`, a live
+  preview) and a sheet on phones (`sheetOf`, a `<dialog>` over the page you were on, with tabs). Both are made from `parts()`:
+  add a setting there and it appears in both.
+- **My Tenner** (`tally()`): what you've watched in numbers, favourite genres and services, for everyone, signed in or not. It
+  lives in Settings: the first card on computers, the Account tab on phones. Not a page of its own.
+- **Signing in** starts from every page: `tnFrame.me()` is Sign In in the sidebar and the phone header, then your picture or initial.
 - **Phones:** the page runs under a glass header (`--hd` is its height) that folds to the services as you scroll down
   (`.fold`), six tabs, and title pages that open on their picture (`.wash`) with Back in the header.
 - **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
