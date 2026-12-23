@@ -110,7 +110,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 
 ## How we work
 - Merge and push without asking. Always `git pull --rebase` first (the site is also edited from another device).
-- Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js`, and a note in `site/updates.json`.
+- Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js`.
 - After each update: a quick code check, and remove any code that's no longer used.
 - Test what you change (Playwright on phone and computer sizes, both themes); run the worker's auth tests after touching accounts.
 

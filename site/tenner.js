@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.6.9';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.7.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -297,7 +297,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
         shelf('For You', forYou(pl).map((t) => cardOf(t))),
         shelf('Leaving Soon', leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).map((x) => cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
         shelf('Coming Soon', coming().slice(0, 18).map((x) => cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
-      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB and JustWatch.</p></div></main>`;
+      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB and JustWatch. <a href="about.html">About Tenner</a></p></div></main>`;
     },
     new() {
       if (!data.new) return wait('New');
@@ -442,7 +442,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
       titles: `${sw('trailers', '', 'Play trailers in Tenner', P.trailers !== 'youtube', 'Off opens them on YouTube')}${sw('pref', 'spoil', 'Spoiler shield', P.spoil, 'Blurs episodes you haven’t reached')}${sw('pref', 'no18', 'Hide titles rated 18', P.no18)}${sw('pref', 'seenoff', 'Watched leaves the Watchlist', P.seenoff)}`,
       alerts: `<button type="button" class="li" role="switch" aria-checked="${a === 'on'}" ${act('alerts')} ${['install', 'unsupported', 'blocked', ''].includes(a) ? 'disabled' : ''}><span class="cp">Watchlist alerts<span class="dim nt">${note}</span></span><span class="sw"></span></button>${u ? `${sw('pref', 'digest', 'Sunday email', P.digest, 'New episodes, arrivals and what’s leaving')}${sw('pref', 'alarr', 'Arrivals and new seasons', P.alarr)}${sw('pref', 'alep', 'New episodes', P.alep)}${sw('pref', 'alleave', 'Leaving soon', P.alleave)}${sw('pref', 'alprice', 'Cheaper to rent or buy', P.alprice)}<div class="li"><span class="cp">Quiet hours</span>${pop('quiet', P.quiet || 'off', [['off', 'Off'], ['21-9', '9pm to 9am'], ['22-7', '10pm to 7am'], ['23-8', '11pm to 8am']], 'Quiet hours')}</div>` : ''}`,
       data: `${hid ? line('Not Interested', `${many(hid, 'title')} hidden`, btn('unhide', 'Show Again')) : ''}${line('Move to another device', 'With a code or a link, no account needed', btn('move', 'Move…'))}${line('Import', 'From Tenner, Letterboxd, IMDb, Trakt or Netflix', btn('import', 'Choose…'))}${line('Backup', 'Your Watchlist, progress and settings', btn('export', 'Save File'))}${line('Clear this device', u ? 'Signs you out here. Your account keeps everything' : 'Removes your Watchlist and settings', btn('wipe', 'Clear…', { c: 'red' }))}`,
-      foot: `<p class="dim foot-note"><a href="about.html">About</a><a href="updates.html">What’s New</a><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a><span>Tenner ${VER}</span></p>`,
+      foot: `<p class="dim foot-note"><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a><span>Tenner ${VER}</span></p>`,
     };
   }
   // a small Tenner that shows each choice as it's made
@@ -457,7 +457,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     const p = parts(), t = s.tab;
     return `<div class="sh-t"><h2>Settings</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div>
 <div class="sh-n" role="group" aria-label="Settings">${TABS.map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
-<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div><h2>My Tenner</h2>${p.tally}${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
+<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div><h2>My Tenner</h2>${p.tally}<div class="box"><a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
   }
   const person = (p) => `<a class="card per" data-k="p${p.id}" href="?p=${p.id}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (p.known || [])[0] || '')}</span></a>`;
   function episodes(t) {

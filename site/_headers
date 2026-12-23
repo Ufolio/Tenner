@@ -16,8 +16,6 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /qrcode.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-/updates.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /sw.js
   Cache-Control: no-cache
 /*.css

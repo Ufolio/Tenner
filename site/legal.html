@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.6.9">
+  <link rel="stylesheet" href="tenner.css?v=3.7.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -188,12 +188,12 @@
               <li><span>Contact</span><b><a class="contact-email" href="mailto:support@tenner.stream">support@tenner.stream</a></b></li>
               <li><span>Governing law</span><b>England and Wales</b></li>
               <li><span>Data protection</span><b>UK GDPR and the Data Protection Act 2018</b></li>
-            </ul></article><p class="dim foot-note"><a href="about.html">About</a><a href="updates.html">What’s New</a><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a></p></main></div>
+            </ul></article><p class="dim foot-note"><a href="about.html">About</a><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a></p></main></div>
       <nav class="tabs" aria-label="Pages"></nav>
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.6.9"></script>
-  <script src="frame.js?v=3.6.9"></script>
+  <script src="store.js?v=3.7.0"></script>
+  <script src="frame.js?v=3.7.0"></script>
 </body>
 </html>

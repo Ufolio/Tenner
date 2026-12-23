@@ -37,7 +37,7 @@ After that it rebuilds every hour on its own.
 | Home (`./`) | The splash, the Top 10s, what's new, and rows picked for you. Choose services at the top and everything reorganises |
 | New, Top 10, Tonight, Browse, Watchlist, Settings (`#new`, `#top10`, …) | All drawn by `tenner.js`; a title is `?t=m603`, a person `?p=6384` |
 | Account (`account.html`) | Signing in, your profile, devices and sharing |
-| About, What's New, Privacy and Terms (`about.html`, `updates.html`, `legal.html`) | |
+| About, Privacy and Terms (`about.html`, `legal.html`) | |
 
 To add a service, add a line to `SERVICES` at the top of `scripts/fetch-data.mjs`.
 

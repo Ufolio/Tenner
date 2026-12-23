@@ -1,5 +1,5 @@
 // The frame round every page: icons, the sidebar and the phone's tabs. tenner.js draws the main site inside it; the
-// account, About, Privacy, Updates and shared-list pages carry <body data-page> and have it put round them here.
+// account, About, Privacy and shared-list pages carry <body data-page> and have it put round them here.
 (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const XMAS = () => { const [, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }).split('-').map(Number); return m === 12 && d <= 26; };
@@ -9,7 +9,7 @@
     home: svg('<path d="M2.500 8L9 2.500 15.500 8v7.500h-4.500V11H7v4.500H2.500z"/>'), new: svg('<rect x="2.500" y="3.500" width="13" height="12" rx="2.500"/><path d="M2.500 7h13M6 2v3M12 2v3"/>'),
     top10: svg('<path d="M3 15v-4M7 15V8M11 15V5M15 15V2.500"/>'), tonight: svg('<path d="M15 10.800A6.500 6.500 0 1 1 7.200 3a5.200 5.200 0 0 0 7.800 7.800z"/>'), browse: svg(GRID),
     watchlist: svg('<path d="M4.500 2.500h9v13L9 12l-4.500 3.500z"/>'), christmas: svg('<path d="M9 1.800l3.200 4.400h-1.700l3.300 4.300h-1.900l3.100 3.700H3l3.100-3.700H4.200l3.300-4.300H5.800zM9 14.200v2"/>'),
-    gear: svg('<path d="M2.500 5.500h6M13 5.500h2.500M2.500 12.500H5M9.500 12.500h6"/><circle cx="10.800" cy="5.500" r="2.200"/><circle cx="7.200" cy="12.500" r="2.200"/>'), find: svg('<circle cx="8" cy="8" r="5"/><path d="M11.800 11.800L15.500 15.500"/>', 16),
+    about: svg('<circle cx="9" cy="9" r="6.500"/><path d="M9 8.500v3.800M9 5.700v.1"/>'), gear: svg('<path d="M2.500 5.500h6M13 5.500h2.500M2.500 12.500H5M9.500 12.500h6"/><circle cx="10.800" cy="5.500" r="2.200"/><circle cx="7.200" cy="12.500" r="2.200"/>'), find: svg('<circle cx="8" cy="8" r="5"/><path d="M11.800 11.800L15.500 15.500"/>', 16),
     all: svg(GRID, 20), prev: svg('<path d="M11 4L6 9l5 5"/>', 16), next: svg('<path d="M7 4l5 5-5 5"/>', 16), share: svg('<path d="M9 11V2.500M6 5l3-3 3 3M5.500 8h-2v7.500h11V8h-2"/>', 16),
     user: svg('<circle cx="9" cy="6.200" r="3"/><path d="M3.200 15.200c.7-3 2.900-4.400 5.800-4.400s5.100 1.400 5.800 4.400"/>'), tv: svg('<rect x="2" y="3.500" width="14" height="9.500" rx="2"/><path d="M6.500 15.500h5"/>'), film: svg('<rect x="2.500" y="3.500" width="13" height="11" rx="2"/><path d="M6 3.500v11M12 3.500v11M2.500 9h13"/>'),
     play: svg('<path d="M5.500 3.500v11l9-5.500z"/>'),
@@ -38,7 +38,7 @@
     const bars = (h, l, name) => l.length ? `<div><h3>${h}</h3>${l.map(([k, n]) => `<div class="li" data-k="${esc(k)}">${name(k)}<span class="bar"><i style="transform:scaleX(${(n / l[0][1]).toFixed(3)})"></i></span></div>`).join('')}</div>` : '';
     return `<div class="sums">${[[m.films, m.films === 1 ? 'film watched' : 'films watched'], [m.eps, m.eps === 1 ? 'episode watched' : 'episodes watched'], [m.hours, m.hours === 1 ? 'hour, about' : 'hours, about'], [m.saved, 'on your Watchlist']].map(([n, w]) => `<div><b>${n.toLocaleString('en-GB')}</b><span class="dim">${w}</span></div>`).join('')}</div>${m.genres.length ? `<div class="favs">${bars('Favourite Genres', m.genres, (g) => `<span class="cp">${esc(g)}</span>`)}${bars('Where You Watch Most', m.on, service)}</div>` : '<p class="dim">Mark what you’ve watched, or tick off episodes, and your favourites build up here.</p>'}`;
   };
-  const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}`;
+  const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}<a href="about.html"${now === 'about' ? ' aria-current="page"' : ''}>${I.about}About</a>`;
   const side = (now, q = '') => { const c = count(); return `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('')}</nav><div class="nav foot">${foot(now)}</div>`; };
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   // About's pictures: which trending title is on its screen, the eight on box 8's, and ten posters. The pick is random, and
@@ -83,7 +83,7 @@
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');
-  const page = document.body.dataset.page === 'account' ? 'account' : 'settings';
+  const page = { account: 'account', about: 'about' }[document.body.dataset.page] || 'settings';
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}<a class="btn sq" href="./#search" aria-label="Search">${I.find}</a><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });

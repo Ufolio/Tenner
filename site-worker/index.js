@@ -2,6 +2,7 @@
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (/^\/updates(\.html)?$/.test(url.pathname)) return Response.redirect(`${url.origin}/`, 301);   // What's New, now gone
     if (url.pathname.endsWith('.html')) {
       url.pathname = url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
       request = new Request(url, request);
