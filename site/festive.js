@@ -12,6 +12,7 @@
     `<i style="--x:${(i * 61.8) % 100}%;--s:${2 + (i % 3)}px;--d:${9 + (i * 7) % 8}s;--w:${(i * 5) % 17}s"></i>`).join('');
 
   function greet() {
+    try { if (localStorage.getItem(KEY)) return; } catch { return; }   // shown in another tab meanwhile
     if (document.hidden || document.querySelector('dialog[open]')) { setTimeout(greet, 1500); return; }
     document.body.insertAdjacentHTML('beforeend', `<dialog class="mine-dlg yule" id="yule" aria-labelledby="yuleH" aria-describedby="yuleP" closedby="any"><form method="dialog">
       <span class="yule-snow" aria-hidden="true">${flakes}</span>

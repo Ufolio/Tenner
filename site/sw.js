@@ -3,7 +3,7 @@
 // last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
 // 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-2.124.0', IMGS = 'tenner-img-v1', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v1';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-2.125.0', IMGS = 'tenner-img-v1', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v1';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
@@ -12,7 +12,7 @@ const CORE = ['./', 'index.html', 'charts.html', 'home.css', 'new.css', 'home.js
   'logo.svg', 'favicon.svg', 'favicon.ico'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' }))))
+  e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled(CORE.map((u) => c.add(new Request(u, { cache: 'reload' })))))
     .catch(() => {}).then(() => Promise.race([freshData(), new Promise((r) => setTimeout(r, 8000))])).then(() => self.skipWaiting()));   // 'reload': past the browser's cache, so this version's own files
 });
 self.addEventListener('activate', (e) => {
@@ -52,8 +52,11 @@ const trim = (c, max) => c.keys().then((keys) => Promise.all(keys.slice(0, Math.
 async function networkFirst(e) {
   const req = e.request, c = await caches.open(SHELL);
   // scripts and styles carry the version and the commit (?v=1.2.3&b=abc1234) and the hourly data a time stamp: one copy of each, whatever the stamp
-  const key = new URL(req.url); key.searchParams.delete('v'); key.searchParams.delete('b'); if (key.pathname.includes('/data/')) key.search = '';
-  const fromCache = async () => (await c.match(key.toString(), { ignoreSearch: req.mode === 'navigate' })) || (req.mode === 'navigate' ? c.match('./') : null);
+  const key = new URL(req.url); key.searchParams.delete('v'); key.searchParams.delete('b'); const nav = req.mode === 'navigate'; if (nav || key.pathname.includes('/data/')) key.search = '';   // a page is the same file whatever's after the ?
+  const kept = async () => (await c.match(key.toString())) || (nav ? c.match(`${key.origin}${key.pathname}.html`) : null);   // /about is about.html
+  // no connection and no copy of this page: a shared title's link opens that title at home, anything else opens home
+  const shared = nav && key.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);
+  const fromCache = async () => (await kept()) || (shared ? Response.redirect(`./?t=${shared[1]}`) : nav ? c.match('./') : null);
   // pages always ask the server whether there's a newer copy (a quick "not changed" if not), so a new version's page
   // arrives at once, and with it that version's own scripts and styles
   const net = fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then((res) => {
@@ -61,7 +64,7 @@ async function networkFirst(e) {
     return res;
   });
   // a slow connection (a train, a lift): after 4 seconds show the last copy, if there is one, rather than a blank page
-  const slow = new Promise((r) => setTimeout(r, 4000)).then(fromCache);
+  const slow = new Promise((r) => setTimeout(r, 4000)).then(kept);
   try {
     return await Promise.race([net, slow.then((hit) => hit || net)]);
   } catch (err) {

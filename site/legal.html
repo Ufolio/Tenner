@@ -28,6 +28,7 @@
   <meta property="og:title" content="Tenner: your top ten, every hour">
   <meta property="og:description" content="The UK's top 10 shows and films on Netflix, Disney+, Prime Video, HBO Max, Paramount+ and Apple TV.">
   <meta property="og:url" content="https://tenner.stream/legal.html">
+  <link rel="canonical" href="https://tenner.stream/legal.html">
   <meta property="og:image" content="https://tenner.stream/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -44,8 +45,8 @@
   try{if(!(JSON.parse(localStorage.getItem("tenner-settings")||"{}").anim)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("still")}catch(e){document.documentElement.classList.add("still")}
   try{if(sessionStorage.getItem("tenner-logo"))document.documentElement.classList.add("logo-seen");else sessionStorage.setItem("tenner-logo","1")}catch(e){document.documentElement.classList.add("logo-seen")}
   ["pageswap","pagereveal"].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(function(){})});if(document.documentElement.classList.contains("still"))v.skipTransition()})});</script>
-  <link rel="stylesheet" href="styles.css?v=2.124.0&b=d52ed2a">
-  <link rel="stylesheet" href="legal.css?v=2.124.0&b=d52ed2a">
+  <link rel="stylesheet" href="styles.css?v=2.125.0&b=d52ed2a">
+  <link rel="stylesheet" href="legal.css?v=2.125.0&b=d52ed2a">
 </head>
 <body class="legal">
   <a class="skip" href="#main">Skip to the page</a>
@@ -89,7 +90,7 @@
     <nav class="side-links" aria-label="Site information">
       <a class="side-link" href="mailto:support@tenner.stream">Support</a>
       <a class="side-link" href="legal.html">Privacy and Terms</a>
-      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.124.0</a>
+      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.125.0</a>
     </nav>
   </header>
 
@@ -308,6 +309,6 @@
   </main>
 
 
-  <script src="shell.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="shell.js?v=2.125.0&b=d52ed2a" defer></script>
 </body>
 </html>

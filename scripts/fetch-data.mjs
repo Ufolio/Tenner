@@ -52,7 +52,7 @@ async function getJSON(url, headers = {}, tries = 4) {
     try {
       // a request that hangs gives up after 20 seconds and is retried, so a slow partner can't stall the run
       const res = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(20000) });
-      if (res.ok) return res.json();
+      if (res.ok) return await res.json();   // awaited here, so an answer cut off half-way is retried too
       if (res.status < 500 && res.status !== 429) {
         throw Object.assign(new Error(`${res.status} ${res.statusText} for ${redact(url)}`), { fatal: true });
       }
@@ -66,15 +66,19 @@ async function getJSON(url, headers = {}, tries = 4) {
 const redact = (u) => String(u).replace(/(api_key|apiKey)=[^&]+/g, '$1=***');
 const warn = (title, msg) => console.warn(process.env.GITHUB_ACTIONS ? `::warning title=${title}::${msg}` : `${title}: ${msg}`);
 
-// The copy of a data file that's live on the site right now (null if there isn't one, or it's sample data).
+// The last good copy of a data file: the one live on the site, or the one saved in the repo if that's newer or the site
+// can't be read (null if there's neither, or it's sample data). Nothing starts again, and no Watchmode credits are spent
+// twice, just because the live site is behind.
 async function liveCopy(name) {
-  if (!process.env.SITE_URL) return null;
-  try {
+  const made = (j) => Date.parse(j?.generatedAt) || Date.parse(`${Object.keys(j?.hours || {}).sort().at(-1)}:00:00Z`) || 0;
+  let live = null;
+  if (process.env.SITE_URL) try {
     const json = await getJSON(new URL(`data/${name}`, process.env.SITE_URL.replace(/\/?$/, '/')), {}, 2);
-    return json && !json.sample ? json : null;
-  } catch { return null; }
+    live = json && !json.sample ? json : null;
+  } catch { /* the saved copy will do */ }
+  const saved = await savedCopy(name);
+  return made(saved) > made(live) ? saved : live || saved;
 }
-// The copy saved in the repo, for the chart history: it must never start again just because the live site couldn't be read.
 async function savedCopy(name) {
   try { const json = JSON.parse(await readFile(join(OUT, name), 'utf8')); return json.sample ? null : json; } catch { return null; }
 }
@@ -137,7 +141,9 @@ async function buildTrending() {
   }
 
   // The site has its own choice of logo for each service: keep it, and use TMDB's only for a service without one.
-  const kept = Object.fromEntries(((await liveCopy('trending.json'))?.services || []).map((s) => [s.key, s.logo]));
+  const last = (await liveCopy('trending.json'))?.services || [], kept = Object.fromEntries(last.map((s) => [s.key, s.logo]));
+  // a service TMDB has renamed is still found by the numbers it had last time
+  for (const s of last) if (ids[s.key] && !ids[s.key].size) for (const id of s.providerIds || []) { ids[s.key].add(id); seen[id] = s.label; }
   const logoOf = (s) => s.logo || kept[s.key] || logos[s.key]?.url || null;
 
   // 2. Most popular titles currently streaming on each service in the UK.
@@ -197,13 +203,13 @@ function overall(services) {
 // Netflix publishes every country's weekly Top 10 as a data file. The Netflix tab uses it instead of TMDB's
 // popularity ranking, so it matches the Top 10 people see in the app (weekly rather than daily). Each title is
 // matched to TMDB for its poster, year and rating. Downloaded at most twice a day; otherwise the live copy is reused.
-const NETFLIX_V = 4;   // bump when the reader changes, so the next run re-reads instead of reusing the live copy
+const NETFLIX_V = 5;   // bump when the reader changes, so the next run re-reads instead of reusing the live copy
 const NETFLIX_TSV = 'https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv';
 async function getText(url, tries = 3) {
   for (let i = 1; ; i++) {
     try {
       const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Tenner/1.0; +https://tenner.stream/)', accept: 'text/tab-separated-values,text/plain,*/*' }, signal: AbortSignal.timeout(90000) });
-      if (res.ok) return res.text();
+      if (res.ok) return await res.text();
       if (res.status < 500 && res.status !== 429) throw Object.assign(new Error(`${res.status} ${res.statusText}`), { fatal: true });
       throw new Error(`${res.status}`);
     } catch (err) { if (err.fatal || i >= tries) throw err; await sleep(1000 * 2 ** i); }
@@ -224,7 +230,9 @@ async function matchTmdb(title, type, year) {
   // a film must be from the right year, or it's probably a remake's namesake, so Netflix's own details are kept instead
   if (type === 'tv') return exact.sort((a, b) => b.popularity - a.popularity)[0] || list[0] || null;
   if (best && gap(best) <= 1) return best;
-  return year ? null : best || list[0] || null;
+  // Netflix can add to a film's name ("Dr. Seuss' The Grinch" is "The Grinch"): the same year, and one name inside the other
+  const within = (x) => { const a = ` ${norm(title)} `, b = ` ${norm(x.title || '')} `; return b.length > 4 && (a.includes(b) || b.includes(a)); };
+  return year ? list.find((x) => gap(x) <= 1 && within(x)) || null : best || list[0] || null;
 }
 // Netflix's Top 10 page is a week ahead of the data file, so it's read first. Its chart is embedded in the page as
 // (escaped) JSON: one "PulseTop10ItemEntity" per entry, with weekEndDate, category (MOVIES or SERIES), weeklyRank,
@@ -233,11 +241,11 @@ async function matchTmdb(title, type, year) {
 const NETFLIX_PAGE = { movie: 'https://www.netflix.com/tudum/top10/united-kingdom', tv: 'https://www.netflix.com/tudum/top10/united-kingdom/tv' };
 function readNetflixPage(html, type) {
   const want = type === 'tv' ? 'SERIES' : 'MOVIES';
-  const str = (chunk, key) => [...chunk.matchAll(new RegExp(`"${key}":"((?:[^"\\\\]|\\\\.)*)"`, 'g'))].map((m) => { try { return JSON.parse(`"${m[1]}"`); } catch { return m[1]; } });
+  const str = (chunk, key) => [...chunk.matchAll(new RegExp(`"${key}":"((?:[^"\\\\]|\\\\.)*)"`, 'g'))].map((m) => { let t = m[1]; try { t = JSON.parse(`"${t}"`); } catch { /* as it is */ } return t.replace(/\\(?=['"])/g, ''); });
   const num = (chunk, key) => { const m = chunk.match(new RegExp(`"${key}":(-?\\d+)`)); return m ? Number(m[1]) : null; };
   const rows = [];
   for (const raw of html.split('PulseTop10ItemEntity:top10-').slice(1)) {
-    const chunk = raw.slice(0, 20000).replace(/\\"/g, '"');   // the page escapes its JSON inside a string
+    const chunk = raw.slice(0, 20000).replace(/\\(["\\])/g, '$1');   // the page escapes its JSON inside a string
     if (str(chunk, 'category')[0] !== want) continue;
     const rank = num(chunk, 'weeklyRank'), week = str(chunk, 'weekEndDate')[0], titles = str(chunk, 'title');
     if (!rank || !week || !titles.length) continue;
@@ -308,6 +316,15 @@ export async function buildNetflixOfficial() {
 // Every run saves a small snapshot of each chart (data/history.json: the last 30 hours by the hour, and the last 30
 // days), plus each title's life on the charts so far (h.life, see trackLife). Each title is compared with the snapshot nearest 24 hours ago (or, in a chart's first day, the oldest one at
 // least 3 hours old), and a No. 1 counts the days it has held the top spot.
+// how many days in a row a title has held a chart's top spot (one missed day is let through, a longer gap in the history isn't)
+function daysAtTop(h, c, k) {
+  let n = 0, last = null;
+  for (const d of Object.keys(h.days).sort().reverse()) {
+    if (h.days[d]?.[c]?.[0] !== k || (last && Date.parse(last) - Date.parse(d) > 2 * 864e5)) break;
+    n++; last = d;
+  }
+  return n;
+}
 export function addMovement(data, prev, now = new Date()) {
   const h = prev?.v === 1 ? prev : { v: 1, hours: {}, days: {} };
   const keyOf = (it) => (/^\d+$/.test(String(it.id)) ? `${it.type === 'movie' ? 'm' : 't'}${it.id}` : `x${it.title}`);
@@ -324,13 +341,13 @@ export function addMovement(data, prev, now = new Date()) {
   const past = Object.keys(h.hours).filter((k) => age(k) >= 3).sort();
   const ref = past.filter((k) => age(k) >= 20).sort((a, b) => Math.abs(age(a) - 24) - Math.abs(age(b) - 24))[0] || past[0];
   data.moveSince = ref ? new Date(`${ref}:00:00Z`).toISOString() : null;
-  const days = Object.keys(h.days).sort().reverse();
   for (const [c, list] of Object.entries(charts)) {
     const before = ref && h.hours[ref][c];
     list.forEach((it, i) => {
       delete it.mv; delete it.top;
-      if (before) { const was = before.indexOf(keyOf(it)); it.mv = was < 0 ? 'new' : was - i; }   // positive: up
-      if (i === 0) { let n = 0; for (const d of days) { if (h.days[d][c]?.[0] === keyOf(it)) n++; else break; } if (n > 1) it.top = n; }
+      // (Netflix can list two seasons of a show: its second place is compared with its second place before)
+      if (before) { const k = keyOf(it), nth = list.slice(0, i).filter((x) => keyOf(x) === k).length, was = before.map((x, j) => (x === k ? j : -1)).filter((j) => j >= 0)[nth] ?? -1; it.mv = was < 0 ? 'new' : was - i; }   // positive: up
+      if (i === 0) { const n = daysAtTop(h, c, keyOf(it)); if (n > 1) it.top = n; }
     });
   }
   return h;
@@ -420,8 +437,7 @@ export function buildTrackers(data, h, now = new Date()) {
       if (c.startsWith('all:') && was && !Object.values(was).some((l) => l.includes(k))) arrivals.push({ k, c, to: i + 1 });   // nowhere in the charts a week ago
     });
     if (list[0] && info[list[0]]) {
-      let n = 0; for (const d of [...days].reverse()) { if (h.days[d]?.[c]?.[0] === list[0]) n++; else break; }
-      ones.push({ k: list[0], c, days: Math.max(1, n), fresh: !!was?.[c] && was[c][0] !== list[0] });
+      ones.push({ k: list[0], c, days: Math.max(1, daysAtTop(h, c, list[0])), fresh: !!was?.[c] && was[c][0] !== list[0] });
     }
   }
   const best = new Map(); for (const x of climbers.sort((a, b) => b.by - a.by || a.to - b.to)) if (!best.has(x.k)) best.set(x.k, x);
@@ -456,7 +472,7 @@ export async function buildLinks(items, old) {
   let asked = 0, answered = 0;
   for (const type of ['movie', 'tv']) {
     const p = type === 'movie' ? 'm' : 't', mine = due.filter((k) => k[0] === p);
-    for (let i = 0; i < mine.length; i += 100) {
+    for (let i = 0; i < mine.length && asked - answered < 2; i += 100) {   // two unanswered: Wikidata is down, so leave it for next time
       const batch = mine.slice(i, i + 100);
       const byIm = Object.fromEntries(batch.filter((k) => /^tt\d{6,10}$/.test(items[k].im || '')).map((k) => [items[k].im, k]));
       const q = `SELECT ?t ?im ${Object.keys(WD_PROPS).map((v) => `?${v}`).join(' ')} WHERE { `
@@ -582,7 +598,7 @@ export async function buildNew() {
 
   const items = releases
     .map((r) => ({ r, s: serviceFor(r.source_name || '') }))
-    .filter(({ s }) => s)
+    .filter(({ r, s }) => s && r.title && /^\d{4}-\d\d-\d\d/.test(r.source_release_date || ''))
     .map(({ r, s }) => ({
       title: r.title,
       type: r.tmdb_type === 'movie' ? 'movie' : 'tv',
@@ -596,12 +612,13 @@ export async function buildNew() {
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving: await buildLeaving(key), leavingAt: new Date().toISOString(), lv: 2 };
+  if (!items.length) throw new Error('Watchmode listed nothing new');   // never a real answer, so the last list carries on
+  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving: await buildLeaving(key, prev?.leaving), leavingAt: new Date().toISOString(), lv: 2 };
 }
 
 // Leaving soon: Watchmode's calendar of titles about to leave a service (the free plan shows the next ten). The dates
 // are mostly American, so the page says so. A missing or changed answer just means no Leaving soon section.
-async function buildLeaving(key) {
+async function buildLeaving(key, last = []) {
   try {
     const head = { 'X-API-Key': key };
     const json = await getJSON('https://api.watchmode.com/v1/title-leaving-dates/', head, 2), list = json.leaving_dates || [];
@@ -620,7 +637,7 @@ async function buildLeaving(key) {
         url: hit ? `https://www.themoviedb.org/${type}/${hit.id}/watch?locale=${REGION}` : null };
     }));
     return out.sort((x, y) => x.date.localeCompare(y.date));
-  } catch (err) { warn('Leaving soon', `skipped (${err.message})`); return []; }
+  } catch (err) { warn('Leaving soon', `not rebuilt (${err.message}), keeping the last list`); return last.filter((x) => x.date >= new Date().toISOString().slice(0, 10)); }
 }
 
 // ---------- What it costs to rent or buy: new films to buy or rent, from Watchmode ----------
@@ -643,7 +660,11 @@ export async function buildPrices(films, prev) {
       const o = (Array.isArray(list) ? list : []).filter((x) => (x.type === 'rent' || x.type === 'buy') && x.price > 0 && (!x.region || x.region === REGION))
         .map((x) => [x.name, x.type, +x.price, x.format || '', x.web_url || '']).sort((a, b) => a[2] - b[2]);
       out.items[k] = { at: now, o };
-    } catch (err) { if (old) out.items[k] = old; if (/40[13]/.test(err.message)) break; }
+    } catch (err) {
+      if (/^404\b/.test(err.message)) out.items[k] = { at: now, o: [] };   // not on Watchmode: asked again in three days, not every hour
+      else if (old) out.items[k] = old;
+      if (/^40[13]\b/.test(err.message)) asked = 12;   // the key isn't accepted: no more asking, but the prices we have carry on
+    }
   }
   console.log(`Prices: ${Object.values(out.items).filter((x) => x.o.length).length} of ${want.size} buy-or-rent titles priced (${asked} looked up)`);
   return out;
@@ -796,8 +817,9 @@ export async function buildCinema() {
     let date = null, cert = null;
     try {
       const gb = (await tmdb(`/movie/${r.id}/release_dates`)).results?.find((x) => x.iso_3166_1 === REGION)?.release_dates || [];
-      const pick = gb.filter((x) => x.type === 3).sort((a, b) => a.release_date.localeCompare(b.release_date))[0]
-        || gb.filter((x) => x.type === 2).sort((a, b) => a.release_date.localeCompare(b.release_date))[0];
+      // this release's date: an old film back in cinemas has its first one listed too (It's a Wonderful Life: 1946)
+      const by = gb.filter((x) => x.type === 3 || x.type === 2).sort((a, b) => b.type - a.type || a.release_date.localeCompare(b.release_date));
+      const pick = (by[0]?.release_date.slice(0, 10) < day(-365) && by.find((x) => x.release_date.slice(0, 10) >= day(-42))) || by[0];
       date = pick?.release_date?.slice(0, 10) || null; cert = gb.map((x) => x.certification).find(Boolean) || null;
     } catch {}
     const it = toItem(r, 'movie');
@@ -835,7 +857,9 @@ export async function buildTitlePages() {
   let n = 0;
   for (const [k, x] of Object.entries(titles.items)) {
     const t = info.get(k); if (!t?.title) continue;
-    const seen = new Set(), on = (x.f || []).map((id) => titles.providers?.[id]?.[0]).filter(Boolean).map(BRAND).filter((b) => !seen.has(b) && seen.add(b)).slice(0, 3);
+    const seen = new Set(), names = (x.f || []).map((id) => titles.providers?.[id]?.[0]).filter(Boolean), own = names.filter((s) => !RESELLER.test(norm(s)));
+    // the service itself, not also its channel on Amazon or Apple TV ("HBO Max, HBO Max Amazon Channel and Sky Go")
+    const on = (own.length ? own : names).map(BRAND).filter((b) => !seen.has(b) && seen.add(b)).slice(0, 3);
     const where = on.length ? `On ${on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : on[0]} in the UK` : (x.re?.length || x.bu?.length) ? 'To rent or buy in the UK' : 'Where to watch it in the UK';
     const kind = k[0] === 'm' ? 'Film' : 'Series', year = t.year ? ` · ${t.year}` : '';
     const ov = String(t.overview || '').replace(/\s+/g, ' ').trim(), desc = `${kind}${year} · ${where}.${ov ? ` ${ov.length > 160 ? `${ov.slice(0, 157).replace(/\s+\S*$/, '')}…` : ov}` : ''}`;
@@ -981,7 +1005,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // chart movement, only when the chart is fresh (a kept chart has nothing new to compare)
     if (built) {
       try {
-        const h = addMovement(data, (await liveCopy('history.json')) || await savedCopy('history.json'));
+        const h = addMovement(data, await liveCopy('history.json'));
         await write('history.json', h);
         const { trail, week } = buildTrackers(data, h);
         await write('trail.json', trail); await write('week.json', week);
