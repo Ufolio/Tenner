@@ -158,4 +158,5 @@ before the update is called done. A new data file or automatic job gets a line i
 - Secrets live in GitHub Secrets only: TMDB_TOKEN, WATCHMODE_API_KEY, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
   SUPPORT_EMAIL, RESEND_API_KEY. Public IDs (the Google client ID) are fine in code.
 - Escape every outside value before it goes into HTML (`esc`). Email links point at https://tenner.stream only.
+- **What a page may load is listed in `site-worker/index.js`** (Content-Security-Policy). Anything from a new address (pictures, scripts, an API, a video player) has to be added there or browsers refuse it. No `onclick=` and the like: they never run.
 - Keep third-party GitHub Actions pinned to exact commits.

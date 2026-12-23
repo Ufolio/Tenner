@@ -2,17 +2,21 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.7.2';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.7.3';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const folded = new Map(), foldName = (s) => { let f = folded.get(s); if (f === undefined) folded.set(s, f = fold(s)); return f; };   // every title's name is compared as you type
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
   const file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp|svg))$/i.exec(u || ''); return m ? '/' + m[1] : ''; };
   const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['free', 'Free to Watch']];
   const NAME = Object.fromEntries(S), FREE = new Set(['BBC iPlayer', 'ITVX', 'Channel 4', '5']), ico = (k) => `svc/${k}.${k === 'free' ? 'svg' : 'webp'}`;
-  const DAY = 864e5, iso = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }), today = () => iso(Date.now());
+  const DAY = 864e5, UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), iso = (d) => UK.format(new Date(d));
+  let minute = 0, day = '';   // asked thousands of times in one drawing, so it's worked out once a minute
+  const today = () => { const m = Math.floor(Date.now() / 6e4); if (m !== minute) { minute = m; day = iso(m * 6e4); } return day; };
+  const [WEEKDAY, DATE, DATED] = [{ weekday: 'long' }, { day: 'numeric', month: 'long' }, { day: 'numeric', month: 'long', year: 'numeric' }].map((o) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }));
   const plus = (n) => iso(Date.now() + n * DAY);
-  const when = (d) => { const n = Math.round((Date.parse(d) - Date.parse(today())) / DAY), x = new Date(d + 'T12:00:00Z'), far = x.getUTCFullYear() !== +today().slice(0, 4) && Math.abs(n) > 180; return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n > 1 && n < 7 ? x.toLocaleDateString('en-GB', { weekday: 'long' }) : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(far ? { year: 'numeric' } : {}) }); };
+  const when = (d) => { const n = Math.round((Date.parse(d) - Date.parse(today())) / DAY), x = new Date(d + 'T12:00:00Z'), far = x.getUTCFullYear() !== +today().slice(0, 4) && Math.abs(n) > 180; return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : (n > 1 && n < 7 ? WEEKDAY : far ? DATED : DATE).format(x); };
   const mins = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h && `${h} hr`, r && `${r} min`].filter(Boolean).join(' '); };
   const list = (a) => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
   const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
@@ -88,15 +92,16 @@
   const brand = (n) => window.tnLinks?.brand(n || '') || n || '';
 
   // ---------- where you are ----------
-  const s = { view: 'home', id: null, q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: 120, wl: 'todo', season: null, long: false, alerts: '', sheet: false, tab: 'you' };
+  const STEP = 60;   // titles added at a time on a long page, well before you reach the end
+  const s = { view: 'home', id: null, q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: STEP, wl: 'todo', season: null, long: false, alerts: '', sheet: false, tab: 'you' };
   const small = matchMedia('(max-width: 760px)');   // a phone: Settings is a sheet over the page you're on
   let under = '';
   function route() {
-    const p = new URLSearchParams(location.search), h = decodeURIComponent(location.hash.slice(1)), t = p.get('t'), who = p.get('p');
+    const p = new URLSearchParams(location.search), t = p.get('t'), who = p.get('p'); let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch { /* a stray % in a link: read it as it is */ }
     if (h.startsWith('take=')) { history.replaceState(history.state, '', base() + '#settings'); route(); transfer((x) => x.take(h.slice(5))); return; }
     s.sheet = h === 'settings' && !t && !who && small.matches;
     if (s.sheet) { if (s.view === 'settings') s.view = 'home'; s.menu = ''; return; }
-    s.menu = ''; s.season = null; s.long = false; s.id = null; s.max = 120;
+    s.menu = ''; s.season = null; s.long = false; s.id = null; s.max = STEP;
     if (/^[mt]\d{1,9}$/.test(t || '')) { s.view = 'title'; s.id = t; return; }
     if (/^\d{1,9}$/.test(who || '')) { s.view = 'person'; s.id = who; return; }
     s.q = '';
@@ -340,7 +345,7 @@ ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="str
       if (!data.browse) return wait('Browse');
       const q = fold(s.q); let l = popular(), people = [], busy = false;
       if (q) {
-        const hit = (t) => { const n = fold(t.title); return n === q ? 4 : n.startsWith(q) ? 3 : ` ${n}`.includes(` ${q}`) ? 2 : n.includes(q) ? 1 : 0; };
+        const hit = (t) => { const n = foldName(t.title); return n === q ? 4 : n.startsWith(q) ? 3 : ` ${n}`.includes(` ${q}`) ? 2 : n.includes(q) ? 1 : 0; };
         const near = [...T.values()].filter((t) => okAny(t) && hit(t)).sort((a, b) => hit(b) - hit(a) || (b.pop || 0) - (a.pop || 0));
         if (q.length > 1 && settled === s.q) {
           const r = ask(`/search?q=${encodeURIComponent(s.q.trim())}`), p = ask(`/people?q=${encodeURIComponent(s.q.trim())}`); busy = r === undefined;
@@ -540,13 +545,13 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   sheet.addEventListener('pointerup', letGo); sheet.addEventListener('pointercancel', letGo);
   let gl = [], glN = 0;
   function allGenres() { if (glN !== T.size + (data.titles ? 1e6 : 0)) { glN = T.size + (data.titles ? 1e6 : 0); const n = {}; for (const t of T.values()) for (const g of t.g) n[g] = (n[g] || 0) + 1; gl = Object.keys(n).filter((g) => n[g] > 3).sort(); } return s.genre && !gl.includes(s.genre) ? [...gl, s.genre].sort() : gl; }
-  const seenEnd = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seenEnd.disconnect(); s.max += 120; draw(); } }, { root: body, rootMargin: '900px' });
+  const seenEnd = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seenEnd.disconnect(); s.max += STEP; draw(); } }, { root: body, rootMargin: '1600px' });
 
   // ---------- doing things ----------
   let tt = 0;
   const say = (m) => { clearTimeout(tt); s.toast = m; s.bye = false; draw(); tt = setTimeout(() => { s.bye = true; draw(); tt = setTimeout(() => { s.toast = ''; s.bye = false; draw(); }, 240); }, 2600); };
   const toTop = () => { body.scrollTop = 0; };
-  const refilter = () => { s.hero = 0; s.max = 120; lastLayer = null; arm(); now(); toTop(); };
+  const refilter = () => { s.hero = 0; s.max = STEP; lastLayer = null; arm(); now(); toTop(); };
   const share = async (o) => { if (navigator.share) { try { await navigator.share(o); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(o.url || o.text); say('Link copied'); } catch { say('Couldn’t copy the link'); } };
   const setMine = (l) => { st.services.set(l.length === S.length ? [] : S.map((x) => x[0]).filter((k) => l.includes(k))); };
   const save = (k) => { const t = T.get(k); if (!t) return; say(st.saved.toggle(asSaved(t)) ? 'Added to Watchlist' : 'Removed from Watchlist'); };
@@ -608,16 +613,18 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
   });
-  app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'quiet') st.prefs.set('quiet', v); else if (k === 'season') s.season = +v; else { s[k] = v; if (k === 'genre') { refilter(); return; } s.max = 120; } draw(); });
-  let settled = '', typing = 0, noting = 0;
+  app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'quiet') st.prefs.set('quiet', v); else if (k === 'season') s.season = +v; else { s[k] = v; if (k === 'genre') { refilter(); return; } s.max = STEP; } draw(); });
+  let settled = '', typing = 0, noting = 0, timing = 0;
   app.addEventListener('input', (e) => {
     const k = e.target.dataset?.i, v = e.target.value;
-    if (k === 'time') { s.time = +v; draw(); }
+    if (k === 'time') {   // the slider and its time keep up with your finger; the reel and the titles follow when it rests
+      const t = mins(s.time = +v); e.target.setAttribute('aria-valuetext', t); e.target.style.setProperty('--v', `${(s.time - 20) / 1.8}%`); $('.time .big b', body).textContent = t; clearTimeout(timing); timing = setTimeout(draw, 110);
+    }
     if (k === 'note') { const id = s.id, t = T.get(id); clearTimeout(noting); noting = setTimeout(() => { if (t) st.notes.set(asSaved(t), v.trim().slice(0, 2000)); }, 500); }
     if (k === 'q') {
       const to = v ? `#q=${encodeURIComponent(v)}` : '#browse';
       if (s.view !== 'browse') { place(); history.pushState({ n: (history.state?.n || 0) + 1, y: 0 }, '', base() + to); } else history.replaceState(history.state, '', base() + to);
-      s.view = 'browse'; s.id = null; s.q = v; s.max = 120; lastLayer = null; draw(); toTop(); clearTimeout(typing); typing = setTimeout(() => { settled = s.q; draw(); }, 260);
+      s.view = 'browse'; s.id = null; s.q = v; s.max = STEP; lastLayer = null; draw(); toTop(); clearTimeout(typing); typing = setTimeout(() => { settled = s.q; draw(); }, 260);
     }
   });
   app.addEventListener('focusout', (e) => { if (e.target.dataset?.i === 'note' && s.id) { clearTimeout(noting); const t = T.get(s.id), v = e.target.value.trim().slice(0, 2000); if (t && v !== (st.notes.get(s.id)?.[0] || '')) st.notes.set(asSaved(t), v); } });

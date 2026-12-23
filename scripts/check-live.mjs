@@ -1,6 +1,7 @@
 // Run after every push: node scripts/check-live.mjs
 // Checks that tenner.stream is serving this version and that everything automatic behind it is running: the hourly chart job,
 // and the age and contents of every data file it makes. Exits 1 if anything is wrong.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 const SITE = 'https://tenner.stream', RUNS = 'https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml';
 const bad = [], ok = (good, what) => { console.log(`${good ? '  ok ' : 'FAIL '} ${what}`); if (!good) bad.push(what); };
@@ -16,9 +17,11 @@ await Promise.all([
     ok(got === want, `site is serving ${got} (this version is ${want})`);
   }),
   part('nothing added', async () => {   // Cloudflare adds its analytics and a cookie-setting bot check to pages not marked no-transform
-    for (const p of ['/', '/about', '/legal.html']) {
+    for (const p of ['/', '/about', '/legal.html', '/account']) {
       const r = await fetch(`${SITE}${p}?x=${Date.now()}`, { headers: { 'user-agent': 'Mozilla/5.0 Chrome/140', accept: 'text/html' }, signal: AbortSignal.timeout(30000) }), t = await r.text();
       ok(/no-transform/.test(r.headers.get('cache-control')) && !/cloudflareinsights|challenge-platform/.test(t) && !r.headers.get('set-cookie'), `${p} goes out with no tracking and no cookies added`);
+      const rules = r.headers.get('content-security-policy') || '', want = [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+      ok(/frame-ancestors 'none'/.test(rules) && !/script-src[^;]*unsafe/.test(rules) && want.every((x) => rules.includes(x)) && r.headers.get('x-content-type-options') === 'nosniff', `${p} is locked down, and its own scripts are allowed`);
     }
   }),
   part('charts', async () => {

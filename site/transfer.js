@@ -8,7 +8,7 @@ window.tnTransfer = (say) => {
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
   // the newest state is read again just before saving, so nothing you add meanwhile is lost
   const add = (list) => { const all = saved.all(), had = new Set(all.map((x) => x.k)), l = list.filter((x) => !had.has(x.k) && had.add(x.k)), fit = l.slice(0, Math.max(0, 500 - all.length)); if (fit.length) saved.set([...fit, ...all]); return [fit.length, l.length - fit.length]; };
-  const item = (k, title, year, poster) => ({ k, type: k[0] === 'm' ? 'movie' : 'tv', title: String(title || '').slice(0, 200), year: +year || null, poster: /^https:\/\//.test(poster || '') ? poster : null, at: Date.now() });
+  const item = (k, title, year, poster) => ({ k, type: k[0] === 'm' ? 'movie' : 'tv', title: String(title || '').slice(0, 200), year: +year || null, poster: /^https:\/\/image\.tmdb\.org\//.test(poster || '') ? poster : null, at: Date.now() });
   function rest(p, s) { for (const [k, v] of Object.entries(p && typeof p === 'object' ? p : {}).slice(0, 5000)) if (good(k) && spot(v) && !progress.get(k)) progress.set(k, v); const l = KEYS.filter((k) => Array.isArray(s) && s.includes(k)); if (l.length && !services.get().length) services.set(l); }
 
   async function find({ imdb, title, year, type }) {

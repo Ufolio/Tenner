@@ -72,7 +72,7 @@ display:flex;height:100vh;height:100dvh;overflow:hidden;-webkit-tap-highlight-co
 .page{padding:24px var(--m) 48px;max-width:2600px}
 .page>*+*{margin-top:32px}
 .page>.hd:first-child{min-height:32px;margin-bottom:0}.page>.hd:first-child+*{margin-top:20px}
-main{animation:fade .22s ease-out}.shelf,.grid>.card{animation:fade .3s ease-out}
+main{animation:fade .22s ease-out}.shelf{animation:fade .3s ease-out}
 .app h1{font-size:var(--t1);line-height:1.15;font-weight:700;letter-spacing:-.012em}
 .app h2{font-size:var(--t3);line-height:1.3;font-weight:600;letter-spacing:-.006em}
 .app h3{font-size:13px;font-weight:600}
@@ -292,7 +292,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(hover:hover){.door:not(:disabled):not(.open):hover .leaf{transform:rotateY(-22deg)}.door.open:hover{transform:scale(1.03)}}
 .tag{position:absolute;left:6px;top:6px;min-width:24px;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-size:13px;font-weight:700}
 .app .door.now,.app .door.last{grid-column:span 2;grid-row:span 2;aspect-ratio:auto}.door.now{order:-1}.app .door.last:not(.now){grid-column:-3/-1;grid-row:3/5}.app .day .door.now{grid-column:span 4}.now .leaf b,.last .leaf b{font-size:76px}
-.door.now:not(.open){box-shadow:0 0 0 3px #ffd76a,0 0 34px 6px rgba(255,205,80,.55);animation:today 1.8s ease-in-out infinite alternate}@keyframes today{from{box-shadow:0 0 0 3px #ffd76a,0 0 12px 0 rgba(255,205,80,.35)}}
+.door.now:not(.open){box-shadow:0 0 0 3px #ffd76a,0 0 12px 0 rgba(255,205,80,.35)}.door.now:not(.open):after{content:"";position:absolute;inset:0;border-radius:8px;pointer-events:none;box-shadow:0 0 34px 6px rgba(255,205,80,.55);animation:fade 1.8s ease-in-out infinite alternate}
 .leaf em{font-style:normal;font-size:14px;font-weight:700;padding:4px 12px;border-radius:8px;background:var(--t);color:var(--b)}
 .app .door.spare{background:none;display:grid;place-items:center;color:#8fd0a9}.spare svg{width:74%;fill:currentColor}
 .advent .acts{justify-content:center;margin-top:24px}.app .advent .btn{background:#fff;color:#0a1c3d}
@@ -441,7 +441,7 @@ main:has(>.wash){position:relative;z-index:0;max-width:none}.wash+.bk{margin-top
 .play .ntf div{animation:drop .6s cubic-bezier(.3,1.5,.5,1) calc(.25s + var(--i)*.55s) backwards}@keyframes drop{from{opacity:0;translate:0 -56px;scale:.92}}
 .play .seven .ico{animation:hop .75s cubic-bezier(.3,1.4,.5,1) calc(var(--i)*90ms) backwards}@keyframes hop{from{opacity:0;translate:0 70px;scale:.4}55%{opacity:1;translate:0 -16px}}
 .play .six a{animation:flip .6s cubic-bezier(.3,1.2,.5,1) calc(var(--i)*100ms) backwards}@keyframes flip{from{opacity:0;transform:perspective(500px) rotateX(-90deg)}}
-.play .n5 li{animation:post .6s cubic-bezier(.2,.9,.3,1) calc(var(--i)*.14s) backwards}@keyframes post{from{opacity:0;translate:120px 0;filter:blur(8px)}}
+.play .n5 li{animation:post .6s cubic-bezier(.2,.9,.3,1) calc(var(--i)*.14s) backwards}@keyframes post{from{opacity:0;translate:120px 0}}
 .play .n4 li{animation:tune .55s steps(1) calc(var(--i)*.3s) backwards}@keyframes tune{0%,30%,60%{opacity:0}15%{opacity:.7;translate:-10px 0}45%{opacity:.5;translate:6px 0}75%{opacity:1;translate:0 0}}
 .play .folk span:nth-child(1){--d:0s}.play .folk span:nth-child(2){--d:.45s}.play .folk span:nth-child(3){--d:1.05s}.play .folk i{animation:join .6s cubic-bezier(.3,1.5,.5,1) var(--d) backwards}.play .folk i:nth-child(2){animation-delay:calc(var(--d) + .15s)}.play .folk i:nth-child(3){animation-delay:calc(var(--d) + .3s)}@keyframes join{from{opacity:0;translate:90px 0;scale:.3}}
 .dial.new{animation:beat .6s ease}@keyframes beat{40%{scale:1.06}}

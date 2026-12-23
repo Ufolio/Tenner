@@ -23,7 +23,11 @@
   $('.dial').innerHTML = `${tick}<text x="200" y="202"></text><text x="200" y="238" class="sm"></text>`;
   const ticks = document.querySelectorAll('.dial path'), [big, small] = document.querySelectorAll('.dial text');
   const age = () => made ? Math.max(0, Math.round((Date.now() - made) / 60000)) : 60;
-  function face(on, n, words) { ticks.forEach((t, i) => t.classList.toggle('on', i < on)); big.textContent = n; small.textContent = words; }
+  let faced = '';
+  function face(on, n, words) {
+    const is = `${on} ${n} ${words}`; if (is === faced) return; faced = is;   // asked every frame, changed far less often
+    ticks.forEach((t, i) => t.classList.toggle('on', i < on)); big.textContent = n; small.textContent = words;
+  }
   function dial() {
     const m = age(), h = Math.floor(m / 60);
     if (!made) face(60, 60, 'minutes'); else if (m < 60) face(m, m, m === 1 ? 'minute old' : 'minutes old'); else face(60, h, h === 1 ? 'hour old' : 'hours old');

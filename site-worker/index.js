@@ -1,4 +1,24 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
+// Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
+const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
+const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
+const PAGE = {
+  'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'cross-origin-opener-policy': 'same-origin-allow-popups',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), midi=()',
+};
+// the scripts written into a page, each by its fingerprint: no others can run
+async function prints(html) {
+  const all = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
+  return (await Promise.all(all)).map((d) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(d)))}'`).join(' ');
+}
+async function rules(html, google) {
+  const g = google ? ` ${GOOGLE}` : '';
+  return [`default-src 'self'`, `script-src 'self' ${await prints(html)}${g}`, `style-src 'self' 'unsafe-inline'${g}`, `connect-src 'self' ${API}${g}`,
+    `img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com ${API}`, `frame-src https://www.youtube-nocookie.com${g}`,
+    `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ');
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -7,12 +27,17 @@ export default {
       url.pathname = url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
       request = new Request(url, request);
     }
-    const got = await env.ASSETS.fetch(request);
+    const got = await env.ASSETS.fetch(request), html = got.headers.get('content-type')?.startsWith('text/html');
+    const text = html && got.body && request.method === 'GET' ? await got.text() : null, page = new Response(text ?? got.body, got), h = page.headers;
+    for (const [k, v] of Object.entries(EVERY)) h.set(k, v);
+    if (html) for (const [k, v] of Object.entries(PAGE)) h.set(k, v);
+    if (text !== null) h.set('content-security-policy', await rules(text, url.pathname === '/account'));
     // Tenner promises no tracking and no cookies. no-transform stops Cloudflare adding its visitor analytics, and the bot
     // check that sets a cookie, to the pages on their way out. A 304 has no type, and must carry it too
-    if (got.status !== 304 && !got.headers.get('content-type')?.startsWith('text/html')) return got;
-    const page = new Response(got.body, got), kept = got.headers.get('cache-control') || (got.status === 304 ? '' : 'public, max-age=0, must-revalidate');
-    if (got.status !== 304 || /max-age=0/.test(kept)) page.headers.set('cache-control', `${kept}, no-transform`);
+    if (html || got.status === 304) {
+      const kept = h.get('cache-control') || (html ? 'public, max-age=0, must-revalidate' : '');
+      if (html || /max-age=0/.test(kept)) h.set('cache-control', `${kept}, no-transform`);
+    }
     return page;
   },
 };

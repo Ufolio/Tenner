@@ -2,7 +2,7 @@
 // ways to sign in, devices, sharing and deleting it all. The accounts Worker is worker/src/auth.js; what's kept in step
 // is store.js's job.
 (() => {
-  const { account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, wall, tally } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
+  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, wall, tally } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
   const GOOGLE = '573684167951-69isfjep31v7kl8hs0083228flhbq53e.apps.googleusercontent.com';
   const HUES = { 210: 'Blue', 265: 'Purple', 330: 'Pink', 5: 'Red', 30: 'Orange', 145: 'Green', 175: 'Teal' };
   const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -82,8 +82,8 @@ ${f.mode === 'reset' ? '' : `<button type="button" class="li keep" role="switch"
     b.disabled = true; msg(f.mode === 'up' ? 'Making your account…' : f.mode === 'reset' ? 'Saving…' : 'Signing you in…');
     try {
       const email = em.value.trim(), key = await pwKey(email, pw.value), d = f.mode === 'up' ? await A.call('POST', '/auth/password/signup', { email, name: nm.value.trim(), key }) : f.mode === 'reset' ? await A.call('POST', '/auth/password/reset', { token: f.token, key }) : await A.call('POST', '/auth/password/login', { email, key });
-      if (d.verify) mode('check', { email: d.verify, fresh: true }); else await enter(d);
-    } catch (e) { if (e.data?.unverified) mode('check', { email: e.data.unverified }); else { b.disabled = false; msg(says(e)); } }
+      if (d.verify) { put('tenner-signup', d.verify); mode('check', { email: d.verify, fresh: true }); } else await enter(d);
+    } catch (e) { if (e.data?.unverified) { put('tenner-signup', e.data.unverified); mode('check', { email: e.data.unverified }); } else { b.disabled = false; msg(says(e)); } }
   });
 
   // ---------- signed in ----------
@@ -165,7 +165,12 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   addEventListener('hashchange', () => { if (/^#(reset|verify)=/.test(location.hash)) location.reload(); });
   draw();
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify') }).then(async (d) => {
-    const u = A.user(); if (u && u.created !== d.user.created && !confirm(`This link signs you in as ${d.verified || d.user.name}, in place of ${u.name || 'your account'}, and adds what’s on this device to that account. Carry on?`)) return;
+    // a link someone else sent could be to their account, not yours: unless this device asked for it, check before signing in
+    const u = A.user(), who = d.verified || d.user.name, asked = !!d.verified && get('tenner-signup') === d.verified;
+    if ((u ? u.created !== d.user.created : !asked) && !confirm(`This link signs you in as ${who}${u ? `, in place of ${u.name || 'your account'},` : ''} and adds what’s on this device to that account. Carry on?`)) {
+      fetch(`${API}/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${d.token}` } }).catch(() => {}); return;
+    }
+    put('tenner-signup', null);
     await enter(d);
   }).catch((e) => msg(A.token() && e.status === 400 ? 'That link has expired. Send a new one below' : says(e)));
 })();
