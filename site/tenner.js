@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.2.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.3.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -154,7 +154,7 @@
   const cardOf = (t, o = {}) => t ? `<a class="card" data-k="${t.k}" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${ps(t)}<span class="cap">${o.n ? `<span class="rk" data-n="${o.n}">${o.n}</span>` : ''}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${badge(t)}${esc(o.sub ?? (t.soon ? when(t.soon) : t.g[0] || W[t.type]))}</span></span></span></a>` : '';
   const move = (m) => !P.moves || !m ? '' : m === 'new' ? '<span class="mv">New</span>' : `<span class="mv ${m > 0 ? 'up' : 'dn'}" title="${m > 0 ? 'Up' : 'Down'} ${Math.abs(m)}"><i aria-hidden="true">${m > 0 ? '▲' : '▼'}</i>${Math.abs(m)}</span>`;
   const row = (t, o = {}) => `<a class="li" data-k="${t.k}" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${o.n ? `<span class="no" data-n="${o.n}">${o.n}</span>` : ''}${ps(t, 'w154')}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${esc([o.n ? '' : W[t.type], t.g[0], t.year].filter(Boolean).join(', '))}</span></span><span class="rt">${move(o.mv)}${P.ratings !== false && t.r ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</span></a>`;
-  const seg = (a, now, arr, label) => `<div class="seg" role="group" aria-label="${label}">${arr.map(([v, n]) => `<button type="button" ${act(a, v)} aria-pressed="${now === v}">${n}</button>`).join('')}</div>`;
+  const seg = (a, now, arr, label) => `<div class="seg${a === 'kind' ? ' tk' : ''}" role="group" aria-label="${label}">${arr.map(([v, n]) => `<button type="button" ${act(a, v)} aria-pressed="${now === v}">${n}</button>`).join('')}</div>`;
   const pop = (a, now, arr, label) => `<select class="pop" data-s="${a}" aria-label="${label}">${arr.map(([v, n]) => `<option value="${esc(v)}"${now === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const btn = (a, label, o = {}) => `<button type="button" class="btn ${o.c || ''}" ${act(a, o.v)}${o.al ? ` aria-label="${esc(o.al)}" title="${esc(o.al)}"` : ''}>${label}</button>`;
   const sw = (a, v, name, onn, note) => `<button type="button" class="li" role="switch" aria-checked="${!!onn}" ${act(a, v)}><span class="cp">${name}${note ? `<span class="dim nt">${note}</span>` : ''}</span><span class="sw"></span></button>`;
@@ -272,6 +272,8 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     const sc = (t) => t.g.slice(0, 2).reduce((n, g) => n + (like.get(g) || 0), 0) * (t.r || 5);
     return pl.filter((t) => !savedSet.has(t.k) && !seen(t.k) && sc(t)).slice(0, 300).sort((a, b) => sc(b) - sc(a)).slice(0, 14);
   }
+  // the pictures on the advent calendar's doors
+  const MOTIF = ['<path d="M24 5l10 13h-6l9 11h-7l9 11H9l9-11h-7l9-11h-6z"/><path d="M21 40h6v5h-6z"/>', '<path d="M24 5v38M7.500 14.500l33 19M40.500 14.500l-33 19M18 8l6 5 6-5M18 40l6-5 6 5M8 21l7-2-2-7M40 27l-7 2 2 7M40 21l-7-2 2-7M8 27l7 2-2 7" class="ln"/>', '<circle cx="24" cy="28" r="15"/><path d="M20 9h8v6h-8z"/><path d="M24 9V4" class="ln"/><path d="M10 26q7 6 14 0t14 0" class="cut"/>', '<path d="M24 4l5.800 12.700 13.900 1.600-10.300 9.400 2.800 13.700L24 34.500l-12.200 6.900 2.800-13.700L4.300 18.300l13.900-1.600z"/>', '<path d="M6 19h36v7H6zM9 28h30v15H9z"/><path d="M24 19v24" class="cut"/><path d="M24 18C14 18 12 7 18 7s6 11 6 11 0-11 6-11 4 11-6 11z" class="ln"/>', '<path d="M24 6c9 0 12 7 12 16 0 8 4 9 4 13H8c0-4 4-5 4-13 0-9 3-16 12-16z"/><circle cx="24" cy="40" r="4"/>', '<path d="M17 5h16v21c0 3 9 5 9 11 0 5-5 6-9 6H23c-4 0-6-3-6-6z"/><path d="M15 5h20v8H15z" class="cuff"/>'].map((x) => `<svg viewBox="0 0 48 48" aria-hidden="true">${x}</svg>`);
   const V = {
     home(h) {
       if (!data.trending && !data.browse) return failed ? `<main class="page">${none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again'))}</main>` : `<main class="home" data-k="wait"><section class="hero gh"></section>${ghost}</main>`;
@@ -347,8 +349,17 @@ ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="str
     christmas() {
       const y = today().slice(0, 4), d = +today().slice(8), doors = st.obj(`tenner-advent-${y}`).doors || {};
       const xm = [...T.values()].filter((x) => x.xm && ok(x)).sort((a, b) => b.pop - a.pop).slice(0, 60);
-      return `<main class="page" data-k="xm"><div class="hd"><h1>Christmas</h1><span class="r dim">${d < 25 ? `${many(25 - d, 'day')} to go` : 'Merry Christmas from Tenner'}</span></div>
-<section><div class="hd"><h2>Your Calendar</h2></div><div class="doors">${Array.from({ length: 25 }, (_, i) => i + 1).map((n) => { const x = doors[n], can = n <= d; return `<button type="button" class="door${x ? ' open' : ''}" ${act('door', n)} ${can ? '' : 'disabled'} aria-label="${x ? `Door ${n}: ${esc(x.title)}` : can ? `Open door ${n}` : `Door ${n}, not yet`}">${x && file(x.poster) ? im(`${IMG}w342${file(x.poster)}`) : ''}<b>${n}</b></button>`; }).join('')}</div></section>
+      const left = Math.max(0, Date.parse(`${y}-12-25T00:00:00Z`) - Date.now()), missed = Array.from({ length: Math.min(d, 25) }, (_, i) => i + 1).filter((n) => !doors[n]);
+      const one = (n) => {
+        const x = doors[n], can = n <= d, big = n === d ? ' now' : '', pic = x && file(x.poster);
+        return `<button type="button" class="door c${n * 3 % 5} p${n % 4}${big}${n === 25 ? ' last' : ''}${x ? ' open' : ''}" data-k="d${n}" ${act('door', n)} ${can ? '' : 'disabled'} aria-label="${x ? `Door ${n}: ${esc(x.title)}` : can ? `Open door ${n}` : `Door ${n}, not yet`}"><span class="pic">${pic ? `<img src="${IMG}w342${pic}" alt="">` : ''}</span><span class="leaf">${MOTIF[n % MOTIF.length]}<b>${n}</b>${big && !x ? '<em>Open Me</em>' : ''}<i></i></span>${x ? `<span class="tag">${n}</span>` : ''}</button>`;
+      };
+      const spare = 32 - (d === 25 ? 32 : d < 25 ? 31 : 28);
+      return `<main class="page" data-k="xm"><div class="hd"><h1>Christmas</h1></div>
+<section class="advent" data-k="advent"><div class="snow" aria-hidden="true"></div><div class="lights" aria-hidden="true">${'<i></i>'.repeat(36)}</div>
+<div class="count"><div><h2>${left ? 'Christmas Is Coming' : 'Merry Christmas'}</h2><p>${left ? (missed.includes(d) ? `Door ${d} is ready. There’s a Christmas film behind every one` : `Door ${d} is open. Come back tomorrow for the next`) : 'From everyone at Tenner'}</p></div>${left ? `<div class="clock" role="timer" aria-label="Time until Christmas">${[[Math.floor(left / 864e5), 'day'], [Math.floor(left / 36e5) % 24, 'hour'], [Math.floor(left / 6e4) % 60, 'minute']].map(([n, w]) => `<span><b>${n}</b>${w}${n === 1 ? '' : 's'}</span>`).join('')}</div>` : ''}</div>
+<div class="doors${d === 25 ? ' day' : ''}">${Array.from({ length: 25 }, (_, i) => one(i + 1)).join('')}${`<span class="door spare" aria-hidden="true">${MOTIF[0]}</span>`.repeat(spare)}</div>
+${missed.length > 1 ? `<div class="acts">${btn('allDoors', `Open All ${missed.length} Doors`, { c: 'big' })}</div>` : ''}</section>
 ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div class="grid">${xm.map((x) => cardOf(x)).join('')}</div></section>` : ''}</main>`;
     },
     settings() {
@@ -473,7 +484,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); draw(); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
-    spin, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
+    spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
     lucky() { const l = popular().filter((t) => !seen(t.k) && (t.r || 0) >= Math.max(6, +s.min)), t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); },
     menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + 200 > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); },
     seen(k) { const t = T.get(k), y = !seen(k); st.seen.set(asSaved(t), y ? 1 : 0); if (y && P.seenoff !== false && savedSet.has(k)) st.saved.toggle(asSaved(t)); s.menu = ''; say(y ? 'Marked as watched' : 'Marked as not watched'); },
@@ -502,13 +513,16 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     if (st.account.token()) { if (!await st.account.sync()) { say('Couldn’t save your latest changes to your account, so nothing was cleared'); return; } try { await st.account.call('POST', '/auth/logout'); } catch {} st.account.forget(); }
     st.account.wipe(); say('This device is clear');
   }
-  function door(n) {
+  function door(n, quiet) {
     const K = `tenner-advent-${today().slice(0, 4)}`, o = st.obj(K), doors = o.doors || {};
-    if (doors[n]) { go(`?t=${doors[n].k}`); return; }
+    if (doors[n]) { if (!quiet) go(`?t=${doors[n].k}`); return; }
     if (n > +today().slice(8)) return;
     const used = new Set(Object.values(doors).map((x) => x.k)), l = [...T.values()].filter((t) => t.xm && t.img && t.s.length && !used.has(t.k) && !seen(t.k) && !(P.no18 && t.c === '18')).sort((a, b) => b.pop - a.pop).slice(0, 40), t = l[Math.floor(Math.random() * l.length)];
-    if (!t) return; st.put(K, JSON.stringify({ ...o, doors: { ...doors, [n]: { ...asSaved(t), on: t.s, why: 'xmas' } } })); say(`Door ${n}: ${t.title}`);
+    if (!t) return; st.put(K, JSON.stringify({ ...o, doors: { ...doors, [n]: { ...asSaved(t), on: t.s, why: 'xmas' } } }));
+    const p = new Image(); p.src = `${IMG}w342${t.img}`;
+    Promise.race([p.decode().catch(() => {}), new Promise((y) => setTimeout(y, 700))]).then(() => { if (quiet) draw(); else { say(`Door ${n}: ${t.title}`); party($(`[data-k="d${n}"]`, body)); } });
   }
+  function allDoors() { const d = Math.min(25, +today().slice(8)), o = st.obj(`tenner-advent-${today().slice(0, 4)}`).doors || {}; Array.from({ length: d }, (_, i) => i + 1).filter((n) => !o[n]).forEach((n, i) => setTimeout(() => door(n, true), calm() ? 0 : i * 110)); }
   function film(v) {
     if (!/^[\w-]{6,20}$/.test(v)) return; const d = document.createElement('dialog'); d.className = 'film'; d.setAttribute('aria-label', 'Trailer');
     d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v}?autoplay=1&rel=0&playsinline=1" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><button type="button" class="btn">Done</button>`;
@@ -573,6 +587,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     if (k) go(`?t=${k}`); else { const q = String(p.get('title') || p.get('text') || '').replace(/https?:\/\/\S+/g, '').trim().slice(0, 80); if (q) { settled = q; go(`#q=${encodeURIComponent(q)}`); } else say('Tenner couldn’t find that title'); }
   }
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  setInterval(() => { if (s.view === 'christmas' && !document.hidden) draw(); }, 2e4);   // the countdown
   route(); settled = s.q; now(); arm(); shared(); loadAll();
   addEventListener('hashchange', () => { route(); settled = s.q; draw(); toTop(); });
 })();

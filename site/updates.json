@@ -1,5 +1,17 @@
 [
  {
+  "version": "3.3.0",
+  "date": "2026-12-23",
+  "title": "A proper advent calendar",
+  "changes": [
+   "The Christmas calendar has painted doors that swing open, snow, fairy lights and a countdown",
+   "Open every door you’ve missed in one go",
+   "Choose All, Shows or Films with a cinema ticket",
+   "A wider sidebar, with more room to search"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.2.0",
   "date": "2026-12-23",
   "title": "Tonight comes to life",
