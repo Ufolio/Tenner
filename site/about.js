@@ -35,13 +35,14 @@
   function time(v) { rng.value = v; const t = mins(Math.round(v / 10) * 10); $('.sld b i').textContent = t; rng.setAttribute('aria-valuetext', t); $('.sld').style.setProperty('--v', `${(v - 20) / 1.8}%`); }
   rng.addEventListener('pointerdown', () => stop(rng)); rng.addEventListener('input', () => { stop(rng); time(+rng.value); });
 
+  const { screen, haze } = aboutPics();
+  $('.scr').prepend(pic(screen));
+  for (const g of document.querySelectorAll('.haze')) g.append(pic(haze));
   fetch('data/trending.json').then((r) => r.json()).then((d) => {
     made = Date.parse(d.generatedAt) || 0; dial();
-    const p = aboutPics(d); try { sessionStorage.removeItem('tenner-about'); } catch { /* storage off */ }   // a different title next time
+    const p = aboutPics(d);
     $('.fan').append(...p.posters.map((u) => pic(u)));
-    if (!p.screen) return order();
-    $('.scr').prepend(pic(p.screen));
-    for (const g of document.querySelectorAll('.haze')) g.append(pic(p.haze));
+    if (!p.reel.length) return order();
     const first = pic(p.reel[0], 'on'); $('.big8').append(first);
     if (!quiet && !lite()) first.onload = first.onerror = () => { first.onload = first.onerror = null; $('.big8').append(...p.reel.slice(1).map((u) => pic(u))); };   // the rest are in before you scroll down to them
     order();
