@@ -88,4 +88,8 @@ const getW = async () => { const r = await worker.fetch(new Request('https://tv.
 store.clear(); kvs.clear(); [s, d] = await getW(); assert.equal(s, 200); assert.ok(Array.isArray(d.warnings) && kvs.has('warnings'), 'the warnings are served and kept');
 store.clear(); moUp = false; [s, d] = await getW(); assert.equal(s, 200); assert.equal(d.source, 'Met Office', 'a feed outage serves the last good copy');
 kvs.clear(); store.clear(); [s, d] = await getW(); assert.deepEqual([s, d.warnings], [200, []], 'no feed and no copy: no warnings, no error page');
+// the notice, while Tenner TV is redeveloped: every page, and a service worker that clears the old app away
+const asked = [], away = { ...env, NOTICE: 'on', ASSETS: { fetch: (r) => { asked.push(new URL(r.url).pathname); return new Response('x'); } } };
+for (const u of ['/', '/guide', '/index.html', '/tv.js', '/sw.js', '/icon-192.png']) await worker.fetch(new Request(`https://tv.tenner.stream${u}`), away, ctx);
+assert.deepEqual(asked, ['/notice', '/notice', '/notice', '/notice', '/notice-sw.js', '/icon-192.png'], 'the notice covers every page');
 console.log('Tenner TV checks passed');

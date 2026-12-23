@@ -10,6 +10,11 @@ workers_dev = true
 directory = "public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = true   # so the notice below covers every page
+
+# Tenner TV is being redeveloped: every page shows public/notice.html. Take these two lines out to bring the app back
+[vars]
+NOTICE = "on"
 
 # every half hour: fetch today's and tomorrow's listings ahead of time (src/index.js, scheduled). The shared copy lives
 # in Workers KV (binding TV), made by the deploy workflow, which adds the binding here before deploying.

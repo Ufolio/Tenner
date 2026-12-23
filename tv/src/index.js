@@ -150,9 +150,22 @@ async function warned(env, ctx, force) {
 }
 const json = (b, status = 200, age = 1800) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${age}` } });
 
+// While Tenner TV is redeveloped (NOTICE in wrangler.toml) every page is public/notice.html. Pictures are served as they are
+const PICTURE = /\.(svg|png|ico|webp)$/;
+async function notice(req, env, url) {
+  const p = url.pathname;
+  if (PICTURE.test(p)) return env.ASSETS.fetch(req);
+  const got = await env.ASSETS.fetch(new Request(new URL(p === '/sw.js' ? '/notice-sw.js' : '/notice', url))), r = new Response(got.body, got);
+  // no-transform: Cloudflare adds no analytics or cookie to the page, as on tenner.stream
+  r.headers.set('cache-control', 'no-cache, no-transform'); r.headers.set('x-content-type-options', 'nosniff'); r.headers.set('x-frame-options', 'DENY');
+  if (p !== '/sw.js') r.headers.set('content-security-policy', "default-src 'none'; img-src 'self' https://image.tmdb.org; style-src 'unsafe-inline'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  return r;
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (env.NOTICE && !url.pathname.startsWith('/api/')) return notice(req, env, url);
     if (url.pathname === '/api/warnings') return warned(env, ctx);
     // On TV this week, for tenner.stream's title sheets (across sites). Its own address, not /data/onair.json: a file in
     // public/ is served straight from the assets without this Worker running, so it couldn't carry the header
