@@ -133,6 +133,9 @@ before the update is called done. A new data file or automatic job gets a line i
   against the live service's settings and database: leave it off, and update the Worker by hand in Cloudflare. Keep `worker/`
   the same on `main` and `live-site`, and the same as what's live. `update.yml`, `tv.yml` and `watchdog.yml` are off too; the
   hourly job is `charts.yml` on `main`. What follows about Tenner TV and the watchdog describes them as they were.
+- **Tenner TV is away until early January:** tenner-site answers for tv.tenner.stream with the notice in `site/tv.html`, through a
+  route (`tv.tenner.stream/*`) on tenner-site in the Cloudflare dashboard. To bring Tenner TV back, take that route off, and the
+  Tenner TV block out of `site-worker/index.js`. `tv.yml` can't deploy: this repository has no Cloudflare secrets.
 - **Tenner TV when it was live:**
   Tenner TV runs `node tv/test.mjs` first; a failing test stops the deploy, so what's live keeps working.
 - **Tenner TV** (`tv/`, tv.tenner.stream): listings from the open Freeview EPG feed, built every 3 hours by

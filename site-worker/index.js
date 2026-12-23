@@ -22,6 +22,12 @@ async function rules(html, google) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Tenner TV is being redeveloped: every page at tv.tenner.stream is the notice in site/tv.html, and its service worker is one
+    // that clears the old app off people's devices. The app itself is kept in tv/
+    if (url.hostname === 'tv.tenner.stream' && !/\.(svg|png|ico)$/.test(url.pathname)) {
+      if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404, headers: EVERY });
+      url.pathname = url.pathname === '/sw.js' ? '/tv-sw.js' : '/tv'; request = new Request(url, request);
+    }
     if (/^\/updates(\.html)?$/.test(url.pathname)) return Response.redirect(`${url.origin}/`, 301);   // What's New, now gone
     if (url.pathname.endsWith('.html')) {
       url.pathname = url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
