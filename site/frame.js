@@ -64,8 +64,8 @@
       next(); next();   // two at a time, behind anything the page itself wants
     } catch { /* no connection: About fetches its own */ }
   }, 3000));
-  // Sign Out, on every page. It doesn't wait for the network, and everything saved stays on this device
-  addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; const A = window.tnStore.account; A.call('POST', '/auth/logout').catch(() => {}); A.forget(); dispatchEvent(new Event('tn:out')); });
+  // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
+  addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
   // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
   const card = (h, t) => {
     document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.setAttribute('aria-describedby', 'noteP');

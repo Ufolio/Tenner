@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.7.3';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.7.4';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -98,7 +98,7 @@
   let under = '';
   function route() {
     const p = new URLSearchParams(location.search), t = p.get('t'), who = p.get('p'); let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch { /* a stray % in a link: read it as it is */ }
-    if (h.startsWith('take=')) { history.replaceState(history.state, '', base() + '#settings'); route(); transfer((x) => x.take(h.slice(5))); return; }
+    if (h.startsWith('take=')) { history.replaceState(history.state, '', base() + '#settings'); route(); if (st.account.token()) transfer((x) => x.take(h.slice(5))); else signIn({ take: h.slice(5) }); return; }
     s.sheet = h === 'settings' && !t && !who && small.matches;
     if (s.sheet) { if (s.view === 'settings') s.view = 'home'; s.menu = ''; return; }
     s.menu = ''; s.season = null; s.long = false; s.id = null; s.max = STEP;
@@ -360,6 +360,7 @@ ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="str
       return `<main class="page" data-k="br"><div class="hd wrap"><div><h1>${q ? 'Search Results' : 'Browse'}</h1><p class="dim" role="status">${busy && !l.length ? 'Searching…' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`}</p></div><label class="find wide-f">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" placeholder="Search Shows, Films and People" aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off"></label><div class="r flt">${btn('lucky', 'Surprise Me')}${pop('min', s.min, [['0', 'Any Score'], ['6', '6 and Up'], ['7', '7 and Up'], ['8', '8 and Up']], 'Score')}${pop('sort', s.sort, [['pop', q ? 'Best Match' : 'Popular'], ['top', 'Top Rated'], ['new', 'Newest'], ['az', 'A to Z']], 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}</div></div>${people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : ''}${cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : none('No Matches', 'Check the spelling, or clear the filters.', btn('clear', 'Clear Filters'))}</main>`;
     },
     watchlist() {
+      if (!st.account.token()) return `<main class="page" data-k="wl"><div class="hd"><h1>Watchlist</h1></div>${none('Your Watchlist Is Locked', 'It’s kept in your account, so only you can see it.', '<a class="btn pri" href="account.html?in">Sign In</a>')}</main>`;
       const all = s.wl === 'seen' ? st.seen.list() : st.saved.all().filter((x) => !seen(x.k));
       const l = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: x.title, year: x.year, img: file(x.poster) }), x }).filter(({ t }) => t.img && (!s.kind || t.type === s.kind) && (!s.genre || t.g.includes(s.genre)) && (!mine.length || t.s.some((k) => mine.includes(k))));
       const sub = (t) => { if (s.wl === 'seen') return 'Watched'; const n = nextUp(t), nx = t.info?.nx; return n ? `Season ${n[0]}, Episode ${n[1]}` : nx && nx[0] >= today() ? `New ${when(nx[0])}` : undefined; };
@@ -387,7 +388,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       return `<main class="page set" data-k="set">${wallOf(wall)}
 <section class="you">${p.face}<h1>${p.name}</h1><p>${p.why}</p>${p.go}</section>
 <div class="glance"><section class="box mine"><h2>My Tenner</h2>${p.tally}</section><section class="box have"><h2>My Services</h2><p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}</section>
-<div class="cards"><div>${card('Appearance', p.look)}${card('Notifications', p.alerts)}</div><div>${card('Titles', p.titles)}${card('Your Data', p.data)}</div></div>
+<div class="cards"><div>${card('Appearance', p.look)}${card('Notifications', p.alerts)}</div><div>${card('Titles', p.titles)}${p.data ? card('Your Data', p.data) : ''}</div></div>
 <aside><h2>Preview</h2>${mini()}</aside></div>${p.foot}</main>`;
     },
     title() {
@@ -439,7 +440,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   // ---------- Settings: a page on computers, a sheet on phones, both made of these ----------
   function parts() {
     const u = st.account.user(), a = s.alerts, hid = st.hidden.list().length, now = ({ light: 'light', auto: 'auto' })[st.get('tenner-theme')] || 'dark';
-    const note = { on: 'On for this device', off: 'When something you’ve saved arrives, returns or is about to leave', install: 'Add Tenner to your Home Screen (Share, then Add to Home Screen), then turn them on there', unsupported: 'This browser can’t show notifications from websites', blocked: 'Blocked in this browser’s settings' }[a] || '';
+    const note = { on: 'On for this device', off: 'When something you’ve saved arrives, returns or is about to leave', out: 'Sign in to be told when something you’ve saved arrives or is about to leave', install: 'Add Tenner to your Home Screen (Share, then Add to Home Screen), then turn them on there', unsupported: 'This browser can’t show notifications from websites', blocked: 'Blocked in this browser’s settings' }[a === 'off' && !u ? 'out' : a] || '';
     const line = (n, d, b) => `<div class="li"><span class="cp">${n}<span class="dim nt">${d}</span></span>${b}</div>`;
     return {
       face: u ? (url(u.picture) ? `<img class="av big" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av big" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase() || '?')}</span>`) : `<span class="av big">${I.user}</span>`,
@@ -450,8 +451,8 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
       svcs: `<div class="apps">${S.map(([k, n]) => `<button type="button" role="switch" aria-checked="${!mine.length || mine.includes(k)}" ${act('mine', k)}><span>${im(ico(k), 'ico')}<i>${I.tick}</i></span>${n}</button>`).join('')}</div>`,
       look: `<div class="looks" role="group" aria-label="Appearance">${[['light', 'Day'], ['dark', 'Night'], ['auto', 'Auto']].map(([v, n]) => `<button type="button" ${act('theme', v)} aria-pressed="${now === v}"><span class="${v}" aria-hidden="true"><b></b><i></i><i></i><i></i></span>${n}</button>`).join('')}</div>${sw('motion', '', 'Animations', st.get('tenner-motion') !== '0')}${sw('pref', 'moves', 'Chart movement', P.moves, 'Arrows for how far each title has moved')}${sw('pref', 'ratings', 'Star ratings', P.ratings)}`,
       titles: `${sw('trailers', '', 'Play trailers in Tenner', P.trailers !== 'youtube', 'Off opens them on YouTube')}${sw('pref', 'spoil', 'Spoiler shield', P.spoil, 'Blurs episodes you haven’t reached')}${sw('pref', 'no18', 'Hide titles rated 18', P.no18)}${sw('pref', 'seenoff', 'Watched leaves the Watchlist', P.seenoff)}`,
-      alerts: `<button type="button" class="li" role="switch" aria-checked="${a === 'on'}" ${act('alerts')} ${['install', 'unsupported', 'blocked', ''].includes(a) ? 'disabled' : ''}><span class="cp">Watchlist alerts<span class="dim nt">${note}</span></span><span class="sw"></span></button>${u ? `${sw('pref', 'digest', 'Sunday email', P.digest, 'New episodes, arrivals and what’s leaving')}${sw('pref', 'alarr', 'Arrivals and new seasons', P.alarr)}${sw('pref', 'alep', 'New episodes', P.alep)}${sw('pref', 'alleave', 'Leaving soon', P.alleave)}${sw('pref', 'alprice', 'Cheaper to rent or buy', P.alprice)}<div class="li"><span class="cp">Quiet hours</span>${pop('quiet', P.quiet || 'off', [['off', 'Off'], ['21-9', '9pm to 9am'], ['22-7', '10pm to 7am'], ['23-8', '11pm to 8am']], 'Quiet hours')}</div>` : ''}`,
-      data: `${hid ? line('Not Interested', `${many(hid, 'title')} hidden`, btn('unhide', 'Show Again')) : ''}${line('Move to another device', 'With a code or a link, no account needed', btn('move', 'Move…'))}${line('Import', 'From Tenner, Letterboxd, IMDb, Trakt or Netflix', btn('import', 'Choose…'))}${line('Backup', 'Your Watchlist, progress and settings', btn('export', 'Save File'))}${line('Clear this device', u ? 'Signs you out here. Your account keeps everything' : 'Removes your Watchlist and settings', btn('wipe', 'Clear…', { c: 'red' }))}`,
+      alerts: `<button type="button" class="li" role="switch" aria-checked="${a === 'on'}" ${act('alerts')} ${['install', 'unsupported', 'blocked', ''].includes(a) || (a === 'off' && !u) ? 'disabled' : ''}><span class="cp">Watchlist alerts<span class="dim nt">${note}</span></span><span class="sw"></span></button>${u ? `${sw('pref', 'digest', 'Sunday email', P.digest, 'New episodes, arrivals and what’s leaving')}${sw('pref', 'alarr', 'Arrivals and new seasons', P.alarr)}${sw('pref', 'alep', 'New episodes', P.alep)}${sw('pref', 'alleave', 'Leaving soon', P.alleave)}${sw('pref', 'alprice', 'Cheaper to rent or buy', P.alprice)}<div class="li"><span class="cp">Quiet hours</span>${pop('quiet', P.quiet || 'off', [['off', 'Off'], ['21-9', '9pm to 9am'], ['22-7', '10pm to 7am'], ['23-8', '11pm to 8am']], 'Quiet hours')}</div>` : ''}`,
+      data: u && `${hid ? line('Not Interested', `${many(hid, 'title')} hidden`, btn('unhide', 'Show Again')) : ''}${line('Move to another device', 'With a code or a link', btn('move', 'Move…'))}${line('Import', 'From Tenner, Letterboxd, IMDb, Trakt or Netflix', btn('import', 'Choose…'))}${line('Backup', 'Your Watchlist, progress and settings', btn('export', 'Save File'))}${line('Sign out', 'Your account keeps your Watchlist. This device won’t', btn('leave', 'Sign Out'))}`,
       foot: `<p class="dim foot-note"><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a><span>Tenner ${VER}</span></p>`,
     };
   }
@@ -464,9 +465,9 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   }
   const TABS = [['you', 'Account', 'user'], ['svcs', 'Services', 'tv'], ['look', 'Look', 'sun'], ['titles', 'Titles', 'film'], ['alerts', 'Alerts', 'bell'], ['data', 'Data', 'data']];
   function sheetOf() {
-    const p = parts(), t = s.tab;
+    const p = parts(), t = s.tab === 'data' && !p.data ? 'you' : s.tab;   // Data is only there when you're signed in
     return `<div class="sh-t"><h2>Settings</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div>
-<div class="sh-n" role="group" aria-label="Settings">${TABS.map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
+<div class="sh-n" role="group" aria-label="Settings">${TABS.filter(([k]) => k !== 'data' || p.data).map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
 <div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div><h2>My Tenner</h2>${p.tally}<div class="box"><a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
   }
   const person = (p) => `<a class="card per" data-k="p${p.id}" href="?p=${p.id}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (p.known || [])[0] || '')}</span></a>`;
@@ -554,7 +555,13 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   const refilter = () => { s.hero = 0; s.max = STEP; lastLayer = null; arm(); now(); toTop(); };
   const share = async (o) => { if (navigator.share) { try { await navigator.share(o); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(o.url || o.text); say('Link copied'); } catch { say('Couldn’t copy the link'); } };
   const setMine = (l) => { st.services.set(l.length === S.length ? [] : S.map((x) => x[0]).filter((k) => l.includes(k))); };
-  const save = (k) => { const t = T.get(k); if (!t) return; say(st.saved.toggle(asSaved(t)) ? 'Added to Watchlist' : 'Removed from Watchlist'); };
+  // what needs your account waits while you sign in, then happens when you're back
+  const WANT = 'tenner-want', signIn = (want) => { sessionStorage.setItem(WANT, JSON.stringify(want)); location.href = 'account.html?in'; };
+  function wanted() {
+    if (!st.account.token()) return; let w = null; try { w = JSON.parse(sessionStorage.getItem(WANT)); } catch {} if (!w) return; sessionStorage.removeItem(WANT);
+    if (w.take) transfer((x) => x.take(w.take)); else if (w.save?.k && !st.saved.has(w.save.k)) { st.saved.toggle(w.save); say('Added to Watchlist'); }
+  }
+  const save = (k) => { const t = T.get(k); if (!t) return; if (!st.account.token()) { signIn({ save: asSaved(t) }); return; } say(st.saved.toggle(asSaved(t)) ? 'Added to Watchlist' : 'Removed from Watchlist'); };
   const A = {
     go: (v) => go(v), back, find: () => { if (s.view !== 'browse') go('#browse'); setTimeout(focusFind, 50); },
     allSvc() { setMine([]); refilter(); }, svc(k) { setMine(mine.includes(k) ? mine.filter((x) => x !== k) : [...mine, k]); refilter(); },
@@ -583,15 +590,11 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     unhide() { const n = st.hidden.list(); n.forEach((x) => st.hidden.set(x, 0)); say(`${many(n.length, 'title')} showing again`); },
     export: () => transfer((t) => t.save()), import() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,.csv,application/json,text/csv'; f.onchange = () => f.files[0] && transfer((t) => t.file(f.files[0])); f.click(); },
     move: () => transfer((t) => t.move(app)),
-    wipe() { if (confirm(st.account.token() ? 'Sign out and clear Tenner from this device? Your account keeps everything.' : 'Remove your Watchlist, progress and settings from this device? This can’t be undone.')) clearDevice(); },
+    leave: () => st.account.leave(),
   };
   // backups, other apps' lists and moving to another device: fetched only when they're wanted
   let moving = null;
   const transfer = (f) => (moving ||= new Promise((yes, no) => { const e = document.createElement('script'); e.src = `transfer.js?v=${VER}`; e.onload = () => yes(window.tnTransfer(say)); e.onerror = no; document.head.append(e); })).then(f).catch(() => { moving = null; say('That didn’t load. Check your connection'); });
-  async function clearDevice() {
-    if (st.account.token()) { if (!await st.account.sync()) { say('Couldn’t save your latest changes to your account, so nothing was cleared'); return; } try { await st.account.call('POST', '/auth/logout'); } catch {} st.account.forget(); }
-    st.account.wipe(); say('This device is clear');
-  }
   function door(n, quiet) {
     const K = `tenner-advent-${today().slice(0, 4)}`, o = st.obj(K), doors = o.doors || {};
     if (doors[n]) { if (!quiet) go(`?t=${doors[n].k}`); return; }
@@ -660,6 +663,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     if ((e.key === '/' && !typed && !e.metaKey && !e.ctrlKey) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); if ($('.find', side)?.offsetWidth) focusFind(); else A.find(); }
   });
   ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:marks', 'tn:swiped', 'tn:account'].forEach((n) => addEventListener(n, draw));
+  addEventListener('tn:account', wanted); wanted();
   // a new hour's charts, picked up when you come back to the window
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loadedAt > 12e5) loadAll(); });
   addEventListener('online', () => { if (failed || Date.now() - loadedAt > 12e5) loadAll(); st.account.sync(); });

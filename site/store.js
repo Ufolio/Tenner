@@ -13,10 +13,12 @@
   // when each thing last changed, so the newest wins when two devices meet
   const sync = { get: () => ({ removed: {}, pat: {}, sat: 0, pfat: 0, ...obj('tenner-sync') }), edit(f) { const s = sync.get(); f(s); put('tenner-sync', JSON.stringify(s)); } };
 
+  // the Watchlist is part of your account: signed out, there's nothing to read or change. One saved here before that joins the account you sign in to
   const saved = {
-    all: () => arr('tenner-watchlist').filter((x) => typeof x?.k === 'string' && x.k),
+    all: () => (get('tenner-session') ? arr('tenner-watchlist') : []).filter((x) => typeof x?.k === 'string' && x.k),
     has: (k) => saved.all().some((x) => x.k === k),
     set(list) {
+      if (!get('tenner-session')) return;
       const keep = new Set(list.map((x) => x.k)), gone = saved.all().filter((x) => !keep.has(x.k));
       if (gone.length) sync.edit((s) => { for (const x of gone) s.removed[x.k] = Date.now(); });
       put('tenner-watchlist', JSON.stringify(list)); say('tn:saved');
@@ -75,22 +77,29 @@
     try { sessionStorage.setItem(HERE, '1'); } catch {} put(ALIVE, String(Date.now()));
     beat ||= setInterval(alive, 3e4);
   };
-  { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
-    if (brief() && !here && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
-      const t = get(SES); [SES, ACC, KEEP, ALIVE].forEach((k) => put(k, null));
-      fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers: { authorization: `Bearer ${t}` } }).catch(() => {});
-    } }
-  alive(); addEventListener('pagehide', () => { if (brief()) put(ALIVE, String(Date.now())); });
+  addEventListener('pagehide', () => { if (brief()) put(ALIVE, String(Date.now())); });
 
-  let busy = null, timer = 0, quiet = false;
+  let busy = null, timer = 0, quiet = false, owed = !!get(SES), leaving = null;   // owed: something here may not have reached the account yet
   const account = {
     token: () => get(SES), stale: false,
     user() { try { return get(SES) ? JSON.parse(get(ACC) || 'null') : null; } catch { return null; } },
-    forget() { [SES, ACC, ALIVE].forEach((k) => put(k, null)); alive(); say('tn:account'); },
+    // signed out, however it came about: your Watchlist and the rest leave with you (the account keeps them), and so do this device's alerts
+    forget() { [SES, ACC, KEEP, ALIVE].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); say('tn:account'); },
+    // Sign Out: anything not in the account yet goes there first. If it can't, you choose. True once you're out
+    leave() {
+      return leaving ||= (async () => {
+        if (owed) {
+          const done = (async () => { await busy; return account.sync(); })();
+          if (!await Promise.race([done, new Promise((r) => setTimeout(r, 6000))]) && get(SES) && !confirm('Your latest changes haven’t reached your account. If you sign out now, they’ll be lost. Sign out anyway?')) return false;
+        }
+        if (get(SES)) { account.call('POST', '/auth/logout').catch(() => {}); account.forget(); }
+        say('tn:out'); return true;
+      })().finally(() => { leaving = null; });
+    },
     async call(method, path, body) {
       const t = get(SES), r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
       const d = await r.json().catch(() => ({}));
-      if (r.status === 401 && t && get(SES) === t) { account.forget(); if (d.deleted) account.wipe(); }
+      if (r.status === 401 && t && get(SES) === t) account.forget();
       if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong'), { status: r.status, data: d });
       return d;
     },
@@ -111,7 +120,7 @@
         if (get(SES) !== t) return null;
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
         account.stale = false;
-        if (JSON.stringify(account.local()) !== was) again = true; else take(data);
+        if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; }
         return data;
       }).catch(() => { if (get(SES) === t) account.stale = true; return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
       return busy;
@@ -130,8 +139,17 @@
     if (JSON.stringify(account.local()) !== was) ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach(say);
     quiet = false;
   }
-  const soon = () => { if (quiet || !get(SES)) return; clearTimeout(timer); timer = setTimeout(account.sync, 1200); };
+  const soon = () => { if (quiet || !get(SES)) return; owed = true; clearTimeout(timer); timer = setTimeout(account.sync, 1200); };
   ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach((e) => addEventListener(e, soon));
+  // without "stay signed in", the last window closed a while ago: out, with anything unsent sent first
+  { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
+    if (brief() && !here && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
+      const headers = { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` }, body = JSON.stringify({ data: account.local() });
+      [SES, ACC, KEEP, ALIVE].forEach((k) => put(k, null)); account.wipe();
+      addEventListener('load', () => alerts.disable());
+      fetch(`${API}/me/data`, { method: 'PUT', headers, body }).catch(() => {}).then(() => fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers })).catch(() => {});
+    } }
+  alive();
   if (get(SES)) setTimeout(account.sync, 600);
   // another window changed something
   addEventListener('storage', (e) => {

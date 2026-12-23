@@ -50,9 +50,12 @@
   async function enter({ token, user }) {
     put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now())), sessionStorage.setItem('tenner-here', '1');
     dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync();
-    sessionStorage.setItem('tenner-hello', '1'); if (/^\?in\b/.test(location.search)) { if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.replace('./'); } else dispatchEvent(new Event('tn:in'));   // back to where you were, with a welcome
+    sessionStorage.setItem('tenner-hello', '1'); if (!/^\?in\b/.test(location.search)) { dispatchEvent(new Event('tn:in')); return; }
+    // back to where you were, with a welcome. A move link came straight here, so there's no page of Tenner's behind it
+    if (document.referrer.startsWith(location.origin + '/') && history.length > 1 && !/^{"take/.test(sessionStorage.getItem('tenner-want'))) history.back(); else location.replace('./');
   }
 
+  { let w = null; try { w = JSON.parse(sessionStorage.getItem('tenner-want')); } catch {} if (w && !A.token()) f.note = w.take ? 'Sign in to bring your Watchlist to this device' : `Sign in to add ${w.save?.title || 'this'} to your Watchlist`; }
   // the page is drawn inside `hold`, so the posters behind it keep drifting; it fades in only when it's a different page
   main.innerHTML = '<div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
   const putIn = (name, html) => { hold.classList.toggle('same', shown === name); shown = name; hold.innerHTML = html; };
@@ -99,7 +102,7 @@ ${f.mode === 'reset' ? '' : `<button type="button" class="li keep" role="switch"
 <div class="cards"><div>${card('Profile', `<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
 ${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>`)}
 ${me ? card('Watchlist Link', sw('share', share, 'Share my Watchlist', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(`<span class="url">${esc(share)}</span>`, '', bt('copy', 'Copy', share)) : '')) : ''}
-${card('Leave', li('Sign out', 'Your Watchlist stays on this device', bt('signOut', 'Sign Out')) + li('Sign out and clear this device', 'Your account keeps everything', bt('signOutClear', 'Clear…')) + li('Delete account', 'Removes everything for good', '<button type="button" class="btn red" data-a="del">Delete…</button>'))}</div><div>
+${card('Leave', li('Sign out', 'Your account keeps your Watchlist. This device won’t', bt('signOut', 'Sign Out')) + li('Delete account', 'Removes everything for good', '<button type="button" class="btn red" data-a="del">Delete…</button>'))}</div><div>
 ${me ? `${card('Ways to Sign In', me.passkeys.map((p) => li(esc(p.label || 'Passkey'), `Added ${day(p.created)}${p.used ? `, last used ${day(p.used)}` : ''}`, bt('pkOff', 'Remove', p.id))).join('') + (u.google ? li('Google', esc(u.email || 'Linked'), bt('gOff', 'Unlink')) : '') + (me.password ? li('Email and password', `${esc(me.password)}${me.password_ok ? '' : ', not confirmed yet'}`, `<span class="acts">${me.password_ok ? '' : bt('verify', 'Send Link')}${bt('pw', 'Change')}${bt('pwOff', 'Remove')}</span>`) : li('Password', 'Sign in with your email too', bt('pw', 'Add…')))
  + (adding ? `<form class="li pwf" id="pwForm"><input class="in" id="wEm" type="email" autocomplete="username" placeholder="Email" aria-label="Email" value="${esc(me.password || '')}"><input class="in" id="wPw" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password"><button class="btn pri">Save</button></form>` : '') + li('Passkey', 'Face ID, Touch ID or a password manager', bt('pkNew', 'Add…')) + (u.google ? '' : '<div class="li"><span class="cp">Google</span><div class="gbtn"></div></div>'))}
 ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This device' : `Last seen ${day(x.seen)}`, x.here || !x.id ? '' : bt('sesOff', 'Sign Out', x.id))).join('') + (me.sessions.length > 1 ? li('Everywhere else', '', bt('allOff', 'Sign Out All')) : ''))}` : '<div class="gh" style="height:240px"></div>'}</div></div></div></main>`);
@@ -130,10 +133,6 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
       } catch (e) { toast(says(e)); }
     }; p.click();
   }
-  async function signOut(clear) {
-    if (clear && !await A.sync()) { toast('Your latest changes couldn’t be saved to your account, so nothing was removed. Try again in a moment'); return; }
-    A.call('POST', '/auth/logout').catch(() => {}); A.forget(); if (clear) A.wipe(); dispatchEvent(new Event('tn:out'));
-  }
   const act = {
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; b.setAttribute('aria-checked', remember); },
     async forgot() { const e = $('#em').value.trim(); if (!e) { $('#em').focus(); msg('Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
@@ -146,11 +145,11 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     gOff: () => change('DELETE', '/me/google', undefined, 'Google unlinked'), verify: () => change('POST', '/me/verify', {}, `Sent. Check ${me.password}`),
     pw() { adding = !adding; inside(); if (adding) $(me.password ? '#wPw' : '#wEm').focus(); }, pwOff: () => confirm('Remove your password? You’ll sign in another way.') && change('DELETE', '/me/password', undefined, 'Password removed'),
     sesOff: (v) => change('DELETE', `/me/sessions/${+v}`, undefined, 'Signed out on that device'), allOff: () => change('DELETE', '/me/sessions', undefined, 'Signed out everywhere else'),
-    signOut: () => signOut(false), signOutClear: () => signOut(true),
+    signOut: () => A.leave(),
     async del() {
       if (me?.user.google) { toast('Unlink Google first, then you can delete your account'); return; }
       const n = saved.all().length; if (!confirm(`Delete your account? This removes ${n ? `your Watchlist of ${many(n, 'title')}` : 'your Watchlist'}, where you’re up to and your settings from Tenner and this device for good. It can’t be undone.`)) return;
-      await A.call('DELETE', '/me'); A.forget(); A.wipe(); f.note = 'Your account has been deleted'; draw();
+      await A.call('DELETE', '/me'); A.forget(); f.note = 'Your account has been deleted'; draw();
     },
   };
   main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'); if (!b) return; try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { msg(says(x)); } });

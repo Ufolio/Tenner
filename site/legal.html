@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.7.3">
+  <link rel="stylesheet" href="tenner.css?v=3.7.4">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -65,17 +65,17 @@
               <li><strong>Your theme:</strong> if you pick Auto or Light instead of Dark, and whether you’ve turned animations off.</li>
               <li><strong>Shows, Films or Both:</strong> which charts you last chose to see.</li>
               <li><strong>An offline copy:</strong> the site’s pages, its latest charts and some recent posters, so Tenner opens quickly and still works without a connection (especially if you add it to your Home Screen).</li>
-              <li><strong>Your Watchlist:</strong> the titles you save, with their names and posters. It stays in this browser, on this device, unless you sign in to an account (which keeps it in step on your devices), or carry it across yourself with Move to another device in Settings.</li>
+              <li><strong>Your Watchlist:</strong> the titles you save, with their names and posters. You need an account to keep one. It’s stored in your account, with a copy on this device while you’re signed in, and it’s only shown while you are.</li>
               <li><strong>My services:</strong> the streaming services you’ve told Tenner you use, if you choose them, so every page can stick to what you can watch.</li>
               <li><strong>Your settings:</strong> the choices you make on the Settings page.</li>
-              <li><strong>Your progress:</strong> the season and episode you’re up to in shows you’re watching, if you set it. Like your Watchlist, it stays on this device.</li>
+              <li><strong>Your progress:</strong> the season and episode you’re up to in shows you’re watching, if you set it. It stays on this device unless you’re signed in, when your account keeps it too.</li>
               <li><strong>Discover:</strong> the titles you’ve swiped past, so they don’t come round again (up to the 3,000 most recent), whether you last chose shows, films or both, and which way you swiped (the 1,500 most recent), used only to suggest things you might like in For you.</li>
               <li><strong>Browse:</strong> whether you like posters or a list.</li>
               <li><strong>Hearts:</strong> the shows and films you’ve loved, used only to suggest things you might like in For you.</li>
-              <li><strong>Your sign-in,</strong> if you have an account: the random code that keeps this device signed in, a copy of your name, picture, email address and colour so the menu can show who’s signed in straight away, and when your Watchlist, services and settings last changed, so your devices stay in step. If you turn off Remember me as you sign in, this device also keeps a note of that and of when Tenner was last open, so it can sign you out once you’ve closed it. They’re removed when you sign out (and you can choose to remove your Watchlist and the rest from the device too), or when you’re signed out from another device.</li>
+              <li><strong>Your sign-in,</strong> if you have an account: the random code that keeps this device signed in, a copy of your name, picture, email address and colour so the menu can show who’s signed in straight away, and when your Watchlist, services and settings last changed, so your devices stay in step. If you turn off Remember me as you sign in, this device also keeps a note of that and of when Tenner was last open, so it can sign you out once you’ve closed it. They’re removed when you sign out, or when you’re signed out from another device. So are your Watchlist, progress, notes, services and settings: your account keeps them, and they come back when you sign in again.</li>
               <li><strong>Passkeys,</strong> if you add one: these are kept by your device or password manager, not by Tenner.</li>
             </ul>
-            <p>Your filters and searches on Browse live only in the page’s address, so you can bookmark or share them; they aren’t saved anywhere. <strong>Move to another device</strong> (in Settings) puts your Watchlist, progress and services into a link or QR code that only you see; nothing is uploaded. Apart from Watchlist alerts and your account, if you choose them (above), none of this is ever sent to us or anyone else. You can remove it at any time by clearing your browser’s data for this site.</p>
+            <p>Your filters and searches on Browse live only in the page’s address, so you can bookmark or share them; they aren’t saved anywhere. <strong>Move to another device</strong> (in Settings, when you’re signed in) puts your Watchlist, progress and services into a link or QR code that only you see; nothing is uploaded. Apart from Watchlist alerts and your account, if you choose them (above), none of this is ever sent to us or anyone else. You can remove it at any time by clearing your browser’s data for this site.</p>
 
             <h3>4. Third-party services</h3>
             <p>Like every website, Tenner relies on a few outside services. When your browser connects to them, they receive the technical details that any web request carries, such as your IP address and browser type. Each handles that information under its own privacy policy:</p>
@@ -193,7 +193,7 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.7.3"></script>
-  <script src="frame.js?v=3.7.3"></script>
+  <script src="store.js?v=3.7.4"></script>
+  <script src="frame.js?v=3.7.4"></script>
 </body>
 </html>
