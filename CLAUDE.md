@@ -79,6 +79,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **The splash:** a big picture of a trending title that melts into the sidebar, toolbar and page, with the title's own logo.
 - **Quiet controls:** small corners (7px controls, 8px posters, 10px boxes), one blue for the main action, grey for the
   rest, no gradients, glows, frosted cards or decoration. Grouped boxes with hairlines, the way System Settings does it.
+- **Night is black (`#000`), Day is white (`#fff`)**, every page, sidebar and bar included; only boxes and buttons are tinted.
 - **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 30px on
   computers and 44px on phones.
 - **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.

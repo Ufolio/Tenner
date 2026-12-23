@@ -20,9 +20,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <script>/* Dark is the default; Light or Auto only when chosen */
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
-    if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#f3f3f5":"#000000"})}
+    if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.0.3">
+  <link rel="stylesheet" href="tenner.css?v=3.0.4">
 </head>
 <body data-page="list">
   <div class="app" id="app">
@@ -35,8 +35,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.0.3"></script>
-  <script src="frame.js?v=3.0.3"></script>
-  <script src="list.js?v=3.0.3"></script>
+  <script src="store.js?v=3.0.4"></script>
+  <script src="frame.js?v=3.0.4"></script>
+  <script src="list.js?v=3.0.4"></script>
 </body>
 </html>

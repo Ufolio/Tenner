@@ -9,7 +9,7 @@
        title's sheet on the home page; anything else goes to the home page -->
   <script>{ const k = location.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);   /* the old Contact page: support is by email now */
     location.replace(/^\/contact(\.html)?\/?$/.test(location.pathname) ? '/legal.html#support' : '/' + (k ? `?t=${k[1]}` : '')); }</script>
-  <style>:root{color-scheme:light dark}body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font:17px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif;background:Canvas;color:CanvasText;text-align:center;padding:30vh 16px}a{color:#0a84ff}</style>
+  <style>:root{color-scheme:light dark}body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font:17px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif;background:#fff;color:#000;text-align:center;padding:30vh 16px}a{color:#0a84ff}@media(prefers-color-scheme:dark){body{background:#000;color:#fff}}</style>
 </head>
 <body><p><a href="/">Go to Tenner’s home page</a></p></body>
 </html>
