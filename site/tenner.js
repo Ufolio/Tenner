@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.7.1';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.7.2';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -21,6 +21,9 @@
   const T = new Map(), ch = {};   // every title by key (m603, t1399); the charts: ch[service].tv / .movie
   let genres = {}, prov = {}, prices = {}, feat = [], fresh = [], leaving = [], cinema = { now: [], soon: [] }, made = 0, failed = false, settledData = false, loadedAt = 0;
   const data = {};
+  // a title that's always one of the eight on the splash, until its last day. The rest are what's trending
+  const PIN = { k: 't224377', from: '2026-12-25', until: '2027-01-31', ov: 'Harry, Ron and Hermione start their first year at Hogwarts, in a new series from the books.',
+    x: { title: 'Harry Potter', year: 2026, img: '/zqhAvZvEQ51ocWegraztkwAEucN.jpg', bd: '/8wWi0uWbHlsp2L304PnRI4CgeHY.jpg', lg: '/yt48YkQPnutGCyCXSXkHnpRjPFM.png', g: ['Sci-Fi & Fantasy', 'Action & Adventure'] } };
   const key = (x) => /^\d+$/.test(String(x.id)) ? (x.type === 'tv' ? 't' : 'm') + x.id : null;
   const clean = (s) => String(s || '').replace(/\\(?=['"])/g, '');
   function put(k, x) {
@@ -56,6 +59,7 @@
     if (titles) { prov = { ...prov, ...titles.providers }; for (const [k, d] of Object.entries(titles.items || {})) if (T.has(k)) detail(k, d); }
     if (more) for (const [k, [ov, bd]] of Object.entries(more.items || {})) if (T.has(k)) put(k, { ov, bd: file(bd) });
     if (data.prices) prices = data.prices.items || {};
+    if (today() <= PIN.until) { const t = put(PIN.k, PIN.x); on(t, 'hbomax'); t.soon = today() < PIN.from ? PIN.from : ''; }
   }
   function detail(k, d) { const t = put(k, { g: d.g, rt: d.rt, c: d.c, sz: d.sz, tr: d.tr, lg: file(d.lg), bd: file(d.bd), tl: d.tl }); t.info = d; return t; }
   const load = async (n) => { const r = await fetch(`data/${n}.json?v=${Math.floor(Date.now() / 6e5)}`); if (!r.ok) throw new Error(n); data[n] = await r.json(); };
@@ -198,16 +202,17 @@
   const arm = () => { clearInterval(timer); timer = setInterval(turn, 7000); };
   function turn() {
     if (s.view !== 'home' || s.sheet || s.still || calm() || held || document.hidden || heroes.length < 2 || body.scrollTop > 300) return;
-    for (let i = 1; i < heroes.length; i++) { const n = (hi + i) % heroes.length, p = fetchPic(heroes[n]); if (p.ok === 1) { s.hero = n; draw(); return; } if (!p.ok) return; }
+    for (let i = 1; i < heroes.length; i++) { const n = (hi + i) % heroes.length, p = fetchPic(heroes[n]); if (p.ok === 1) { s.hero = n; draw(); warm(); return; } if (!p.ok) return; }
   }
-  function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); } }); }
+  function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); warm(); } }); }
   function warm() { setTimeout(() => { if (navigator.connection?.saveData) return; [1, 2].forEach((i) => heroes.length > i && fetchPic(heroes[(hi + i) % heroes.length])); }, 1200); }
-  const claim = (t) => { for (const k of mine.length ? order() : ['all', ...S.map((x) => x[0])]) { const i = (ch[k]?.[t.type] || []).findIndex((x) => x.k === t.k); if (i >= 0) return `No. ${i + 1} ${W[t.type]} ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`; } return mine.length ? `Trending on ${NAME[best(t)]}` : 'Trending in the UK'; };
+  const claim = (t) => { if (t.soon) return `${t.soon.endsWith('-12-25') ? 'Christmas Day' : when(t.soon)} on ${NAME[best(t)]}`; for (const k of mine.length ? order() : ['all', ...S.map((x) => x[0])]) { const i = (ch[k]?.[t.type] || []).findIndex((x) => x.k === t.k); if (i >= 0) return `No. ${i + 1} ${W[t.type]} ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`; } if (t.k === PIN.k) return `New on ${NAME[best(t)]}`; return mine.length ? `Trending on ${NAME[best(t)]}` : 'Trending in the UK'; };
   function pickHeroes() {
     const pl = popular(), inn = new Set(pl.map((t) => t.k)), out = new Map();
     for (const k of feat) if (inn.has(k)) out.set(k, T.get(k));
+    const pin = today() <= PIN.until && ok(T.get(PIN.k)) && T.get(PIN.k); if (pin && ![...out.keys()].slice(0, 8).includes(pin.k)) { const l = [...out]; l.splice(2, 0, [pin.k, pin]); out.clear(); for (const [k, t] of l) out.set(k, t); }
     for (const t of pl) { if (out.size >= 8) break; out.set(t.k, t); }
-    const was = heroes[s.hero]?.k; heroes = [...out.values()].filter((t) => t.bd && t.ov).slice(0, 8);
+    const was = heroes[s.hero]?.k; heroes = [...out.values()].filter((t) => t.bd && (t.ov || t === pin)).slice(0, 8);
     const at = heroes.findIndex((t) => t.k === was); if (at >= 0) s.hero = at; else if (heroes.length) s.hero %= heroes.length;
     hi = Math.min(s.hero, Math.max(0, heroes.length - 1));
     const h = s.view === 'home' ? heroes[hi] : null;
@@ -221,8 +226,8 @@
     const v = e?.v, w = watch(h), off = s.still || calm();
     const name = v ? `<img class="lg" src="${esc(v.src)}" crossorigin="anonymous" alt="" style="width:${v.w}px;height:${v.h}px">` : `<span class="${v === 0 ? '' : 'wait'}">${esc(h.title)}</span>`;
     return `<section class="hero" aria-label="Trending now"><div class="art" aria-hidden="true">${layers(h).map((k) => `<div class="bg" data-k="${k}" style="background-image:url(${bigPic(T.get(k))})"></div>`).join('')}<div class="shade"></div></div>
-<div class="tx" data-k="tx-${h.k}"><p class="on">${badge(h)}${esc(claim(h))}</p><h1 aria-label="${esc(h.title)}">${name}</h1><p class="ln">${esc(h.ov)}</p>
-<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}<a class="btn" href="?t=${h.k}" ${act('go', '?t=' + h.k)}>More Info</a>${btn('save', savedSet.has(h.k) ? I.tick : I.plus, { c: 'sq', v: h.k, al: savedSet.has(h.k) ? 'In Watchlist' : 'Add to Watchlist' })}</div></div>
+<div class="tx" data-k="tx-${h.k}"><p class="on">${badge(h)}${esc(claim(h))}</p><h1 aria-label="${esc(h.title)}">${name}</h1><p class="ln">${esc(h.ov || PIN.ov)}</p>
+<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : h.soon && !savedSet.has(h.k) ? btn('save', 'Remind Me', { c: 'pri', v: h.k, al: `Remind me about ${h.title}` }) : ''}<a class="btn" href="?t=${h.k}" ${act('go', '?t=' + h.k)}>More Info</a>${h.soon && !savedSet.has(h.k) ? '' : btn('save', savedSet.has(h.k) ? I.tick : I.plus, { c: 'sq', v: h.k, al: savedSet.has(h.k) ? 'In Watchlist' : 'Add to Watchlist' })}</div></div>
 ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending titles">${heroes.map((t, i) => `<button type="button" ${act('dot', i)} aria-pressed="${i === hi}" aria-label="${esc(t.title)}"><i></i></button>`).join('')}<button type="button" ${act('pause')} aria-label="${off ? 'Play' : 'Pause'}" title="${off ? 'Play' : 'Pause'}">${off ? I.play : I.pause}</button></div>` : ''}</section>`;
   }
 
