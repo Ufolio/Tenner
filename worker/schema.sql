@@ -71,5 +71,16 @@ CREATE TABLE IF NOT EXISTS verifies (   -- "Confirm your email" links, for a day
   created INTEGER NOT NULL,
   expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS photos (     -- profile photos (auth.js makes this too if it's missing)
+  id TEXT PRIMARY KEY,                  -- random: the end of its address
+  user_id TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL,
+  data TEXT NOT NULL,                   -- base64
+  created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gone (       -- sessions of deleted accounts, so their other devices clear themselves
+  token TEXT PRIMARY KEY,
+  at INTEGER NOT NULL
+);
 -- passwords made before email checks began count as checked
 INSERT OR IGNORE INTO verified (email, user_id, at) SELECT email, user_id, created FROM passwords WHERE created < 1792755100000;

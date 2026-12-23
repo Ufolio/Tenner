@@ -14,14 +14,14 @@
 //   /push/…           Watchlist alerts (push.js)
 //   /auth/…, /me…, /share/…  accounts: passkeys, Google, sync, shared lists (auth.js)
 //   /digest/off       the Sunday email's unsubscribe link (digest.js)
-//   POST /contact     the Contact page's form: emailed to Tenner's inbox (Cloudflare Email Routing). The inbox's
-//                     address is a Worker secret (SUPPORT_EMAIL), so it's never in the website or this code
+//   GET /seen/m123?p=…&w=…  which of its cast (p) are in things you've watched (w)
+//   GET /photo/…      a profile photo (auth.js)
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
-import { EmailMessage } from 'cloudflare:email';
 import { pushRoute, pushRun, pushSend, pushMorning } from './push.js';
-import { authRoute } from './auth.js';
+import { authRoute, photoGet } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
+import { smarter } from './fuzzy.js';
 
 const TMDB = 'https://api.themoviedb.org/3', IMG = 'https://image.tmdb.org/t/p', REGION = 'GB';
 
@@ -32,6 +32,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('origin') || '';
     if (url.pathname === '/push/send' && req.method === 'POST') return pushSend(req, env);   // the hourly run's batches (signed)
+    if (url.pathname.startsWith('/photo/')) return photoGet(req, env, ctx, url);   // profile photos (auth.js)
     if (url.pathname === '/digest/off') return digestOff(req, env, url);   // the Sunday email's unsubscribe link (signed)
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
     const ok = allowed.includes(origin);
@@ -40,20 +41,22 @@ export default {
     if (!ok) return json({ error: 'Not allowed from this site' }, 403, cors);
     if (url.pathname.startsWith('/push/')) return pushRoute(req, env, ctx, url, json, cors);
     if (/^\/(auth|me|share)(\/|$)/.test(url.pathname)) return authRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);
-    if (url.pathname === '/contact') return req.method === 'POST' ? contact(req, env, cors) : json({ error: 'POST only' }, 405, cors);
     if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
     if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);
 
-    let path, params, shape, ttl;
+    if (/^\/seen\/[mt]\d{1,9}$/.test(url.pathname)) return seenIn(env, ctx, url, cors);
+    let path, params, shape, ttl, links = false, fix = null;
     if (url.pathname === '/search') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
       if (q.length < 2) return json({ results: [] }, 200, cors);
       const page = Math.min(10, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));   // more as you scroll, up to ten pages
       path = '/search/multi'; params = { query: q, language: 'en-GB', region: REGION, include_adult: 'false', ...(page > 1 ? { page: String(page) } : {}) }; shape = searchShape; ttl = 86400;
+      if (page === 1) fix = (body) => smarter(body, q, (t) => tmdb(env, path, { ...params, query: t }).then((d) => (d ? searchShape(d) : null)));
     } else if (url.pathname === '/people') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
       if (q.length < 2) return json({ results: [] }, 200, cors);
       path = '/search/person'; params = { query: q, language: 'en-GB', include_adult: 'false' }; shape = peopleShape; ttl = 86400;
+      fix = (body) => smarter(body, q, (t) => tmdb(env, path, { ...params, query: t }).then((d) => (d ? peopleShape(d) : null)));
     } else if (/^\/person\/\d{1,9}$/.test(url.pathname)) {
       path = url.pathname; params = { language: 'en-GB', append_to_response: 'combined_credits' }; shape = personShape; ttl = 86400;
     } else if (/^\/credits\/[mt]\d{1,9}$/.test(url.pathname)) {
@@ -82,17 +85,18 @@ export default {
       if (!m) return json({ error: 'Not found' }, 404, cors);
       const type = m[1] === 'm' ? 'movie' : 'tv';
       path = `/${type}/${m[2]}`; params = { language: 'en-GB', append_to_response: `watch/providers,videos,images,${type === 'movie' ? 'release_dates' : 'content_ratings,external_ids'}`, include_image_language: 'en,null' };
-      shape = (d) => titleShape(d, type, m[1] + m[2]); ttl = 21600;
+      shape = (d) => titleShape(d, type, m[1] + m[2]); ttl = 21600; links = true;
     }
 
     // the edge cache, keyed on the request without its origin
-    const cache = caches.default, key = new Request(`https://tenner-cache/v5${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
+    const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v7' : 'v6'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
     let hit = await cache.match(key);
     if (!hit) {
       const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
       if (!r.ok) return json({ error: `TMDB ${r.status}` }, r.status === 404 ? 404 : 502, cors);
-      const raw = await r.json(), body = shape(raw);
-      if (body.items) await addLinks(body, raw.imdb_id || raw.external_ids?.imdb_id);   // the title's own page on each service, from Wikidata
+      const raw = await r.json(); let body = shape(raw);
+      if (fix) body = await fix(body).catch(() => body);
+      if (links && body.items) await addLinks(body, raw.imdb_id || raw.external_ids?.imdb_id);   // the title's own page on each service, from Wikidata
       hit = new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } });
       ctx.waitUntil(cache.put(key, hit.clone()));
     }
@@ -102,6 +106,41 @@ export default {
   },
 };
 
+// ---------- "You've seen them in": which of a title's cast are in things you've watched ----------
+// everything one person has been in or made, biggest parts first
+async function personKeys(env, ctx, id) {
+  const key = new Request(`https://tenner-cache/seen-p/${id}`), hit = await caches.default.match(key);
+  if (hit) return hit.json();
+  const r = await fetch(`${TMDB}/person/${id}/combined_credits?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
+  if (!r.ok) return [];
+  const d = await r.json(), out = [], seen = new Set();
+  const self = (c) => /^(himself|herself|self|themselves)\b/i.test(c.character || '');
+  const size = (c) => c.media_type === 'movie' ? 100 - Math.min(99, c.order ?? 50) : Math.min(100, (c.episode_count || 1) * 5);
+  for (const c of [...(d.cast || []).filter((c2) => !self(c2)).sort((a, b) => size(b) - size(a)), ...d.crew || []]) {
+    if (c.media_type !== 'movie' && c.media_type !== 'tv') continue;
+    const k = `${c.media_type === 'movie' ? 'm' : 't'}${c.id}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push([k, String(c.title || c.name || '').slice(0, 120), String(c.character || c.job || '').slice(0, 80)]);
+    if (out.length >= 600) break;
+  }
+  ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } })));
+  return out;
+}
+// GET /seen/m123?p=6384,…&w=t1399,…  p: the cast, w: what you’ve watched. Never cached: it holds what you’ve watched
+async function seenIn(env, ctx, url, cors) {
+  const here = url.pathname.split('/')[2];
+  const ids = [...new Set((url.searchParams.get('p') || '').split(',').filter((x) => /^\d{1,9}$/.test(x)))].slice(0, 12);
+  const w = new Set((url.searchParams.get('w') || '').split(',').filter((x) => /^[mt]\d{1,9}$/.test(x) && x !== here).slice(0, 300));
+  if (!ids.length || !w.size) return json({ people: {} }, 200, { ...cors, 'cache-control': 'no-store' });
+  const people = {};
+  await Promise.all(ids.map(async (id) => {
+    const hits = (await personKeys(env, ctx, id).catch(() => [])).filter((x) => w.has(x[0])).slice(0, 2);
+    if (hits.length) people[id] = hits.map(([k, title, role]) => ({ k, title, role }));
+  }));
+  return json({ people }, 200, { ...cors, 'cache-control': 'no-store' });
+}
+const tmdb = (env, path, params) => fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const json = (o, status, headers) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', ...headers } });
 
 function searchShape(d) {
@@ -154,13 +193,17 @@ function titleShape(d, type, k) {
     f: ids(gb.flatrate), fr: ids([...(gb.free || []), ...(gb.ads || [])]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logoOf(d),
   }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
   return {
-    logo: `${IMG}/w92`, providers, items: { [k]: item },
+    logo: `${IMG}/w154`, providers, items: { [k]: item },
     info: { k, type, title: d.title || d.name, year: (d.release_date || d.first_air_date || '').slice(0, 4) || null,
       rating: d.vote_count >= 20 ? Math.round(d.vote_average * 10) / 10 : null, overview: d.overview || '',
-      poster: d.poster_path ? `${IMG}/w342${d.poster_path}` : null, backdrop: d.backdrop_path ? `${IMG}/w1280${d.backdrop_path}` : null },
+      poster: d.poster_path ? `${IMG}/w342${d.poster_path}` : null, backdrop: d.backdrop_path ? `${IMG}/w1280${d.backdrop_path}` : null, bds: stillsOf(d) },
   };
 }
 
+// its best wordless wide pictures, up to eight
+function stillsOf(d) {
+  return (d.images?.backdrops || []).filter((x) => x.file_path && !x.iso_639_1 && x.width >= 1280 && x.aspect_ratio > 1.6).sort((a, b) => b.vote_average - a.vote_average || b.vote_count - a.vote_count).slice(0, 8).map((x) => x.file_path);
+}
 // the title's own logo (the Apple TV app shows one over the artwork in place of the name): English or wordless, the
 // best liked; just its file name, as data/titles.json keeps it (shown from TMDB's w500 size)
 function logoOf(d) {
@@ -234,7 +277,7 @@ async function addLinks(body, imdb) {
   const q = `SELECT ${Object.keys(WD_P).map((v) => `?${v}`).join(' ')} WHERE { ${by} ${Object.entries(WD_P).map(([v, p]) => `OPTIONAL { ?i wdt:${p} ?${v} }`).join(' ')} } LIMIT 30`;
   try {
     const r = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`,
-      { headers: { accept: 'application/sparql-results+json', 'user-agent': 'Tenner/1.0 (https://github.com/danseacroft-lang/Tenner)' }, signal: AbortSignal.timeout(4000) });
+      { headers: { accept: 'application/sparql-results+json', 'user-agent': 'Tenner/1.0 (https://tenner.stream)' }, signal: AbortSignal.timeout(4000) });
     const ln = {};
     for (const b of (r.ok ? (await r.json()).results?.bindings : null) || []) {
       const v = (n) => b[n]?.value;
@@ -309,41 +352,3 @@ function creditsShape(d, type) {
   const order = ['Creator', 'Director', 'Screenplay', 'Writer', 'Novel', 'Original Music Composer', 'Executive Producer', 'Producer'];
   return { cast, crew: crew.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role)).slice(0, 6) };
 }
-
-// ---------- the Contact form ----------
-// Checked, then sent on as a plain email to Tenner's inbox, with Reply-To set to the sender (if they gave an address),
-// so replying is just pressing Reply. Nothing is kept here. One message a minute from each connection, and a hidden
-// field that people never fill in but spam robots do.
-const TOPICS = ['Feedback', 'Suggestions', 'Support', 'Legal'];
-async function contact(req, env, cors) {
-  if (!env.MAILER || !env.SUPPORT_EMAIL) return json({ error: 'Not set up yet' }, 503, cors);
-  if (Number(req.headers.get('content-length') || 0) > 20000) return json({ error: 'Too long' }, 413, cors);
-  let f; try { f = await req.json(); } catch { return json({ error: 'Bad form' }, 400, cors); }
-  const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
-  const msg = clean(f.msg, 5000), name = clean(f.name, 80).replace(/[\r\n<>"]/g, ''), email = clean(f.email, 200);
-  const topic = TOPICS.includes(f.topic) ? f.topic : 'Feedback';
-  if (f.website) return json({ ok: true }, 200, cors);   // the hidden field: a robot, quietly ignored
-  if (msg.length < 2) return json({ error: 'Write a message first' }, 400, cors);
-  if (!email) return json({ error: 'Add your email, so we can reply' }, 400, cors);
-  if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) return json({ error: 'That email address doesn’t look right' }, 400, cors);
-  // one a minute from each connection (the edge cache remembers it briefly; nothing else is kept)
-  const ip = req.headers.get('cf-connecting-ip') || 'x', slot = new Request(`https://tenner-cache/contact/${encodeURIComponent(ip)}`);
-  if (await caches.default.match(slot)) return json({ error: 'You’ve just sent one. Please wait a minute before sending another.' }, 429, cors);
-  await caches.default.put(slot, new Response('1', { headers: { 'cache-control': 'max-age=60' } }));
-
-  const from = 'contact@tenner.stream', to = env.SUPPORT_EMAIL;
-  const word = (t) => (/^[\x20-\x7e]*$/.test(t) ? t : `=?UTF-8?B?${b64(t)}?=`);   // headers: plain ASCII or encoded
-  const body = [`${topic}${name ? ` from ${name}` : ''}${email ? ` <${email}>` : ''}`, '', msg, '', '—', 'Sent from the Contact page on tenner.stream'].join('\r\n');
-  const raw = [
-    `From: ${word('Tenner')} <${from}>`, `To: <${to}>`,
-    email ? `Reply-To: ${name ? `${word(name)} ` : ''}<${email}>` : null,
-    `Subject: ${word(`Tenner: ${topic}${name ? ` from ${name}` : ''}`)}`,
-    `Message-ID: <${crypto.randomUUID()}@tenner.stream>`, `Date: ${new Date().toUTCString()}`,
-    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '',
-    b64(body).replace(/.{76}/g, '$&\r\n'),
-  ].filter((l) => l !== null).join('\r\n');
-  try { await env.MAILER.send(new EmailMessage(from, to, raw)); }
-  catch (e) { await caches.default.delete(slot); return json({ error: 'Couldn’t send right now. Please try again in a little while.' }, 502, cors); }
-  return json({ ok: true }, 200, cors);
-}
-function b64(t) { let s = ''; for (const b of new TextEncoder().encode(t)) s += String.fromCharCode(b); return btoa(s); }
