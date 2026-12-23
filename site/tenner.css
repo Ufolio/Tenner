@@ -4,7 +4,7 @@ html,button,input,select,textarea{font-family:var(--font)}
 *,:before,:after{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 html{text-rendering:optimizeLegibility;font-optical-sizing:auto;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
-.app{--win:#1e1e1f;--side:#28282a;--grp:#29292b;--ctl:rgba(255,255,255,.1);--ctl2:rgba(255,255,255,.16);--ink:rgba(255,255,255,.92);--dim:rgba(235,235,245,.62);--sep:rgba(255,255,255,.1);--acc:#0a84ff;--accink:#4aa3ff;--seg:#636366;--menu:#2f2f32;--art:0 0 0 .5px rgba(255,255,255,.14),0 4px 12px rgba(0,0,0,.3);
+.app{--win:#000;--side:#000;--grp:#141416;--ctl:rgba(255,255,255,.13);--ctl2:rgba(255,255,255,.2);--ink:rgba(255,255,255,.92);--dim:rgba(235,235,245,.62);--sep:rgba(255,255,255,.13);--acc:#0a84ff;--accink:#4aa3ff;--seg:#636366;--menu:#1f1f22;--art:0 0 0 .5px rgba(255,255,255,.14),0 4px 12px rgba(0,0,0,.3);
 display:flex;height:100vh;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;background:var(--win);color:var(--ink);font:400 13px/1.4 var(--font);color-scheme:dark;position:relative}
 [data-theme=light] .app{--win:#fff;--side:#f3f3f5;--grp:#f6f6f7;--ctl:rgba(0,0,0,.06);--ctl2:rgba(0,0,0,.11);--ink:rgba(0,0,0,.87);--dim:rgba(60,60,67,.76);--sep:rgba(0,0,0,.1);--acc:#0071e3;--accink:#0066cc;--seg:#fff;--menu:#f8f8fa;--art:0 0 0 .5px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.14);color-scheme:light}
 .app button,.app select,.app input,.app textarea{font:inherit;color:inherit;letter-spacing:inherit}
@@ -190,7 +190,7 @@ main{animation:fade .22s ease-out}.shelf,.grid>.card{animation:fade .3s ease-out
 
 /* ---------- what the live site needs beyond the design ---------- */
 @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-latin.woff2) format("woff2")}
-html{background:#1e1e1f}html[data-theme=light]{background:#fff}body{overflow:hidden}
+html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden}
 .skip{position:absolute;left:8px;top:-60px;z-index:50;background:var(--menu);padding:10px 14px;border-radius:8px}.skip:focus{top:8px}
 .body:focus{outline:0}
 .app button:disabled{opacity:.45}

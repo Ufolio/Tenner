@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.0.3",
+  "date": "2026-12-23",
+  "title": "True black",
+  "changes": [
+   "Dark mode is now properly black"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.0.2",
   "date": "2026-12-23",
   "title": "Every Top 10 has ten",
