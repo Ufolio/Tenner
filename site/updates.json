@@ -1,5 +1,18 @@
 [
  {
+  "version": "2.125.0",
+  "date": "2026-12-23",
+  "title": "A big tidy-up",
+  "changes": [
+   "Your Watchlist and notes are safer when you import, restore a backup or sign out",
+   "Browse shows every title on big screens, and saving is quicker in long lists",
+   "The Christmas countdown turns to Merry Christmas on the stroke of midnight",
+   "Title pages and shared Watchlists fit better on phones",
+   "Tenner picks up again by itself when your connection comes back"
+  ],
+  "notes": ""
+ },
+ {
   "version": "2.124.0",
   "date": "2026-12-23",
   "title": "Merry Christmas from Tenner",

@@ -28,6 +28,7 @@
   <meta property="og:title" content="Tenner: your top ten, every hour">
   <meta property="og:description" content="The UK's top 10 shows and films on Netflix, Disney+, Prime Video, HBO Max, Paramount+ and Apple TV.">
   <meta property="og:url" content="https://tenner.stream/settings.html">
+  <link rel="canonical" href="https://tenner.stream/settings.html">
   <meta property="og:image" content="https://tenner.stream/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -44,8 +45,8 @@
   try{if(!(JSON.parse(localStorage.getItem("tenner-settings")||"{}").anim)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("still")}catch(e){document.documentElement.classList.add("still")}
   try{if(sessionStorage.getItem("tenner-logo"))document.documentElement.classList.add("logo-seen");else sessionStorage.setItem("tenner-logo","1")}catch(e){document.documentElement.classList.add("logo-seen")}
   ["pageswap","pagereveal"].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(function(){})});if(document.documentElement.classList.contains("still"))v.skipTransition()})});</script>
-  <link rel="stylesheet" href="styles.css?v=2.124.0&b=d52ed2a">
-  <link rel="stylesheet" href="settings.css?v=2.124.0&b=d52ed2a">
+  <link rel="stylesheet" href="styles.css?v=2.125.0&b=d52ed2a">
+  <link rel="stylesheet" href="settings.css?v=2.125.0&b=d52ed2a">
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -89,7 +90,7 @@
     <nav class="side-links" aria-label="Site information">
       <a class="side-link" href="mailto:support@tenner.stream">Support</a>
       <a class="side-link" href="legal.html">Privacy and Terms</a>
-      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.124.0</a>
+      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.125.0</a>
     </nav>
   </header>
 
@@ -128,7 +129,7 @@
         <section class="set-sec" aria-labelledby="setHCharts">
           <h2 class="set-h" id="setHCharts">Charts</h2>
           <div class="set-group">
-            <label class="set-row set-row-ic"><i class="set-ic set-ic-s" style="--c:#bf5af2" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4"/></svg></i><span class="set-l">Show<small>Shows, films or both, wherever Tenner starts you off</small></span>
+            <label class="set-row set-row-ic"><i class="set-ic set-ic-s" style="--c:#bf5af2" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4"/></svg></i><span class="set-l">Show<small>What you see first</small></span>
               <select name="kind"><option value="tv">Shows</option><option value="movie">Films</option><option value="both">Shows and films</option></select></label>
             <button type="button" class="set-row set-row-ic set-link" id="setMine"><i class="set-ic set-ic-s" style="--c:#30d158" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="11.5" rx="1.6"/><path d="M8.5 20h7"/></svg></i><span class="set-l">My services<small id="mineNow">All</small></span><span class="set-pill">Choose</span></button>
             <details class="set-more">
@@ -246,7 +247,7 @@
   </main>
 
 
-  <script src="shell.js?v=2.124.0&b=d52ed2a" defer></script>
-  <script src="settings.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="shell.js?v=2.125.0&b=d52ed2a" defer></script>
+  <script src="settings.js?v=2.125.0&b=d52ed2a" defer></script>
 </body>
 </html>

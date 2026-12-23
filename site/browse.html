@@ -30,6 +30,7 @@
   <meta property="og:title" content="Tenner: your top ten, every hour">
   <meta property="og:description" content="The UK's top 10 shows and films on Netflix, Disney+, Prime Video, HBO Max, Paramount+ and Apple TV.">
   <meta property="og:url" content="https://tenner.stream/browse.html">
+  <link rel="canonical" href="https://tenner.stream/browse.html">
   <meta property="og:image" content="https://tenner.stream/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -46,9 +47,9 @@
   try{if(!(JSON.parse(localStorage.getItem("tenner-settings")||"{}").anim)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("still")}catch(e){document.documentElement.classList.add("still")}
   try{if(sessionStorage.getItem("tenner-logo"))document.documentElement.classList.add("logo-seen");else sessionStorage.setItem("tenner-logo","1")}catch(e){document.documentElement.classList.add("logo-seen")}
   ["pageswap","pagereveal"].forEach(function(n){addEventListener(n,function(e){var v=e.viewTransition;if(!v)return;[v.ready,v.finished,v.updateCallbackDone].forEach(function(p){p&&p.catch(function(){})});if(document.documentElement.classList.contains("still"))v.skipTransition()})});</script>
-  <link rel="stylesheet" href="styles.css?v=2.124.0&b=d52ed2a">
-<link rel="stylesheet" href="festive.css?v=2.124.0&b=d52ed2a">
-  <link rel="stylesheet" href="browse.css?v=2.124.0&b=d52ed2a">
+  <link rel="stylesheet" href="styles.css?v=2.125.0&b=d52ed2a">
+<link rel="stylesheet" href="festive.css?v=2.125.0&b=d52ed2a">
+  <link rel="stylesheet" href="browse.css?v=2.125.0&b=d52ed2a">
 </head>
 <body class="browse">
   <a class="skip" href="#grid">Skip to the titles</a>
@@ -92,7 +93,7 @@
     <nav class="side-links" aria-label="Site information">
       <a class="side-link" href="mailto:support@tenner.stream">Support</a>
       <a class="side-link" href="legal.html">Privacy and Terms</a>
-      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.124.0</a>
+      <a class="side-ver" href="updates.html" title="Update centre">Tenner 2.125.0</a>
     </nav>
   </header>
 
@@ -108,7 +109,7 @@
          sidebar's glass) and melting into the page; its name, a line about it, Where to watch and +, and a bar for each pick -->
     <!-- searching: the top match's artwork, blurred deep, washes in behind the search (and changes as the top match does) -->
     <div class="s-amb" id="sAmb" aria-hidden="true"></div>
-    <section class="spot" id="spot" aria-roledescription="carousel" aria-label="Featured">
+    <section class="spot has-feat" id="spot" aria-roledescription="carousel" aria-label="Featured">
       <div class="spot-bg" aria-hidden="true"><div class="spot-ext" id="spotExt"></div><div class="spot-art" id="spotArt"></div><div class="spot-wash"></div></div>
       <h1 class="spot-h"><em class="grad">Browse</em></h1>
       <!-- the services, as on Home: a rail of app icons that keeps everything to the ones you tap (All for every service) -->
@@ -242,11 +243,11 @@
   </dialog>
 
 
-  <script src="shell.js?v=2.124.0&b=d52ed2a" defer></script>
-  <script src="festive.js?v=2.124.0&b=d52ed2a" defer></script>
-  <script src="links.js?v=2.124.0&b=d52ed2a" defer></script>
-  <script src="sheet.js?v=2.124.0&b=d52ed2a" defer></script>
-  <script src="person.js?v=2.124.0&b=d52ed2a" defer></script>
-  <script src="browse.js?v=2.124.0&b=d52ed2a" defer></script>
+  <script src="shell.js?v=2.125.0&b=d52ed2a" defer></script>
+  <script src="festive.js?v=2.125.0&b=d52ed2a" defer></script>
+  <script src="links.js?v=2.125.0&b=d52ed2a" defer></script>
+  <script src="sheet.js?v=2.125.0&b=d52ed2a" defer></script>
+  <script src="person.js?v=2.125.0&b=d52ed2a" defer></script>
+  <script src="browse.js?v=2.125.0&b=d52ed2a" defer></script>
 </body>
 </html>
