@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.1.0",
+  "date": "2026-12-23",
+  "title": "Big, bright chart numbers",
+  "changes": [
+   "Top 10 numbers are much bigger, cut out of the posters in the colours of the Tenner logo"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.0.4",
   "date": "2026-12-23",
   "title": "True black and pure white",

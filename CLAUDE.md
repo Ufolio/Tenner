@@ -82,6 +82,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Night is black (`#000`), Day is white (`#fff`)**, every page, sidebar and bar included; only boxes and buttons are tinted.
 - **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 30px on
   computers and 44px on phones.
+- **Chart numbers** (`.rk`, `.no`): big and heavy, cut out of the poster, each a step round the logo's colour ring. Never
+  animated.
 - **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
 - **Type:** San Francisco on Apple devices, Inter elsewhere. Title Case for headings and buttons, sentence case for the rest.
 - **Nothing off the page:** no element may run past the edge of the screen (check 320, 375, 390, 430, 768, 1100, 1440px).
