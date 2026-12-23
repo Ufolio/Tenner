@@ -1,5 +1,15 @@
 [
  {
+  "version": "3.0.1",
+  "date": "2026-12-23",
+  "title": "Clearer headings",
+  "changes": [
+   "Bigger, bolder titles above every row",
+   "Smoother text on every page"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.0.0",
   "date": "2026-12-23",
   "title": "A brand new Tenner",

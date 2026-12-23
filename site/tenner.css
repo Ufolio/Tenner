@@ -1,6 +1,11 @@
+/* San Francisco on Apple devices (Apple doesn't let it be served to others, which get Inter), smoothed everywhere */
+:root{--font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display',Inter,'Helvetica Neue',sans-serif}
+html,button,input,select,textarea{font-family:var(--font)}
+*,:before,:after{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+html{text-rendering:optimizeLegibility;font-optical-sizing:auto;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 .app{--win:#1e1e1f;--side:#28282a;--grp:#29292b;--ctl:rgba(255,255,255,.1);--ctl2:rgba(255,255,255,.16);--ink:rgba(255,255,255,.92);--dim:rgba(235,235,245,.62);--sep:rgba(255,255,255,.1);--acc:#0a84ff;--accink:#4aa3ff;--seg:#636366;--menu:#2f2f32;--art:0 0 0 .5px rgba(255,255,255,.14),0 4px 12px rgba(0,0,0,.3);
-display:flex;height:100vh;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;background:var(--win);color:var(--ink);font:400 13px/1.4 -apple-system,BlinkMacSystemFont,Inter,'Helvetica Neue',sans-serif;-webkit-font-smoothing:antialiased;color-scheme:dark;position:relative}
+display:flex;height:100vh;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;background:var(--win);color:var(--ink);font:400 13px/1.4 var(--font);color-scheme:dark;position:relative}
 [data-theme=light] .app{--win:#fff;--side:#f3f3f5;--grp:#f6f6f7;--ctl:rgba(0,0,0,.06);--ctl2:rgba(0,0,0,.11);--ink:rgba(0,0,0,.87);--dim:rgba(60,60,67,.76);--sep:rgba(0,0,0,.1);--acc:#0071e3;--accink:#0066cc;--seg:#fff;--menu:#f8f8fa;--art:0 0 0 .5px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.14);color-scheme:light}
 .app button,.app select,.app input,.app textarea{font:inherit;color:inherit;letter-spacing:inherit}
 .app button{background:none;border:0;padding:0;margin:0;text-align:left;cursor:default}
@@ -240,3 +245,7 @@ html{background:#1e1e1f}html[data-theme=light]{background:#fff}body{overflow:hid
 @media(max-width:340px){.app .seg button{padding:0 8px}}
 #uLog section{padding:18px 0;border-top:1px solid var(--sep);margin:0}#uLog section:first-child{border:0;padding-top:0}#uLog h2{font-size:16px}#uLog .r{font-size:12px}
 @media(max-width:760px){#uLog .r{margin-left:0;width:100%}}
+/* Row titles: big enough for SF's display cut, and clearly above the posters */
+.app .page .hd h2{font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-.018em}.app .cols .hd h2{font-size:20px}.app h1{font-size:30px}
+.page section>.hd{margin-bottom:12px}.page section>.hd .ico{width:26px;height:26px}
+@media(max-width:760px){.app .cols .hd h2{font-size:24px}.app h1{font-size:32px}}
