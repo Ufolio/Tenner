@@ -12,18 +12,22 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 .app{--win:#1e1e1f;--side:#28282a;--grp:#29292b;--ctl:rgba(255,255,255,.1);--ctl2:rgba(255,255,255,.16);--ink:rgba(255,255,255,.92);--dim:rgba(235,235,245,.62);--sep:rgba(255,255,255,.1);--acc:#0a84ff;--accink:#4aa3ff;--seg:#636366;--menu:#2f2f32;--art:0 0 0 .5px rgba(255,255,255,.14),0 4px 12px rgba(0,0,0,.3);
-display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink);font:400 13px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,'Helvetica Neue',sans-serif;-webkit-font-smoothing:antialiased;color-scheme:dark;position:relative}
+display:flex;height:100vh;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;background:var(--win);color:var(--ink);font:400 13px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,'Helvetica Neue',sans-serif;-webkit-font-smoothing:antialiased;color-scheme:dark;position:relative}
 .app[data-theme=light]{--win:#fff;--side:#f3f3f5;--grp:#f6f6f7;--ctl:rgba(0,0,0,.06);--ctl2:rgba(0,0,0,.11);--ink:rgba(0,0,0,.87);--dim:rgba(60,60,67,.76);--sep:rgba(0,0,0,.1);--acc:#0071e3;--accink:#0066cc;--seg:#fff;--menu:#f8f8fa;--art:0 0 0 .5px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.14);color-scheme:light}
 .app button,.app select,.app input,.app textarea{font:inherit;color:inherit;letter-spacing:inherit}
 .app button{background:none;border:0;padding:0;margin:0;text-align:left;cursor:default}
 .app h1,.app h2,.app h3,.app p{margin:0}
+.app button,.app select{touch-action:manipulation}
 .app :focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 65%,transparent);outline-offset:2px}
 .app svg{display:block;flex:none}
 .dim{color:var(--dim)}
 /* sidebar */
-.glow{position:absolute;left:-60px;top:-60px;width:420px;bottom:-60px;background-size:cover;background-position:20% 30%;filter:blur(44px) saturate(1.5);animation:fade 1.2s ease}
-.app .glow~.side{background:color-mix(in srgb,var(--side) 74%,transparent);border-color:transparent}
-.side{position:relative;z-index:1;width:216px;flex:none;background:var(--side);border-right:1px solid var(--sep);display:flex;flex-direction:column;padding:16px 10px 10px}
+/* the splash's colours behind the sidebar: drawn small and enlarged, so the blur costs next to nothing */
+.glows{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .45s ease;pointer-events:none}.glows.on{opacity:1}
+.glow{position:absolute;left:-60px;top:-60px;width:84px;height:calc(20% + 24px);transform:scale(5);transform-origin:0 0;background-size:cover;background-position:20% 30%;filter:blur(9px) saturate(1.5)}
+.glow+.glow{animation:fade 1.2s ease}
+.app .glows.on~.side{background-color:color-mix(in srgb,var(--side) 74%,transparent);border-color:transparent}
+.side{transition:background-color .45s ease,border-color .45s ease;position:relative;z-index:1;width:216px;flex:none;background:var(--side);border-right:1px solid var(--sep);display:flex;flex-direction:column;padding:16px 10px 10px}
 .app .brand{display:flex;align-items:center;gap:8px;padding:0 5px;font-size:15px;font-weight:600;height:32px}
 .brand img{width:26px;height:26px;border-radius:22.5%}
 .find{display:flex;align-items:center;gap:6px;height:30px;border-radius:7px;background:var(--ctl);padding:0 8px;margin:14px 0 12px;color:var(--dim)}
@@ -39,11 +43,12 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 /* toolbar */
 .pane{background:var(--win);flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 .tool{flex:none;height:64px;display:flex;align-items:center;gap:20px;padding:0 28px;border-bottom:1px solid var(--sep);background:var(--win)}
+.body{scrollbar-color:var(--ctl2) transparent}
 .top{flex:none;position:relative;z-index:5}
 .over{position:absolute;top:0;left:0;right:0}
 .over:before{content:"";position:absolute;inset:0 0 -28px;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--win) 66%,transparent);backdrop-filter:blur(28px) saturate(1.5);-webkit-backdrop-filter:blur(28px) saturate(1.5);-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
 .app[data-theme=light] .over:before{background:color-mix(in srgb,var(--win) 84%,transparent)}
-.app[data-theme=light] .glow~.side{background:color-mix(in srgb,var(--side) 84%,transparent)}
+.app[data-theme=light] .glows.on~.side{background-color:color-mix(in srgb,var(--side) 84%,transparent)}
 .over .tool{background:none;border-color:transparent}
 .over .svcs.some .svc[aria-pressed=false]{opacity:.55}
 .svcs{display:flex;gap:10px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:6px;margin:-6px}
@@ -59,9 +64,12 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 .seg{display:inline-flex;height:30px;padding:2px;border-radius:7px;background:var(--ctl);flex:none}
 .app .seg button{padding:0 12px;border-radius:5.5px;white-space:nowrap;text-align:center}
 .app .seg button[aria-pressed=true]{background:var(--seg);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+/* where the browser can, the selection glides from one choice to the next */
+@supports (anchor-scope:all){.seg{position:relative;isolation:isolate;anchor-scope:--on}.app .seg button[aria-pressed=true]{anchor-name:--on;background:none;box-shadow:none}.seg:before{content:"";position:absolute;z-index:-1;position-anchor:--on;left:anchor(left);width:anchor-size(width);top:2px;bottom:2px;border-radius:5.5px;background:var(--seg);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .26s cubic-bezier(.2,.8,.2,1),width .26s cubic-bezier(.2,.8,.2,1)}}
 .app .pop{height:30px;border:0;border-radius:7px;background:var(--ctl) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 4L4 1.500 6.500 4M1.500 8L4 10.500 6.500 8'/%3E%3C/svg%3E") no-repeat right 9px center;padding:0 24px 0 11px;-webkit-appearance:none;appearance:none;max-width:150px;text-overflow:ellipsis}
 .pop option{background:var(--menu);color:var(--ink)}
 .app .btn{height:30px;padding:0 13px;border-radius:7px;background:var(--ctl);display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;flex:none}
+.app .btn,.app .seg button,.app .nav button,.app .li,.app .pop{transition:background-color .15s ease,transform .15s ease,color .15s ease}.app .btn:active{transform:scale(.97)}
 .app .btn:hover{background:var(--ctl2)}.app .btn:active{filter:brightness(.88)}
 .app .btn.pri{background:var(--acc);color:#fff;font-weight:500}
 .app .btn.sq{width:30px;padding:0}
@@ -69,6 +77,8 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 .body{flex:1;overflow-y:auto;overflow-x:hidden}
 .page{padding:24px 28px 48px;max-width:1500px}
 .page>*+*{margin-top:32px}
+.page>.hd:first-child{min-height:32px;margin-bottom:0}.page>.hd:first-child+*{margin-top:20px}
+main{animation:fade .22s ease-out}.shelf,.grid>.card{animation:fade .3s ease-out}
 .app h1{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.012em}
 .app h2{font-size:17px;line-height:1.3;font-weight:600;letter-spacing:-.006em}
 .app h3{font-size:13px;font-weight:600}
@@ -83,9 +93,10 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 .hero{position:relative;height:clamp(500px,90vh,920px);color:#fff}
 .hero .art{position:absolute;inset:0;overflow:hidden;--m:linear-gradient(#000 calc(100% - 190px),rgba(0,0,0,.86) calc(100% - 140px),rgba(0,0,0,.5) calc(100% - 82px),rgba(0,0,0,.16) calc(100% - 34px),transparent);-webkit-mask-image:var(--m);mask-image:var(--m)}
 .home .page{position:relative;margin-top:-52px;padding-top:0}
-.hero .bg{position:absolute;inset:0;background-size:cover;background-position:center 20%;animation:fade .9s ease}
+.hero .bg{position:absolute;inset:0;background-size:cover;background-position:center 20%}
+.hero .bg+.bg{animation:fade .9s ease}.hero .art:has(.bg+.bg)~.tx{animation:fade .6s ease}
 .hero .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.78),rgba(0,0,0,.5) 38%,transparent 70%),linear-gradient(0deg,rgba(0,0,0,.62),transparent 46%)}
-.hero .tx{position:absolute;left:28px;bottom:104px;right:28px;max-width:460px;display:flex;flex-direction:column;gap:12px;animation:fade .6s ease}
+.hero .tx{position:absolute;left:28px;bottom:104px;right:28px;max-width:460px;display:flex;flex-direction:column;gap:12px}
 .hero .on{display:flex;align-items:center;gap:8px;font-weight:500}.hero .on .ico{width:22px;height:22px}
 .app .hero h1{font-size:44px;line-height:1.05;text-wrap:balance}
 .lg{display:block;background-repeat:no-repeat;filter:drop-shadow(0 1px 8px rgba(0,0,0,.45))}
@@ -97,14 +108,16 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45);box-shadow:0 0 2px rgba(0,0,0,.5)}
 .dots [aria-pressed=true] i{background:#fff}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
-@keyframes fade{from{opacity:0}}
+@keyframes fade{from{opacity:0}}@keyframes pop{from{opacity:0;transform:scale(.94)}}@keyframes rise{from{opacity:0;transform:translate(-50%,10px)}}
+.still *,.still :before,.still :after{animation:none!important;transition:none!important}
 /* poster card */
 .row{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;margin:0 -28px;padding:4px 28px;scroll-padding:28px}
 .row>*{width:148px;flex:none;scroll-snap-align:start}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:24px 18px}
 .app .card{display:block;min-width:0}
-.ps{display:block;aspect-ratio:2/3;border-radius:8px;background-size:800% 800%;box-shadow:var(--art);transition:filter .15s}
-.card:hover .ps{filter:brightness(1.1)}.card:active .ps{filter:brightness(.85)}
+.ps{display:block;aspect-ratio:2/3;border-radius:8px;background-color:var(--ctl);background-size:809.6% 809.6%;box-shadow:var(--art);transition:filter .2s ease,transform .28s cubic-bezier(.2,.8,.2,1)}
+@media(hover:hover){.card:hover .ps{transform:scale(1.025)}}
+.card:hover .ps{filter:brightness(1.1)}.card:active .ps{filter:brightness(.85);transform:scale(.985)}
 .cap{display:flex;gap:8px;margin-top:9px}
 .rk{font-size:22px;line-height:1;font-weight:600;color:var(--dim);font-variant-numeric:tabular-nums;padding-top:3px}.rk:empty{display:none}
 .cp{min-width:0;flex:1}
@@ -142,7 +155,7 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 .app .note{width:100%;min-height:92px;border:0;background:var(--grp);box-shadow:inset 0 0 0 .5px var(--sep);border-radius:10px;padding:12px 14px;resize:vertical;display:block}
 .note::placeholder{color:var(--dim)}
 .rel{position:relative}
-.menu{position:absolute;top:36px;left:0;z-index:9;background:var(--menu);border-radius:10px;padding:5px;min-width:210px;box-shadow:0 0 0 .5px rgba(128,128,128,.4),0 12px 36px rgba(0,0,0,.35)}
+.menu{transform-origin:0 0;animation:pop .16s cubic-bezier(.2,.8,.2,1);position:absolute;top:36px;left:0;z-index:9;background:var(--menu);border-radius:10px;padding:5px;min-width:210px;box-shadow:0 0 0 .5px rgba(128,128,128,.4),0 12px 36px rgba(0,0,0,.35)}
 .app .menu button{display:flex;gap:9px;align-items:center;height:28px;width:100%;padding:0 9px;border-radius:6px}
 .app .menu button:hover,.app .menu button:focus-visible{background:var(--acc);color:#fff;outline:0}
 .app .veil{position:fixed;inset:0;z-index:8;width:100%;height:100%;outline:0!important}
@@ -152,10 +165,10 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 .app .rng{-webkit-appearance:none;appearance:none;flex:1;min-width:180px;max-width:460px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--acc) var(--v),var(--ctl2) var(--v));margin:12px 0}
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 1px 4px rgba(0,0,0,.35)}
 .disc{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
-.disc .ps{width:min(230px,60vw);border-radius:10px;animation:fade .3s}
+.disc .ps{width:min(230px,60vw,30vh);border-radius:10px;animation:fade .3s}
 .disc p{max-width:46ch}
 .none{padding:72px 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
-.toast{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:var(--menu);border-radius:9px;padding:9px 16px;box-shadow:0 0 0 .5px rgba(128,128,128,.4),0 8px 28px rgba(0,0,0,.35);z-index:20;white-space:nowrap;animation:fade .2s}
+.toast{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:var(--menu);border-radius:9px;padding:9px 16px;box-shadow:0 0 0 .5px rgba(128,128,128,.4),0 8px 28px rgba(0,0,0,.35);z-index:20;white-space:nowrap;animation:rise .28s cubic-bezier(.2,.8,.2,1);transition:opacity .2s ease,transform .2s ease}.toast.bye{opacity:0;transform:translate(-50%,6px)}
 .toast:empty{display:none}
 .mob,.tabs{display:none}
 @media(max-width:1060px){.svcs{gap:8px}.tool{gap:14px}}
@@ -175,7 +188,7 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 .det{grid-template-columns:1fr;gap:20px}.det>.ps{width:170px;margin:0 auto}.two{grid-template-columns:1fr}
 .app .menu button{height:44px}.app .eps button{width:44px;height:44px}.menu{top:50px}.app .link{height:44px}
 .app .find{display:flex;height:44px;margin:0;width:100%}.flt{width:calc(100% + 32px);margin:0 -16px!important;padding:0 16px;overflow-x:auto;scrollbar-width:none}.flt>*{flex:none}.app .find input{font-size:16px}
-.tabs{display:flex;flex:none;border-top:1px solid var(--sep);background:var(--side);padding:4px 4px 8px}
+.tabs{display:flex;flex:none;border-top:1px solid var(--sep);background:var(--side);padding:4px 4px max(8px,env(safe-area-inset-bottom))}
 .app .tabs button{flex:1;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--dim)}
 .app .tabs button[aria-current=page]{color:var(--accink)}
 }
@@ -184,8 +197,8 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </helmet>
-<div class="app" data-theme="{{ theme }}" onKeyDown="{{ keys }}">
-<sc-if value="{{ vGlow }}"><sc-for list="{{ glow }}" as="y" hint-placeholder-count="1"><div key="{{ y.key }}" class="glow" aria-hidden="true" style="background-image: url({{ y.src }})"></div></sc-for></sc-if>
+<div class="{{ appCls }}" data-theme="{{ theme }}">
+<div class="{{ glowCls }}" aria-hidden="true"><sc-for list="{{ glow }}" as="y" hint-placeholder-count="1"><div key="{{ y.key }}" class="glow" style="background-image: url({{ y.src }})"></div></sc-for></div>
 <aside class="side" aria-label="Sidebar">
 <button type="button" class="brand" onClick="{{ goHome }}"><img src="/_blob/cd3e2c874143803915a994a0ef1b2ade" alt="">Tenner</button>
 <label class="find"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="M11.800 11.800L15.500 15.500"/></svg><input type="search" value="{{ q }}" onChange="{{ setQ }}" placeholder="Search" aria-label="Search shows and films"></label>
@@ -224,8 +237,8 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 </sc-for>
 <div class="page">
 <sc-for list="{{ shelves }}" as="h" hint-placeholder-count="3">
-<section class="shelf"><div class="hd"><sc-if value="{{ h.hasIc }}"><img class="ico" src="{{ h.ic }}" alt=""></sc-if><h2>{{ h.name }}</h2><div class="r"><div class="arr"><button type="button" class="btn sq" onClick="{{ h.l }}" aria-label="Scroll back"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4L6 9l5 5"/></svg></button><button type="button" class="btn sq" onClick="{{ h.r }}" aria-label="Scroll forward"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l5 5-5 5"/></svg></button></div><sc-if value="{{ h.hasAll }}"><button type="button" class="link" onClick="{{ h.all }}">See All</button></sc-if></div></div>
-<div class="row"><sc-for list="{{ h.items }}" as="t" hint-placeholder-count="6"><button type="button" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div></section>
+<section key="{{ h.name }}" class="shelf"><div class="hd"><sc-if value="{{ h.hasIc }}"><img class="ico" src="{{ h.ic }}" alt=""></sc-if><h2>{{ h.name }}</h2><div class="r"><div class="arr"><button type="button" class="btn sq" onClick="{{ h.l }}" aria-label="Scroll back"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4L6 9l5 5"/></svg></button><button type="button" class="btn sq" onClick="{{ h.r }}" aria-label="Scroll forward"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l5 5-5 5"/></svg></button></div><sc-if value="{{ h.hasAll }}"><button type="button" class="link" onClick="{{ h.all }}">See All</button></sc-if></div></div>
+<div class="row"><sc-for list="{{ h.items }}" as="t" hint-placeholder-count="6"><button type="button" key="{{ t.id }}" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div></section>
 </sc-for>
 </div>
 </main>
@@ -233,11 +246,11 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 
 <sc-if value="{{ vNone }}"><main class="page"><div class="none"><h2>No Matches</h2><p class="dim">Nothing fits those services and filters.</p><button type="button" class="btn" onClick="{{ clear }}">Clear Filters</button></div></main></sc-if>
 
-<sc-if value="{{ vNew }}"><main class="page"><h1>New</h1>
-<sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><section><div class="hd"><h2>{{ g.name }}</h2></div><div class="grid"><sc-for list="{{ g.items }}" as="t" hint-placeholder-count="6"><button type="button" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div></section></sc-for>
+<sc-if value="{{ vNew }}"><main class="page"><div class="hd"><h1>New</h1></div>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><section><div class="hd"><h2>{{ g.name }}</h2></div><div class="grid"><sc-for list="{{ g.items }}" as="t" hint-placeholder-count="6"><button type="button" key="{{ t.id }}" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div></section></sc-for>
 </main></sc-if>
 
-<sc-if value="{{ vTop }}"><main class="page"><h1>Top 10</h1>
+<sc-if value="{{ vTop }}"><main class="page"><div class="hd"><h1>Top 10</h1></div>
 <div class="cols"><sc-for list="{{ cols }}" as="c" hint-placeholder-count="4"><section><div class="hd"><img class="ico" src="{{ c.ic }}" alt=""><h2>{{ c.name }}</h2></div><sc-for list="{{ c.rows }}" as="t" hint-placeholder-count="10"><button type="button" class="li" onClick="{{ t.open }}"><sc-if value="{{ t.ranked }}"><span class="no">{{ t.no }}</span></sc-if><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb">{{ t.row }}</span></span><span class="rt">{{ t.stars }}</span></button></sc-for></section></sc-for></div>
 </main></sc-if>
 
@@ -245,7 +258,7 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 <sc-if value="{{ byTime }}"><section>
 <div class="time"><b>{{ timeL }}</b><input class="rng" type="range" min="20" max="200" step="10" value="{{ time }}" onChange="{{ setTime }}" aria-label="How long have you got?" style="--v: {{ pct }}"><div class="seg" role="group" aria-label="Who is watching"><sc-for list="{{ whos }}" as="k" hint-placeholder-count="3"><button type="button" onClick="{{ k.go }}" aria-pressed="{{ k.on }}">{{ k.name }}</button></sc-for></div></div>
 <p class="dim" style="margin: 8px 0 20px">{{ fitL }}</p>
-<div class="grid"><sc-for list="{{ fits }}" as="t" hint-placeholder-count="6"><button type="button" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div>
+<div class="grid"><sc-for list="{{ fits }}" as="t" hint-placeholder-count="6"><button type="button" key="{{ t.id }}" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div>
 <sc-if value="{{ noFit }}"><div class="none"><h2>Nothing That Short</h2><p class="dim">Try a little longer.</p></div></sc-if></section></sc-if>
 <sc-if value="{{ byDeck }}"><section>
 <sc-for list="{{ deck }}" as="t" hint-placeholder-count="1"><div class="disc"><span key="{{ t.id }}" class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><div><h2>{{ t.n }}</h2><p class="sb" style="justify-content: center"><img class="ico" src="{{ t.ic }}" alt="">{{ t.long }}</p></div><p>{{ t.o }}</p><div class="acts"><button type="button" class="btn" onClick="{{ t.skip }}">Skip</button><button type="button" class="btn pri" onClick="{{ t.save }}">Add to Watchlist</button></div></div></sc-for>
@@ -253,24 +266,24 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 </main></sc-if>
 
 <sc-if value="{{ vBr }}"><main class="page"><div class="hd" style="flex-wrap: wrap"><div><h1>{{ brT }}</h1><p class="dim">{{ brL }}</p></div><label class="find phone"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="M11.800 11.800L15.500 15.500"/></svg><input type="search" value="{{ q }}" onChange="{{ setQ }}" placeholder="Search" aria-label="Search shows and films"></label><div class="r flt"><button type="button" class="btn" onClick="{{ lucky }}">Surprise Me</button><select class="pop" aria-label="Score" value="{{ min }}" onChange="{{ setMin }}"><option value="0">Any Score</option><option value="6">6 and Up</option><option value="7">7 and Up</option><option value="8">8 and Up</option></select><select class="pop" aria-label="Sort by" value="{{ sort }}" onChange="{{ setSort }}"><option value="pop">Popular</option><option value="top">Top Rated</option><option value="new">Newest</option><option value="az">A to Z</option></select><div class="seg" role="group" aria-label="View as"><sc-for list="{{ views }}" as="k" hint-placeholder-count="2"><button type="button" onClick="{{ k.go }}" aria-pressed="{{ k.on }}">{{ k.name }}</button></sc-for></div></div></div>
-<sc-if value="{{ asGrid }}"><div class="grid"><sc-for list="{{ br }}" as="t" hint-placeholder-count="12"><button type="button" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div></sc-if>
+<sc-if value="{{ asGrid }}"><div class="grid"><sc-for list="{{ br }}" as="t" hint-placeholder-count="12"><button type="button" key="{{ t.id }}" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div></sc-if>
 <sc-if value="{{ asList }}"><div class="box"><sc-for list="{{ br }}" as="t" hint-placeholder-count="12"><button type="button" class="li" onClick="{{ t.open }}"><sc-if value="{{ t.ranked }}"><span class="no">{{ t.no }}</span></sc-if><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb">{{ t.row }}</span></span><span class="rt">{{ t.stars }}</span></button></sc-for></div></sc-if>
 <sc-if value="{{ brNone }}"><div class="none"><h2>No Matches</h2><p class="dim">Check the spelling, or clear the filters.</p><button type="button" class="btn" onClick="{{ clear }}">Clear Filters</button></div></sc-if>
 </main></sc-if>
 
 <sc-if value="{{ vWl }}"><main class="page"><div class="hd"><h1>Watchlist</h1><div class="r"><div class="seg" role="group" aria-label="List"><sc-for list="{{ wls }}" as="k" hint-placeholder-count="2"><button type="button" onClick="{{ k.go }}" aria-pressed="{{ k.on }}">{{ k.name }}</button></sc-for></div><button type="button" class="btn sq" onClick="{{ share }}" aria-label="Share Watchlist" title="Share"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V2.500M6 5l3-3 3 3M5.500 8h-2v7.500h11V8h-2"/></svg></button></div></div>
-<div class="grid"><sc-for list="{{ wl }}" as="t" hint-placeholder-count="4"><button type="button" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div>
+<div class="grid"><sc-for list="{{ wl }}" as="t" hint-placeholder-count="4"><button type="button" key="{{ t.id }}" class="card" onClick="{{ t.open }}"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span><span class="cap"><sc-if value="{{ t.ranked }}"><span class="rk">{{ t.no }}</span></sc-if><span class="cp"><span class="nm">{{ t.n }}</span><span class="sb"><img class="ico" src="{{ t.ic }}" alt="">{{ t.sub }}</span></span></span></button></sc-for></div>
 <sc-if value="{{ wlNone }}"><div class="none"><h2>No Titles</h2><p class="dim">{{ wlLine }}</p></div></sc-if>
 </main></sc-if>
 
-<sc-if value="{{ vSet }}"><main class="page form"><h1>Settings</h1>
+<sc-if value="{{ vSet }}"><main class="page form"><div class="hd"><h1>Settings</h1></div>
 <section><div class="box"><div class="li"><div><h3>Tenner Account</h3><p class="dim">Keeps your Watchlist on every device.</p></div><button type="button" class="btn" style="margin-left: auto" onClick="{{ sign }}">Sign In…</button></div></div></section>
 <section><div class="hd"><h3>My Services</h3></div><div class="box"><sc-for list="{{ mine }}" as="v" hint-placeholder-count="7"><button type="button" class="li" role="switch" aria-checked="{{ v.on }}" onClick="{{ v.pick }}"><img class="ico" src="{{ v.ic }}" alt="">{{ v.name }}<span class="sw"></span></button></sc-for></div></section>
 <section><div class="hd"><h3>General</h3></div><div class="box"><div class="li">Appearance<div class="seg" role="group" aria-label="Appearance" style="margin-left: auto"><sc-for list="{{ themes }}" as="k" hint-placeholder-count="3"><button type="button" onClick="{{ k.go }}" aria-pressed="{{ k.on }}">{{ k.name }}</button></sc-for></div></div><sc-for list="{{ sws }}" as="v" hint-placeholder-count="4"><button type="button" class="li" role="switch" aria-checked="{{ v.on }}" onClick="{{ v.go }}">{{ v.name }}<span class="sw"></span></button></sc-for></div></section>
 <section><div class="hd"><h3>Notifications</h3></div><div class="box"><sc-for list="{{ sws2 }}" as="v" hint-placeholder-count="2"><button type="button" class="li" role="switch" aria-checked="{{ v.on }}" onClick="{{ v.go }}">{{ v.name }}<span class="sw"></span></button></sc-for></div></section>
 </main></sc-if>
 
-<sc-for list="{{ cur }}" as="t" hint-placeholder-count="0"><main class="page">
+<sc-for list="{{ cur }}" as="t" hint-placeholder-count="0"><main key="{{ t.id }}" class="page">
 <button type="button" class="btn" onClick="{{ back }}" style="padding-left: 8px"><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4L6 9l5 5"/></svg>Back</button>
 <section class="det" style="margin-top: 16px"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span>
 <div class="i"><h1>{{ t.n }}</h1><div class="meta"><sc-for list="{{ t.meta }}" as="m" hint-placeholder-count="4"><span>{{ m.m }}</span></sc-for><sc-if value="{{ t.hasC }}"><span class="age">{{ t.c }}</span></sc-if></div>
@@ -283,11 +296,11 @@ display:flex;height:100vh;overflow:hidden;background:var(--win);color:var(--ink)
 <sc-if value="{{ t.hasEp }}"><section><div class="hd"><h2>{{ t.epL }}</h2><span class="r dim">{{ t.epN }}</span></div><div class="eps"><sc-for list="{{ t.eps }}" as="e" hint-placeholder-count="8"><button type="button" onClick="{{ e.go }}" aria-pressed="{{ e.on }}" aria-label="{{ e.l }}">{{ e.e }}</button></sc-for></div></section></sc-if>
 <section><div class="hd"><h2>Notes</h2></div><textarea class="note" value="{{ t.memo }}" onChange="{{ t.setMemo }}" placeholder="Only you can see this" aria-label="Your note"></textarea></section>
 </div>
-<sc-if value="{{ t.hasMore }}"><section class="shelf"><div class="hd"><h2>More Like This</h2></div><div class="row"><sc-for list="{{ t.more }}" as="m" hint-placeholder-count="6"><button type="button" class="card" onClick="{{ m.open }}"><span class="ps" style="background-image: url({{ m.sh }}); background-position: {{ m.bp }}"></span><span class="cap"><sc-if value="{{ m.ranked }}"><span class="rk">{{ m.no }}</span></sc-if><span class="cp"><span class="nm">{{ m.n }}</span><span class="sb"><img class="ico" src="{{ m.ic }}" alt="">{{ m.sub }}</span></span></span></button></sc-for></div></section></sc-if>
+<sc-if value="{{ t.hasMore }}"><section class="shelf"><div class="hd"><h2>More Like This</h2></div><div class="row"><sc-for list="{{ t.more }}" as="m" hint-placeholder-count="6"><button type="button" key="{{ m.id }}" class="card" onClick="{{ m.open }}"><span class="ps" style="background-image: url({{ m.sh }}); background-position: {{ m.bp }}"></span><span class="cap"><sc-if value="{{ m.ranked }}"><span class="rk">{{ m.no }}</span></sc-if><span class="cp"><span class="nm">{{ m.n }}</span><span class="sb"><img class="ico" src="{{ m.ic }}" alt="">{{ m.sub }}</span></span></span></button></sc-for></div></section></sc-if>
 </main></sc-for>
 </div>
 <nav class="tabs" aria-label="Pages"><sc-for list="{{ tabs }}" as="n" hint-placeholder-count="5"><button type="button" onClick="{{ n.go }}" aria-current="{{ n.cur }}"><sc-if value="{{ n.iHome }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 8L9 2.500 15.500 8v7.500h-4.500V11H7v4.500H2.500z"/></svg></sc-if><sc-if value="{{ n.iNew }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.500" y="3.500" width="13" height="12" rx="2.500"/><path d="M2.500 7h13M6 2v3M12 2v3"/></svg></sc-if><sc-if value="{{ n.iTop10 }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15v-4M7 15V8M11 15V5M15 15V2.500"/></svg></sc-if><sc-if value="{{ n.iTonight }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10.800A6.500 6.500 0 1 1 7.200 3a5.200 5.200 0 0 0 7.800 7.800z"/></svg></sc-if><sc-if value="{{ n.iBrowse }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.500" y="2.500" width="5.500" height="5.500" rx="1.500"/><rect x="10" y="2.500" width="5.500" height="5.500" rx="1.500"/><rect x="2.500" y="10" width="5.500" height="5.500" rx="1.500"/><rect x="10" y="10" width="5.500" height="5.500" rx="1.500"/></svg></sc-if><sc-if value="{{ n.iWatchlist }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 2.500h9v13L9 12l-4.500 3.500z"/></svg></sc-if>{{ n.name }}</button></sc-for></nav>
-<div role="status"><sc-if value="{{ hasToast }}"><div class="toast">{{ toast }}</div></sc-if></div>
+<div role="status"><sc-if value="{{ hasToast }}"><div class="{{ toastCls }}">{{ toast }}</div></sc-if></div>
 </div>
 </div>
 
@@ -309,21 +322,40 @@ const nice = (m) => { const h = Math.floor(m / 60), r = m % 60; return (h ? h + 
 const join = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const dayName = (d) => { const n = Math.round((when(d) - when(TODAY)) / DAY); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : new Date(when(d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }); };
 const mix = (a, b) => { const r = []; for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) r.push(a[i]); if (b[i]) r.push(b[i]); } return r; };
+const STILL = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const Z = 1.012, spot = (i) => (i * Z + (Z - 1) / 2) / (8 * Z - 1) * 100;   // each poster a hair larger than its slot, so its neighbour never shows at the edge
 const NAV = ['Home', 'New', 'Top 10', 'Tonight', 'Browse', 'Watchlist'];
 class Component extends DCLogic {
   state = { view: 'Home', back: null, svc: [], kind: '', genre: '', hero: 0, id: null, menu: false, saved: { t95480: 1, m27205: 1, t63770: 1, m693134: 1 }, seen: { m238: 1 }, loved: {}, hid: {}, eps: { t95480: 3 }, memo: {}, rem: {}, time: 120, who: 'Just Me', mode: 'By Time', skip: {}, q: '', min: '0', sort: 'pop', as: 'Posters', wl: 'To Watch', theme: 'Dark', toast: '', opt: { move: true, tr: true, spoil: true } };
   bodyRef = (el) => { this.bd = el; };
-  componentDidMount() { this.iv = setInterval(() => { const s = this.state; if (s.view !== 'Home' || s.still || !s.opt.move || this.held || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches || !this.nh || (this.bd && this.bd.scrollTop > 300)) return; this.setState({ hero: (s.hero + 1) % this.nh }); }, 7000); }
-  componentWillUnmount() { clearTimeout(this.tt); clearInterval(this.iv); }
-  say(toast) { clearTimeout(this.tt); this.setState({ toast }); this.tt = setTimeout(() => this.setState({ toast: '' }), 2400); }
+  componentDidMount() {
+    this.arm(); addEventListener('keydown', this.onKey);
+    // once the page has settled: the splashes you're likely to see next, so a change never waits for its picture
+    this.warm = setTimeout(() => { if (navigator.connection && navigator.connection.saveData) return; [...(this.hs || []), ...S.map(([k]) => FEAT.find((id) => BY[id] && BY[id].s.includes(k) && BACK[id]))].forEach((id) => id && this.pic(id)); }, 1500);
+  }
+  pics = {};
+  pic(id) { if (!this.pics[id]) { const p = this.pics[id] = { ok: 0 }, im = new Image(); im.src = BACK[id]; p.wait = im.decode().then(() => { p.ok = 1; }, () => { p.ok = -1; }); } return this.pics[id]; }
+  arm() { clearInterval(this.iv); this.iv = setInterval(() => this.turn(), 7000); }
+  turn() {
+    const s = this.state; if (s.view !== 'Home' || s.still || !s.opt.move || this.held || document.hidden || STILL() || !this.nh || (this.bd && this.bd.scrollTop > 300)) return;
+    for (let i = 1; i < this.nh; i++) { const n = (this.hi + i) % this.nh, p = this.pic(this.hs[n]); if (p.ok === 1) return this.setState({ hero: n }); if (!p.ok) return; }   // not here yet: try again next time; missing: pass over it
+  }
+  show(i) { this.arm(); const n = this.want = this.hs[i]; Promise.race([this.pic(n).wait, new Promise((r) => setTimeout(r, 500))]).then(() => { if (this.want === n && this.hs[i] === n) this.setState({ hero: i }); }); }
+  onKey = (e) => {
+    const s = this.state, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+    if (e.key === 'Escape') { if (s.menu) this.setState({ menu: false }); else if (!typing && s.back) this.goBack(); return; }
+    if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { const f = document.querySelector('.side .find input'); if (f && f.offsetWidth) { e.preventDefault(); f.focus(); f.select(); } }
+  };
+  componentWillUnmount() { clearTimeout(this.tt); clearTimeout(this.warm); clearInterval(this.iv); removeEventListener('keydown', this.onKey); }
+  say(toast) { clearTimeout(this.tt); this.setState({ toast, bye: false }); this.tt = setTimeout(() => { this.setState({ bye: true }); this.tt = setTimeout(() => this.setState({ toast: '', bye: false }), 240); }, 2400); }
   top(y) { const b = this.bd; requestAnimationFrame(() => { if (b) b.scrollTop = y || 0; }); }
-  go(view, more) { this.setState({ view, back: null, menu: false, ...more }); this.top(); }
+  go(view, more) { this.hp = null; this.arm(); this.setState({ view, back: null, menu: false, q: '', ...more }); this.top(); }
   flip(key, id, yes, no) { const on = !this.state[key][id]; this.setState({ [key]: { ...this.state[key], [id]: on }, menu: false }); this.say(on ? yes : no); }
-  openT(id) { const s = this.state; this.setState({ id, view: 'Title', menu: false, back: { view: s.view, id: s.id, y: this.bd ? this.bd.scrollTop : 0, back: s.back } }); this.top(); }
-  goBack() { const b = this.state.back; if (!b) return this.go('Home'); this.setState({ view: b.view, id: b.id, back: b.back, menu: false }); this.top(b.y); }
+  openT(id) { const s = this.state; this.hp = null; this.setState({ id, view: 'Title', menu: false, back: { view: s.view, id: s.id, y: this.bd ? this.bd.scrollTop : 0, back: s.back } }); this.top(); }
+  goBack() { const b = this.state.back; this.hp = null; this.arm(); if (!b) return this.go('Home'); this.setState({ view: b.view, id: b.id, back: b.back, menu: false }); this.top(b.y); }
   tile(t, n) {
     const s = this.state, on = (s.svc.length ? t.s.filter((k) => s.svc.includes(k)) : t.s), best = on[0] || t.s[0], fut = t.d && t.d > TODAY, ep = s.eps[t.id] || 0, g = t.g[0] || t.k;
-    return { ...t, no: n || '', ranked: !!n, sh: SHEET[t.p[0]], bp: `${t.p[1] / 7 * 100}% ${t.p[2] / 7 * 100}%`, bg: t.b ? BACK[t.id] : '', ic: ICON[best || 'free'], sub: fut ? dayName(t.d) : g, long: [t.k, g, t.y].filter((x, i, a) => a.indexOf(x) === i).join(', '),
+    return { ...t, no: n || '', ranked: !!n, sh: SHEET[t.p[0]], bp: `${spot(t.p[1])}% ${spot(t.p[2])}%`, bg: t.b ? BACK[t.id] : '', ic: ICON[best || 'free'], sub: fut ? dayName(t.d) : g, long: [t.k, g, t.y].filter((x, i, a) => a.indexOf(x) === i).join(', '),
       row: n ? [g, t.y].join(', ') : [t.k, g, t.y].join(', '), stars: t.r ? '★ ' + t.r.toFixed(1) : '', open: () => this.openT(t.id), fut, notFut: !fut,
       watchL: best === 'free' ? 'Watch Free' : best ? 'Watch on ' + nameOf(best) : 'Where to Watch', watch: () => this.say(best === 'free' ? 'Opens the free player' : 'Opens ' + nameOf(best)),
       saved: !!s.saved[t.id], unsaved: !s.saved[t.id], saveL: s.saved[t.id] ? 'In Watchlist' : 'Add to Watchlist', save: () => this.flip('saved', t.id, 'Added to Watchlist', 'Removed from Watchlist'),
@@ -339,8 +371,9 @@ class Component extends DCLogic {
     const out = T.filter((t) => ok(t) && !(t.d && t.d > TODAY)), soon = T.filter((t) => ok(t) && t.d > TODAY).sort((a, b) => a.d < b.d ? -1 : 1), fresh = T.filter((t) => ok(t) && t.d && t.d <= TODAY).sort((a, b) => a.d > b.d ? -1 : 1);
     const score = (t) => { let b = 99; for (const k of (s.svc.length ? s.svc : ['all', ...S.map((x) => x[0])])) { const i = CH[k][t.k].indexOf(t.id); if (i >= 0) b = Math.min(b, i + (k === 'all' || s.svc.length ? 0 : 10)); } return b; };
     const pop = out.slice().sort((a, b) => score(a) - score(b));
-    const inPop = new Set(pop.map((t) => t.id)), heroes = [...new Set([...FEAT.filter((id) => inPop.has(id)), ...pop.map((t) => t.id)])].map((id) => BY[id]).filter((t) => t.b && t.o).slice(0, 8), hi = Math.min(s.hero, Math.max(0, heroes.length - 1)), h = heroes[hi]; this.nh = heroes.length;
-    if (h && this.hc !== h.id) { this.hp = this.hc; this.hc = h.id; const nx = heroes[(hi + 1) % heroes.length]; if (typeof Image !== 'undefined') new Image().src = BACK[nx.id]; }
+    const inPop = new Set(pop.map((t) => t.id)), heroes = [...new Set([...FEAT.filter((id) => inPop.has(id)), ...pop.map((t) => t.id)])].map((id) => BY[id]).filter((t) => t.b && t.o).slice(0, 8), hi = Math.min(s.hero, Math.max(0, heroes.length - 1)), h = heroes[hi]; this.nh = heroes.length; this.hs = heroes.map((t) => t.id); this.hi = hi;
+    if (h && this.hc !== h.id) { this.hp = this.hc; this.hc = h.id; }
+    const layers = h ? [this.hp, h.id].filter((x, i, a) => x && a.indexOf(x) === i && heroes.some((t) => t.id === x)).map((id) => ({ key: id, src: BACK[id] })) : [];
     const lgo = h && LG[h.id], K = .8;
     const heroOn = (t) => { const ks = s.svc.length ? s.svc : ['all', ...S.map((x) => x[0])]; for (const k of ks) { const i = CH[k][t.k].indexOf(t.id); if (i >= 0) return `No. ${i + 1} ${t.k} ${k === 'all' ? 'in the UK' : 'on ' + nameOf(k)}`; } return s.svc.length ? 'Trending on ' + nameOf(t.s.find((k) => s.svc.includes(k))) : 'Trending in the UK'; };
     const fit = (t) => t.rt && t.rt <= s.time && (s.who === 'Just Me' || (s.who === 'Two of Us' ? t.r >= 7.5 : ['U', 'PG'].includes(t.c)));
@@ -364,15 +397,15 @@ class Component extends DCLogic {
     const base = s.view === 'Title' ? (() => { let b = s.back; while (b && b.view === 'Title') b = b.back; return b ? b.view : 'Home'; })() : s.view;
     const nav = NAV.map((name) => ({ name, cur: base === name ? 'page' : 'false', go: () => this.go(name, { q: '' }), n: name === 'Watchlist' ? String(T.filter((t) => s.saved[t.id] && !s.seen[t.id]).length) : '', ...Object.fromEntries(NAV.map((x) => ['i' + x.replace(' ', ''), x === name])) }));
     const light = s.theme === 'Light' || (s.theme === 'Auto' && typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: light)').matches);
-    const pick = (k) => { const n = s.svc.includes(k) ? s.svc.filter((x) => x !== k) : [...s.svc, k]; set({ svc: n.length === S.length ? [] : n, hero: 0 }); };
+    const pick = (k) => { const n = s.svc.includes(k) ? s.svc.filter((x) => x !== k) : [...s.svc, k]; set({ svc: n.length === S.length ? [] : n, hero: 0 }); this.arm(); this.top(); };
     const v = (name) => s.view === name, on = names ? ' on ' + names : '';
-    return { theme: light ? 'light' : 'dark', bodyRef: this.bodyRef, keys: (e) => { if (e.key === 'Escape') { if (s.menu) set({ menu: false }); else if (s.back) this.goBack(); } },
+    return { theme: light ? 'light' : 'dark', bodyRef: this.bodyRef, 
       nav, tabs: nav.filter((x) => x.name !== 'Tonight'), goHome: see('Home'), goSet: see('Settings'), setCur: v('Settings') ? 'page' : 'false',
-      q: s.q, setQ: (e) => set({ q: e.target.value, view: 'Browse', back: null }), goFind: see('Browse'),
-      svcs: S.map(([k, name]) => ({ name, ic: ICON[k], on: s.svc.includes(k), pick: () => pick(k) })), mine: S.map(([k, name]) => ({ name, ic: ICON[k], on: !s.svc.length || s.svc.includes(k), pick: () => { if (s.svc.length) return pick(k); set({ svc: S.map((x) => x[0]).filter((x) => x !== k), hero: 0 }); } })), svcCls: s.svc.length ? 'svcs some' : 'svcs', isAll: !s.svc.length, allSvc: () => set({ svc: [], hero: 0 }),
-      kinds: [['', 'All'], ['Show', 'Shows'], ['Film', 'Films']].map(([k, name]) => ({ name, on: s.kind === k, go: () => set({ kind: k, hero: 0 }) })), genre: s.genre, setGenre: (e) => set({ genre: e.target.value, hero: 0 }),
+      q: s.q, setQ: (e) => { set({ q: e.target.value, view: 'Browse', back: null }); this.top(); }, goFind: see('Browse'),
+      svcs: S.map(([k, name]) => ({ name, ic: ICON[k], on: s.svc.includes(k), pick: () => pick(k) })), mine: S.map(([k, name]) => ({ name, ic: ICON[k], on: !s.svc.length || s.svc.includes(k), pick: () => { if (s.svc.length) return pick(k); set({ svc: S.map((x) => x[0]).filter((x) => x !== k), hero: 0 }); } })), svcCls: s.svc.length ? 'svcs some' : 'svcs', isAll: !s.svc.length, allSvc: () => { set({ svc: [], hero: 0 }); this.arm(); this.top(); },
+      kinds: [['', 'All'], ['Show', 'Shows'], ['Film', 'Films']].map(([k, name]) => ({ name, on: s.kind === k, go: () => { set({ kind: k, hero: 0 }); this.arm(); this.top(); } })), genre: s.genre, setGenre: (e) => set({ genre: e.target.value, hero: 0 }),
       canBack: !!s.back, back: () => this.goBack(), vTool: !v('Settings'),
-      vHome: v('Home') && out.length > 0, hero: h ? [{ ...tl(h), onl: heroOn(h), layers: [this.hp, h.id].filter((x, i, a) => x && a.indexOf(x) === i && heroes.some((t) => t.id === x)).map((id) => ({ key: id, src: BACK[id] })), hasLg: !!lgo, noLg: !lgo, lgs: lgo ? `width: ${lgo[2] * K}px; height: ${lgo[3] * K}px; background-image: url(${LGS[0]}); background-size: ${2000 * K}px ${LGS[1] * 200 * K}px; background-position: ${-lgo[0] * 500 * K}px ${-(lgo[1] * 200 + 200 - lgo[3]) * K}px` : '' }] : [], dots: heroes.map((t, i) => ({ l: t.n, on: i === hi, go: () => set({ hero: i }) })), vGlow: v('Home') && !!h, glow: h ? [{ key: h.id, src: BACK[h.id] }] : [], topCls: v('Home') && h ? 'top over' : 'top', shelves, hold: () => { this.held = true; }, free: () => { this.held = false; }, paused: !!s.still || !s.opt.move, playing: !s.still && s.opt.move, pauseL: s.still || !s.opt.move ? 'Play' : 'Pause', pause: () => set(s.still || !s.opt.move ? { still: false, opt: { ...s.opt, move: true } } : { still: true }),
+      vHome: v('Home') && out.length > 0, hero: h ? [{ ...tl(h), onl: heroOn(h), layers, hasLg: !!lgo, noLg: !lgo, lgs: lgo ? `width: ${lgo[2] * K}px; height: ${lgo[3] * K}px; background-image: url(${LGS[0]}); background-size: ${2000 * K}px ${LGS[1] * 200 * K}px; background-position: ${-lgo[0] * 500 * K}px ${-(lgo[1] * 200 + 200 - lgo[3]) * K}px` : '' }] : [], dots: heroes.map((t, i) => ({ l: t.n, on: i === hi, go: () => this.show(i) })), glowCls: v('Home') && h ? 'glows on' : 'glows', glow: layers, appCls: s.opt.move ? 'app' : 'app still', toastCls: s.bye ? 'toast bye' : 'toast', topCls: v('Home') && h ? 'top over' : 'top', shelves, hold: () => { this.held = true; }, free: () => { this.held = false; }, paused: !!s.still || !s.opt.move, playing: !s.still && s.opt.move, pauseL: s.still || !s.opt.move ? 'Play' : 'Pause', pause: () => set(s.still || !s.opt.move ? { still: false, opt: { ...s.opt, move: true } } : { still: true }),
       vNone: ['Home', 'New', 'Top 10', 'Tonight'].includes(s.view) && !out.length, clear: () => set({ svc: [], kind: '', genre: '', q: '', min: '0' }),
       vNew: v('New') && out.length > 0, groups, vTop: v('Top 10') && out.length > 0, cols, onLine: names ? 'Showing ' + names : 'Showing all services',
       vTon: v('Tonight') && out.length > 0, modes: seg(['By Time', 'Discover'], 'mode'), byTime: s.mode === 'By Time', byDeck: s.mode === 'Discover', time: s.time, pct: `${(s.time - 20) / 1.8}%`, timeL: nice(s.time), setTime: (e) => set({ time: +e.target.value }), whos: seg(['Just Me', 'Two of Us', 'Family'], 'who'),
@@ -394,7 +427,7 @@ class Component extends DCLogic {
       menu: s.menu, menuPos: s.up ? 'top: auto; bottom: 36px' : '', toggle: (e) => set({ menu: !s.menu, up: e.currentTarget.getBoundingClientRect().bottom + 200 > window.innerHeight }), close: () => set({ menu: false }),
       acts: [[s.seen[c.id] ? 'Mark as Not Watched' : 'Mark as Watched', 'seen', 'Marked as watched', 'Marked as not watched'], [s.loved[c.id] ? 'Undo Love' : 'Love', 'loved', 'We’ll suggest more like this', 'Removed'], [s.hid[c.id] ? 'Show Again' : 'Not Interested', 'hid', 'Hidden from your suggestions', 'Showing again']].map(([name, k, a, b]) => ({ name, go: () => this.flip(k, c.id, a, b) })).concat([{ name: 'Share…', go: () => { set({ menu: false }); this.say('Link copied'); } }]) };
   }
-  slide(e, d) { const r = e.currentTarget.closest('.shelf').querySelector('.row'); r.scrollBy({ left: d * r.clientWidth * .8, behavior: 'smooth' }); }
+  slide(e, d) { const r = e.currentTarget.closest('.shelf').querySelector('.row'); r.scrollBy({ left: d * r.clientWidth * .8, behavior: STILL() || !this.state.opt.move ? 'auto' : 'smooth' }); }
 }
 
 </script>

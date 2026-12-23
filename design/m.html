@@ -1,5 +1,5 @@
-<div class="app" data-theme="{{ theme }}" onKeyDown="{{ keys }}">
-<sc-if value="{{ vGlow }}"><sc-for list="{{ glow }}" as="y" hint-placeholder-count="1"><div key="{{ y.key }}" class="glow" aria-hidden="true" style="background-image: url({{ y.src }})"></div></sc-for></sc-if>
+<div class="{{ appCls }}" data-theme="{{ theme }}">
+<div class="{{ glowCls }}" aria-hidden="true"><sc-for list="{{ glow }}" as="y" hint-placeholder-count="1"><div key="{{ y.key }}" class="glow" style="background-image: url({{ y.src }})"></div></sc-for></div>
 <aside class="side" aria-label="Sidebar">
 <button type="button" class="brand" onClick="{{ goHome }}"><img src="@LOGO@" alt="">Tenner</button>
 <label class="find">@FIND@<input type="search" value="{{ q }}" onChange="{{ setQ }}" placeholder="Search" aria-label="Search shows and films"></label>
@@ -38,7 +38,7 @@
 </sc-for>
 <div class="page">
 <sc-for list="{{ shelves }}" as="h" hint-placeholder-count="3">
-<section class="shelf"><div class="hd"><sc-if value="{{ h.hasIc }}"><img class="ico" src="{{ h.ic }}" alt=""></sc-if><h2>{{ h.name }}</h2><div class="r"><div class="arr"><button type="button" class="btn sq" onClick="{{ h.l }}" aria-label="Scroll back">@PREV@</button><button type="button" class="btn sq" onClick="{{ h.r }}" aria-label="Scroll forward">@NEXT@</button></div><sc-if value="{{ h.hasAll }}"><button type="button" class="link" onClick="{{ h.all }}">See All</button></sc-if></div></div>
+<section key="{{ h.name }}" class="shelf"><div class="hd"><sc-if value="{{ h.hasIc }}"><img class="ico" src="{{ h.ic }}" alt=""></sc-if><h2>{{ h.name }}</h2><div class="r"><div class="arr"><button type="button" class="btn sq" onClick="{{ h.l }}" aria-label="Scroll back">@PREV@</button><button type="button" class="btn sq" onClick="{{ h.r }}" aria-label="Scroll forward">@NEXT@</button></div><sc-if value="{{ h.hasAll }}"><button type="button" class="link" onClick="{{ h.all }}">See All</button></sc-if></div></div>
 <div class="row"><sc-for list="{{ h.items }}" as="t" hint-placeholder-count="6">@CARD@</sc-for></div></section>
 </sc-for>
 </div>
@@ -47,11 +47,11 @@
 
 <sc-if value="{{ vNone }}"><main class="page"><div class="none"><h2>No Matches</h2><p class="dim">Nothing fits those services and filters.</p><button type="button" class="btn" onClick="{{ clear }}">Clear Filters</button></div></main></sc-if>
 
-<sc-if value="{{ vNew }}"><main class="page"><h1>New</h1>
+<sc-if value="{{ vNew }}"><main class="page"><div class="hd"><h1>New</h1></div>
 <sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><section><div class="hd"><h2>{{ g.name }}</h2></div><div class="grid"><sc-for list="{{ g.items }}" as="t" hint-placeholder-count="6">@CARD@</sc-for></div></section></sc-for>
 </main></sc-if>
 
-<sc-if value="{{ vTop }}"><main class="page"><h1>Top 10</h1>
+<sc-if value="{{ vTop }}"><main class="page"><div class="hd"><h1>Top 10</h1></div>
 <div class="cols"><sc-for list="{{ cols }}" as="c" hint-placeholder-count="4"><section><div class="hd"><img class="ico" src="{{ c.ic }}" alt=""><h2>{{ c.name }}</h2></div><sc-for list="{{ c.rows }}" as="t" hint-placeholder-count="10">@ROW@</sc-for></section></sc-for></div>
 </main></sc-if>
 
@@ -77,14 +77,14 @@
 <sc-if value="{{ wlNone }}"><div class="none"><h2>No Titles</h2><p class="dim">{{ wlLine }}</p></div></sc-if>
 </main></sc-if>
 
-<sc-if value="{{ vSet }}"><main class="page form"><h1>Settings</h1>
+<sc-if value="{{ vSet }}"><main class="page form"><div class="hd"><h1>Settings</h1></div>
 <section><div class="box"><div class="li"><div><h3>Tenner Account</h3><p class="dim">Keeps your Watchlist on every device.</p></div><button type="button" class="btn" style="margin-left: auto" onClick="{{ sign }}">Sign In…</button></div></div></section>
 <section><div class="hd"><h3>My Services</h3></div><div class="box"><sc-for list="{{ mine }}" as="v" hint-placeholder-count="7"><button type="button" class="li" role="switch" aria-checked="{{ v.on }}" onClick="{{ v.pick }}"><img class="ico" src="{{ v.ic }}" alt="">{{ v.name }}<span class="sw"></span></button></sc-for></div></section>
 <section><div class="hd"><h3>General</h3></div><div class="box"><div class="li">Appearance<div class="seg" role="group" aria-label="Appearance" style="margin-left: auto"><sc-for list="{{ themes }}" as="k" hint-placeholder-count="3"><button type="button" onClick="{{ k.go }}" aria-pressed="{{ k.on }}">{{ k.name }}</button></sc-for></div></div><sc-for list="{{ sws }}" as="v" hint-placeholder-count="4"><button type="button" class="li" role="switch" aria-checked="{{ v.on }}" onClick="{{ v.go }}">{{ v.name }}<span class="sw"></span></button></sc-for></div></section>
 <section><div class="hd"><h3>Notifications</h3></div><div class="box"><sc-for list="{{ sws2 }}" as="v" hint-placeholder-count="2"><button type="button" class="li" role="switch" aria-checked="{{ v.on }}" onClick="{{ v.go }}">{{ v.name }}<span class="sw"></span></button></sc-for></div></section>
 </main></sc-if>
 
-<sc-for list="{{ cur }}" as="t" hint-placeholder-count="0"><main class="page">
+<sc-for list="{{ cur }}" as="t" hint-placeholder-count="0"><main key="{{ t.id }}" class="page">
 <button type="button" class="btn" onClick="{{ back }}" style="padding-left: 8px">@PREV@Back</button>
 <section class="det" style="margin-top: 16px"><span class="ps" style="background-image: url({{ t.sh }}); background-position: {{ t.bp }}"></span>
 <div class="i"><h1>{{ t.n }}</h1><div class="meta"><sc-for list="{{ t.meta }}" as="m" hint-placeholder-count="4"><span>{{ m.m }}</span></sc-for><sc-if value="{{ t.hasC }}"><span class="age">{{ t.c }}</span></sc-if></div>
@@ -101,6 +101,6 @@
 </main></sc-for>
 </div>
 <nav class="tabs" aria-label="Pages"><sc-for list="{{ tabs }}" as="n" hint-placeholder-count="5"><button type="button" onClick="{{ n.go }}" aria-current="{{ n.cur }}">@NAVI@{{ n.name }}</button></sc-for></nav>
-<div role="status"><sc-if value="{{ hasToast }}"><div class="toast">{{ toast }}</div></sc-if></div>
+<div role="status"><sc-if value="{{ hasToast }}"><div class="{{ toastCls }}">{{ toast }}</div></sc-if></div>
 </div>
 </div>
