@@ -1,0 +1,110 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T13:20:00Z"
+ },
+ "title": "Tenner redesign",
+ "launch": {
+  "view": "focused",
+  "file": "Tenner.dc.html"
+ },
+ "pages": [
+  {
+   "id": "new",
+   "name": "New design"
+  },
+  {
+   "id": "ideas",
+   "name": "Earlier ideas"
+  }
+ ],
+ "boards": {
+  "Tenner.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Tenner, new design",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "new"
+  },
+  "Phone.dc.html": {
+   "x": 1640,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tenner on a phone",
+   "is_interactive": true,
+   "page": "new"
+  },
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1. Stage",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "ideas"
+  },
+  "Gallery.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 2780,
+   "title": "2. Gallery",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "ideas"
+  },
+  "Tonight.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 920,
+   "title": "3. Tonight",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "ideas"
+  }
+ },
+ "order": [
+  "Tenner.dc.html",
+  "Phone.dc.html",
+  "Main.dc.html",
+  "Gallery.dc.html",
+  "Tonight.dc.html"
+ ],
+ "notes": {
+  "n0": {
+   "page": "new",
+   "x": 0,
+   "y": -320,
+   "text": "Tenner, new design",
+   "kind": "title1",
+   "size": 160,
+   "maxW": 1440
+  },
+  "n9": {
+   "page": "new",
+   "x": 1640,
+   "y": -320,
+   "text": "On a phone",
+   "kind": "title1",
+   "size": 100,
+   "maxW": 800
+  },
+  "n8": {
+   "page": "ideas",
+   "x": 0,
+   "y": -420,
+   "text": "Earlier ideas: 1 Stage, 2 Gallery, 3 Tonight",
+   "kind": "title1",
+   "size": 120,
+   "maxW": 4400
+  }
+ },
+ "designSystems": []
+}

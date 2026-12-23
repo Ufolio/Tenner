@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0;background:#000}
+a{color:#fff}a:hover{color:#fff}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.press{transition:transform .25s cubic-bezier(.22,1,.3,1),filter .25s}.press:hover{filter:brightness(1.12)}.press:active{transform:scale(.96)}
+.strip{scrollbar-width:none}.strip::-webkit-scrollbar{display:none}
+.card img{transition:transform .9s cubic-bezier(.22,1,.3,1)}.card:hover img{transform:scale(1.06)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+.rise{animation:rise .7s cubic-bezier(.22,1,.3,1)}
+@media(max-width:700px){.hide{display:none!important}.pad{padding:16px!important}.strip>*{min-width:92px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 100vh; box-sizing: border-box; overflow: hidden; background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Helvetica Neue', sans-serif; display: flex; flex-direction: column">
+<sc-for list="{{ layers }}" as="t" hint-placeholder-count="1">
+<img src="{{ t.src }}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: {{ t.pos }}; opacity: {{ t.o }}; transform: scale({{ t.s }}); transition: opacity .9s ease, transform 1.8s cubic-bezier(.22,1,.3,1)">
+</sc-for>
+<div aria-hidden="true" style="position: absolute; inset: 0; opacity: {{ shade }}; transition: opacity .6s; background: linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.58) 36%, rgba(0,0,0,0) 68%), linear-gradient(0deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.3) 30%, rgba(0,0,0,0) 52%)"></div>
+<sc-if value="{{ browsing }}" hint-placeholder-val="{{ true }}">
+<div class="pad" style="position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 28px 64px 44px">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; align-items: center; gap: 12px; flex: 1 1 0"><img src="/_blob/ba4398698d98791f63889b7ce34abb32" alt="" style="width: 40px; height: 40px"><span class="hide" style="font-size: 22px; font-weight: 700; letter-spacing: -.02em">Tenner</span></div>
+<nav aria-label="What to show" style="display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgba(30,30,36,.42); -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.18)">
+<sc-for list="{{ tabs }}" as="b" hint-placeholder-count="3">
+<button type="button" onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" style="height: 44px; padding: 0 22px; border-radius: 999px; font-size: 16px; font-weight: 600; background: {{ b.bg }}; color: {{ b.fg }}; transition: background .35s, color .35s">{{ b.name }}</button>
+</sc-for>
+</nav>
+<div style="display: flex; justify-content: flex-end; flex: 1 1 0"><button type="button" class="press" aria-label="Search" style="width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgba(30,30,36,.42); -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.18)"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.8" cy="7.8" r="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.6 11.6l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+</header>
+<div style="display: flex; flex-direction: column; gap: 40px">
+<sc-for list="{{ now }}" as="t" hint-placeholder-count="1">
+<div key="{{ t.id }}" class="rise" style="max-width: 640px; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-size: clamp(50px, 7.4vw, 108px); line-height: .94; letter-spacing: -.045em; font-weight: 700; text-wrap: balance">{{ t.name }}</h1>
+<p style="margin: 0; font-size: 21px; line-height: 1.45; max-width: 520px; text-wrap: pretty">{{ t.line }}</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; font-size: 16px; font-weight: 500; color: rgba(255,255,255,.86)"><span>{{ t.genre }}</span><span>{{ t.len }}</span><span style="padding: 2px 8px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6); font-size: 14px">{{ t.age }}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px">
+<button type="button" class="press" onClick="{{ play }}" style="height: 56px; padding: 0 30px 0 26px; border-radius: 999px; background: #fff; color: #000; font-size: 18px; font-weight: 650; display: flex; align-items: center; gap: 11px"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2.6v12.8a.9.9 0 0 0 1.37.77l10.3-6.4a.9.9 0 0 0 0-1.54L5.37 1.83A.9.9 0 0 0 4 2.6z" fill="currentColor"/></svg>Play</button>
+<button type="button" class="press" onClick="{{ save }}" aria-pressed="{{ saved }}" style="height: 56px; padding: 0 26px 0 22px; border-radius: 999px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 11px; background: rgba(30,30,36,.42); -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.18)"><sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.6l3.6 3.6 7.4-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if><sc-if value="{{ unsaved }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M3 9h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></sc-if>{{ saveText }}</button>
+</div>
+</div>
+</sc-for>
+<section aria-label="Today’s Top 10" style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">{{ stripName }}</h2>
+<div class="strip" style="display: flex; gap: 10px; height: 188px; overflow-x: auto; padding: 4px; margin: -4px">
+<sc-for list="{{ cards }}" as="t" hint-placeholder-count="10">
+<button type="button" class="card" onClick="{{ t.pick }}" aria-label="{{ t.label }}" aria-pressed="{{ t.on }}" style="position: relative; padding: 0; overflow: hidden; border-radius: 20px; flex: {{ t.grow }} 1 0px; box-shadow: {{ t.ring }}; transition: flex-grow .7s cubic-bezier(.22,1,.3,1), box-shadow .4s; text-align: left">
+<img src="{{ t.src }}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: {{ t.pos }}">
+<span aria-hidden="true" style="position: absolute; inset: 40% 0 0; background: linear-gradient(0deg, rgba(0,0,0,.72), rgba(0,0,0,0))"></span>
+<span style="position: absolute; left: 14px; bottom: 10px; font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums">{{ t.rank }}</span>
+</button>
+</sc-for>
+</div>
+</section>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}">
+<div class="pad rise" style="position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 28px 64px 44px">
+<div><button type="button" class="press" onClick="{{ stop }}" aria-label="Close" style="width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgba(30,30,36,.42); -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.18)"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<div style="align-self: center; width: min(760px, 100%); box-sizing: border-box; padding: 18px 24px; border-radius: 28px; display: flex; align-items: center; gap: 20px; background: rgba(30,30,36,.42); -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.18)">
+<button type="button" class="press" onClick="{{ toggle }}" aria-label="{{ ppLabel }}" style="flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; color: #000; display: grid; place-items: center"><sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2.6v12.8a.9.9 0 0 0 1.37.77l10.3-6.4a.9.9 0 0 0 0-1.54L5.37 1.83A.9.9 0 0 0 4 2.6z" fill="currentColor"/></svg></sc-if><sc-if value="{{ running }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M5.5 3v12M12.5 3v12" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg></sc-if></button>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0"><span style="font-weight: 600; font-size: 17px">{{ nowName }}</span><input type="range" min="0" max="100" value="{{ at }}" onChange="{{ seek }}" aria-label="Position" style="width: 100%; height: 24px; margin: 0; accent-color: #fff"></div>
+<span style="font-size: 15px; font-variant-numeric: tabular-nums">{{ left }}</span>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const T = [{"id": "tide", "name": "The Long Tide", "kind": "Show", "min": 52, "genre": "Drama", "len": "8 episodes", "age": "12", "line": "A lighthouse keeper starts getting letters addressed to the man who had the job before her.", "pos": "74% 50%", "src": "/_blob/936b0d91c04e2f704701a6757279e9f3"}, {"id": "valley", "name": "Red Valley", "kind": "Film", "min": 128, "genre": "Western", "len": "2 hr 8 min", "age": "15", "line": "Forty miles of desert, one canteen, and a brother who swears he knows the way.", "pos": "69% 50%", "src": "/_blob/519bb7adc0ca81b855c28a147889cff2"}, {"id": "north", "name": "North of Nowhere", "kind": "Film", "min": 104, "genre": "Adventure", "len": "1 hr 44 min", "age": "12", "line": "Two rival climbers get snowed in on the same side of the mountain.", "pos": "68% 50%", "src": "/_blob/f5e9b91f3e733de063ffcbdfbe9fef3f"}, {"id": "bus", "name": "Night Bus", "kind": "Show", "min": 31, "genre": "Comedy", "len": "6 episodes", "age": "15", "line": "The N29 after midnight, and everyone who should have got a taxi.", "pos": "68% 50%", "src": "/_blob/360b9ccf83f5255edb30872faba6a24b"}, {"id": "orbit", "name": "Low Orbit", "kind": "Film", "min": 142, "genre": "Science fiction", "len": "2 hr 22 min", "age": "12", "line": "The last engineer on the station has nine days of air and one bad idea.", "pos": "61% 50%", "src": "/_blob/a7c984ab5dcd74e1b0915f9af0b923d0"}, {"id": "kites", "name": "Paper Kites", "kind": "Film", "min": 88, "genre": "Family", "len": "1 hr 28 min", "age": "U", "line": "A girl who won’t talk to anyone writes messages on a kite. Then one comes back.", "pos": "70% 50%", "src": "/_blob/a0588b56f727e680aae021518005d066"}, {"id": "glass", "name": "The Glasshouse", "kind": "Film", "min": 97, "genre": "Thriller", "len": "1 hr 37 min", "age": "15", "line": "She designed a home with nowhere to hide. Somebody has moved in.", "pos": "70% 50%", "src": "/_blob/574d91018a000f2255e32491e31b618c"}, {"id": "under", "name": "Undergrowth", "kind": "Show", "min": 48, "genre": "Nature", "len": "5 episodes", "age": "U", "line": "A year in one square mile of English woodland, filmed from the ground up.", "pos": "69% 50%", "src": "/_blob/ea94f81eae59e4a2ae990858095a134b"}, {"id": "train", "name": "Slow Train", "kind": "Show", "min": 24, "genre": "Comedy", "len": "10 episodes", "age": "PG", "line": "A branch line with four passengers a day fights to stay open.", "pos": "80% 50%", "src": "/_blob/9d42f8afa3cf74244bb69d701adfc192"}, {"id": "orchard", "name": "The Orchard", "kind": "Show", "min": 44, "genre": "Drama", "len": "6 episodes", "age": "PG", "line": "Three sisters inherit a cider farm, and the argument that came with it.", "pos": "62% 50%", "src": "/_blob/40734c8ec0c94e681436561f80dd5738"}];
+class Component extends DCLogic {
+  state = { id: 'tide', tab: 'Top 10', saved: {}, playing: false, paused: false, at: 12 };
+  renderVals() {
+    const s = this.state, set = (o) => this.setState(o);
+    const list = T.map((t, i) => ({ ...t, rank: i + 1 })).filter((t) => s.tab === 'Top 10' || t.kind + 's' === s.tab);
+    const cur = T.find((t) => t.id === s.id), saved = !!s.saved[s.id], left = Math.round(cur.min * (1 - s.at / 100));
+    return {
+      layers: T.map((t) => ({ ...t, o: t.id === s.id ? 1 : 0, s: t.id === s.id ? (s.playing ? 1 : 1.03) : 1.12 })),
+      shade: s.playing ? 0.25 : 1, browsing: !s.playing, playing: s.playing,
+      tabs: ['Top 10', 'Shows', 'Films'].map((name) => ({ name, on: s.tab === name, bg: s.tab === name ? '#fff' : 'transparent', fg: s.tab === name ? '#000' : '#fff',
+        pick: () => { const f = T.filter((t) => name === 'Top 10' || t.kind + 's' === name); set({ tab: name, id: f.some((t) => t.id === s.id) ? s.id : f[0].id }); } })),
+      stripName: s.tab === 'Top 10' ? 'Most watched in the UK today' : s.tab + ' in today’s Top 10',
+      now: [cur], nowName: cur.name, saved, unsaved: !saved, saveText: saved ? 'In your Watchlist' : 'Watchlist',
+      save: () => set({ saved: { ...s.saved, [s.id]: !saved } }),
+      cards: list.map((t) => ({ ...t, on: t.id === s.id, label: `Number ${t.rank}, ${t.name}`, grow: t.id === s.id ? 3.4 : 1, ring: t.id === s.id ? '0 0 0 3px #fff' : '0 0 0 0 rgba(255,255,255,0)', pick: () => set({ id: t.id }) })),
+      play: () => set({ playing: true, paused: false, at: 12 }), stop: () => set({ playing: false }), toggle: () => set({ paused: !s.paused }),
+      paused: s.paused, running: !s.paused, ppLabel: s.paused ? 'Play' : 'Pause', at: s.at, seek: (e) => set({ at: +e.target.value }), left: `${left} min left`,
+    };
+  }
+}
+</script>
+</body>
+</html>

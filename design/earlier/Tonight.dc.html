@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tonight</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
+<style>
+body{margin:0;background:#17123d}
+a{color:#fff}a:hover{color:#ffcf6b}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:3px solid #ffcf6b;outline-offset:3px}
+.press{transition:transform .25s cubic-bezier(.22,1,.3,1)}.press:active{transform:scale(.96)}
+.dial{-webkit-appearance:none;appearance:none;width:100%;height:56px;margin:0;background:none;cursor:grab;touch-action:pan-y}
+.dial::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,#ffcf6b var(--p),rgba(255,255,255,.2) var(--p))}
+.dial::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,#ffcf6b var(--p),rgba(255,255,255,.2) var(--p))}
+.dial::-webkit-slider-thumb{-webkit-appearance:none;width:52px;height:52px;margin-top:-19px;border-radius:50%;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.dial::-moz-range-thumb{width:52px;height:52px;border:0;border-radius:50%;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.dial:focus-visible{outline:3px solid #ffcf6b;outline-offset:6px;border-radius:28px}
+.tile img{transition:transform .9s cubic-bezier(.22,1,.3,1)}.tile:hover img{transform:scale(1.05)}
+@media(max-width:760px){.pad{padding:16px 16px 32px!important}.hide{display:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: {{ sky }}; transition: background 1s; color: #fff; font-family: ui-rounded, 'SF Pro Rounded', Nunito, sans-serif">
+<div class="pad" style="max-width: 1440px; margin: 0 auto; box-sizing: border-box; padding: 28px 64px 48px; display: flex; flex-direction: column; gap: 26px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px"><img src="/_blob/ba4398698d98791f63889b7ce34abb32" alt="" style="width: 40px; height: 40px"><span class="hide" style="font-size: 23px; font-weight: 800">Tenner</span></div>
+<div role="group" aria-label="Who’s watching" style="display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgba(255,255,255,.12)">
+<sc-for list="{{ who }}" as="b" hint-placeholder-count="3">
+<button type="button" onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" style="height: 44px; padding: 0 18px; border-radius: 999px; font-size: 16px; font-weight: 700; background: {{ b.bg }}; color: {{ b.fg }}; transition: background .35s, color .35s">{{ b.name }}</button>
+</sc-for>
+</div>
+</header>
+<section style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 40px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2"><label for="time">How long have you got tonight?</label><span style="display: block; font-size: clamp(76px, 12.4vw, 178px); line-height: .98; letter-spacing: -.045em; font-weight: 800; font-variant-numeric: tabular-nums">{{ time }}</span></h1>
+<p aria-live="polite" style="margin: 0 0 18px; font-size: 22px; line-height: 1.4; font-weight: 600; max-width: 330px">Start at 8 o’clock and you’re done by <span style="color: #ffcf6b">{{ end }}</span>. {{ count }}</p>
+</div>
+<input id="time" class="dial" type="range" min="20" max="180" step="5" value="{{ t }}" onChange="{{ move }}" aria-valuetext="{{ time }}" style="--p: {{ fill }}">
+</section>
+<div ref="{{ boxRef }}" style="position: relative; height: {{ boxH }}; transition: height .6s cubic-bezier(.22,1,.3,1)">
+<sc-for list="{{ tiles }}" as="t" hint-placeholder-count="10">
+<button type="button" class="tile" onClick="{{ t.pick }}" tabindex="{{ t.tab }}" aria-hidden="{{ t.gone }}" aria-label="{{ t.label }}" style="position: absolute; left: {{ t.x }}; top: {{ t.y }}; width: {{ t.w }}; height: {{ t.h }}; padding: 0; overflow: hidden; border-radius: {{ t.r }}; opacity: {{ t.o }}; transform: scale({{ t.s }}); pointer-events: {{ t.pe }}; text-align: left; transition: left .75s cubic-bezier(.22,1,.3,1), top .75s cubic-bezier(.22,1,.3,1), width .75s cubic-bezier(.22,1,.3,1), height .75s cubic-bezier(.22,1,.3,1), opacity .4s, transform .6s cubic-bezier(.22,1,.3,1)">
+<img src="{{ t.src }}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: {{ t.pos }}">
+<span aria-hidden="true" style="position: absolute; inset: 30% 0 0; background: linear-gradient(0deg, rgba(8,6,28,.88), rgba(8,6,28,.5) 45%, rgba(8,6,28,0))"></span>
+<span style="position: absolute; left: {{ t.p }}; right: {{ t.p }}; bottom: {{ t.p }}; display: flex; flex-direction: column; gap: 4px"><span style="font-size: {{ t.fs }}; line-height: 1.08; font-weight: 800; letter-spacing: -.015em">{{ t.name }}</span><sc-if value="{{ t.big }}" hint-placeholder-val="{{ false }}"><span style="font-size: 18px; line-height: 1.4; font-weight: 600; max-width: 44ch">{{ t.line }}</span></sc-if><span style="font-size: {{ t.ms }}; font-weight: 700; color: #ffcf6b">{{ t.how }}</span></span>
+</button>
+</sc-for>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":920}}'>
+const T = [{"id": "tide", "name": "The Long Tide", "kind": "Show", "min": 52, "genre": "Drama", "len": "8 episodes", "age": "12", "line": "A lighthouse keeper starts getting letters addressed to the man who had the job before her.", "pos": "74% 50%", "src": "/_blob/936b0d91c04e2f704701a6757279e9f3"}, {"id": "valley", "name": "Red Valley", "kind": "Film", "min": 128, "genre": "Western", "len": "2 hr 8 min", "age": "15", "line": "Forty miles of desert, one canteen, and a brother who swears he knows the way.", "pos": "69% 50%", "src": "/_blob/519bb7adc0ca81b855c28a147889cff2"}, {"id": "north", "name": "North of Nowhere", "kind": "Film", "min": 104, "genre": "Adventure", "len": "1 hr 44 min", "age": "12", "line": "Two rival climbers get snowed in on the same side of the mountain.", "pos": "68% 50%", "src": "/_blob/f5e9b91f3e733de063ffcbdfbe9fef3f"}, {"id": "bus", "name": "Night Bus", "kind": "Show", "min": 31, "genre": "Comedy", "len": "6 episodes", "age": "15", "line": "The N29 after midnight, and everyone who should have got a taxi.", "pos": "68% 50%", "src": "/_blob/360b9ccf83f5255edb30872faba6a24b"}, {"id": "orbit", "name": "Low Orbit", "kind": "Film", "min": 142, "genre": "Science fiction", "len": "2 hr 22 min", "age": "12", "line": "The last engineer on the station has nine days of air and one bad idea.", "pos": "61% 50%", "src": "/_blob/a7c984ab5dcd74e1b0915f9af0b923d0"}, {"id": "kites", "name": "Paper Kites", "kind": "Film", "min": 88, "genre": "Family", "len": "1 hr 28 min", "age": "U", "line": "A girl who won’t talk to anyone writes messages on a kite. Then one comes back.", "pos": "70% 50%", "src": "/_blob/a0588b56f727e680aae021518005d066"}, {"id": "glass", "name": "The Glasshouse", "kind": "Film", "min": 97, "genre": "Thriller", "len": "1 hr 37 min", "age": "15", "line": "She designed a home with nowhere to hide. Somebody has moved in.", "pos": "70% 50%", "src": "/_blob/574d91018a000f2255e32491e31b618c"}, {"id": "under", "name": "Undergrowth", "kind": "Show", "min": 48, "genre": "Nature", "len": "5 episodes", "age": "U", "line": "A year in one square mile of English woodland, filmed from the ground up.", "pos": "69% 50%", "src": "/_blob/ea94f81eae59e4a2ae990858095a134b"}, {"id": "train", "name": "Slow Train", "kind": "Show", "min": 24, "genre": "Comedy", "len": "10 episodes", "age": "PG", "line": "A branch line with four passengers a day fights to stay open.", "pos": "80% 50%", "src": "/_blob/9d42f8afa3cf74244bb69d701adfc192"}, {"id": "orchard", "name": "The Orchard", "kind": "Show", "min": 44, "genre": "Drama", "len": "6 episodes", "age": "PG", "line": "Three sisters inherit a cider farm, and the argument that came with it.", "pos": "62% 50%", "src": "/_blob/40734c8ec0c94e681436561f80dd5738"}];
+const nice = (m) => m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} hr ${m % 60}` : `${m / 60} hr`;
+const KIDS = ['kites', 'under', 'train', 'orchard', 'north'], PAIR = ['tide', 'glass', 'orbit', 'orchard', 'north', 'valley', 'train', 'bus'];
+class Component extends DCLogic {
+  state = { t: 105, who: 'Just me', pick: null, W: 1312 };
+  boxRef = (el) => { this.box = el; };
+  componentDidMount() {
+    this.fit = () => { const w = this.box && this.box.offsetWidth; if (w && w !== this.state.W) this.setState({ W: w }); };
+    this.fit(); this.ro = new ResizeObserver(this.fit); this.box && this.ro.observe(this.box);
+  }
+  componentWillUnmount() { this.ro && this.ro.disconnect(); }
+  renderVals() {
+    const s = this.state, narrow = s.W < 720, G = narrow ? 10 : 14, px = (n) => n.toFixed(1) + 'px';
+    const ok = (id) => s.who === 'Just me' || (s.who === 'Two of us' ? PAIR : KIDS).includes(id);
+    const fits = T.map((t) => { const n = t.kind === 'Film' ? 1 : Math.min(4, Math.floor(s.t / t.min)); return { id: t.id, n, total: n * t.min }; })
+      .filter((f) => ok(f.id) && f.n && f.total <= s.t).sort((a, b) => (b.id === s.pick) - (a.id === s.pick) || b.total - a.total);
+    const rest = Math.max(0, fits.length - 1), place = {};
+    let H;
+    if (narrow) {
+      const bh = 300, cols = 2, cw = (s.W - G) / 2, ch = 190;
+      fits.forEach((f, i) => { place[f.id] = i ? [((i - 1) % cols) * (cw + G), bh + G + Math.floor((i - 1) / cols) * (ch + G), cw, ch] : [0, 0, s.W, bh]; });
+      H = bh + Math.ceil(rest / cols) * (ch + G);
+    } else {
+      H = 456; const rows = rest > 3 ? 2 : 1, cols = Math.ceil(rest / rows) || 1, bw = !rest ? s.W : s.W * (cols > 4 ? 0.42 : cols > 2 ? 0.48 : 0.6);
+      const cw = (s.W - bw - G * cols) / cols, ch = (H - G * (rows - 1)) / rows;
+      fits.forEach((f, i) => { const r = Math.floor((i - 1) / cols), c = (i - 1) % cols, last = r === rows - 1 ? rest - r * cols : cols, w = r === rows - 1 && last < cols ? (s.W - bw - G * last) / last : cw;
+        place[f.id] = i ? [bw + G + c * (w + G), r * (ch + G), w, ch] : [0, 0, bw, H]; });
+    }
+    this.last = { ...(this.last || {}), ...place };
+    const k = (s.t - 20) / 160, mix = (a, b) => Math.round(a + (b - a) * k), done = 20 * 60 + s.t, h = Math.floor(done / 60) - 12;
+    return {
+      t: s.t, move: (e) => this.setState({ t: +e.target.value, pick: null }), time: nice(s.t), fill: k * 100 + '%', end: `${h}:${String(done % 60).padStart(2, '0')}`,
+      count: fits.length === 1 ? 'One thing fits.' : `${fits.length} things fit.`,
+      sky: `rgb(${mix(74, 12)}, ${mix(34, 14)}, ${mix(98, 46)})`,
+      who: ['Just me', 'Two of us', 'With the kids'].map((name) => ({ name, on: s.who === name, bg: s.who === name ? '#fff' : 'transparent', fg: s.who === name ? '#17123d' : '#fff', pick: () => this.setState({ who: name, pick: null }) })),
+      boxRef: this.boxRef, boxH: px(H),
+      tiles: T.map((t) => {
+        const i = fits.findIndex((f) => f.id === t.id), f = fits[i], big = i === 0, p = this.last[t.id] || [s.W / 2, 100, 160, 220];
+        const how = !f ? '' : t.kind === 'Film' ? `Film, ${nice(t.min)}` : f.n === 1 ? `One episode, ${nice(f.total)}` : `${f.n} episodes, ${nice(f.total)}`;
+        return { ...t, big, how, x: px(p[0]), y: px(p[1]), w: px(p[2]), h: px(p[3]), r: big ? '34px' : '22px', p: big ? '28px' : p[2] < 140 ? '11px' : '14px', fs: big ? (narrow ? '32px' : '46px') : p[2] < 140 ? '16px' : '18px', ms: big ? '18px' : '14px', o: f ? 1 : 0, s: f ? 1 : 0.82, pe: f ? 'auto' : 'none', tab: f ? 0 : -1, gone: f ? 'false' : 'true', label: `${t.name}. ${how}`, pick: () => this.setState({ pick: t.id }) };
+      }),
+    };
+  }
+}
+</script>
+</body>
+</html>
