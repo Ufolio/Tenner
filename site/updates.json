@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.6.1",
+  "date": "2026-12-23",
+  "title": "Tidier rows",
+  "changes": [
+   "Pointing at a setting no longer draws a hard block behind it"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.6.0",
   "date": "2026-12-23",
   "title": "New Settings, My Tenner and Sign In",

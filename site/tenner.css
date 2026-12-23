@@ -383,3 +383,6 @@ main:has(>.wash){position:relative;z-index:0;max-width:none}.wash+.bk{margin-top
 @media(max-width:360px){.app .mob .brand{font-size:0;gap:0}}
 @media(min-width:761px) and (max-width:1100px){.nav .who{width:24px;height:24px}.app .side .foot .nm{max-width:64px}}
 .app .sheet .sh-b>h2{margin-bottom:12px}
+/* Rows inside a box: a rounded highlight with room round the words, and none on switches, where the switch itself responds */
+.app .box .li:hover:not(:disabled){background:none}
+@media(hover:hover){.app .box a.li,.app .box button.li:not([role=switch]){position:relative;isolation:isolate}.box a.li:before,.box button.li:not([role=switch]):before{content:"";position:absolute;z-index:-1;inset:2px -8px;border-radius:8px;background:var(--ctl);opacity:0;transition:opacity .15s ease}.box a.li:hover:before,.box button.li:not([role=switch]):not(:disabled):hover:before{opacity:1}.li[role=switch]:not(:disabled):hover .sw{filter:brightness(1.12)}}
