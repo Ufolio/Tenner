@@ -601,6 +601,7 @@ async function buildLeaving(key) {
   try {
     const json = await getJSON('https://api.watchmode.com/v1/title-leaving-dates/', { 'X-API-Key': key }, 2);
     const list = Array.isArray(json) ? json : json.titles || json.results || json.leaving || json.releases || json.data || [];
+    if (!list[0]) console.log('Leaving dates: none listed; the answer was', Array.isArray(json) ? 'an empty list' : JSON.stringify(json).slice(0, 200));
     if (list[0]) console.log('Leaving dates fields:', Object.keys(list[0]).join(', '));
     const dateOf = (r) => { for (const [f, v] of Object.entries(r)) if (/date|leav|expir|end/i.test(f) && /^\d{4}-?\d{2}-?\d{2}/.test(String(v))) return String(v).replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, '$1-$2-$3'); return null; };
     const today = new Date().toISOString().slice(0, 10);
