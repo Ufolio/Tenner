@@ -92,6 +92,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Settings** is a page on computers (`V.settings`: poster wall, account, services as icons, cards, and `mini()`, a live
   preview) and a sheet on phones (`sheetOf`, a `<dialog>` over the page you were on, with tabs). Both are made from `parts()`:
   add a setting there and it appears in both.
+- **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.
+- **Row highlights** are straight, never rounded, and end exactly where the hairlines do.
 - **My Tenner** (`tally()`): what you've watched in numbers, favourite genres and services, for everyone, signed in or not. It
   lives in Settings: the first card on computers, the Account tab on phones. Not a page of its own.
 - **Signing in** starts from every page: `tnFrame.me()` is Sign In in the sidebar and the phone header, then your picture or initial.

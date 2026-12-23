@@ -2,13 +2,14 @@
 // ways to sign in, devices, sharing and deleting it all. The accounts Worker is worker/src/auth.js; what's kept in step
 // is store.js's job.
 (() => {
-  const { account: A, saved, seen, progress, get, put } = window.tnStore, { esc, I } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
+  const { account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, wall, tally } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
   const GOOGLE = '573684167951-69isfjep31v7kl8hs0083228flhbq53e.apps.googleusercontent.com';
   const HUES = { 210: 'Blue', 265: 'Purple', 330: 'Pink', 5: 'Red', 30: 'Orange', 145: 'Green', 175: 'Teal' };
   const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
   const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
   const day = (t) => { const d = (Date.now() - t) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d > 300 ? { year: 'numeric' } : {}) }); };
   const says = (e) => e?.name === 'NotAllowedError' ? 'Cancelled' : e?.name === 'InvalidStateError' ? 'This device already has a passkey for your account' : e instanceof TypeError ? (navigator.onLine ? 'Couldn’t reach Tenner. Check your connection and try again' : 'You’re offline. Try again when you’re back online') : e?.message || 'Something went wrong';
+  const NAME = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to Watch' };
   let tt = 0;
   const toast = (m) => { clearTimeout(tt); live.innerHTML = `<div class="toast">${esc(m)}</div>`; tt = setTimeout(() => { live.innerHTML = ''; }, 4000); };
 
@@ -52,6 +53,12 @@
     if (/^\?in\b/.test(location.search)) { sessionStorage.setItem('tenner-hello', '1'); if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.replace('./'); }   // back to where you were
   }
 
+  // the page is drawn inside `hold`, so the posters behind it keep drifting; it fades in only when it's a different page
+  main.innerHTML = '<div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
+  const putIn = (name, html) => { hold.classList.toggle('same', shown === name); shown = name; hold.innerHTML = html; };
+  const fresh = `?v=${Math.floor(Date.now() / 6e5)}`, data = (n) => fetch(`data/${n}.json${fresh}`).then((r) => r.ok ? r.json() : null).catch(() => null);
+  data('trending').then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20); if (l.length) $('.wall').outerHTML = wall(l); });
+
   // ---------- signed out ----------
   const field = (id, type, auto, label, x = '') => `<input class="in" id="${id}" type="${type}" autocomplete="${auto}" placeholder="${label}" aria-label="${label}" ${x}>`;
   function out() {
@@ -59,7 +66,7 @@
     const form = f.mode === 'check' ? '<button type="button" class="btn wide-b" data-a="resend">Send It Again</button>'
       : `${f.mode === 'reset' ? '' : '<div class="gbtn"></div><p class="or dim" hidden>or</p>'}<form novalidate>${up ? field('nm', 'text', 'given-name', 'Your name', 'maxlength="40"') : ''}${field('em', 'email', up ? 'email' : 'username', 'Email', `value="${esc(f.email)}" ${f.mode === 'reset' ? 'readonly' : ''}`)}${field('pw', 'password', f.mode === 'in' ? 'current-password' : 'new-password', f.mode === 'in' ? 'Password' : 'Password (8 or more characters)')}
 ${f.mode === 'reset' ? '' : `<button type="button" class="li keep" role="switch" aria-checked="${remember}" data-a="remember"><span class="cp">Remember me</span><span class="sw"></span></button>`}<button class="btn pri wide-b">${{ in: 'Sign In', up: 'Create Account', reset: 'Save and Sign In' }[f.mode]}</button>${f.mode !== 'reset' && window.PublicKeyCredential ? `<button type="button" class="btn wide-b" data-a="passkey">${up ? 'Use a Passkey Instead' : 'Sign In with a Passkey'}</button>` : ''}</form>`;
-    main.innerHTML = `<main class="page form sign"><img src="icon-192.png" alt="" width="64" height="64"><h1>${T[0]}</h1><p class="dim">${esc(T[1])}</p>${form}<p class="msg" role="status">${esc(f.note || '')}</p><p>${f.mode === 'in' ? '<button type="button" class="link" data-a="forgot">Forgot password?</button>' : ''}<button type="button" class="link" data-a="${f.mode === 'in' ? 'up' : 'in'}">${f.mode === 'in' ? 'Create an account' : f.mode === 'up' ? 'I already have an account' : 'Back to sign in'}</button></p></main>`;
+    putIn(f.mode, `<main class="page acct"><section class="you"><img class="face" src="icon-192.png" alt=""><h1>${T[0]}</h1><p>${esc(T[1])}</p></section><section class="box sign">${form}<p class="msg" role="status">${esc(f.note || '')}</p><p>${f.mode === 'in' ? '<button type="button" class="link" data-a="forgot">Forgot password?</button>' : ''}<button type="button" class="link" data-a="${f.mode === 'in' ? 'up' : 'in'}">${f.mode === 'in' ? 'Create an account' : f.mode === 'up' ? 'I already have an account' : 'Back to sign in'}</button></p></section></main>`);
     f.note = ''; const g = $('.gbtn'); if (g) google(g, () => {}, (e) => msg(says(e)));
   }
   const msg = (m) => { const e = $('.msg'); if (e) e.textContent = m; else toast(m); };
@@ -86,24 +93,26 @@ ${f.mode === 'reset' ? '' : `<button type="button" class="li keep" role="switch"
   const box = (h, x) => `<section><div class="hd"><h3>${h}</h3></div><div class="box">${x}</div></section>`;
   function inside() {
     const u = me?.user || A.user() || {}, share = u.share_id && `${location.origin}/list.html?u=${u.share_id}`, typed = document.activeElement?.id === 'acName' ? $('#acName').value : null;
-    main.innerHTML = `<main class="page form"><div class="hd"><h1>Account</h1><span class="r dim">${A.stale ? 'Not synced yet' : 'Synced'}</span></div>
-<section><div class="box"><div class="li">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av big" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av big" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase())}</span>`}<span class="cp"><h3>${esc(u.name || 'You')}</h3><span class="dim nt">${esc(u.email || me?.password || `With Tenner since ${new Date(u.created || Date.now()).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`)}</span></span></div>
-<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
-${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li"><span class="cp">Colour</span><span class="acts hues">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div></div></section>
-${me ? `${stats ? box('My Tenner', stats) : ''}${box('Watchlist Link', sw('share', share, 'Share my Watchlist', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(`<span class="url">${esc(share)}</span>`, '', bt('copy', 'Copy', share)) : ''))}
-${box('Ways to Sign In', me.passkeys.map((p) => li(esc(p.label || 'Passkey'), `Added ${day(p.created)}${p.used ? `, last used ${day(p.used)}` : ''}`, bt('pkOff', 'Remove', p.id))).join('') + (u.google ? li('Google', esc(u.email || 'Linked'), bt('gOff', 'Unlink')) : '') + (me.password ? li('Email and password', `${esc(me.password)}${me.password_ok ? '' : ', not confirmed yet'}`, `<span class="acts">${me.password_ok ? '' : bt('verify', 'Send Link')}${bt('pw', 'Change')}${bt('pwOff', 'Remove')}</span>`) : li('Password', 'Sign in with your email too', bt('pw', 'Add…')))
+    const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`, since = `With Tenner since ${new Date(u.created || Date.now()).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
+    putIn('me', `<main class="page acct"><section class="you">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase())}</span>`}<h1>${esc(u.name || 'You')}</h1><p>${esc(u.email || me?.password || since)}</p><p class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : `${I.tick}Synced on every device`}</p></section>
+<div class="glance one"><section class="box mine"><h2>My Tenner</h2>${stats || '<div class="gh" style="height:72px;margin:12px 0"></div>'}</section>
+<div class="cards"><div>${card('Profile', `<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
+${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>`)}
+${me ? card('Watchlist Link', sw('share', share, 'Share my Watchlist', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(`<span class="url">${esc(share)}</span>`, '', bt('copy', 'Copy', share)) : '')) : ''}
+${card('Leave', li('Sign out', 'Your Watchlist stays on this device', bt('signOut', 'Sign Out')) + li('Sign out and clear this device', 'Your account keeps everything', bt('signOutClear', 'Clear…')) + li('Delete account', 'Removes everything for good', '<button type="button" class="btn red" data-a="del">Delete…</button>'))}</div><div>
+${me ? `${card('Ways to Sign In', me.passkeys.map((p) => li(esc(p.label || 'Passkey'), `Added ${day(p.created)}${p.used ? `, last used ${day(p.used)}` : ''}`, bt('pkOff', 'Remove', p.id))).join('') + (u.google ? li('Google', esc(u.email || 'Linked'), bt('gOff', 'Unlink')) : '') + (me.password ? li('Email and password', `${esc(me.password)}${me.password_ok ? '' : ', not confirmed yet'}`, `<span class="acts">${me.password_ok ? '' : bt('verify', 'Send Link')}${bt('pw', 'Change')}${bt('pwOff', 'Remove')}</span>`) : li('Password', 'Sign in with your email too', bt('pw', 'Add…')))
  + (adding ? `<form class="li pwf" id="pwForm"><input class="in" id="wEm" type="email" autocomplete="username" placeholder="Email" aria-label="Email" value="${esc(me.password || '')}"><input class="in" id="wPw" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password"><button class="btn pri">Save</button></form>` : '') + li('Passkey', 'Face ID, Touch ID or a password manager', bt('pkNew', 'Add…')) + (u.google ? '' : '<div class="li"><span class="cp">Google</span><div class="gbtn"></div></div>'))}
-${box('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This device' : `Last seen ${day(x.seen)}`, x.here || !x.id ? '' : bt('sesOff', 'Sign Out', x.id))).join('') + (me.sessions.length > 1 ? li('Everywhere else', '', bt('allOff', 'Sign Out All')) : ''))}` : '<section><div class="gh" style="height:180px"></div></section>'}
-<section><div class="acts"><button type="button" class="btn" data-a="signOut">Sign Out</button><button type="button" class="btn" data-a="signOutClear">Sign Out and Clear This Device</button><button type="button" class="btn red" data-a="del">Delete Account…</button></div></section></main>`;
+${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This device' : `Last seen ${day(x.seen)}`, x.here || !x.id ? '' : bt('sesOff', 'Sign Out', x.id))).join('') + (me.sessions.length > 1 ? li('Everywhere else', '', bt('allOff', 'Sign Out All')) : ''))}` : '<div class="gh" style="height:240px"></div>'}</div></div></div></main>`);
     const g = $('.gbtn'); if (g) google(g, () => { toast('Google linked'); load(); }, (e) => toast(says(e)));
   }
-  async function counted() {   // what you've watched, from the hourly data's running times
-    const [t, b] = await Promise.all(['titles', 'browse'].map((n) => fetch(`data/${n}.json?v=${Math.floor(Date.now() / 6e5)}`).then((r) => r.json()).catch(() => null))), T = t?.items || {}, l = seen.list(), g = new Map(); let eps = 0, m = 0;
-    const like = (k, n) => (T[k]?.g || (b?.items.find((x) => x.t[0] + x.i === k)?.g || []).map((x) => b.genres[x])).filter(Boolean).forEach((x) => g.set(x, (g.get(x) || 0) + n));
-    for (const [k, p] of Object.entries(progress.all())) { if (!Array.isArray(p)) continue; const n = (T[k]?.sz || []).slice(0, p[0] - 1).reduce((a, c) => a + c, 0) + p[1]; eps += n; m += n * (T[k]?.rt || 45); like(k, 3); }
-    for (const x of l) { if (x.type === 'movie') m += T[x.k]?.rt || 110; like(x.k, 3); } saved.all().forEach((x) => like(x.k, 1));
-    const top = [...g].sort((a, c) => c[1] - a[1]).slice(0, 3).map((x) => x[0]);
-    stats = [['Titles watched', l.length], ['Episodes', eps], ['Hours, about', Math.round(m / 60)]].map(([n, v]) => `<div class="li"><span class="cp">${n}</span><span class="rt">${v.toLocaleString('en-GB')}</span></div>`).join('') + (top.length ? `<div class="li"><span class="cp">Favourite genres</span><span class="rt">${esc(top.join(', '))}</span></div>` : '');
+  async function counted() {   // what you've watched, from the hourly data's running times: the same sums as Settings (myTenner in tenner.js)
+    const [t, b] = await Promise.all(['titles', 'browse'].map(data)), T = t?.items || {}, B = new Map((b?.items || []).map((x) => [x.t[0] + x.i, x])), l = seen.list(), had = new Set(l.map((x) => x.k)), films = l.filter((x) => x.k[0] === 'm'), genres = {}, on = {}; let eps = 0, m = 0;
+    const like = (k, n) => { for (const g of new Set(T[k]?.g || (B.get(k)?.g || []).map((x) => b.genres[x]).filter(Boolean))) genres[g] = (genres[g] || 0) + n; for (const v of new Set(B.get(k)?.s || [])) if (NAME[v]) on[v] = (on[v] || 0) + n; };
+    for (const [k, p] of Object.entries(progress.all())) { if (!Array.isArray(p)) continue; const n = (T[k]?.sz || []).slice(0, p[0] - 1).reduce((x, y) => x + y, 0) + p[1]; eps += n; m += n * (T[k]?.rt || 45); if (!had.has(k)) like(k, 3); }
+    for (const x of films) m += T[x.k]?.rt || 110;
+    l.forEach((x) => like(x.k, 3)); Object.entries(stars.map()).forEach(([k, v]) => v?.[0] && like(k, 2)); saved.all().forEach((x) => like(x.k, 1));
+    const top = (o) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 3);
+    stats = tally({ films: films.length, eps, hours: Math.round(m / 60), saved: saved.all().filter((x) => !had.has(x.k)).length, genres: top(genres), on: top(on) }, (k) => `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span class="cp">${NAME[k]}</span>`);
     if (me) inside();
   }
   async function load() {

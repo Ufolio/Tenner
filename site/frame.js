@@ -29,10 +29,17 @@
     const name = u.name || 'Account', face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" style="--h:${+(u.hue ?? 210) || 0}">${esc(name.trim()[0]?.toUpperCase() || '?')}</span>`;
     return small ? `<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a>`;
   };
+  // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
+  const wall = (l) => { const n = Math.ceil(l.length / 2), row = (x) => x.length > 5 ? `<div>${[...x, ...x, ...x, ...x].map((p) => `<img src="https://image.tmdb.org/t/p/w342${esc(p)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''; return `<div class="wall" aria-hidden="true">${row(l.slice(0, n))}${row(l.slice(n))}</div>`; };
+  // My Tenner: { films, eps, hours, saved, genres: [[name, score]], on: [[service, score]] }
+  const tally = (m, service) => {
+    const bars = (h, l, name) => l.length ? `<div><h3>${h}</h3>${l.map(([k, n]) => `<div class="li" data-k="${esc(k)}">${name(k)}<span class="bar"><i style="transform:scaleX(${(n / l[0][1]).toFixed(3)})"></i></span></div>`).join('')}</div>` : '';
+    return `<div class="sums">${[[m.films, m.films === 1 ? 'film watched' : 'films watched'], [m.eps, m.eps === 1 ? 'episode watched' : 'episodes watched'], [m.hours, m.hours === 1 ? 'hour, about' : 'hours, about'], [m.saved, 'on your Watchlist']].map(([n, w]) => `<div><b>${n.toLocaleString('en-GB')}</b><span class="dim">${w}</span></div>`).join('')}</div>${m.genres.length ? `<div class="favs">${bars('Favourite Genres', m.genres, (g) => `<span class="cp">${esc(g)}</span>`)}${bars('Where You Watch Most', m.on, service)}</div>` : '<p class="dim">Mark what you’ve watched, or tick off episodes, and your favourites build up here.</p>'}`;
+  };
   const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}`;
   const side = (now, q = '') => { const c = count(); return `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('')}</nav><div class="nav foot">${foot(now)}</div>`; };
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
-  window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me };
+  window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me, wall, tally };
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');
   const page = document.body.dataset.page === 'account' ? 'account' : 'settings';

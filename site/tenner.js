@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.6.1';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.6.2';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -372,10 +372,9 @@ ${missed.length > 1 ? `<div class="acts">${btn('allDoors', `Open All ${missed.le
 ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div class="grid">${xm.map((x) => cardOf(x)).join('')}</div></section>` : ''}</main>`;
     },
     settings() {
-      const p = parts(), wall = [...(ch.all?.tv || []), ...(ch.all?.movie || [])].map((x) => T.get(x.k)).filter(allowed).slice(0, 20), half = Math.ceil(wall.length / 2);
-      const strip = (l) => l.length > 5 ? `<div>${[...l, ...l, ...l, ...l].map((t) => im(`${IMG}w342${t.img}`)).join('')}</div>` : '';
+      const p = parts(), wall = [...(ch.all?.tv || []), ...(ch.all?.movie || [])].map((x) => T.get(x.k)).filter(allowed).slice(0, 20).map((x) => x.img);
       const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`;
-      return `<main class="page set" data-k="set"><div class="wall" aria-hidden="true">${strip(wall.slice(0, half))}${strip(wall.slice(half))}</div>
+      return `<main class="page set" data-k="set">${wallOf(wall)}
 <section class="you">${p.face}<h1>${p.name}</h1><p>${p.why}</p>${p.go}</section>
 <div class="glance"><section class="box mine"><h2>My Tenner</h2>${p.tally}</section><section class="box have"><h2>My Services</h2><p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}</section>
 <div class="cards"><div>${card('Appearance', p.look)}${card('Notifications', p.alerts)}</div><div>${card('Titles', p.titles)}${card('Your Data', p.data)}</div></div>
@@ -426,10 +425,7 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 3);
     return { films: films.length, eps, hours: Math.round(m / 60), saved: st.saved.all().filter((x) => !seen(x.k)).length, genres: top(genres), on: top(on) };
   }
-  function tally() {
-    const m = myTenner(), bars = (h, l, name) => l.length ? `<div><h3>${h}</h3>${l.map(([k, n]) => `<div class="li" data-k="${esc(k)}">${name(k)}<span class="bar"><i style="transform:scaleX(${(n / l[0][1]).toFixed(3)})"></i></span></div>`).join('')}</div>` : '';
-    return `<div class="sums">${[[m.films, m.films === 1 ? 'film watched' : 'films watched'], [m.eps, m.eps === 1 ? 'episode watched' : 'episodes watched'], [m.hours, m.hours === 1 ? 'hour, about' : 'hours, about'], [m.saved, 'on your Watchlist']].map(([n, w]) => `<div><b>${n.toLocaleString('en-GB')}</b><span class="dim">${w}</span></div>`).join('')}</div>${m.genres.length ? `<div class="favs">${bars('Favourite Genres', m.genres, (g) => `<span class="cp">${esc(g)}</span>`)}${bars('Where You Watch Most', m.on, (k) => `${im(ico(k), 'ico')}<span class="cp">${NAME[k]}</span>`)}</div>` : '<p class="dim">Mark what you’ve watched, or tick off episodes, and your favourites build up here.</p>'}`;
-  }
+  const tally = () => tallyOf(myTenner(), (k) => `${im(ico(k), 'ico')}<span class="cp">${NAME[k]}</span>`);
   // ---------- Settings: a page on computers, a sheet on phones, both made of these ----------
   function parts() {
     const u = st.account.user(), a = s.alerts, hid = st.hidden.list().length, now = ({ light: 'light', auto: 'auto' })[st.get('tenner-theme')] || 'dark';

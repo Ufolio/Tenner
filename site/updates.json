@@ -1,5 +1,15 @@
 [
  {
+  "version": "3.6.2",
+  "date": "2026-12-23",
+  "title": "Your account, to match",
+  "changes": [
+   "The account and sign-in pages have the same posters and cards as Settings",
+   "Rows light up in a straight line, edge to edge with the lines between them"
+  ],
+  "notes": ""
+ },
+ {
   "version": "3.6.1",
   "date": "2026-12-23",
   "title": "Tidier rows",
