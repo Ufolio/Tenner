@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.13.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.14.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -470,10 +470,10 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
   const deskTop = (r = '') => `<div class="ends"><button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button><div class="r">${r}</div></div>`;
   const deskWait = (k) => `<main class="home deep" data-k="${esc(k)}"><section class="hero gh">${deskTop()}</section></main>`;
   const deskHero = (pic, top, tx) => `<section class="hero${pic?.bd ? '' : ' bare'}">${pic?.bd ? `<div class="art" aria-hidden="true">${backdrop(pic)}<div class="shade"></div></div>` : ''}${top}<div class="tx">${tx}</div></section>`;
-  // the facts across the foot of the picture, side by side in one glass panel, as the App Store does it.
-  // Each is { name, big, say, ic: a service's icon, stars: out of ten, svcs: services, k: a title it opens }; bd is the picture that tints the glass
+  // the facts across the foot of the picture, side by side across a strip of the picture itself, which drifts slowly behind them.
+  // Each is { name, big, say, ic: a service's icon, stars: out of ten, svcs: services, k: a title it opens }; bd is that picture
   const stars = (r) => `<span class="str" style="--r:${Math.max(0, Math.min(10, r)) * 10}%" aria-hidden="true">★★★★★</span>`;
-  const tiles = (l, bd) => l.length ? `<div class="fcs">${bd ? `<i aria-hidden="true" style="background-image:url(${IMG}w300${bd})"></i>` : ''}${l.map((f) => { const g = f.k && T.get(f.k), n = g ? 'a' : 'div'; return `<${n} class="fc" data-k="f-${f.name}"${g ? ` href="?t=${esc(f.k)}" ${act('go', '?t=' + f.k)}` : ''}><span class="dim">${f.name}</span><b>${f.ic ? im(f.ic === 'all' ? 'icon-96.png' : ico(f.ic), 'ico') : ''}${esc(f.big)}</b><span class="dim">${f.stars ? stars(f.stars) : f.svcs ? f.svcs.slice(0, 5).map((k) => im(ico(k), 'ico')).join('') : `<span>${esc(f.say)}</span>`}</span></${n}>`; }).join('')}</div>` : '';
+  const tiles = (l, bd) => l.length ? `<div class="fcs">${bd ? `<i aria-hidden="true" style="background-image:url(${bigPic({ bd })})"></i>` : ''}${l.map((f, i) => { const g = f.k && T.get(f.k), n = g ? 'a' : 'div'; return `<${n} class="fc" style="--i:${i}" data-k="f-${f.name}"${g ? ` href="?t=${esc(f.k)}" ${act('go', '?t=' + f.k)}` : ''}><span class="dim">${f.name}</span><b>${f.ic ? im(f.ic === 'all' ? 'icon-96.png' : ico(f.ic), 'ico') : ''}${esc(f.big)}</b><span class="dim">${f.stars ? stars(f.stars) : f.svcs ? f.svcs.slice(0, 5).map((k) => im(ico(k), 'ico')).join('') : `<span>${esc(f.say)}</span>`}</span></${n}>`; }).join('')}</div>` : '';
   const cardBox = (id, name, html, c = '') => html ? `<section class="box ${c}" data-k="${id}"><h2>${name}</h2>${html}</section>` : '';
   const factRows = (l) => l.map(([a, b]) => `<div class="li"><span class="dim">${a}</span><span class="fv">${esc(b)}</span></div>`).join('');
   const face = (p) => `<a class="li mate" data-k="p${p.id}" href="?p=${p.id}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="cp"><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || '')}</span></span></a>`;
