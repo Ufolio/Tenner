@@ -104,7 +104,9 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   (`.fold`), six tabs, and title pages that open on their picture (`.wash`) with Back in the header.
 - **Top 10 on phones** (`oneChart()` in `tenner.js`) shows one service at a time: a row of named icons, Shows or Films, the No. 1 as a big
   picture, then the list. Its choice (`s.svc`, `s.show`) is its own: the services and genre picked on Home don't change it. See All on Home opens
-  the chart it belongs to. Computers still have the columns, until their own redesign. The tab bar is frosted.
+  the chart it belongs to. The tab bar is frosted.
+- **Top 10 on computers** (`deskChart()`, `.ten-*`) keeps the same choice of service and Shows or Films: the ten down the left, and the picked one
+  (`s.spot`) filling the page behind, with its facts, achievements, Watch and Watchlist. Click or arrow keys pick; clicking the picked one again opens it. The rows share the window's height, so all ten fit.
 - **Titles and people on computers** (`deskTitle()` and `deskPerson()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
   and sidebar like Home's splash, with Back, Love and Share on it instead of the services; up to six facts across its foot (`.fcs`), each in its own colour with a little moving drawing from `ART`; then cards
   (`.bento`). The facts are chosen, most useful first, from what's known about that title, so the row is always
