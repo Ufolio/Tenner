@@ -41,14 +41,35 @@
 
   const { screen, haze } = aboutPics();
   $('.scr').prepend(pic(screen));
-  for (const g of document.querySelectorAll('.haze')) g.append(pic(haze));
+  // the screen's light on the room: the picture blurred once into a few hundred dots and stretched, where a live blur this big is worked out again on every frame
+  const glow = new Image(); glow.crossOrigin = 'anonymous'; glow.onload = () => { for (const g of document.querySelectorAll('.haze')) try { g.replaceChildren(blurred(glow, g)); } catch { /* the room stays dark */ } }; glow.src = haze;
+  function blurred(img, box) {
+    const DOT = 26, S = 64 / DOT, w = Math.max(8, Math.round(box.clientWidth / DOT)), h = Math.max(8, Math.round(box.clientHeight / DOT)), floor = box.classList.contains('floor');
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; g.imageSmoothingQuality = 'high';
+    const z = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * z, ih = img.naturalHeight * z; g.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    const px = g.getImageData(0, 0, w, h), d = px.data, n = Math.ceil(S * 3), k = Array.from({ length: 2 * n + 1 }, (_, i) => Math.exp(-((i - n) ** 2) / (2 * S * S))), sum = k.reduce((a, b) => a + b);
+    let a = Float32Array.from(d);
+    for (const [step, len] of [[1, w], [w, h]]) {   // across, then down
+      const b = new Float32Array(a.length);
+      for (let i = 0; i < w * h; i++) { const at = step === 1 ? i % w : Math.floor(i / w); for (let j = -n; j <= n; j++) if (at + j >= 0 && at + j < len) for (let q = 0; q < 4; q++) b[i * 4 + q] += a[(i + j * step) * 4 + q] * k[j + n] / sum; }
+      a = b;
+    }
+    for (let i = 0; i < w * h; i++) {
+      const x = (i % w + .5) / w, y = (Math.floor(i / w) + .5) / h, o = a[i * 4 + 3] / 255 || 1, [R, G, B] = [0, 1, 2].map((q) => a[i * 4 + q] / o), l = .213 * R + .715 * G + .072 * B;
+      const fade = floor ? 1 - Math.hypot((x - .5) / .56, (y - .46) / .5) : (1 - y) / .4;   // it fades out in a pool on the floor, and towards the seats
+      [R, G, B].forEach((v, q) => { d[i * 4 + q] = (l + (v - l) * 1.6) / 2; }); d[i * 4 + 3] = a[i * 4 + 3] * Math.min(1, Math.max(0, fade));
+    }
+    g.putImageData(px, 0, 0); return c;
+  }
+  // a picture is shown once it's ready to draw, so nothing stops to unpack it part way through
+  const ready = new WeakSet(), unpack = (i) => Promise.race([i.decode().then(() => ready.add(i)), new Promise((_, no) => setTimeout(no, 6000))]).catch(() => {});
   fetch('data/trending.json').then((r) => r.json()).then((d) => {
     made = Date.parse(d.generatedAt) || 0; dial();
     const p = aboutPics(d);
-    $('.fan').append(...p.posters.map((u) => pic(u)));
+    const cards = p.posters.map((u) => pic(u)); Promise.all(cards.map(unpack)).then(() => { $('.fan').append(...cards); order(); });   // dealt together, or not yet
     if (!p.reel.length) return order();
-    const first = pic(p.reel[0], 'on'); $('.big8').append(first);
-    if (!quiet && !lite()) first.onload = first.onerror = () => { first.onload = first.onerror = null; $('.big8').append(...p.reel.slice(1).map((u) => pic(u))); };   // the rest are in before you scroll down to them
+    const first = pic(p.reel[0], 'on'); $('.big8').append(first); unpack(first);
+    if (!quiet && !lite()) first.onload = first.onerror = () => { first.onload = first.onerror = null; $('.big8').append(...p.reel.slice(1).map((u) => { const i = pic(u); unpack(i); return i; })); };   // the rest are in before you scroll down to them
     order();
   }).catch(() => {});   // no connection and nothing kept: the page stands without its pictures
 
@@ -63,7 +84,11 @@
   const seen = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { e.target.classList.add('here'); seen.unobserve(e.target); } }, { root, rootMargin: '0px 0px -18% 0px' });
   boxes.forEach((x) => seen.observe(x));
 
-  // then each does its thing, once, every time you come back to it. The CSS runs most of them; these three are counted here
+  // a box a screen away gets its parts ready to move, so starting costs nothing
+  const near = new IntersectionObserver((l) => { for (const e of l) e.target.classList.toggle('near', e.isIntersecting); }, { root, rootMargin: '80% 0px' });
+  [...boxes, $('.zero')].forEach((x) => near.observe(x));
+
+  // then each does its thing the first time you reach it, and stays as it finished. The CSS runs most of them; these three are counted here
   page.classList.add('moves');
   const acts = {
     // the clock ticks all the way round, the charts are new, and it settles on their real age
@@ -79,21 +104,20 @@
     n8: { el: $('.big8'), ms: 5000, step(t) { frame(Math.min(7, Math.floor(t / 625))); }, end() { frame(0); } },
   };
   function frame(i) {
-    const l = $('.big8').children, p = l[i]; if (!p?.complete || !p.naturalWidth) return;   // one that hasn't arrived is passed over
+    const l = $('.big8').children, p = l[i]; if (!ready.has(p)) return;   // one that hasn't arrived is passed over
     [...l].forEach((x, j) => x.classList.toggle('on', j === i)); document.querySelectorAll('.dts i').forEach((x, j) => x.classList.toggle('on', j === i));
   }
   function run(a) {
-    stop(a.el); const t0 = performance.now();
+    const t0 = performance.now();
     const go = (now) => { const t = Math.min(a.ms, Math.max(0, now - t0)); a.step(t); if (t < a.ms) going.set(a.el, requestAnimationFrame(go)); else { going.delete(a.el); a.end(); } };
     going.set(a.el, requestAnimationFrame(go));
   }
   const play = new IntersectionObserver((l) => {
     for (const e of l) {
-      const x = e.target, a = acts[x.firstElementChild.classList[1]];
-      if (e.intersectionRatio >= .5 || e.intersectionRect.height > e.rootBounds.height / 2) {   // half the box, or half the screen on a short one
-        if (!x.classList.contains('play')) { x.classList.add('play'); if (a) run(a); } }
-      else if (!e.isIntersecting && x.classList.contains('play')) { x.classList.remove('play'); if (a) { stop(a.el); a.end(); } }
+      if (!(e.intersectionRatio >= .35 || e.intersectionRect.height > e.rootBounds.height * .35)) continue;   // a third of the box, or of the screen on a short one
+      const x = e.target, a = acts[x.firstElementChild.classList[1]]; x.classList.add('play'); play.unobserve(x); if (a) run(a);
+      near.unobserve(x); x.classList.add('near'); setTimeout(() => x.classList.remove('near'), 6000);   // it won't move again
     }
-  }, { root, threshold: [0, .1, .2, .3, .4, .5] });
+  }, { root, threshold: [0, .1, .2, .3, .35, .5] });
   [...boxes, $('.zero')].forEach((x) => play.observe(x));
 })();

@@ -49,7 +49,7 @@
   function aboutPics(d = {}) {
     const art = (u, size) => { const m = /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[\w-]+\.(?:jpg|png|webp))$/.exec(u || ''); return m && `https://image.tmdb.org/t/p/${size}${m[1]}`; };
     const shows = d.overall?.tv || [], wide = (d.overall?.movie || []).concat(shows).map((x) => art(x.backdrop, 'w1280')).filter(Boolean);
-    return { screen: screen(innerWidth * Math.min(devicePixelRatio || 1, 2) > 1500 && !lite() ? 'w1920_and_h1080_multi_faces' : 'w1280'), haze: screen('w300'),
+    return { screen: screen(innerWidth * Math.min(devicePixelRatio || 1, 2) > 1500 && !lite() ? 'w1920_and_h1080_multi_faces' : 'w1280'), haze: `${screen('w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), reel: wide.slice(0, 8).map((u, i) => i ? art(u, 'w780') : u) };
   }
   window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
@@ -61,7 +61,7 @@
       const p = aboutPics(await (await fetch('data/trending.json')).json());
       fetch(src.replace('frame.js', 'about.js'), { priority: 'low' }).catch(() => {});
       const todo = [p.screen, p.haze, ...p.posters, ...(still() ? p.reel.slice(0, 1) : p.reel)];
-      const next = () => { const u = todo.shift(); if (!u) return; const i = new Image(); i.fetchPriority = 'low'; i.onload = i.onerror = next; i.src = u; };
+      const next = () => { const u = todo.shift(); if (!u) return; const i = new Image(); i.fetchPriority = 'low'; if (u === p.haze) i.crossOrigin = 'anonymous'; i.onload = i.onerror = next; i.src = u; };
       next(); next();   // two at a time, behind anything the page itself wants
     } catch { /* no connection: About fetches its own */ }
   }, 3000));

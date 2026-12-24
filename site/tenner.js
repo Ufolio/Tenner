@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.31.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.32.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -12,6 +12,7 @@
   const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['free', 'Free to Watch']];
   const NAME = Object.fromEntries(S), FREE = new Set(['BBC iPlayer', 'ITVX', 'Channel 4', '5']), ico = (k) => `svc/${k}.${k === 'free' ? 'svg' : 'webp'}`;
   const DAY = 864e5, UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), iso = (d) => UK.format(new Date(d)), MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
+  const untilOf = (ms) => [[Math.floor(ms / 864e5), 'Day'], [Math.floor(ms / 36e5) % 24, 'Hour'], [Math.floor(ms / 6e4) % 60, 'Minute']].filter(([v], i) => i || v);   // for a countdown
   const UKNOW = () => Date.parse(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/London' }).replace(' ', 'T') + 'Z');   // the UK's clock, as if it were UTC
   let minute = 0, day = '';   // asked thousands of times in one drawing, so it's worked out once a minute
   const today = () => { const m = Math.floor(Date.now() / 6e4); if (m !== minute) { minute = m; day = iso(m * 6e4); } return day; };
@@ -312,7 +313,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
       : shelf(name, l.slice(0, 18).map(face), { id, more: l.length > 4 ? more : '', c: id }); };
   function bigNew(rest) {
     const p = premiere(), t = p.t, w = !t.soon && watch(t), name = nameOf(t); fetchPic(t);
-    const left = Math.max(0, Date.parse(p.date + 'T00:00Z') - UKNOW()), n = [[Math.floor(left / DAY), 'Day'], [Math.floor(left / 36e5) % 24, 'Hour'], [Math.floor(left / 6e4) % 60, 'Minute']].filter(([v], i) => i || v);
+    const left = Math.max(0, Date.parse(p.date + 'T00:00Z') - UKNOW()), n = untilOf(left);
     return `<main class="home prem" data-k="new"><section class="hero" aria-label="${t.soon ? 'Next big arrival' : 'Newest arrival'}"><div class="art" aria-hidden="true"><div class="bg" data-k="${t.k}" style="background-image:url(${bigPic(t)})"></div></div>
 <div class="tx" data-k="nx-${t.k}"><p class="on">${badge(t)}${esc(t.soon ? claim(t) : `New on ${NAME[best(t)]}`)}</p><h1 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h1><p class="ln">${esc(t.ov || (t.k === PIN.k ? PIN.ov : ''))}</p>
 ${t.soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, u.toLowerCase())).join(', ')} to go">${n.map(([v, u]) => `<span><b>${v}</b>${u}${v === 1 ? '' : 's'}</span>`).join('')}</div>` : ''}
@@ -553,7 +554,7 @@ ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="str
     christmas() {
       const y = today().slice(0, 4), d = +today().slice(8), doors = st.obj(`tenner-advent-${y}`).doors || {};
       const xm = [...T.values()].filter((x) => x.xm && ok(x)).sort((a, b) => b.pop - a.pop).slice(0, 60);
-      const left = Math.max(0, Date.parse(`${y}-12-25T00:00:00Z`) - Date.now()), missed = Array.from({ length: Math.min(d, 25) }, (_, i) => i + 1).filter((n) => !doors[n]);
+      const left = Math.max(0, Date.parse(`${y}-12-26T23:59Z`) - UKNOW()), missed = Array.from({ length: Math.min(d, 25) }, (_, i) => i + 1).filter((n) => !doors[n]);
       const one = (n) => {
         const x = doors[n], can = n <= d, big = n === d ? ' now' : '', pic = x && file(x.poster);
         return `<button type="button" class="door c${n * 3 % 5} p${n % 4}${big}${n === 25 ? ' last' : ''}${x ? ' open' : ''}" data-k="d${n}" ${act('door', n)} ${can ? '' : 'disabled'} aria-label="${x ? `Door ${n}: ${esc(x.title)}` : can ? `Open door ${n}` : `Door ${n}, not yet`}"><span class="pic">${pic ? `<img src="${IMG}w342${pic}" alt="">` : ''}</span><span class="leaf">${MOTIF[n % MOTIF.length]}<b>${n}</b>${big && !x ? '<em>Open Me</em>' : ''}<i></i></span>${x ? `<span class="tag">${n}</span>` : ''}</button>`;
@@ -561,7 +562,7 @@ ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="str
       const spare = 32 - (d === 25 ? 32 : d < 25 ? 31 : 28);
       return `<main class="page" data-k="xm"><div class="hd"><h1>Christmas</h1></div>
 <section class="advent" data-k="advent"><div class="snow" aria-hidden="true"></div><div class="lights" aria-hidden="true">${'<i></i>'.repeat(36)}</div>
-<div class="count"><div><h2>${left ? 'Christmas Is Coming' : 'Merry Christmas'}</h2><p>${left ? (missed.includes(d) ? `Door ${d} is ready. There’s a Christmas film behind every one` : `Door ${d} is open. Come back tomorrow for the next`) : 'From everyone at Tenner'}</p></div>${left ? `<div class="clock" role="timer" aria-label="Time until Christmas">${[[Math.floor(left / 864e5), 'day'], [Math.floor(left / 36e5) % 24, 'hour'], [Math.floor(left / 6e4) % 60, 'minute']].map(([n, w]) => `<span><b>${n}</b>${w}${n === 1 ? '' : 's'}</span>`).join('')}</div>` : ''}</div>
+<div class="count"><div><h2>Christmas Is Here!</h2><p>Make the most of this page, because it leaves in</p></div><div class="clock" role="timer" aria-label="${untilOf(left).map(([v, u]) => many(v, u.toLowerCase())).join(', ')}">${untilOf(left).map(([v, u]) => `<span><b>${v}</b>${u}${v === 1 ? '' : 's'}</span>`).join('')}</div></div>
 <div class="doors${d === 25 ? ' day' : ''}">${Array.from({ length: 25 }, (_, i) => one(i + 1)).join('')}${`<span class="door spare" aria-hidden="true">${MOTIF[0]}</span>`.repeat(spare)}</div>
 ${missed.length > 1 ? `<div class="acts">${btn('allDoors', 'Open All', { al: `Open all ${missed.length} doors` })}</div>` : ''}</section>
 ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div class="grid">${xm.map((x) => cardOf(x)).join('')}</div></section>` : ''}</main>`;
