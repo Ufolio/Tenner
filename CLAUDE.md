@@ -55,8 +55,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Content first; glass is the controls layer.** Navigation, bars, buttons and pills float above the content in glass.
   Use glass sparingly: only for the important functional elements, never stacked glass on glass.
 - **Blend, never cut off.** Artwork and backgrounds melt into the page with soft masks and fades. No straight hard
-  edges where an image or panel stops. Hero artwork runs the full width beside the sidebar, and the sidebar picks up
-  its colours underneath (Apple's "background extension"). Scroll boxes fade at their edges.
+  edges where an image or panel stops. Hero artwork runs the full width beside the sidebar. The one
+  sharp edge is the sidebar's own hairline, as in Apple Music (the owner's choice). Scroll boxes fade at their edges.
 - **Rounded and concentric.** Corners echo their container (a card's corner inside a sheet is a little tighter than the
   sheet's). No square corners on cards, tiles or hovers, and no boxy hover states.
 - **Fluid motion.** Spring easing, things that grow and glide rather than snap. Prefer native, off-main-thread motion
@@ -76,10 +76,10 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   page shares; `transfer.js` does backups, imports and moving device; `tenner.css` is the one stylesheet. The old site is
   on the branch `claude/site-2.125.0`, and the design it was built from on `claude/new-design`.
 - **Services at the top:** the real app icons (`svc/`), one or several at once, and every page reorganises around them.
-- **The splash:** a big picture of a trending title that melts into the sidebar, toolbar and page, with the title's own logo.
+- **The splash:** a big picture of a trending title that melts into the toolbar and page, with the title's own logo.
 - **Quiet controls:** small corners (7px controls, 8px posters, 10px boxes), one blue for the main action, grey for the
   rest, no gradients, glows, frosted cards or decoration. Grouped boxes with hairlines, the way System Settings does it.
-- **Night is black (`#000`), Day is white (`#fff`)**, every page, sidebar and bar included; only boxes and buttons are tinted.
+- **Night is black (`#000`), Day is white (`#fff`)**, every page and bar included; only the frosted sidebar, boxes and buttons are tinted.
 - **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 30px on
   computers and 44px on phones.
 - **Chart numbers:** a frosted glass tab in the poster's top left corner, with no border (`.rk`), and plain numbers in lists
@@ -102,7 +102,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Signing in** starts from every page: `tnFrame.me()` is Sign In in the sidebar and the phone header, then your picture or initial. In the sidebar Sign Out (`data-out`, handled in `frame.js`) takes Sign In's place. The Watchlist, its alerts and Your Data in Settings need an account: `saved` in `store.js` is empty while signed out, and saving a title or opening a move link goes through `signIn()` in `tenner.js`, which does it once you're back. Every way of being signed out goes through `forget()` in `store.js`, which also clears the Watchlist and the rest from the device (the account keeps them) and turns its alerts off; `leave()` is Sign Out, and sends anything unsaved first. Signing in and out each show the note card (`card()` in `frame.js`): centred, one icon, a title and a line, an X with a five-second ring. Use it for anything else that needs a notice. About (`about.html`, `about.js`, the last block of `tenner.css`) is the one page with its own bigger display type; every number on it (10 shows, 9 am alerts, 8 heroes, 7 services, 6 pages, 5 import formats, 4 free players, 3 'who', hourly charts) is a fact about the app, so change it there when the app changes.
 - **Phones:** the page runs under a glass header (`--hd` is its height) that folds to the services as you scroll down
   (`.fold`), six tabs, and title pages that open on their picture (`.wash`) with Back in the header.
-- **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`), with one picture heavily frosted behind the sidebar (`.glows`; the day's first splash, and it doesn't change as they turn), fading out past it so no line shows. In Day the page
+- **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`). The sidebar on every page is one still pane of frosted glass (`.glows`: a hint of the day's first splash under an even grey), ending in a hairline. In Day the page
   behind the words is white, so they turn dark and the title's name stands in for its logo, as on Top 10. Phones keep the picture full width.
 - **Top 10 on phones** (`oneChart()` in `tenner.js`) shows one service at a time: a row of named icons, Shows or Films, the No. 1 as a big
   picture, then the list. Its choice (`s.svc`, `s.show`) is its own: the services and genre picked on Home don't change it. See All on Home opens
@@ -113,7 +113,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   (`s.cmp`); container queries on `.sc` give wide columns pictures and narrow ones a poster and a list, and `--p` sizes the No. 1 so all ten fit the window. A column's heading opens
   that service on its own. On phones you swipe between services. The layout and services are remembered on the device (`tenner-top-view`, `tenner-top-picks`).
 - **Titles and people on computers** (`deskTitle()` and `deskPerson()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
-  and sidebar like Home's splash, with Back, Love and Share on it instead of the services; up to six facts across its foot (`.fcs`) on a strip of the picture that drifts slowly, with the big values in Playfair Display (`fonts/playfair-latin.woff2`, the owner's choice), used there, for the numbers and names on Top 10 and for a name without a logo on Home's splash, and nowhere else. The owner found coloured cards with drawings childish: keep titles serious and cinematic; then cards
+  like Home's splash, with Back, Love and Share on it instead of the services; up to six facts across its foot (`.fcs`) on a strip of the picture that drifts slowly, with the big values in Playfair Display (`fonts/playfair-latin.woff2`, the owner's choice), used there, for the numbers and names on Top 10 and for a name without a logo on Home's splash, and nowhere else. The owner found coloured cards with drawings childish: keep titles serious and cinematic; then cards
   (`.bento`). The facts are chosen, most useful first, from what's known about that title, so the row is always
   full (fewer on a smaller window). Trailers and Extras gets its pictures from `/still/` in `site-worker/index.js`, so nothing loads from YouTube until play is pressed.
   Everything on these pages comes from the hourly files or is asked for when the page opens: nothing is ever filled in by hand. Anything that folds away starts closed, seasons included: opening it is up to you. Phones keep their own layout until their redesign.

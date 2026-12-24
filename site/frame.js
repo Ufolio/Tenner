@@ -82,6 +82,10 @@
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');
   const page = { account: 'account', about: 'about' }[document.body.dataset.page] || 'settings';
+  // the same frosted sidebar as the main site, over the picture it last used
+  const g = document.createElement('div'), pic = (() => { try { return localStorage.getItem('tenner-behind') || ''; } catch { return ''; } })(); g.className = 'glows on own'; g.setAttribute('aria-hidden', 'true');
+  if (/^\/[\w-]+\.(jpg|png)$/.test(pic)) { const i = document.createElement('div'); i.className = 'glow'; i.style.backgroundImage = `url(https://image.tmdb.org/t/p/w300${pic})`; g.append(i); }
+  app.querySelector('.side').before(g);
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}<a class="btn sq" href="./#search" aria-label="Search">${I.find}</a><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
