@@ -101,10 +101,19 @@ ${set ? '' : `<button type="button" class="li keep" role="switch" aria-checked="
   const sw = (a, on, name, note) => `<button type="button" class="li" role="switch" aria-checked="${!!on}" data-a="${a}"><span class="cp">${name}<span class="dim nt">${note}</span></span><span class="sw"></span></button>`;
   const li = (name, note, b = '') => `<div class="li"><span class="cp">${name}${note ? `<span class="dim nt">${note}</span>` : ''}</span>${b}</div>`, bt = (a, l, v = '') => `<button type="button" class="btn" data-a="${a}" data-v="${esc(v)}">${l}</button>`;
   const box = (h, x) => `<section><div class="hd"><h3>${h}</h3></div><div class="box">${x}</div></section>`;
+  // the devices you're signed in on, beside the pointer when it's over "Synced on every device" (a tap on phones). The server notes each one once a day, so it's a day and never a time
+  const devices = () => {
+    const l = [...me.sessions].sort((a, b) => !!b.here - !!a.here || b.seen - a.seen), n = l.length - 5;
+    return `<div class="tip" id="devs" role="tooltip" popover="manual"><ul>${l.slice(0, n > 1 ? 5 : 6).map((x) => `<li>${/iPhone|Android/.test(x.label) ? I.phone : /iPad/.test(x.label) ? I.tablet : I.laptop}<b>${esc(x.label)}</b><span class="dim">${x.here ? 'In use now' : `Last used ${day(x.seen)}`}</span></li>`).join('')}</ul>${n > 1 ? `<p class="dim">And ${n} more</p>` : ''}</div>`;
+  };
+  const tip = (on) => {
+    const t = $('#devs'); if (!t?.showPopover || t.matches(':popover-open') === on) return; if (!on) { t.hidePopover(); return; }
+    t.showPopover(); const r = t.previousElementSibling.getBoundingClientRect(), w = t.offsetWidth; t.style.left = `${Math.max(16, Math.min(innerWidth - w - 16, r.left + (r.width - w) / 2))}px`; t.style.top = `${r.bottom + 8}px`;
+  };
   function inside() {
     const u = me?.user || A.user() || {}, share = u.share_id && `${location.origin}/list.html?u=${u.share_id}`, typed = document.activeElement?.id === 'acName' ? $('#acName').value : null;
     const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`, joined = new Date(u.created || NaN), since = isNaN(joined) ? 'Signed in' : `With Tenner since ${joined.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
-    putIn('me', `<main class="page acct"><section class="you">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase())}</span>`}<h1>${esc(u.name || 'You')}</h1><p>${esc(u.email || me?.password || since)}</p><p class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : `${I.tick}Synced on every device`}</p></section>
+    putIn('me', `<main class="page acct"><section class="you">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase())}</span>`}<h1>${esc(u.name || 'You')}</h1><p>${esc(u.email || me?.password || since)}</p><div class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : me?.sessions.length ? `<button type="button" data-a="devs" aria-describedby="devs">${I.tick}Synced on every device</button>${devices()}` : `${I.tick}Synced on every device`}</div></section>
 <div class="glance one"><section class="box mine"><h2>My Tenner</h2>${stats || '<div class="gh" style="height:72px;margin:12px 0"></div>'}</section>
 <div class="cards"><div>${card('Profile', `<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
 ${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>`)}
@@ -141,6 +150,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     }; p.click();
   }
   const act = {
+    devs: () => tip(matchMedia('(hover:hover)').matches || !$('#devs').matches(':popover-open')),
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; b.setAttribute('aria-checked', remember); },
     async forgot() { const e = $('#em').value.trim(); if (!e) { $('#em').focus(); msg('Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },
@@ -163,6 +173,9 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   };
   main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'); if (!b) return; try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { msg(says(x)); } });
   main.addEventListener('change', async (e) => { if (e.target.id !== 'acName') return; const name = e.target.value.trim(); if (!name) { e.target.value = me?.user.name || ''; return; } try { await change('PATCH', '/me', { name }, 'Saved'); } catch (x) { toast(says(x)); } });
+  main.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') tip(!!e.target.closest('.sync')); }); main.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') tip(false); });
+  main.addEventListener('focusin', (e) => { if (e.target.matches('.sync button:focus-visible')) tip(true); }); main.addEventListener('focusout', (e) => { if (e.target.matches('.sync button')) tip(false); }); main.addEventListener('scroll', () => tip(false), { passive: true });
+  addEventListener('click', (e) => { if (!e.target.closest?.('.sync')) tip(false); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') tip(false); });
   addEventListener('tn:out', () => draw());
   addEventListener('tn:account', () => { if (me && !A.token()) { f.note ||= 'You’ve been signed out on this device'; draw(); } });   // ended on another device, or in another window
   addEventListener('storage', (e) => { if (e.key === 'tenner-session') { me = null; draw(); } });
