@@ -107,6 +107,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Browse on computers** (`halls()`, `hallPage()`): a wall of genres, biggest first, each with its most watched title's picture and how many titles it has, then All Titles. A genre opens at
   `#browse/crime` with a splash like Home's; leaving Browse clears it. `HALLS` groups TMDB's show and film genres under one name, and the toolbar's genre list on computers uses the same names.
   Everything follows the chosen services by itself, and `spans()` fills the wall with no gaps however many genres there are. Phones keep the plain list.
+  Under the pointer a genre lifts and leans towards it (`lean()`): light follows the pointer, its picture glows behind it and the others dim. Reduce Motion gets a plain brightening.
 - **New on computers** (`deskNew()`, `.prem`): the biggest title arriving in the next week fills the top like Home's splash, with a countdown to its day in the UK; then Out Now (wide
   pictures), Coming Up (posters with the date on them), Leaving Soon and cinemas. See All opens a row out in place. It picks everything by itself from `new.json`; with nothing to come it shows the newest. Phones keep the plain list.
 - **Top 10 on phones** (`oneChart()` in `tenner.js`) shows one service at a time: a row of named icons, Shows or Films, the No. 1 as a big

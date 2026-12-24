@@ -1,7 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
 const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
-const VERSION = '3.25.0';   // the same as the pages' own (?v=)
+const VERSION = '3.26.0';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen

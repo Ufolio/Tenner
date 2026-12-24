@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.25.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.26.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -304,7 +304,23 @@ ${t.soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v
   }
   function halls() {
     const l = wall(), c = spans(l.length);
-    return l.length ? `<div class="halls" data-k="halls">${l.map((x, i) => { const to = `#browse/${slug(x.name)}`; return `<a class="hall ${c[i]}" data-k="${slug(x.name)}" href="${to}" ${act('go', to)}>${x.t ? im(`${IMG}${c[i] ? 'w1280' : 'w780'}${x.t.bd}`) : ''}<span><b>${esc(x.name)}</b><i>${many(x.n, 'title')}</i></span></a>`; }).join('')}</div>` : '';
+    return l.length ? `<div class="halls" data-k="halls">${l.map((x, i) => { const to = `#browse/${slug(x.name)}`, pic = x.t ? `${IMG}${c[i] ? 'w1280' : 'w780'}${x.t.bd}` : ''; return `<a class="hall ${c[i]}" data-k="${slug(x.name)}" href="${to}" ${act('go', to)}>${x.t ? `<span class="hall-g" style="background-image:url(${pic})"></span>` : ''}<span class="hall-b">${x.t ? im(pic) : ''}<span class="hall-l"></span><span class="hall-t"><b>${esc(x.name)}</b><i>${many(x.n, 'title')}</i></span></span></a>`; }).join('')}</div>` : '';
+  }
+  // a genre leans towards the pointer, with light on it where the pointer is. x and y: where on it, -1 to 1; o: how far it's lifted
+  const leans = new Map(); let leanAt = 0;
+  const leanSet = () => { for (const [el, v] of leans) for (const k of ['x', 'y', 'o']) el.style.setProperty(`--${k}`, v[k].toFixed(4)); };
+  function lean(el, x = 0, y = 0) {   // el: the one it's over, if any. The rest settle back
+    for (const [e, v] of leans) if (e !== el) v.to = [0, 0, 0];
+    if (el) { if (!leans.has(el)) leans.set(el, { x: 0, y: 0, o: 0 }); leans.get(el).to = [x, y, 1]; }
+    if (leans.size && !leanAt) { leanAt = performance.now(); requestAnimationFrame(leanOn); }
+  }
+  function leanOn(t) {
+    const f = 1 - Math.exp(-Math.min(50, Math.max(1, t - leanAt)) / 95); let going = false; leanAt = t;
+    for (const [el, v] of leans) {
+      let far = 0; ['x', 'y', 'o'].forEach((k, i) => { const d = v.to[i] - v[k]; far = Math.max(far, Math.abs(d)); v[k] += d * f; });
+      if (far > .002) going = true; else if (!v.to[2] || !el.isConnected) { leans.delete(el); el.removeAttribute('style'); }
+    }
+    leanSet(); if (going) requestAnimationFrame(leanOn); else leanAt = 0;
   }
   const hallPic = () => { if (small.matches || s.view !== 'browse' || s.q || !s.genre || !data.browse) return null; const x = wall().find((w) => w.name === s.genre); return x?.t || popular().find((t) => t.bd) || null; };
   function hallPage(t, n, tools, list) {
@@ -758,6 +774,7 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
     sheet.paint(); whos.paint(); const t = s.sheet ? 'Settings' : s.face ? asked.get(`/person/${s.face}`)?.d?.name : s.view === 'title' ? T.get(s.id)?.title : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : s.hall && s.genre ? s.genre : pages().find(([k]) => k === s.view)?.[1];
     document.title = t ? `${t} · Tenner` : 'Tenner';
     const mark = $('.end-mark', body); if (mark) seenEnd.observe(mark);
+    if (leans.size) leanSet();   // drawing clears it
     const on = s.sheet ? 'settings' : s.view; if (on === 'settings' && drawnFor !== on) st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });
     drawnFor = on;
   }
@@ -882,6 +899,12 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
       s.view = 'browse'; s.id = null; s.q = v; s.max = STEP; lastLayer = null; draw(); toTop(); clearTimeout(typing); typing = setTimeout(() => { settled = s.q; draw(); }, 260);
     }
   });
+  for (const ev of ['pointerover', 'pointermove', 'pointerleave']) body.addEventListener(ev, (e) => {
+    const el = ev !== 'pointerleave' && e.pointerType === 'mouse' && !app.classList.contains('still') && e.target.closest?.('.hall'); if (!el && !leans.size) return;
+    const b = el && el.getBoundingClientRect(); lean(el || null, b && (e.clientX - b.left) / b.width * 2 - 1, b && (e.clientY - b.top) / b.height * 2 - 1);
+  }, { passive: true });
+  body.addEventListener('focusin', (e) => { if (e.target.matches('.hall:focus-visible') && !app.classList.contains('still')) lean(e.target); });
+  body.addEventListener('focusout', (e) => { if (e.target.matches('.hall')) lean(null); });
   app.addEventListener('focusout', (e) => { if (e.target.dataset?.i === 'note' && s.id) { clearTimeout(noting); const t = T.get(s.id), v = e.target.value.trim().slice(0, 2000); if (t && v !== (st.notes.get(s.id)?.[0] || '')) st.notes.set(asSaved(t), v); } });
   // pictures ease in as they arrive; one that's missing leaves its title's name
   app.addEventListener('load', (e) => { if (e.target.nodeName === 'IMG') e.target.dataset.ok = ''; }, true);
