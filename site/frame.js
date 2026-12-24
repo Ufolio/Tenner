@@ -68,12 +68,21 @@
   // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
   // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
+  const note = (html) => {
+    document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
+    const shut = () => { if (d.classList.contains('bye')) return; d.classList.add('bye'); setTimeout(() => d.close(), 200); };
+    d.addEventListener('close', () => d.remove()); d.addEventListener('cancel', (e) => { e.preventDefault(); shut(); });
+    document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); return [d, shut];   // the card has the focus, so its X isn't outlined until Tab is pressed
+  };
   const card = (h, t) => {
-    document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.setAttribute('aria-describedby', 'noteP');
-    d.innerHTML = `<button type="button" class="btn sq" aria-label="Close" title="Close">${I.x}<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg></button><span class="ok" aria-hidden="true">${I.tick}</span><h2 id="noteH">${esc(h)}</h2><p class="dim" id="noteP">${esc(t)}</p>`;
-    const shut = () => { if (d.classList.contains('bye')) return; d.classList.add('bye'); setTimeout(() => d.close(), 200); }, end = setTimeout(shut, 5000);
-    d.addEventListener('close', () => { clearTimeout(end); d.remove(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) shut(); });
-    document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus();   // the card has the focus, so its X isn't outlined until Tab is pressed
+    const [d, shut] = note(`<button type="button" class="btn sq" aria-label="Close" title="Close">${I.x}<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg></button><span class="ok" aria-hidden="true">${I.tick}</span><h2 id="noteH">${esc(h)}</h2><p class="dim" id="noteP">${esc(t)}</p>`), end = setTimeout(shut, 5000);
+    d.setAttribute('aria-describedby', 'noteP'); d.addEventListener('close', () => clearTimeout(end)); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) shut(); });
+  };
+  // the same card while something is switched on: it stays for three seconds, or until it's done if that's longer, and goes at once if it fails
+  window.tnFrame.wait = async (icon, h, job) => {
+    const [d, shut] = note(`<span class="ok go" aria-hidden="true">${icon}<svg class="ring" viewBox="0 0 68 68"><circle cx="34" cy="34" r="32.500" pathLength="100"/></svg></span><h2 id="noteH">${esc(h)}</h2>`), gone = new Promise((r) => d.addEventListener('close', r));
+    try { await Promise.all([job, new Promise((r) => setTimeout(r, 3000))]); } finally { shut(); await gone; }
+    return job;
   };
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you

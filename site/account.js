@@ -2,7 +2,7 @@
 // ways to sign in, devices, sharing and deleting it all. The accounts Worker is worker/src/auth.js; what's kept in step
 // is store.js's job.
 (() => {
-  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, wall, tally } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
+  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, wall, tally, wait } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
   const GOOGLE = '573684167951-69isfjep31v7kl8hs0083228flhbq53e.apps.googleusercontent.com';
   const HUES = { 210: 'Blue', 265: 'Purple', 330: 'Pink', 5: 'Red', 30: 'Orange', 145: 'Green', 175: 'Teal' };
   const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -108,7 +108,7 @@ ${set ? '' : `<button type="button" class="li keep" role="switch" aria-checked="
 <div class="glance one"><section class="box mine"><h2>My Tenner</h2>${stats || '<div class="gh" style="height:72px;margin:12px 0"></div>'}</section>
 <div class="cards"><div>${card('Profile', `<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
 ${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>`)}
-${me ? card('Watchlist Link', sw('share', share, 'Share my Watchlist', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(`<span class="url">${esc(share)}</span>`, '', bt('copy', 'Copy', share)) : '')) : ''}
+${me ? card('Watchlist Link', sw('share', share, 'Activate your Watchlist link', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(`<span class="url">${esc(share)}</span>`, '', bt('copy', 'Copy', share)) : '')) : ''}
 ${card('Leave', li('Sign out', 'Your account keeps your Watchlist. This device won’t', bt('signOut', 'Sign Out')) + li('Delete account', 'Removes everything for good', '<button type="button" class="btn red" data-a="del">Delete…</button>'))}</div><div>
 ${me ? `${card('Ways to Sign In', me.passkeys.map((p) => li(esc(p.label || 'Passkey'), `Added ${day(p.created)}${p.used ? `, last used ${day(p.used)}` : ''}`, bt('pkOff', 'Remove', p.id))).join('') + (u.google ? li('Google', esc(u.email || 'Linked'), bt('gOff', 'Unlink')) : '') + (me.password || me.waiting ? li('Email and password', me.password ? `${esc(me.password)}${me.waiting && me.waiting !== me.password ? `, changing to ${esc(me.waiting)} once you tap the link` : me.password_ok ? '' : ', not confirmed yet'}` : `${esc(me.waiting)}, not confirmed yet`, `<span class="acts">${me.password_ok && !me.waiting ? '' : bt('verify', 'Send Link')}${bt('pw', 'Change')}${me.password ? bt('pwOff', 'Remove') : ''}</span>`) : li('Password', 'Sign in with your email too', bt('pw', 'Add…')))
  + (adding ? `<form class="li pwf" id="pwForm"><input class="in" id="wEm" type="email" autocomplete="username" placeholder="Email" aria-label="Email" value="${esc(me.password || '')}"><input class="in" id="wPw" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password"><button class="btn pri">Save</button></form>` : '') + li('Passkey', 'Face ID, Touch ID or a password manager', bt('pkNew', 'Add…')) + (u.google ? '' : '<div class="li"><span class="cp">Google</span><div class="gbtn"></div></div>'))}
@@ -146,7 +146,10 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },
     async passkey() { if (f.mode === 'up') { const n = $('#nm').value.trim(); if (!n) { $('#nm').focus(); msg('Add your name first'); return; } await passkeyNew(n); } else await passkeyIn().catch((e) => { throw e.status === 404 ? new Error('That passkey isn’t linked to an account. Create one instead') : e; }); },
     hue: (v) => change('PATCH', '/me', { hue: +v }), photo, photoOff: () => change('DELETE', '/me/photo', undefined, 'Photo removed'),
-    async share(_, b) { const { share_id: id } = await A.call('POST', '/me/share', { on: b.getAttribute('aria-checked') !== 'true' }); me.user.share_id = id; put('tenner-account', JSON.stringify(me.user)); inside(); },
+    async share(_, b) {
+      const on = b.getAttribute('aria-checked') !== 'true', job = A.call('POST', '/me/share', { on }), { share_id: id } = await (on ? wait(I.watchlist, 'Please wait, activating your Watchlist link', job) : job);
+      if (!me) return; me.user.share_id = id; put('tenner-account', JSON.stringify(me.user)); inside();
+    },
     async copy(v) { await navigator.clipboard.writeText(v); toast('Link copied'); },
     pkOff: (v) => confirm('Remove this passkey? You won’t be able to sign in with it any more.') && change('DELETE', `/me/passkeys/${encodeURIComponent(v)}`, undefined, 'Passkey removed'), async pkNew() { await passkeyNew(); await load(); toast('Passkey added'); },
     gOff: () => change('DELETE', '/me/google', undefined, 'Google unlinked'), verify: () => change('POST', '/me/verify', {}, `Sent. Check ${me.waiting || me.password}`),
