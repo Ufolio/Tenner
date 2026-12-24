@@ -32,7 +32,8 @@ await Promise.all([
     ok(d.services.length >= 6, `${d.services.length} services`);
     ok((await text(`${SITE}/t/t${d.overall.tv[0].id}/`)).includes('og:title'), 'share page for the No. 1 show');
   }),
-  part('Browse', async () => { const d = await data('browse'); fresh('Browse', d.generatedAt, 2); ok(d.items.length >= 100, `Browse has ${d.items.length} titles`); }),
+  part('Browse', async () => { const d = await data('browse'); fresh('Browse', d.generatedAt, 2); ok(d.items.length >= 100, `Browse has ${d.items.length} titles`); 
+    const m = Object.values((await data('browse-more')).items); ok(m.filter((x) => x[1]).length >= m.length * .9, `wide pictures for ${m.filter((x) => x[1]).length} of ${m.length} Browse titles`); }),
   part('title details', async () => { const d = await data('titles'); fresh('title details', d.generatedAt, 2); ok(Object.keys(d.items).length >= 300, `details for ${Object.keys(d.items).length} titles`); if (d.links?.checked) fresh('links to each service', d.links.checked, 48); }),
   part('versions', async () => {
     const css = (await (await fetch(`${SITE}/`)).text()).match(/tenner\.css\?v=[\d.]+/)?.[0] || 'tenner.css', kept = async (u) => !/no-store/.test((await fetch(`${SITE}/${u}`)).headers.get('cache-control') || '');
