@@ -107,6 +107,9 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   the chart it belongs to. The tab bar is frosted.
 - **Top 10 on computers** (`deskChart()`, `.ten-*`) keeps the same choice of service and Shows or Films: the ten down the left, and the picked one
   (`s.spot`) filling the page behind, with its facts, achievements, Watch and Watchlist. Click or arrow keys pick; clicking the picked one again opens it. The rows share the window's height, so all ten fit.
+- **Top 10 side by side** (`sideChart()`, `.sbs`, `.sc`): the switch by Shows or Films turns either page into a column for each service. Every service shows until you pick some
+  (`s.cmp`); container queries on `.sc` give wide columns pictures and narrow ones a poster and a list, and `--p` sizes the No. 1 so all ten fit the window. A column's heading opens
+  that service on its own. On phones you swipe between services. The layout and services are remembered on the device (`tenner-top-view`, `tenner-top-picks`).
 - **Titles and people on computers** (`deskTitle()` and `deskPerson()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
   and sidebar like Home's splash, with Back, Love and Share on it instead of the services; up to six facts across its foot (`.fcs`) on a strip of the picture that drifts slowly, with the big values in Playfair Display (`fonts/playfair-latin.woff2`, the owner's choice), used there and for the numbers and names on Top 10, and nowhere else. The owner found coloured cards with drawings childish: keep titles serious and cinematic; then cards
   (`.bento`). The facts are chosen, most useful first, from what's known about that title, so the row is always
