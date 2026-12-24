@@ -44,16 +44,20 @@ function rpFor(origin) {
 // ---------- a small CBOR reader (enough for WebAuthn) ----------
 function cbor(buf, at = 0) {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  const read = () => {
-    const ib = buf[at++], mt = ib >> 5, ai = ib & 31;
+  const need = (n) => { if (n > buf.length - at) throw new Error('CBOR'); };   // never read past the end, or believe a length that does
+  const read = (depth = 0) => {
+    if (depth > 16) throw new Error('CBOR');
+    need(1); const ib = buf[at++], mt = ib >> 5, ai = ib & 31;
     let len = ai;
-    if (ai === 24) len = buf[at++]; else if (ai === 25) { len = dv.getUint16(at); at += 2; } else if (ai === 26) { len = dv.getUint32(at); at += 4; } else if (ai === 27) { len = Number(dv.getBigUint64(at)); at += 8; }
+    if (ai > 27) throw new Error('CBOR');
+    if (ai === 24) { need(1); len = buf[at++]; } else if (ai === 25) { need(2); len = dv.getUint16(at); at += 2; } else if (ai === 26) { need(4); len = dv.getUint32(at); at += 4; } else if (ai === 27) { need(8); len = Number(dv.getBigUint64(at)); at += 8; }
+    if (mt > 1 && mt < 6) need(mt === 5 ? len * 2 : len);   // (each entry in a map is two things)
     if (mt === 0) return len;
     if (mt === 1) return -1 - len;
     if (mt === 2) { const v = buf.slice(at, at + len); at += len; return v; }
     if (mt === 3) { const v = dec.decode(buf.slice(at, at + len)); at += len; return v; }
-    if (mt === 4) { const a = []; for (let i = 0; i < len; i++) a.push(read()); return a; }
-    if (mt === 5) { const m = new Map(); for (let i = 0; i < len; i++) { const k = read(); m.set(k, read()); } return m; }
+    if (mt === 4) { const a = []; for (let i = 0; i < len; i++) a.push(read(depth + 1)); return a; }
+    if (mt === 5) { const m = new Map(); for (let i = 0; i < len; i++) { const k = read(depth + 1); m.set(k, read(depth + 1)); } return m; }
     if (mt === 7) return ai === 20 ? false : ai === 21 ? true : null;
     throw new Error('CBOR');
   };
@@ -642,8 +646,9 @@ function resetMail(link) {
   return { html, text };
 }
 async function takeChallenge(env, id) {
-  const ch = await env.DB.prepare('SELECT * FROM challenges WHERE id = ?').bind(String(id || '')).first();
-  await env.DB.prepare('DELETE FROM challenges WHERE id = ? OR expires < ?').bind(String(id || ''), now()).run();
+  // taken and removed in one step, so two answers sent at once can't both use it
+  const ch = await env.DB.prepare('DELETE FROM challenges WHERE id = ? RETURNING *').bind(String(id || '')).first();
+  await env.DB.prepare('DELETE FROM challenges WHERE expires < ?').bind(now()).run();
   if (!ch || ch.expires < now()) throw new Error('That took too long. Try again');
   return ch;
 }
