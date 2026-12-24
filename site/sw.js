@@ -3,7 +3,7 @@
 // last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
 // 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.37.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.38.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(networkFirst(e)); return;
   }
   if (url.hostname === 'image.tmdb.org') { e.respondWith(artwork(e)); return; }
-  if ((url.origin === APIS && /^\/(title|credits|more)\/[mt]\d+$|^\/season\/t\d+\/\d+$|^\/collection\/\d+$/.test(url.pathname))) e.respondWith(apiFirst(e));
+  if ((url.origin === APIS && /^\/(title|credits|more)\/[mt]\d+$|^\/season\/t\d+\/\d+$/.test(url.pathname))) e.respondWith(apiFirst(e));
 });
 // the search API: the network first; with no connection, the copy kept from last time (or the Watchlist's own copy)
 async function apiFirst(e) {
@@ -59,9 +59,9 @@ async function networkFirst(e) {
   const fromCache = async () => (await kept()) || (shared ? Response.redirect(`./?t=${shared[1]}`) : nav ? c.match('./') : null);
   // pages always ask the server whether there's a newer copy (a quick "not changed" if not), so a new version's page
   // arrives at once, and with it that version's own scripts and styles
-  const net = fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then((res) => {
+  const net = fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then(async (res) => {
     if (res.ok && res.type === 'basic') { const copy = res.clone(); e.waitUntil(c.put(key.toString(), copy)); }
-    return res;
+    return res.status >= 500 ? (await kept()) || res : res;   // the server's in trouble: the last good copy
   });
   // a slow connection (a train, a lift): after 4 seconds show the last copy, if there is one, rather than a blank page
   const slow = new Promise((r) => setTimeout(r, 4000)).then(kept);
@@ -129,7 +129,7 @@ self.addEventListener('notificationclick', (e) => {
   }));
 });
 
-// ---------- the Watchlist, kept for offline: each page tells this worker what's on it (shell.js) ----------
+// ---------- the Watchlist, kept for offline: each page tells this worker what's on it (store.js) ----------
 // Each title's details from the search API and its poster, fetched once and kept while it's on the Watchlist; anything
 // taken off is let go. A few at a time, so it never gets in the way.
 self.addEventListener('message', (e) => {
@@ -142,11 +142,14 @@ async function keep(items) {
     want.set(`${APIS}/title/${x.k}`, 1);
     if (/^https:\/\/image\.tmdb\.org\//.test(x.poster || '')) want.set(x.poster, 0);
   }
-  const have = new Set((await c.keys()).map((r) => r.url));
+  // details are fetched afresh once a week, so where it's streaming doesn't grow old
+  const at = new URL('kept-at', self.location.href).href, last = +await (await c.match(at))?.text() || 0, old = Date.now() - last > 6048e5; let got = 0;
+  const have = new Set((await c.keys()).map((r) => r.url)); have.delete(at);
   await Promise.all([...have].filter((u) => !want.has(u)).map((u) => c.delete(u)));
-  const todo = [...want].filter(([u]) => !have.has(u));
-  const one = async () => { for (let x; (x = todo.shift());) { try { const [u, api] = x, r = await (api ? fetch(u) : pic(u)); if (r.ok) await c.put(u, r); } catch {} } };
+  const todo = [...want].filter(([u, api]) => !have.has(u) || (old && api));
+  const one = async () => { for (let x; (x = todo.shift());) { try { const [u, api] = x, r = await (api ? fetch(u) : pic(u)); if (r.ok) { await c.put(u, r); got += api; } } catch {} } };
   await Promise.all([one(), one(), one()]);
+  if (old && got) await c.put(at, new Response(String(Date.now())));
 }
 
 // ---------- the installed app, in the background (Chrome and Edge): this hour's charts are waiting when it opens ----------

@@ -6,7 +6,6 @@
 //   match.json  what TMDB said about each title, so it's asked once a month at most
 // A channel new to Freeview turns up by itself, under More Channels. If the feed is down, the last listings stay as they are.
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const SITE = fileURLToPath(new URL('../site/', import.meta.url)), OUT = `${SITE}data/tv/`, FEED = 'https://raw.githubusercontent.com/dp247/Freeview-EPG/master/epg.xml';
@@ -143,16 +142,17 @@ export const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u0
 const NOT = /^(FYI Daily|Entertainment News on 5|5 News Update|.*programmes start|Close(down)?|Off Air|No Programme|To Be Announced)\b/i;
 // one programme, tidied: a title cut short with dots goes on in its description; "New:", "FILM:" and "6/8." are taken off
 function tidy(t, d) {
-  const isNew = /^New:/i.test(t) || /^(Brand )?New\b/.test(d), film = /^FILM:/i.test(t); let on = /^Live:/i.test(t); t = t.replace(/^\*\*[^*]*\*\*\s*/, '').replace(/^(New|FILM|Live):\s*/i, '').replace(/^(New|Live):\s*/i, '');
+  const film = /^FILM:/i.test(t); t = t.replace(/^\*\*[^*]*\*\*\s*/, '').replace(/^(New|FILM|Live):\s*/i, '').replace(/^(New|Live):\s*/i, '');
   if (/\.\.\.$/.test(t)) { const m = /^\.\.\.\s*([^:.?!(]{2,70}[?!]?)[:.\s]\s*/.exec(d); t = t.slice(0, -3).trim(); if (m) { t += ` ${m[1].trim()}`; d = d.slice(m[0].length); } else d = d.replace(/^\.\.\.\s*/, ''); }
   d = d.replace(/^(\d+\/\d+\.\s*)?((Brand )?New(?: series)?[.:]\s*)?(\d+\/\d+\.\s*)?/i, '').trim();
-  return { t: t.replace(/ - /g, ' – ').replace(/\.$/, '').trim(), d: d.length > 340 ? `${d.slice(0, 330).replace(/\s+\S*$/, '')}…` : d, nw: isNew ? 1 : undefined, lv: on ? 1 : undefined, film };
+  return { t: t.replace(/ - /g, ' – ').replace(/\.$/, '').trim(), d: d.length > 340 ? `${d.slice(0, 330).replace(/\s+\S*$/, '')}…` : d, film };
 }
 const YEAR = /^\((19[2-9]\d|20[0-3]\d)\)|\b(19[2-9]\d|20[0-3]\d)(?=[.,)]|$| (?:film|movie|drama|comedy|thriller|western|romance|adventure|musical|horror))/;
 const FILMY = /\b(films?|movies?|western|thriller|starring|stars?|biopic|rom-?com|romcom|sci-fi|musical|remake|sequel)\b/i;
 const SPORT = /\b(match of the day|football|premier league|fa cup|carabao|champions league|europa|efl|wsl|women.s super league|cricket|the ashes|test match|rugby|six nations|super league|snooker|darts|tennis|wimbledon|golf|ryder cup|boxing|fight night|ufc|wwe|wrestling|nfl|nba|cycling|tour de france|athletics|swimming championships|racing|formula 1|f1|grand prix|motogp|btcc|touring cars|rally|speedway|gymnastics|figure skating|ice hockey|ski sunday|bowls|horse of the year|olympics?|paralympics?|commonwealth games|world cup|euros?|sport(s|scene)?|marathon|triathlon|rowing|badminton|netball|hockey|boat race|show ?jumping)\b/i;
 const NOSPORT = /\b(film|drama|comedy|sitcom|movie|sports day|bargain|antiques|quiz|murder|detective|cars?|garage|engineer|auction|racing pigeons)\b/i;
 
+const PAGES = ['index', 'films', 'sport', 'kids', 'find', 'onair', 'match'];   // files that aren't a channel's
 export function build(xml, now = Date.now()) {
   const at = Math.floor(now / 6e4), names = new Map(), raw = new Map();
   for (const [, id, b] of xml.matchAll(/<channel id="([^"]+)">([\s\S]*?)<\/channel>/g)) names.set(id, text(/<display-name[^>]*>([\s\S]*?)<\/display-name>/.exec(b)?.[1]));
@@ -168,14 +168,15 @@ export function build(xml, now = Date.now()) {
     if (!raw.has(id)) raw.set(id, []); raw.get(id).push(p);
   }
   const known = new Set(LIST.map((c) => c.id)), chans = [...LIST];
-  for (const [id, n] of names) { const b = id.replace(/\.\w+$/, ''); if (known.has(b) || SKIP.test(id) || SKIP.test(b) || !/\.uk$/.test(id)) continue; chans.push({ k: b.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), n: n.replace(/ HD$/, ''), id: b, g: 'more', w: '', at: '' }); }
+  const taken = new Set([...LIST.map((c) => c.k), ...PAGES, 'channels', 'reminders', 'search', 'settings', 'children']), keyOf = (b) => { let k = b.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); while (taken.has(k)) k += 'tv'; taken.add(k); return k; };
+  for (const [id, n] of names) { const b = id.replace(/\.\w+$/, ''); if (known.has(b) || SKIP.test(id) || SKIP.test(b) || !/\.uk$/.test(id)) continue; chans.push({ k: keyOf(b), n: n.replace(/ HD$/, ''), id: b, g: 'more', w: '', at: '' }); }
   const ids = new Map([...raw.keys()].sort((a, b) => /\.ie$/.test(b) - /\.ie$/.test(a)).map((id) => [id.replace(/\.\w+$/, ''), id]));   // the same name in both countries: the UK's
   return chans.map((c) => {
     const out = [];
     for (const p of (raw.get(ids.get(c.id)) || []).sort((a, b) => a.a - b.a || a.z - b.z)) {
       const l = out.at(-1);
       if (l && p.a < l.z) { if (p.a === l.a) continue; l.z = p.a; }                                        // listed twice, or running over the next
-      if (l && l.t === p.t && l.d === p.d && p.a - l.z <= 15) { l.z = p.z; if (p.f || (l.f && l.y)) l.f = 1; continue; }   // a film either side of the news
+      if (l && l.t === p.t && l.d === p.d && l.s === p.s && l.e === p.e && p.a - l.z <= 15) { l.z = p.z; if (p.f || (l.f && l.y)) l.f = 1; continue; }   // a film either side of the news
       // the regional news has a name of its own in every part of England
       if (c.k === 'bbcone') p.t = p.t.replace(/ including BBC London News$/, '').replace(/^BBC London News$/, 'BBC Regional News'); if (c.k === 'itv1') p.t = p.t.replace(/^ITV News London$/, 'ITV Regional News');
       out.push(p);
@@ -207,14 +208,14 @@ export function fits(p, d) {
   return said ? 3 + said : p.f || d.vote_count >= 300 ? 1 + rt / slot : 0;
 }
 async function match(chans, now) {
-  const file = `${OUT}match.json`, had = existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : {}, want = new Map(), keep = {};
+  const file = `${OUT}match.json`, had = await readFile(file, 'utf8').then(JSON.parse).catch(() => ({})), want = new Map(), keep = {};
   for (const c of chans) if (!['shop', 'news', 'music'].includes(c.g)) for (const p of c.l) if (!want.has(idOf(p))) want.set(idOf(p), p);
   const todo = []; for (const [k, p] of want) if (had[k] && now - had[k].at < (30 + (k.length % 7)) * 864e5) keep[k] = had[k]; else todo.push([k, p]);
   if (TMDB) {
     const first = (p) => p.f ? 2 : p.q ? 1 : 0; todo.sort((a, b) => first(b[1]) - first(a[1])); let left = 1600, bad = 0;   // films first; the rest wait for the next hour
     const work = async () => {
-      for (let n; (n = todo.shift()) && left-- > 0 && bad < 5;) {
-        const [k, p] = n;
+      while (todo.length && left-- > 0 && bad < 5) {
+        const [k, p] = todo.shift();
         try {
           const film = p.f || p.q, q = encodeURIComponent(film ? p.t : p.t.split(': ')[0]); let x = pick(p, (await ask(film ? `/search/movie?query=${q}&include_adult=false&language=en-GB` : `/search/tv?query=${q}&include_adult=false&language=en-GB`))?.results);
           const more = (y) => ask(`/${film ? 'movie' : 'tv'}/${y.id}?append_to_response=images,${film ? 'release_dates,credits' : 'content_ratings'}&include_image_language=en,null`); let d = null;
@@ -247,6 +248,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let xml; for (let i = 1; !xml; i++) try { const r = await fetch(FEED, { signal: AbortSignal.timeout(9e4) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); xml = await r.text(); } catch (e) { if (i === 3) throw e; await new Promise((n) => setTimeout(n, 5e3 * i)); }
   const chans = build(xml, now), ends = Math.max(...chans.filter((c) => c.g === 'main').map((c) => c.l.at(-1).z));
   if (chans.length < 50 || ends - at < 2 * 1440) throw new Error(`The feed looks wrong: ${chans.length} channels, ${Math.round((ends - at) / 1440)} days`);
+  // cut short, or a main channel missing: the last good listings stay up, for a day at most in case it's really gone
+  const was = await readFile(`${OUT}index.json`, 'utf8').then(JSON.parse).catch(() => null);
+  if (was && now - Date.parse(was.generatedAt) < 864e5) { const lost = was.ch.filter((c) => c.g === 'main' && !chans.some((x) => x.k === c.k)); if (!/<\/tv>\s*$/.test(xml) || chans.length < was.ch.length * .85 || lost.length) throw new Error(`The feed is short: ${chans.length} channels of ${was.ch.length}${lost.length ? `, without ${lost.map((c) => c.n).join(', ')}` : ''}`); }
   const m = await match(chans, now), write = (n, d) => writeFile(`${OUT}${n}.json`, JSON.stringify(d)), logos = new Set((await readdir(`${SITE}ch`)).map((f) => f.replace('.webp', '')));
   const films = [], sport = [], kids = [], find = new Map(), onair = new Map();
   for (const c of chans) {
@@ -268,8 +272,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await write('find', [...find.values()].map(([t, f, l]) => [t, f, l.sort((a, b) => a[1] - b[1]).slice(0, 16)]));
   await write('onair', { generatedAt: new Date(now).toISOString(), titles: Object.fromEntries([...onair].map(([k, l]) => [k, l.sort((a, b) => a[1] - b[1]).slice(0, 3)])) });
   const links = await watch(chans);
-  await write('index', { generatedAt: new Date(now).toISOString(), until: ends, groups: GROUPS, ch: chans.map((c) => ({ k: c.k, n: c.n, g: c.g, at: c.at || undefined, lg: logos.has(c.k.replace(/^(bbcone|bbctwo|itv1)[snw]$/, '$1')) ? c.k.replace(/^(bbcone|bbctwo|itv1)[snw]$/, '$1') : undefined, w: links.get(c.k), on: c.l.filter((p) => p.z > at && p.a < at + 360).map((p) => [p.a, p.z, p.t]) })) });
-  const has = new Set([...chans.map((c) => c.k), 'index', 'films', 'sport', 'kids', 'find', 'onair', 'match']);
+  await write('index', { generatedAt: new Date(now).toISOString(), groups: GROUPS, ch: chans.map((c) => ({ k: c.k, n: c.n, g: c.g, at: c.at || undefined, lg: logos.has(c.k.replace(/^(bbcone|bbctwo|itv1)[snw]$/, '$1')) ? c.k.replace(/^(bbcone|bbctwo|itv1)[snw]$/, '$1') : undefined, w: links.get(c.k), on: c.l.filter((p) => p.z > at && p.a < at + 720).map((p) => [p.a, p.z, p.t]) })) });
+  const has = new Set([...chans.map((c) => c.k), ...PAGES]);
   for (const f of await readdir(OUT)) if (!has.has(f.replace('.json', ''))) await rm(`${OUT}${f}`);   // a channel that's gone
   console.log(`Tenner TV: ${chans.length} channels, ${chans.reduce((n, c) => n + c.l.length, 0)} programmes, ${films.length} films, ${sport.length} sport, ${kids.length} for children; ${Object.values(m).filter((x) => x.k).length} of ${Object.keys(m).length} titles known to TMDB`);
 }

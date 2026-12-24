@@ -165,10 +165,9 @@ Run `node scripts/check-live.mjs` once the push is out. It checks tenner.stream 
 before the update is called done. A new data file or automatic job gets a line in that script.
 
 ## Runs by itself (keep it that way)
-- **Hourly** (`update.yml`): charts, Browse, New, cinema and title details rebuilt and deployed; keeps its own schedule alive.
+- **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema, title details and Tenner TV's listings rebuilt and saved to `live-site`; keeps its own schedule alive.
   GitHub skips many scheduled runs, so it's asked three times an hour and a try that finds the live chart under 40 minutes
-  old stops at once (pushes and runs by hand always build). Only the deploy job queues on `pages`, so a spare try never
-  takes a waiting push's place.
+  old stops at once (runs by hand always build).
   It also writes a small page per title (`site/t/<key>/`, not in git) whose tags give shared links that title's artwork and
   name; the sheet's Share uses it, and it sends people on to `/?t=<key>`.
   They're built afresh each run, so a title that's gone leaves no page behind; the site worker sends its old link to `/?t=<key>`.
@@ -181,8 +180,8 @@ before the update is called done. A new data file or automatic job gets a line i
 - **On a push to `live-site`**: Cloudflare deploys the site itself, in a minute or three.
 - **The search/accounts Worker (`worker/`) does not deploy itself.** `api.yml` is switched off, because it has never been checked
   against the live service's settings and database: leave it off, and update the Worker by hand in Cloudflare. Keep `worker/`
-  the same on `main` and `live-site`, and the same as what's live. `update.yml`, `tv.yml` and `watchdog.yml` are off too; the
-  hourly job is `charts.yml` on `main`. What follows about the watchdog describes it as it was.
+  the same on `main` and `live-site`, and the same as what's live. It needs the `DB` and `PUSH` bindings,
+  its secrets and an hourly cron, all set in Cloudflare.
 - **What the accounts Worker promises:** sign-up, sign-in, resets, passkeys, emails and searches are limited (429, with the message
   in `error`). An email address only counts once its owner has confirmed it: until then it's `waiting` on `/me`, and
   `/auth/password/verify` answers 403 with `needKey` when the link isn't enough by itself. Changing the password signs other
@@ -195,19 +194,16 @@ before the update is called done. A new data file or automatic job gets a line i
     each channel, films, sport, kids, `find.json`, `onair.json` (for Watchlist alerts) and `match.json` (TMDB matches, kept a month). If
     the feed's down the last files stay up. A new channel is added by itself under More Channels; `LIST` gives it a name, a logo (`site/ch/`) and a Watch link.
   - Signing in goes through tenner.stream (`account.html?to=tv`, `/me/handoff`) and comes back with `#signin=`, taken only if this tab asked. Stars
-    and reminders are kept in the account's data as `tv` (merged in `auth.js`).
+    and reminders are kept in the account's data as `tv` (merged in `auth.js`). Stars changed on a device wait in `tenner-tv-ops` and go on top of the account's list.
   - Send Feedback posts to `/feedback` on the accounts Worker, which emails tv@tenner.stream; if it can't, the box offers email instead.
 - **Alerts and the Sunday email** (the search/accounts Worker's hourly cron): Watchlist alerts for arrivals each hour; from
   9am UK time a morning pass for new episodes out today, titles leaving within three days, Watchlist titles on Freeview
   later that day and ones that got cheaper to rent or buy (`push.js`); on Sunday mornings
   the opt-in Sunday email through Resend, with a signed unsubscribe link (`digest.js`).
-- **Watchdog** (`watchdog.yml`, hourly): checks the site, the charts' age, the search service and Tenner TV; re-runs
-  whatever's behind, re-checks after 7 minutes, and only then fails (GitHub emails the owner). It also checks that titles' own links
-  (Netflix, Disney+, Prime Video, HBO Max and Apple TV, found on Wikidata by TMDB or IMDb ID) are still being looked up, checks the Watch live
-  links still open, and fails a fortnight before tenner.stream's registration runs out (from its public RDAP record).
-  `tv.yml` likewise fails a fortnight before the Cloudflare token's end date, if it has one. tv.tenner.stream is behind Cloudflare's bot check, so it checks Tenner TV at its workers.dev address.
+- **The daily check** (a job in `charts.yml`): runs `check-live.mjs` each morning, and fails a fortnight before tenner.stream's
+  registration runs out (from its public RDAP record). A failed run makes GitHub email the owner.
 - Anything new should follow the same pattern: no step that needs a person, a fallback when a source is down, and a check
-  in the watchdog.
+  in `check-live.mjs`.
 
 ## Security
 - Never post API keys or tokens in chat.

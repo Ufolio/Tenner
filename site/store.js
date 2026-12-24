@@ -1,7 +1,7 @@
 // Tenner's saved things (Watchlist, watched, progress, notes, services, settings) and the account that keeps them in
 // step. The names and shapes in localStorage are the ones Tenner has always used and the accounts Worker merges
-// (worker/src/auth.js), so nobody loses anything: never change one without the other. shell.js (the account, About and
-// legal pages) reads the same things.
+// (worker/src/auth.js), so nobody loses anything: never change one without the other. frame.js (every page's frame)
+// and account.js read the same things.
 (() => {
   const API = 'https://tenner-api.danseacroft.workers.dev';
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -13,7 +13,7 @@
   // when a change was made: always after the one it replaces, even if that came from a device whose clock runs fast
   const stamp = (was) => Math.max(Date.now(), (+was || 0) + 1);
   // when each thing last changed, so the newest wins when two devices meet
-  const sync = { get: () => ({ removed: {}, pat: {}, sat: 0, pfat: 0, ...obj('tenner-sync') }), edit(f) { const s = sync.get(); f(s); put('tenner-sync', JSON.stringify(s)); } };
+  const sync = { get: () => ({ removed: {}, pat: {}, sat: 0, pfat: 0, dat: 0, ...obj('tenner-sync') }), edit(f) { const s = sync.get(); f(s); put('tenner-sync', JSON.stringify(s)); } };
 
   // the Watchlist is part of your account: signed out, there's nothing to read or change. One saved here before that joins the account you sign in to
   const saved = {
@@ -65,7 +65,9 @@
     map: () => obj('tenner-swipes'),
     save(m) { const ks = Object.keys(m); if (ks.length > 1500) ks.sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - 1500).forEach((k) => delete m[k]); put('tenner-swipes', JSON.stringify(m)); say('tn:swiped'); },
     set(k, yes) { const m = swipes.map(); m[k] = [yes ? 1 : 0, stamp(m[k]?.[1])]; swipes.save(m); },
-    clear() { const m = swipes.map(); for (const k in m) if (!m[k]?.[0]) delete m[k]; swipes.save(m); },
+    // Start Again: skips from before now don't count, on any of your devices
+    live() { const m = swipes.map(), from = prefs.get().again; for (const k in m) if (!m[k]?.[0] && m[k]?.[1] <= from) delete m[k]; return m; },
+    clear() { prefs.set('again', Math.max(Date.now(), ...Object.values(swipes.map()).map((v) => +v?.[1] || 0))); swipes.save(swipes.live()); },
   };
   // how far you are in a show: [season, episode] last watched
   const progress = {
@@ -76,11 +78,13 @@
       for (const k of ks) m[k] = o[k]; put('tenner-progress', JSON.stringify(m)); sync.edit((s) => { for (const k of ks) s.pat[k] = stamp(s.pat[k]); }); say('tn:saved'); return ks.length;
     },
   };
-  const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); sync.edit((s) => { s.sat = stamp(s.sat); }); say('tn:mine'); } };
-  const DEF = { anim: false, moves: true, ratings: true, trailers: 'here', autoplay: true, no18: false, digest: false, spoil: false, seenoff: true, hideni: true, notewl: true, stats: true, alarr: true, alep: true, alleave: true, altv: true, alprice: true, quiet: 'off' };
+  // signed out, a choice is only this device's: it never outranks the ones your account already has
+  const mark = (...of) => { if (get('tenner-session')) sync.edit((s) => { for (const f of of) s[f] = stamp(s[f]); }); };
+  const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); mark('sat'); say('tn:mine'); } };
+  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, altv: true, alprice: true, quiet: 'off' };
   const prefs = {
-    get: () => { const p = { ...DEF, ...obj('tenner-settings') }; delete p.still; return p; },
-    set(k, v) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); sync.edit((s) => { s.pfat = stamp(s.pfat); }); say('tn:prefs'); },
+    get: () => { const o = obj('tenner-settings'), p = { ...DEF }; for (const k in DEF) if (typeof o[k] === typeof DEF[k]) p[k] = o[k]; return p; },
+    set(k, v) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); mark('pfat', ...(k === 'digest' ? ['dat'] : [])); say('tn:prefs'); },
   };
 
   // ---------- the account ----------
@@ -100,7 +104,7 @@
     token: () => get(SES), stale: false,
     user() { try { return get(SES) ? JSON.parse(get(ACC) || 'null') : null; } catch { return null; } },
     // signed out, however it came about: your Watchlist and the rest leave with you (the account keeps them), and so do this device's alerts
-    forget() { [SES, ACC, KEEP, ALIVE, 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); say('tn:account'); },
+    forget() { [SES, ACC, KEEP, ALIVE, 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); window.caches?.delete('tenner-api-v1').catch(() => {}); say('tn:account'); },
     // Sign Out: anything not in the account yet goes there first. If it can't, you choose. True once you're out
     leave() {
       return leaving ||= (async () => {
@@ -121,12 +125,12 @@
     },
     wipe() {
       clearTimeout(timer);
-      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-seen', 'tenner-hidden', 'tenner-notes'].forEach((k) => put(k, null));
+      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes'].forEach((k) => put(k, null));
       ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach(say);
     },
     local() {
       const s = sync.get();
-      return { watchlist: saved.all(), removed: s.removed, progress: progress.all(), pat: s.pat, stars: stars.map(), swipes: swipes.map(), services: services.get(), sat: s.sat, settings: prefs.get(), pfat: s.pfat, seen: seen.map(), hidden: hidden.map(), notes: notes.map(), tips: obj('tenner-tips') };
+      return { watchlist: saved.all(), removed: s.removed, progress: progress.all(), pat: s.pat, stars: stars.map(), swipes: swipes.map(), services: services.get(), sat: s.sat, settings: prefs.get(), pfat: s.pfat, dat: s.dat, seen: seen.map(), hidden: hidden.map(), notes: notes.map() };
     },
     // send what's here, get back both sides merged; anything changed here meanwhile goes round again
     sync() {
@@ -150,8 +154,7 @@
     for (const n of ['seen', 'hidden', 'notes']) if (d[n]) put(`tenner-${n}`, JSON.stringify(d[n]));
     put('tenner-services', d.services?.length ? JSON.stringify(d.services) : null);
     if (d.settings && Object.keys(d.settings).length) put('tenner-settings', JSON.stringify({ ...DEF, ...d.settings }));
-    if (d.tips && typeof d.tips === 'object') put('tenner-tips', JSON.stringify(d.tips));
-    put('tenner-sync', JSON.stringify({ removed: d.removed || {}, pat: d.pat || {}, sat: d.sat || 0, pfat: d.pfat || 0 }));
+    put('tenner-sync', JSON.stringify({ removed: d.removed || {}, pat: d.pat || {}, sat: d.sat || 0, pfat: d.pfat || 0, dat: d.dat || 0 }));
     if (JSON.stringify(account.local()) !== was) ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach(say);
     quiet = false;
   }
@@ -163,7 +166,8 @@
       const headers = { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` }, body = JSON.stringify({ data: account.local() });
       [SES, ACC, KEEP, ALIVE].forEach((k) => put(k, null)); account.wipe();
       addEventListener('load', () => alerts.disable());
-      fetch(`${API}/me/data`, { method: 'PUT', headers, body }).catch(() => {}).then(() => fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers })).catch(() => {});
+      const send = (left) => fetch(`${API}/me/data`, { method: 'PUT', headers, body }).then((r) => r.ok || r.status === 401 || Promise.reject()).catch(() => left && new Promise((r) => setTimeout(r, 1500)).then(() => send(left - 1)));
+      send(4).then(() => fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers })).catch(() => {});
     } }
   alive();
   if (get(SES)) setTimeout(account.sync, 600);

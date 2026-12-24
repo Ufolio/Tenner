@@ -34,7 +34,7 @@ await Promise.all([
   }),
   part('Browse', async () => { const d = await data('browse'); fresh('Browse', d.generatedAt, 2); ok(d.items.length >= 100, `Browse has ${d.items.length} titles`); 
     const m = Object.values((await data('browse-more')).items); ok(m.filter((x) => x[1]).length >= m.length * .9, `wide pictures for ${m.filter((x) => x[1]).length} of ${m.length} Browse titles`); }),
-  part('title details', async () => { const d = await data('titles'); fresh('title details', d.generatedAt, 2); ok(Object.keys(d.items).length >= 300, `details for ${Object.keys(d.items).length} titles`); const l = Object.values(d.items), rt = l.filter((x) => x.rt).length; ok(rt >= l.length * .9, `running times for ${rt} of ${l.length} (the Watchlist's hours)`); if (d.links?.checked) fresh('links to each service', d.links.checked, 48); }),
+  part('title details', async () => { const d = await data('titles'); fresh('title details', d.generatedAt, 2); ok(d.refreshed > 0, `${d.refreshed} title details asked for again`); ok(Object.keys(d.items).length >= 300, `details for ${Object.keys(d.items).length} titles`); const l = Object.values(d.items), rt = l.filter((x) => x.rt).length; ok(rt >= l.length * .9, `running times for ${rt} of ${l.length} (the Watchlist's hours)`); if (d.links?.checked) fresh('links to each service', d.links.checked, 48); }),
   part('versions', async () => {
     const css = (await (await fetch(`${SITE}/`)).text()).match(/tenner\.css\?v=[\d.]+/)?.[0] || 'tenner.css', kept = async (u) => !/no-store/.test((await fetch(`${SITE}/${u}`)).headers.get('cache-control') || '');
     ok(css.includes('?v=') && await kept(css), 'the page and the server are on the same version'); ok(!await kept('tenner.css?v=0.0.0'), 'styles from another version are never kept');
@@ -43,7 +43,8 @@ await Promise.all([
   part('trailer pictures', async () => { const r = await fetch(`${SITE}/still/KPLWWIOCOOQ.jpg`); ok(r.ok && r.headers.get('content-type') === 'image/jpeg', 'trailer pictures come through'); }),
   part('achievements', async () => { const d = await data('honours'), l = Object.values(d.items); fresh('achievements', d.generatedAt, 2); fresh('Netflix chart history', new Date(d.nfAt).toISOString(), 72);
     ok(l.filter((x) => x.aw).length >= 80 && l.filter((x) => x.w).length >= 40, `achievements: ${l.filter((x) => x.aw).length} titles with awards, ${l.filter((x) => x.w).length} with weeks in Netflix's Top 10`); }),
-  part('prices', async () => fresh('rent and buy prices', (await data('prices')).generatedAt, 2)),
+  part('prices', async () => { const d = await data('prices'), l = Object.values(d.items); fresh('rent and buy prices', d.generatedAt, 2); ok(l.length > 0, `prices for ${l.length} films`); fresh('the newest of them', new Date(Math.max(0, ...l.map((x) => x.at))).toISOString(), 96); }),
+  part('search', async () => { const r = await fetch('https://tenner-api.danseacroft.workers.dev/search?q=bluey', { headers: { origin: SITE }, signal: AbortSignal.timeout(30000) }), d = await r.json(); ok(r.ok && d.results?.length > 0, `the search and accounts service answers (${r.status})`); }),
   part('This Week', async () => fresh('This Week', (await data('week')).generatedAt, 2)),
   part('New', async () => { const d = await data('new'); fresh('New', d.generatedAt, 36); ok(d.items.length >= 10, `New has ${d.items.length} titles`); }),
   part('hero titles', async () => fresh('hero titles', (await data('featured')).generatedAt, 36)),

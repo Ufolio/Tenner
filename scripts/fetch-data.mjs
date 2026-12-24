@@ -25,7 +25,7 @@ const REGION = 'GB';
 const PER_LIST = 10;
 
 // Each service matches TMDB / Watchmode provider names (normalised: lowercase, "+" -> "plus").
-// Edit the regexes if a provider gets renamed; data/providers.json shows what matched on each run.
+// Edit the regexes if a provider gets renamed; the run's log shows what matched.
 export const SERVICES = [
   { key: 'netflix',   label: 'Netflix',     match: /^netflix/ },
   { key: 'disney',    label: 'Disney+',     match: /^disney plus/ },
@@ -404,66 +404,22 @@ function trackLife(h, data, day, keyOf) {
   for (const [k, e] of Object.entries(h.life)) if (e.l < cut) delete h.life[k];
 }
 
-// ---------- Trackers from the same history: each title's recent ranks, and the week's round-up ----------
-// trail.json: for every charted title, its rank in its main chart (the UK chart if it's there, else its service's)
-//   by day for the last 30 days and by hour for the last 24, for the line in the title sheet (0 = not in it), and its
-//   life on the charts so far (p, from trackLife), and the charts it's No. 1 on right now (t1); svc: each service's name and logo.
-// week.json: "This week on Tenner": the biggest climbers, new arrivals and each chart's No. 1, against a week ago
-//   (or the oldest day kept, while the history is still building up).
-export function buildTrackers(data, h, now = new Date()) {
-  const keyOf = (it) => (/^\d+$/.test(String(it.id)) ? `${it.type === 'movie' ? 'm' : 't'}${it.id}` : `x${it.title}`);
-  const days = Object.keys(h.days).sort(), hours = Object.keys(h.hours).sort().slice(-24);
-  const label = Object.fromEntries((data.services || []).map((s) => [s.key, s.label]));
+// ---------- week.json: the week's biggest climbers, for the Sunday email ----------
+// Against a week ago, or the oldest day kept while the history is still building up.
+export function buildWeek(data, h, now = new Date()) {
   const charts = {}, info = {};
   for (const sv of data.services || []) for (const t of ['tv', 'movie']) if (sv[t]?.length) charts[`${sv.key}:${t}`] = sv[t];
   for (const t of ['tv', 'movie']) if (data.overall?.[t]?.length) charts[`all:${t}`] = data.overall[t];
-  for (const list of Object.values(charts)) for (const it of list) {
-    const k = keyOf(it); if (info[k] || k[0] === 'x') continue;
-    info[k] = { title: it.title, type: it.type, id: it.id, year: it.year || null, poster: it.poster || null, on: it.on || [] };
-  }
-  // ---- trail
-  const rank = (snap, c, k) => (snap?.[c] ? snap[c].indexOf(k) + 1 : 0);
-  const trail = { generatedAt: data.generatedAt, days, hours: hours.map((x) => `${x}:00:00Z`), items: {},
-    svc: Object.fromEntries((data.services || []).map((s) => [s.key, { label: s.label, logo: s.logo || null }])) };
-  const tops = {};   // key -> the charts it's No. 1 on right now
-  for (const [c, list] of Object.entries(charts)) if (list[0]) (tops[keyOf(list[0])] ||= []).push(c.split(':')[0]);
-  for (const k of Object.keys(info)) {
-    const t = info[k].type, seen = (c) => days.filter((d) => rank(h.days[d], c, k)).length + hours.filter((x) => rank(h.hours[x], c, k)).length;
-    const cands = [`all:${t}`, ...Object.keys(label).map((s) => `${s}:${t}`)].filter((c) => seen(c));
-    if (!cands.length) continue;
-    const c = cands.includes(`all:${t}`) ? `all:${t}` : cands.sort((a, b) => seen(b) - seen(a))[0];
-    trail.items[k] = { c, d: days.map((d) => rank(h.days[d], c, k)), h: hours.map((x) => rank(h.hours[x], c, k)), ...(h.life?.[k] ? { p: h.life[k] } : {}), ...(tops[k] ? { t1: tops[k] } : {}) };
-  }
-  // ---- the week
-  const today = now.toISOString().slice(0, 10);
-  const back = days.filter((d) => d < today && (now - Date.parse(`${d}T12:00:00Z`)) / 864e5 <= 7.5);
-  const refDay = back[0] || null;   // a week ago, or the oldest day we have
-  const oldHour = Object.keys(h.hours).sort()[0];
-  const was = refDay ? h.days[refDay] : h.hours[oldHour];
-  const since = refDay ? `${refDay}T12:00:00Z` : oldHour ? `${oldHour}:00:00Z` : null;
-  const nowSnap = Object.fromEntries(Object.entries(charts).map(([c, l]) => [c, l.map(keyOf)]));
-  const climbers = [], arrivals = [], ones = [];
-  for (const [c, list] of Object.entries(nowSnap)) {
-    list.forEach((k, i) => {
-      if (!info[k]) return;
-      const j = was?.[c]?.indexOf(k) ?? -1;
-      if (j > i) climbers.push({ k, c, from: j + 1, to: i + 1, by: j - i });
-      if (c.startsWith('all:') && was && !Object.values(was).some((l) => l.includes(k))) arrivals.push({ k, c, to: i + 1 });   // nowhere in the charts a week ago
-    });
-    if (list[0] && info[list[0]]) {
-      ones.push({ k: list[0], c, days: Math.max(1, daysAtTop(h, c, list[0])), fresh: !!was?.[c] && was[c][0] !== list[0] });
-    }
-  }
-  const best = new Map(); for (const x of climbers.sort((a, b) => b.by - a.by || a.to - b.to)) if (!best.has(x.k)) best.set(x.k, x);
-  const used = new Set([...[...best.keys()].slice(0, 8), ...arrivals.map((x) => x.k), ...ones.map((x) => x.k)]);
-  const week = {
-    generatedAt: data.generatedAt, since, days: refDay ? Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${refDay}T12:00:00Z`)) / 864e5) : 0,
-    labels: { all: 'the UK', ...label },
-    climbers: [...best.values()].slice(0, 8), arrivals: arrivals.sort((a, b) => a.to - b.to).slice(0, 8),
-    ones: ones.sort((a, b) => (a.c.startsWith('all:') ? -1 : 0) - (b.c.startsWith('all:') ? -1 : 0) || b.days - a.days),
-    items: Object.fromEntries([...used].filter((k) => info[k]).map((k) => [k, info[k]])),
-  };
-  return { trail, week };
+  const keyOf = (it) => (/^\d+$/.test(String(it.id)) ? `${it.type === 'movie' ? 'm' : 't'}${it.id}` : null);
+  const today = now.toISOString().slice(0, 10), ref = Object.keys(h.days).sort().find((d) => d < today && (now - Date.parse(`${d}T12:00:00Z`)) / 864e5 <= 7.5);
+  const was = ref ? h.days[ref] : h.hours[Object.keys(h.hours).sort()[0]], best = new Map();
+  for (const [c, list] of Object.entries(charts)) list.forEach((it, i) => {
+    const k = keyOf(it), j = k ? was?.[c]?.indexOf(k) ?? -1 : -1; if (j <= i) return;
+    info[k] ||= { title: it.title, type: it.type, id: it.id, year: it.year || null, poster: it.poster || null };
+    const x = { k, c, from: j + 1, to: i + 1, by: j - i }, b = best.get(k); if (!b || x.by > b.by || (x.by === b.by && x.to < b.to)) best.set(k, x);
+  });
+  const climbers = [...best.values()].sort((a, b) => b.by - a.by || a.to - b.to).slice(0, 8);
+  return { generatedAt: data.generatedAt, labels: { all: 'the UK', ...Object.fromEntries((data.services || []).map((x) => [x.key, x.label])) }, climbers, items: Object.fromEntries(climbers.map((x) => [x.k, info[x.k]])) };
 }
 
 // ---------- Each title's own page on each service, from Wikidata (free, no key) ----------
@@ -497,6 +453,7 @@ export async function buildLinks(items, old) {
       try {
         const res = await getJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`,
           { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, 3);
+        if (batch.length >= 50 && !res.results?.bindings?.length) throw new Error('an empty answer');
         const found = {};
         // matches by TMDB ID first: if the two IDs lead to different entries, TMDB's own wins
         for (const b of (res.results?.bindings || []).sort((x, y) => !!y.t - !!x.t)) {
@@ -551,6 +508,7 @@ async function wikidataAwards(keys, items) {
       const q = `SELECT ?t ?im ?a ?d WHERE { { VALUES ?t { ${batch.map((k) => `"${k.slice(1)}"`).join(' ')} } ?i wdt:${prop} ?t . } UNION { VALUES ?im { ${Object.keys(byIm).map((x) => `"${x}"`).join(' ')} } ?i wdt:P345 ?im . } `
         + '?i p:P166 ?s . ?s ps:P166 ?w ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) ?w rdfs:label ?a . FILTER(LANG(?a) = "en") OPTIONAL { ?s pq:P585 ?d } }';
       const res = await getJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, 3);
+      if (batch.length >= 50 && !res.results?.bindings?.length) throw new Error('an empty answer');
       const rows = Object.fromEntries(batch.map((k) => [k, { t: [], im: [] }]));
       for (const b of res.results?.bindings || []) { const k = b.t ? `${p}${b.t.value}` : byIm[b.im?.value]; rows[k]?.[b.t ? 't' : 'im'].push([b.a.value, b.d?.value]); }
       for (const k of batch) out[k] = readAwards(rows[k].t.length ? rows[k].t : rows[k].im);   // if the two IDs lead to different entries, TMDB's own wins
@@ -641,8 +599,8 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
       g: (d.genres || []).map((g) => g.name).slice(0, 3), tl: d.tagline || undefined,
       im: d.imdb_id || d.external_ids?.imdb_id || undefined,   // its IMDb ID, for finding its links on Wikidata
       f: ids(gb.flatrate), fr: ids([...(gb.free || []), ...(gb.ads || [])]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logo,
-      // wide artwork for New's banners; and the final season (fs) and last episode's date (fe), carried over as they are
-      bd: (newKeys.has(k) && d.backdrop_path) || old?.items?.[k]?.bd, fs: old?.items?.[k]?.fs, fe: old?.items?.[k]?.fe,
+      // wide artwork for New's banners
+      bd: (newKeys.has(k) && d.backdrop_path) || old?.items?.[k]?.bd,
     }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
   }
   // everything else we still want and already had carries over untouched
@@ -681,7 +639,7 @@ export async function buildNew() {
   const now = new Date();
   // two asks of up to 250 each: the last week, and what's coming over the next month (the list's Coming soon)
   const ask = (a, b) => getJSON(`https://api.watchmode.com/v1/releases/?start_date=${day(a)}&end_date=${day(b)}&limit=250`, { 'X-API-Key': key });
-  const [past, next] = await Promise.all([ask(new Date(now - 7 * 864e5), now), ask(new Date(+now + 864e5), new Date(+now + 31 * 864e5)).catch(() => ({ releases: [] }))]);
+  const [past, next] = await Promise.all([ask(new Date(now - 7 * 864e5), now), ask(new Date(+now + 864e5), new Date(+now + 31 * 864e5)).catch((err) => { warn('New', `next month's releases didn't come (${err.message}); trying again next hour`); throw err; })]);
   const seenRel = new Set();
   const releases = [...(past.releases || []), ...(next.releases || [])].filter((r) => { const k = `${r.id}:${r.source_id}:${r.season_number}`; if (seenRel.has(k)) return false; seenRel.add(k); return true; });
 
@@ -736,7 +694,7 @@ async function buildLeaving(key, last = []) {
 // ---------- What it costs to rent or buy: new films to buy or rent, from Watchmode ----------
 // Watchmode lists each title's rental and purchase offers with prices. Each title costs two credits (one to look it up by
 // its TMDB number), so prices are kept for three days and only the new films to buy or rent are priced: about 15 credits a day,
-// well inside the free 2,500 a month. prices.json: { k: { at, o: [[service, 'rent'|'buy', price, quality, link]] } }.
+// well inside the free 2,500 a month. prices.json: { k: { at, o: [[service, 'rent'|'buy', price]] } }.
 export async function buildPrices(films, prev) {
   const key = process.env.WATCHMODE_API_KEY; if (!key) return null;
   const out = { generatedAt: new Date().toISOString(), items: {} }, now = Date.now();
@@ -745,13 +703,14 @@ export async function buildPrices(films, prev) {
   let asked = 0;
   for (const [k, t] of want) {
     const old = prev?.items?.[k]?.at > now - 7 * 864e5 ? prev.items[k] : null;   // a price nobody has checked for a week isn't one
+    if (old) old.o = old.o.map((x) => x.slice(0, 3));
     if (old && now - old.at < 3 * 864e5) { out.items[k] = old; continue; }
     if (asked >= 12) { if (old) out.items[k] = old; continue; }   // a dozen new lookups a run at most
     asked++;
     try {
       const list = await getJSON(`https://api.watchmode.com/v1/title/${t === 'movie' ? 'movie' : 'tv'}-${k.slice(1)}/sources/?regions=${REGION}`, { 'X-API-Key': key }, 2);
       const o = (Array.isArray(list) ? list : []).filter((x) => (x.type === 'rent' || x.type === 'buy') && x.price > 0 && (!x.region || x.region === REGION))
-        .map((x) => [x.name, x.type, +x.price, x.format || '', x.web_url || '']).sort((a, b) => a[2] - b[2]);
+        .map((x) => [x.name, x.type, +x.price]).sort((a, b) => a[2] - b[2]);
       out.items[k] = { at: now, o };
     } catch (err) {
       if (/^404\b/.test(err.message)) out.items[k] = { at: now, o: [] };   // not on Watchmode: asked again in three days, not every hour
@@ -769,10 +728,10 @@ export async function buildPrices(films, prev) {
 // i id, t 'tv'|'movie', n title, d first date, r rating (when 20+ votes), v votes, p popularity, img poster path,
 // g genre ids, s services it was found on.
 const PAGES = 5;
-// Seasonal titles (xm: 1), found by TMDB's keyword. The dates match frame.js, which shows a season only when its key matches.
+// Seasonal titles (xm: 1), found by TMDB's keyword. From November, so it's ready when the site shows Christmas (frame.js: December to Boxing Day).
 export function seasonNow(now = new Date()) {
   const md = now.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }).slice(5);
-  return md >= '11-02' && md <= '12-26' ? 'christmas' : md >= '10-17' && md <= '11-01' ? 'halloween' : null;
+  return md >= '11-02' && md <= '12-26' ? 'christmas' : null;
 }
 async function markSeason(season, ids, byId, more, base) {
   const kw = (await tmdb('/search/keyword', { query: season })).results?.find((k) => k.name.toLowerCase() === season)?.id;
@@ -982,11 +941,10 @@ export async function buildTitlePages() {
 }
 
 // ---------- Featured: the homepage's big banner, chosen once a day ----------
-// This week's most talked-about titles (TMDB) that are on Tenner's services, then the UK chart; each with up to eight
-// wordless pictures (bds), which the homepage prefers to the usual artwork.
+// This week's most talked-about titles (TMDB) that are on Tenner's services, then the UK chart.
 export async function buildFeatured(data, cat) {
   const prev = await liveCopy('featured.json'), day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-  if (prev?.v === 2 && prev.day === day && prev.items?.length >= 12) return prev;
+  if (prev?.v === 3 && prev.day === day && prev.items?.length >= 12) return prev;
   const on = new Map((cat?.items || []).map((x) => [`${x.t[0]}${x.i}`, x.s])), picks = new Map();
   const pages = await Promise.all([1, 2, 3, 4].map((page) => tmdb('/trending/all/week', { page, language: 'en-GB' })));
   for (const r of pages.flatMap((p) => p.results || [])) {
@@ -994,16 +952,9 @@ export async function buildFeatured(data, cat) {
     const k = `${r.media_type[0]}${r.id}`; if (on.has(k) && r.backdrop_path && r.poster_path) picks.set(k, { ...toItem(r, r.media_type), on: on.get(k) });
   }
   for (const t of ['tv', 'movie']) for (const { mv, top, ...it } of data.overall[t]) { const k = `${t[0]}${it.id}`; if (it.backdrop && !picks.has(k)) picks.set(k, it); }
-  const items = await pool([...picks.values()].slice(0, 24).map((it) => async () => {
-    let bds = [];
-    try {
-      const im = await tmdb(`/${it.type}/${it.id}/images`, { include_image_language: 'null' });
-      bds = (im.backdrops || []).filter((b) => !b.iso_639_1 && b.width >= 1280 && !it.backdrop.endsWith(b.file_path)).sort((x, y) => y.vote_average - x.vote_average || y.vote_count - x.vote_count).slice(0, 8).map((b) => b.file_path);
-    } catch { /* the usual artwork will do */ }
-    return { ...it, bds };
-  }));
+  const items = [...picks.values()].slice(0, 24);
   if (items.length < 12) throw new Error(`only ${items.length} titles found`);
-  return { v: 2, day, from: 'trending', generatedAt: new Date().toISOString(), items };
+  return { v: 3, day, generatedAt: new Date().toISOString(), items };
 }
 
 // ---------- main ----------
@@ -1045,8 +996,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (i === 0) for (let x = 23; x >= 1; x--) sh.hours[new Date(Date.now() - x * 3600e3).toISOString().slice(0, 13)] = x > 12 ? sh.days[new Date(Date.now() - 864e5).toISOString().slice(0, 10)] : snap;
     }
     sh = addMovement(trending, sh);
-    const st = buildTrackers(trending, sh);
-    await write('trending.json', trending); await write('trail.json', st.trail); await write('week.json', st.week);
+    await write('trending.json', trending); await write('week.json', buildWeek(trending, sh));
     await write('titles.json', { v: 1, generatedAt: trending.generatedAt, logo: '', providers: sp, items: sItems, sample: true });
     const pItems = {};   // sample prices, for a few of the chart's films
     for (const it of trending.overall.movie.slice(0, 5)) pItems[`m${it.id}`] = { at: Date.now(), o: [['Apple TV', 'rent', 3.99 + (it.id % 3), 'HD', ''], ['Sky Store', 'rent', 4.99, 'HD', ''], ['Apple TV', 'buy', 9.99 + (it.id % 5), '4K', '']].sort((x, y) => x[2] - y[2]) };
@@ -1101,13 +1051,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       try {
         const h = addMovement(data, await liveCopy('history.json'));
         await write('history.json', h);
-        const { trail, week } = buildTrackers(data, h);
-        await write('trail.json', trail); await write('week.json', week);
+        await write('week.json', buildWeek(data, h));
       }
       catch (err) { warn('Movement', `couldn't work out chart movement (${err.message})`); }
     }
     await write('trending.json', data);
-    if (built) await write('providers.json', built.providers);
+    if (built) console.log('Matched on TMDB:', JSON.stringify(built.providers));
 
     // 2. The Browse catalogue, rebuilt with the chart; otherwise the live one carries on.
     let catalogue = null, newList = null;
@@ -1156,7 +1105,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     catch (err) {
       const prev = await liveCopy('cinema.json');
       warn('Cinema', `not rebuilt (${err.message})${prev && hoursOld(prev) < 72 ? ', keeping the live list' : ''}`);
-      if (prev && hoursOld(prev) < 72) await write('cinema.json', prev);
+      await write('cinema.json', prev && hoursOld(prev) < 72 ? prev : { generatedAt: prev?.generatedAt, now: [], soon: [] });
     }
 
     // 3b. Rent and buy prices for new films to buy or rent (Watchmode); the live copy carries on if it fails.

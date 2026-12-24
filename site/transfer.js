@@ -2,7 +2,7 @@
 // code. Fetched by tenner.js the first time it's needed. Files are read on the device: only titles' names, years and
 // IMDb numbers go to Tenner's search service, to find each one.
 window.tnTransfer = (say) => {
-  const { API, saved, progress, services, prefs, stars } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';
+  const { API, saved, progress, services, prefs, stars, account } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';
   const KEYS = ['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'free'], many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const good = (k) => typeof k === 'string' && /^[mt]\d{1,9}$/.test(k), spot = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n > 0 && n < 1000);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
@@ -41,8 +41,9 @@ window.tnTransfer = (say) => {
     return null;
   }
   async function bring(from, list) {
-    const each = [...new Map(list.map((x) => [x.k || x.imdb || `${x.type}|${fold(x.title)}|${x.year || ''}`, x])).values()], l = each.slice(0, 1000), found = [], watched = window.tnStore.seen; let n = 0, loved = 0, lost = 0, saw = 0; const q = [...l]; say(`Matching ${many(l.length, 'title')} from ${from}…`);
-    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) ? x : await find(x); if (++n % 10 === 0) say(`Matching ${n} of ${l.length} from ${from}…`); if (!r?.k) lost++; else if (x.love) { if (!stars.has(r.k)) { stars.toggle(r.k); loved++; } } else if (x.seen) { if (!watched.has(r.k)) { watched.set(item(r.k, r.title || x.title, r.year || x.year, r.poster), 1); saw++; } } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
+    const each = [...new Map(list.map((x) => [x.k || x.imdb || `${x.type}|${fold(x.title)}|${x.year || ''}`, x])).values()], l = each.slice(0, 1000), found = [], watched = window.tnStore.seen; let n = 0, loved = 0, lost = 0, saw = 0; const q = [...l], who = account.token(), left = () => account.token() !== who; say(`Matching ${many(l.length, 'title')} from ${from}…`);
+    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) ? x : await find(x); if (left()) return; if (++n % 10 === 0) say(`Matching ${n} of ${l.length} from ${from}…`); if (!r?.k) lost++; else if (x.love) { if (!stars.has(r.k)) { stars.toggle(r.k); loved++; } } else if (x.seen) { if (!watched.has(r.k)) { watched.set(item(r.k, r.title || x.title, r.year || x.year, r.poster), 1); saw++; } } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
+    if (left()) return;   // signed out meanwhile: nothing more is kept here
     const [a, full] = add(found), p = [a && `${a} added to your Watchlist`, saw && `${saw} marked as watched`, loved && `${loved} loved, for For You`, full && `${full} didn’t fit (${saved.MAX} is the most)`, lost && `${lost} not found`, each.length > l.length && `${each.length - l.length} left out (1,000 at a time)`].filter(Boolean);
     say(p.length ? `${from}: ${p.join(', ')}` : `Nothing new from ${from}`);
   }

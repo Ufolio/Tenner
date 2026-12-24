@@ -207,7 +207,6 @@ html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden
 .blur{filter:blur(6px)}
 .ppl>*{width:104px}.per{text-align:center}.ph{display:grid;place-items:center;width:92px;height:92px;margin:0 auto 8px;border-radius:50%;overflow:hidden;background:var(--ctl);font-size:28px;color:var(--dim)}.per .sb{display:block;text-overflow:ellipsis}
 .revs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start}.revs .box{padding:12px 16px}.revs .hd{margin:0}.revs p{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
-.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px 24px;margin:0}.facts dt{color:var(--dim);font-size:12px}.facts dd{margin:2px 0 0}
 
 .app .av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;object-fit:cover;background:hsl(var(--h,210) 60% 42%);color:#fff;font-weight:600}
 .foot-note{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.app .foot-note a{color:var(--accink)}
@@ -221,7 +220,7 @@ html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden
 .app .in{height:30px;padding:0 12px;border:0;border-radius:8px;background:var(--ctl);color:var(--ink);min-width:0;-webkit-appearance:none}.app .in::placeholder{color:var(--dim);opacity:1}.li .in{width:200px}
 .app .btn:disabled{opacity:.5}.app .red{color:#ff6961}[data-theme=light] .app .red{color:#c62f28}
 
-.intro>img{display:block;margin:0 auto 16px;border-radius:22.5%}.sign form,.sign>.btn{margin-top:16px}.sign form{display:grid;gap:12px}.sign .in{height:38px}.sign .gbtn{margin-top:20px;display:grid;justify-items:center}.sign .or{margin-top:12px}.sign .msg{min-height:20px;margin:16px 0}.sign .msg:empty{min-height:0;margin:16px 0 0}.sign p .link{margin:0 8px}.app .keep{padding:4px 0;text-align:left}
+.app .keep{padding:4px 0;text-align:left}
 .app .av.big{width:52px;height:52px;font-size:22px}
 .app .hues button{width:26px;height:26px;border-radius:50%;background:hsl(var(--h) 60% 48%)}.app .hues button[aria-pressed=true]{box-shadow:0 0 0 2px var(--grp),0 0 0 4px var(--acc)}
 .app .pwf{flex-wrap:wrap}.pwf .in{flex:1 1 150px}.url{word-break:break-all}
@@ -230,7 +229,7 @@ html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden
 .legal article{margin-top:48px;font-size:14px;line-height:1.6;scroll-margin-top:24px}.legal article h2{margin-bottom:12px}.app .legal article h3{margin:24px 0 8px;font-size:var(--t3)}.legal article p,.legal article ul{margin:0 0 12px}.legal article li{margin:6px 0}.legal article ul{padding-left:20px}
 
 .ask{border:0;border-radius:12px;padding:24px;width:min(340px,92vw);background:var(--menu);color:var(--ink);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}.ask::backdrop{background:rgba(0,0,0,.5)}.ask svg{width:100%;height:auto;border-radius:8px;margin:16px 0}.ask .dim{margin-top:6px}.ask .acts{justify-content:flex-end;margin-top:16px}
-@media(max-width:760px){.page>.hd h1+.r{margin-left:auto}.hd:has(.seg+.sq){flex-wrap:wrap}.li .in{height:44px;width:55%}.sign .in{height:44px}.app .hues{gap:8px}.app .hues button{width:32px;height:32px}.app .foot-note a,.app .toc a,.app .sign p .link{min-height:44px;display:inline-flex;align-items:center}.faq summary{padding:16px 0}}
+@media(max-width:760px){.page>.hd h1+.r{margin-left:auto}.hd:has(.seg+.sq){flex-wrap:wrap}.li .in{height:44px;width:55%}.app .hues{gap:8px}.app .hues button{width:32px;height:32px}.app .foot-note a,.app .toc a{min-height:44px;display:inline-flex;align-items:center}.faq summary{padding:16px 0}}
 @media(max-width:760px){.app .mob .brand{height:44px}.app .seg button{position:relative}.app .seg button:after{content:"";position:absolute;inset:-2px 0}}
 @media(max-width:340px){.app .seg button{padding:0 8px}}
 /* Row titles: big enough for SF's display cut, and clearly above the posters */
@@ -392,16 +391,16 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(hover:hover){.li[role=switch]:not(:disabled):hover .sw{filter:brightness(1.12)}}
 /* ---------- the account page: the same posters, face and cards as Settings ---------- */
 .body:has(>.wall){position:relative}.body>.hold{position:relative;z-index:1}.hold.same main,.hold.same .bar i{animation:none}
-.app .acct{max-width:1024px;margin:0 auto}.app .acct .you{margin-top:88px}.you .face{width:80px;height:80px;border-radius:22.5%;margin-bottom:8px}.you p{overflow-wrap:anywhere}.app .you .sync,.sync button{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--dim)}.sync button{position:relative}.sync button:after{content:"";position:absolute;inset:-14px -12px}
+.app .acct{max-width:1024px;margin:0 auto}.app .acct .you{margin-top:88px}.you p{overflow-wrap:anywhere}.app .you .sync,.sync button{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--dim)}.sync button{position:relative}.sync button:after{content:"";position:absolute;inset:-14px -12px}
 .tip{display:none;position:fixed;inset:auto;margin:0;border:0;padding:12px 16px;overflow:visible;width:max-content;max-width:calc(100vw - 32px);border-radius:12px;background:var(--menu);color:var(--ink);box-shadow:0 0 0 .5px rgba(128,128,128,.4),0 12px 40px rgba(0,0,0,.4);font-size:13px;text-align:left}.tip:popover-open{display:block;animation:tip-in .18s cubic-bezier(.2,1.1,.3,1)}@keyframes tip-in{from{opacity:0;transform:translateY(-4px) scale(.97)}}
 .tip:before{content:"";position:absolute;inset:-12px 0 100%}.tip ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.tip li{display:flex;align-items:center;gap:8px;white-space:nowrap}.tip b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis}.tip li .dim{margin-left:auto;padding-left:24px}.tip svg{flex:none;color:var(--accink)}.tip p{margin-top:8px}@media(max-width:350px){.tip{padding:12px;font-size:12px}.tip li .dim{padding-left:8px}}
 .app .glance.one{grid-template-columns:minmax(0,1fr);grid-template-areas:"mine" "cards"}.app .glance .hues button{width:26px;min-height:0}
-.app .acct .sign{max-width:400px;margin:32px auto 0;padding:20px 24px 12px;border-radius:12px;text-align:center}.app .acct .sign .in{height:40px}.acct .sign .gbtn{margin:0;min-height:0}.app .acct .sign form{margin-top:12px}.app .acct .sign .keep{margin:0;width:100%;padding:4px 0}.app .acct .sign .keep:hover{background:none}
-@media(max-width:760px){.app .wall{height:270px}.app .wall img{width:104px;height:156px}.app .acct .you{margin-top:64px}.app .acct .glance .sums{grid-template-columns:1fr 1fr}.app .acct .favs{grid-template-columns:minmax(0,1fr)}.app .acct .sign .in{height:44px}.app .glance .hues button{width:30px}}
-.glance,.acct .sign{position:relative;z-index:2}.cards>div{grid-template-columns:minmax(0,1fr);min-width:0}.glance .cp{min-width:0;overflow-wrap:anywhere}
+
+@media(max-width:760px){.app .wall{height:270px}.app .wall img{width:104px;height:156px}.app .acct .you{margin-top:64px}.app .acct .glance .sums{grid-template-columns:1fr 1fr}.app .acct .favs{grid-template-columns:minmax(0,1fr)}.app .glance .hues button{width:30px}}
+.glance{position:relative;z-index:2}.cards>div{grid-template-columns:minmax(0,1fr);min-width:0}.glance .cp{min-width:0;overflow-wrap:anywhere}
 .app .nav .out{margin-top:4px;background:var(--ctl);color:var(--ink)}.nav .out svg{color:var(--dim)}@media(hover:hover){.app .nav .out:hover{background:var(--ctl2)}}
 /* Every button is the same size: 108 wide and 32 tall (40 on touch tablets, 44 on phones). Icon-only ones are square and just as tall. Labels are one or two short words; the full wording goes in aria-label */
-.app .btn:not(.sq,.in-now,.mob *){width:108px}.app .btn>.ico{width:18px;height:18px;border-radius:4px}.li:has(.acts .btn+.btn){flex-wrap:wrap}.li:has(.acts .btn+.btn) .cp{flex:1 1 auto}.li .acts{margin-left:auto}.sign .acts{justify-content:center}.btn[data-a=trailer] svg{display:none}
+.app .btn:not(.sq,.in-now,.mob *){width:108px}.app .btn>.ico{width:18px;height:18px;border-radius:4px}.li:has(.acts .btn+.btn){flex-wrap:wrap}.li:has(.acts .btn+.btn) .cp{flex:1 1 auto}.li .acts{margin-left:auto}.btn[data-a=trailer] svg{display:none}
 .glance .col .cp{flex:none}@media(min-width:761px) and (max-width:900px){.app .glance .hues{gap:4px;flex-wrap:nowrap;margin-left:auto}}
 /* The Name box and the colours are as wide as the two photo buttons, so every row of the Profile card ends and starts in line */
 .glance .li:has(>#acName) .cp{flex:none}.app #acName{flex:0 1 224px;width:224px;height:32px;margin-left:auto}@media(min-width:901px){.app .glance .hues{width:224px;gap:0;justify-content:space-between}}@media(max-width:760px){.app #acName{height:44px}}

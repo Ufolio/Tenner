@@ -1,58 +1,27 @@
 # Tenner
 
-Your top ten, every hour.
-
-The top 10 shows and films right now in the UK on Netflix, Disney+, Prime Video, HBO Max and Paramount+. Clean, Apple-style design with light and dark mode, rebuilt every hour on GitHub Pages.
+The UK's top 10 shows and films on every big streaming service, refreshed every hour: [tenner.stream](https://tenner.stream). With it, Tenner TV, a guide to every Freeview channel: [tv.tenner.stream](https://tv.tenner.stream).
 
 ## How it works
 
-```
-GitHub Actions (every hour)
-  └─ scripts/fetch-data.mjs
-       ├─ TMDB: most popular titles on each service in the UK  → site/data/trending.json
-       ├─ TMDB: ~100 shows and films per service, for Browse       → site/data/browse.json
-       └─ Watchmode: new releases, at most once a day           → site/data/new.json
-  └─ deploys site/ to GitHub Pages
-```
+- **`live-site`** is the branch that's live: `site/` (the pages and their data), `site-worker/` (the Cloudflare Worker that serves them), `scripts/` (what makes the data) and `worker/` (search and accounts). A push goes live in about a minute.
+- **`main`** holds the timetable: `.github/workflows/charts.yml` runs the scripts on `live-site` every hour, saves what they make there, and checks the whole site once a day. It also has the little Mac app (`mac/`).
+- **Keys** live only in GitHub Secrets (`TMDB_TOKEN`, `WATCHMODE_API_KEY`) and in Cloudflare. The browser only ever reads finished files.
+- **The search and accounts Worker** is updated by hand in Cloudflare; `worker/` is a copy of what's live.
 
-Your API keys live only in GitHub Secrets. The browser just reads static JSON, so nothing secret is ever exposed.
-
-## Set it up (about 10 minutes)
-
-1. **Get a TMDB key.** Sign up at themoviedb.org, then Settings → API. Copy the **API Read Access Token** (the long one).
-2. **Optional: get a Watchmode key** at api.watchmode.com/requestApiKey (powers the "New this week" page, P200).
-3. **Create a GitHub repo** and upload everything in this folder (including the hidden `.github` folder).
-4. In the repo go to **Settings → Secrets and variables → Actions → New repository secret**:
-   - `TMDB_TOKEN`: your TMDB token
-   - `WATCHMODE_API_KEY`: your Watchmode key (optional)
-5. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-6. **Actions tab → Update and deploy → Run workflow.** Your site appears at `https://<you>.github.io/<repo>/`.
-
-After that it rebuilds every hour on its own.
-
-## Pages
-
-| Tab | What |
-| --- | --- |
-| Home (`./`) | The splash, the Top 10s, what's new, and rows picked for you. Choose services at the top and everything reorganises |
-| New, Top 10, Tonight, Browse, Watchlist, Settings (`#new`, `#top10`, …) | All drawn by `tenner.js`; a title is `?t=m603`, a person `?p=6384` |
-| Account (`account.html`) | Signing in, your profile, devices and sharing |
-| About, Privacy and Terms (`about.html`, `legal.html`) | |
-
-To add a service, add a line to `SERVICES` at the top of `scripts/fetch-data.mjs`.
-
-## Run locally
+## Run it here
 
 ```bash
-node scripts/fetch-data.mjs --sample          # fake data, no keys needed
+node scripts/fetch-data.mjs --sample          # made-up data, no keys needed
 TMDB_TOKEN=xxx node scripts/fetch-data.mjs    # real data
 npx serve site                                # then open http://localhost:3000
+node scripts/check-live.mjs                   # is everything live, fresh and running?
 ```
+
+To add a service, add a line to `SERVICES` at the top of `scripts/fetch-data.mjs`. How everything is meant to look and work is in `CLAUDE.md`.
 
 ## Things to know
 
-- **"Popular" means TMDB popularity**, filtered to what's on each service in the UK. It isn't official viewing figures. For official Top 10s, look at FlixPatrol's paid API later.
-- **Provider names change.** If a service shows "No data yet", open `data/providers.json` on your live site to see what matched, and tweak the regex for that service in `SERVICES` at the top of `scripts/fetch-data.mjs`.
-- **Watchmode's free plan has a monthly credit limit.** The script calls it at most once a day (about 30 credits a month) by reusing the copy already on your site.
-- **GitHub pauses scheduled workflows** in public repos after 60 days with no commits. Push any small change, or re-enable it in the Actions tab, if updates stop.
-- **Attribution:** keep the TMDB notice in the footer. TMDB's terms require it.
+- **"Popular" means TMDB popularity**, filtered to what's on each service in the UK; Netflix's chart is its own published Top 10.
+- **Watchmode's free plan has a monthly limit.** The script stops well short of it.
+- **Attribution:** keep the TMDB notice. TMDB's terms ask for it.
