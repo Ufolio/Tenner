@@ -29,6 +29,13 @@ export default {
       url.pathname = url.pathname === '/sw.js' ? '/tv-sw.js' : '/tv'; request = new Request(url, request);
     }
     if (/^\/updates(\.html)?$/.test(url.pathname)) return Response.redirect(`${url.origin}/`, 301);   // What's New, now gone
+    // a trailer's picture, passed on from YouTube, so that nobody's browser asks YouTube for anything until they press play
+    const still = url.pathname.match(/^\/still\/([\w-]{11})\.jpg$/);
+    if (still) {
+      const pic = await fetch(`https://i.ytimg.com/vi/${still[1]}/mqdefault.jpg`, { cf: { cacheEverything: true, cacheTtl: 604800 } }).catch(() => null);
+      if (!pic?.ok || !pic.headers.get('content-type')?.startsWith('image/')) return new Response('Not found', { status: 404, headers: EVERY });
+      return new Response(pic.body, { headers: { ...EVERY, 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=604800' } });
+    }
     if (url.pathname.endsWith('.html')) {
       url.pathname = url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
       request = new Request(url, request);

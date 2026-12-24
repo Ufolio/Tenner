@@ -106,8 +106,10 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   picture, then the list. Its choice (`s.svc`, `s.show`) is its own: the services and genre picked on Home don't change it. See All on Home opens
   the chart it belongs to. Computers still have the columns, until their own redesign. The tab bar is frosted.
 - **Titles and people on computers** (`deskTitle()` and `deskPerson()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
-  and sidebar like Home's splash, with Back, Love and Share on it instead of the services; four facts across its foot (`.tiles`); then cards
-  (`.bento`). Seasons fold away, and the one you're part way through starts open. Phones keep their own layout until their redesign.
+  and sidebar like Home's splash, with Back, Love and Share on it instead of the services; up to six facts across its foot (`.fcs`), each in its own colour with a little moving drawing from `ART`; then cards
+  (`.bento`). The facts are chosen, most useful first, from what's known about that title, so the row is always
+  full (four on a smaller window). Trailers and Extras gets its pictures from `/still/` in `site-worker/index.js`, so nothing loads from YouTube until play is pressed.
+  Everything on these pages comes from the hourly files or is asked for when the page opens: nothing is ever filled in by hand. Seasons fold away, and the one you're part way through starts open. Phones keep their own layout until their redesign.
 - **Peek** (`peekOf()`, `peekMove()`, `.peek`): rest the mouse on any link to a title (`a[href^="?t="]`) and its main facts open beside it, with Watch and
   Watchlist. Mouse only; it goes on scrolling, clicking or typing. A new kind of title link gets it without doing anything.
 - **Achievements** (`wins()`, from `data/honours.json`): awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
