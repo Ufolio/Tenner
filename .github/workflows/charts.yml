@@ -80,6 +80,16 @@ jobs:
             console.log("Chart made at " + t.generatedAt);
           '
 
+      # Tenner TV's listings go out with the charts. A bad hour here never holds the charts up: the last good listings stay
+      - name: Fetch Tenner TV's listings
+        if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-tv.mjs') != ''
+        timeout-minutes: 6
+        env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}' }
+        run: |
+          [ -d site/ch ] || exit 0   # the old Tenner TV
+          cp -r site/data/tv /tmp/tv-was 2>/dev/null || true
+          node scripts/fetch-tv.mjs || { echo "::warning title=Tenner TV::The listings could not be made, so the last ones stay up"; rm -rf site/data/tv; [ -d /tmp/tv-was ] && mv /tmp/tv-was site/data/tv; exit 0; }
+
       # Saves only the data and the share pages. If the last commit was this job's own, it's replaced, so the repository
       # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
       # this run fails instead, and the next one starts from that change.
