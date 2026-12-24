@@ -511,6 +511,68 @@ function linkStats(titles) {
   return { direct, of };
 }
 
+// ---------- What each title has achieved: awards, and weeks at No. 1 ----------
+// honours.json: items[key] = { aw: [[award, category, year]…], n: weeks at No. 1 on Netflix in the UK, w: weeks in its Top 10,
+// o: [days at No. 1, chart] since Tenner began counting }. Awards are the ones Wikidata records as won (P166; nominations
+// are kept apart there), re-checked weekly. The Netflix weeks are from its own data file, which goes back to July 2021.
+const AWARDS = [['an Oscar', /^Academy (Award|Juvenile)/], ['a BAFTA', /^(BAFTA|British Academy)/], ['an Emmy', /Emmy Award/], ['a Golden Globe', /^Golden Globe/], ['the Palme d’Or', /^Palme d.Or/],
+  ['the Golden Lion', /^Golden Lion/], ['the Golden Bear', /^Golden Bear/], ['a National Television Award', /^National Television Award/], ['a Critics’ Choice Award', /^Critics. Choice/], ['a Screen Actors Guild Award', /^Screen Actors Guild/], ['a Grammy', /^Grammy/], ['a Hugo Award', /^Hugo Award/], ['a Peabody Award', /^Peabody/]];
+const TOP_PRIZE = [/Best Picture|Best Film$|Outstanding Drama Series|Best Drama Series|Outstanding Comedy Series|Best Television Series/i, /Series|Limited|Animated|Motion Picture|Ensemble|Cast/i, /Direct|Screenplay|Writing/i];
+export function readAwards(rows) {   // rows: [label, date]; the best-known prize from each body
+  const by = {};
+  for (const [label, date] of rows) {
+    const [name] = AWARDS.find(([, re]) => re.test(label)) || []; if (!name) continue;
+    const said = (label.match(/ for (.+)$/)?.[1] || '').trim(), cat = /Actor|Actress|Performance by/.test(said) && !/Stunt/.test(said) ? 'Acting' : said, p = TOP_PRIZE.findIndex((re) => re.test(cat)), at = p < 0 ? 9 : p, year = +String(date || '').slice(0, 4) || 0;
+    if (!by[name] || at < by[name].at || (at === by[name].at && year > by[name].year)) by[name] = { at, cat, year };
+  }
+  return AWARDS.filter(([n]) => by[n]).map(([n]) => [n, by[n].cat, by[n].year]);
+}
+async function wikidataAwards(keys, items) {
+  const out = {};
+  for (const [p, prop] of [['m', 'P4947'], ['t', 'P4983']]) {
+    const mine = keys.filter((k) => k[0] === p);
+    for (let i = 0; i < mine.length; i += 100) {
+      const batch = mine.slice(i, i + 100), byIm = Object.fromEntries(batch.filter((k) => /^tt\d{6,10}$/.test(items[k].im || '')).map((k) => [items[k].im, k]));
+      const q = `SELECT ?t ?im ?a ?d WHERE { { VALUES ?t { ${batch.map((k) => `"${k.slice(1)}"`).join(' ')} } ?i wdt:${prop} ?t . } UNION { VALUES ?im { ${Object.keys(byIm).map((x) => `"${x}"`).join(' ')} } ?i wdt:P345 ?im . } `
+        + '?i p:P166 ?s . ?s ps:P166 ?w ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) ?w rdfs:label ?a . FILTER(LANG(?a) = "en") OPTIONAL { ?s pq:P585 ?d } }';
+      const res = await getJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, 3);
+      const rows = Object.fromEntries(batch.map((k) => [k, { t: [], im: [] }]));
+      for (const b of res.results?.bindings || []) { const k = b.t ? `${p}${b.t.value}` : byIm[b.im?.value]; rows[k]?.[b.t ? 't' : 'im'].push([b.a.value, b.d?.value]); }
+      for (const k of batch) out[k] = readAwards(rows[k].t.length ? rows[k].t : rows[k].im);   // if the two IDs lead to different entries, TMDB's own wins
+    }
+  }
+  return out;
+}
+export function readNetflixWeeks(tsv) {   // 'tv the crown' -> { n: weeks at No. 1, w: weeks in the Top 10, from: the first year }
+  const lines = tsv.split(/\r?\n/), head = lines[0].split('\t').map((h) => h.trim().toLowerCase()), [cIso, cWeek, cCat, cRank, cShow] = ['country_iso2', 'week', 'category', 'weekly_rank', 'show_title'].map((n) => head.indexOf(n));
+  if ([cIso, cWeek, cCat, cRank, cShow].includes(-1)) throw new Error('the Netflix file has changed shape');
+  const by = {};
+  for (const line of lines) {
+    if (!line.includes(`\t${REGION}\t`)) continue; const f = line.split('\t'); if (f[cIso] !== REGION) continue;
+    const e = by[`${/tv/i.test(f[cCat]) ? 'tv' : 'movie'} ${norm(f[cShow])}`] ||= { one: new Set(), all: new Set(), from: 9999 };   // two seasons in one week count once
+    e.all.add(f[cWeek]); if (+f[cRank] === 1) e.one.add(f[cWeek]); e.from = Math.min(e.from, +f[cWeek].slice(0, 4));
+  }
+  return Object.fromEntries(Object.entries(by).map(([k, e]) => [k, { n: e.one.size, w: e.all.size, from: e.from }]));
+}
+export async function buildHonours(items, named, life, prev) {
+  const old = prev?.v === 1 ? prev : null, out = {}, keys = Object.keys(items); let nfAt = old?.nfAt || 0, weeks = null, wd = {}, failed = 0;
+  if (hoursAgo(nfAt) > 20) try { weeks = readNetflixWeeks(await getText(NETFLIX_TSV)); if (Object.keys(weeks).length < 200) throw new Error('hardly any UK titles in it'); nfAt = Date.now(); } catch (err) { weeks = null; failed++; warn('Honours', `Netflix's chart history not read (${err.message}); keeping the last`); }
+  const due = keys.filter((k) => hoursAgo(old?.items?.[k]?.at || 0) > 168).sort((a, b) => (old?.items?.[a]?.at || 0) - (old?.items?.[b]?.at || 0)).slice(0, 700);
+  if (due.length) try { wd = await wikidataAwards(due, items); } catch (err) { failed++; warn('Honours', `Wikidata didn't answer (${err.message}); keeping the last awards`); }
+  const twins = {}; for (const [k, x] of Object.entries(named)) { const id = `${k[0] === 'm' ? 'movie' : 'tv'} ${norm(x.title)}`; twins[id] = (twins[id] || 0) + 1; }
+  for (const k of keys) {
+    const was = old?.items?.[k] || {}, e = { at: wd[k] ? Date.now() : was.at, aw: wd[k] || was.aw, n: was.n, w: was.w };
+    if (weeks) {   // matched by name, so only for a title that's on Netflix, already out by then, and the only one of that name here
+      const x = named[k], id = x && `${k[0] === 'm' ? 'movie' : 'tv'} ${norm(x.title)}`, hit = x && twins[id] === 1 && (items[k].f || []).some((p) => [8, 175, 1796].includes(p)) ? weeks[id] : null;
+      [e.n, e.w] = hit && (!x.year || x.year <= hit.from) ? [hit.n, hit.w] : [];
+    }
+    const top = Object.entries(life?.[k]?.w || {}).sort((a, b) => (b[0] === 'all') - (a[0] === 'all') || b[1][0] - a[1][0])[0]; if (top && top[1][0] > 1) e.o = [top[1][0], top[0]];
+    if (!e.aw?.length) delete e.aw; if (!e.n) delete e.n; if (!e.w) delete e.w; if (!e.at) delete e.at;
+    if (Object.keys(e).length) out[k] = e;
+  }
+  return { v: 1, generatedAt: new Date().toISOString(), nfAt, failed, items: out };
+}
+
 // ---------- Title details: where to watch in the UK, runtime, age rating, trailer, logo ----------
 // One TMDB request per title (details plus watch providers, videos, images and UK certification), so Tenner can show where to
 // watch without sending people elsewhere. Charted titles refresh every hour; the rest of the Browse catalogue at most
@@ -1089,6 +1151,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.log(process.env.GITHUB_ACTIONS ? `::notice title=Links::${msg}` : `Links: ${msg}`);
       } catch (err) { warn('Links', err.message); }
       await write('titles.json', titles);
+      try {   // awards and weeks at No. 1, for the title pages (the last copy carries on if a source is down)
+        const named = {};
+        for (const x of catalogue?.items || []) named[`${x.t[0]}${x.i}`] = { title: x.n, year: +String(x.d || '').slice(0, 4) || null };
+        for (const l of [...data.services, data.overall]) for (const t of ['tv', 'movie']) for (const it of l?.[t] || []) { const k = key(t, it.id); if (k) named[k] = { title: it.title, year: it.year }; }
+        const hon = await buildHonours(titles.items, named, (await liveCopy('history.json'))?.life, await liveCopy('honours.json'));
+        await write('honours.json', hon);
+        console.log(`Honours: ${Object.values(hon.items).filter((x) => x.aw).length} titles with awards, ${Object.values(hon.items).filter((x) => x.n).length} with weeks at No. 1`);
+      } catch (err) { const prev = await liveCopy('honours.json'); warn('Honours', err.message); if (prev) await write('honours.json', prev); }
       console.log(`Title details: ${Object.keys(titles.items).length} titles (${titles.refreshed} refreshed this run)`);
     } catch (err) {
       const prev = await liveCopy('titles.json');

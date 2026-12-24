@@ -34,6 +34,8 @@ await Promise.all([
   }),
   part('Browse', async () => { const d = await data('browse'); fresh('Browse', d.generatedAt, 2); ok(d.items.length >= 100, `Browse has ${d.items.length} titles`); }),
   part('title details', async () => { const d = await data('titles'); fresh('title details', d.generatedAt, 2); ok(Object.keys(d.items).length >= 300, `details for ${Object.keys(d.items).length} titles`); if (d.links?.checked) fresh('links to each service', d.links.checked, 48); }),
+  part('achievements', async () => { const d = await data('honours'), l = Object.values(d.items); fresh('achievements', d.generatedAt, 2); fresh('Netflix chart history', new Date(d.nfAt).toISOString(), 72);
+    ok(l.filter((x) => x.aw).length >= 80 && l.filter((x) => x.w).length >= 40, `achievements: ${l.filter((x) => x.aw).length} titles with awards, ${l.filter((x) => x.w).length} with weeks in Netflix's Top 10`); }),
   part('prices', async () => fresh('rent and buy prices', (await data('prices')).generatedAt, 2)),
   part('This Week', async () => fresh('This Week', (await data('week')).generatedAt, 2)),
   part('New', async () => fresh('New', (await data('new')).generatedAt, 36)),

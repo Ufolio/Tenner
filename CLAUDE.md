@@ -105,6 +105,12 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Top 10 on phones** (`oneChart()` in `tenner.js`) shows one service at a time: a row of named icons, Shows or Films, the No. 1 as a big
   picture, then the list. Its choice (`s.svc`, `s.show`) is its own: the services and genre picked on Home don't change it. See All on Home opens
   the chart it belongs to. Computers still have the columns, until their own redesign. The tab bar is frosted.
+- **Titles and people on computers** (`deskTitle()` and `deskPerson()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
+  and sidebar like Home's splash, with Back, Love and Share on it instead of the services; four facts across its foot (`.tiles`); then cards
+  (`.bento`). Seasons fold away, and the one you're part way through starts open. Phones keep their own layout until their redesign.
+- **Achievements** (`wins()`, from `data/honours.json`): awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
+  Tenner's history. Only what's on record: a title with none has no card. Made by the hourly job (`buildHonours` in `fetch-data.mjs`),
+  which keeps the last copy when a source is down.
 - **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
 - **Type:** San Francisco on Apple devices, Inter elsewhere. Title Case for headings and buttons, sentence case for the rest.
 - **Nothing off the page:** no element may run past the edge of the screen (check 320, 375, 390, 430, 768, 1100, 1440px).
