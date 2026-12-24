@@ -185,11 +185,11 @@ export function build(xml, now = Date.now()) {
 }
 
 // ---------- TMDB: a film or show's own picture, title logo and page on Tenner ----------
-const TMDB = process.env.TMDB_TOKEN;
+const TMDB = (process.env.TMDB_TOKEN || process.env.TMDB_API_KEY || '').replace(/^Bearer\s+/i, '').replace(/[\s"']/g, ''), SHORT = /^[0-9a-f]{32}$/i.test(TMDB);   // either of TMDB's two keys, as in fetch-data.mjs
 async function ask(path) {
   for (let i = 0; i < 3; i++) {
-    const r = await fetch(`https://api.themoviedb.org/3${path}`, { headers: { authorization: `Bearer ${TMDB}`, accept: 'application/json' }, signal: AbortSignal.timeout(15e3) }).catch(() => null);
-    if (r?.ok) return r.json(); if (r && r.status !== 429 && r.status < 500) return null; await new Promise((n) => setTimeout(n, 1500 * (i + 1)));
+    const r = await fetch(`https://api.themoviedb.org/3${path}${SHORT ? `&api_key=${TMDB}` : ''}`, { headers: { accept: 'application/json', ...(SHORT ? {} : { authorization: `Bearer ${TMDB}` }) }, signal: AbortSignal.timeout(15e3) }).catch(() => null);
+    if (r?.ok) return r.json(); if (r?.status === 404) return null; if (r?.status === 401) break; await new Promise((n) => setTimeout(n, 1500 * (i + 1)));
   }
   throw new Error('TMDB is not answering');
 }
