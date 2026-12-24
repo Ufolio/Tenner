@@ -108,6 +108,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Titles and people on computers** (`deskTitle()` and `deskPerson()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
   and sidebar like Home's splash, with Back, Love and Share on it instead of the services; four facts across its foot (`.tiles`); then cards
   (`.bento`). Seasons fold away, and the one you're part way through starts open. Phones keep their own layout until their redesign.
+- **Peek** (`peekOf()`, `peekMove()`, `.peek`): rest the mouse on any link to a title (`a[href^="?t="]`) and its main facts open beside it, with Watch and
+  Watchlist. Mouse only; it goes on scrolling, clicking or typing. A new kind of title link gets it without doing anything.
 - **Achievements** (`wins()`, from `data/honours.json`): awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
   Tenner's history. Only what's on record: a title with none has no card. Made by the hourly job (`buildHonours` in `fetch-data.mjs`),
   which keeps the last copy when a source is down.

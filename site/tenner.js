@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.9.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.10.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -475,6 +475,33 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
       const eps = d?.eps?.length ? d.eps : Array.from({ length: n }, (_, i) => ({ n: i + 1 })), veil = (e) => P.spoil && p && !done(e) && !(nx && nx[0] === sn && nx[1] === e);
       return `<div class="fold-s" data-k="s${sn}"><button type="button" class="li" ${act('fold', sn)} aria-expanded="${on}"><span class="tw">${I.next}</span><span class="cp">Season ${sn}</span><span class="dim">${got === n ? 'Watched' : got ? `${got} of ${n} watched` : many(n, 'episode')}</span></button>${on ? `<div class="eps-l">${eps.map((e) => { const later = e.date && e.date > day; return `<button type="button" class="li" data-k="e${sn}-${e.n}" ${act('ep', `${sn}-${e.n}`)} aria-pressed="${done(e.n)}" ${later ? 'disabled' : ''}><span class="no">${e.n}</span><span class="cp"><span class="nm${veil(e.n) ? ' blur' : ''}">${esc(e.name || `Episode ${e.n}`)}</span>${e.date ? `<span class="sb">${later ? 'Out ' : ''}${esc(when(e.date))}${e.rt ? `, ${mins(e.rt)}` : ''}</span>` : ''}</span><span class="ck">${done(e.n) ? I.tick : ''}</span></button>`; }).join('')}</div>` : ''}</div>`; }).join('')}</section>`;
   }
+  // ---------- Peek: rest the mouse on a title anywhere and its main facts appear beside it ----------
+  const peekEl = document.createElement('div'); peekEl.className = 'peek'; let peekAt = null, peekFor = null, peekIn = 0, peekOut = 0;   // the title shown, the link being rested on
+  function peekOf(k) {
+    const t = T.get(k), needs = !t.ov || !t.bd, more = needs ? ask(`/title/${k}`) : null, w = watch(t), won = wins(k)[0], pic = t.bd || t.img;
+    const facts = [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : ''].filter(Boolean);
+    const place = ['all', ...S.map((v) => v[0])].map((c) => [(ch[c]?.[t.type] || []).findIndex((v) => v.k === k) + 1, c]).filter(([n]) => n).sort((a, b) => a[0] - b[0])[0];
+    const news = t.soon ? [I.new, `${when(t.soon)} on ${NAME[best(t)] || 'streaming'}`] : place ? [I.top10, `No. ${place[0]} ${place[1] === 'all' ? 'in the UK' : `on ${NAME[place[1]]}`} today`] : null;
+    return `<div class="pk-a">${pic ? im(`${IMG}${t.bd ? 'w780' : 'w342'}${pic}`) : ''}</div><div class="pk-b"><h3>${esc(t.title)}</h3><p class="dim">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}${t.c ? `<span class="age">${esc(t.c)}</span>` : ''}${t.r && P.ratings !== false ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</p>
+${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="gh"></div>' : ''}${news || won ? `<ul>${news ? `<li>${news[0]}${esc(news[1])}</li>` : ''}${won ? `<li>${won[0]}${esc(won[1])}${won[2] ? `<span class="dim">${esc(won[2])}</span>` : ''}</li>` : ''}</ul>` : ''}
+<div class="acts">${w?.href ? `<a class="btn pri" tabindex="-1" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', `${savedSet.has(k) ? I.tick : I.plus}${t.soon && !savedSet.has(k) ? 'Remind Me' : 'Watchlist'}`, { v: k })}</div></div>`;
+  }
+  function peekShow(a, k) {
+    if (!a.isConnected || !T.get(k)?.title || document.querySelector('dialog[open]')) return;
+    peekAt = { a, k }; paint(peekEl, peekOf(k)); peekEl.scrollTop = 0;
+    // beside the poster: on its right if there's room, else its left, and always whole on the screen
+    const r = (a.querySelector('.ps') && a.matches('.card') ? a.querySelector('.ps') : a).getBoundingClientRect(), w = 320, h = peekEl.offsetHeight, right = r.right + 12 + w < innerWidth - 12, x = right ? r.right + 12 : r.left - 12 - w >= 12 ? r.left - 12 - w : Math.max(12, Math.min(innerWidth - w - 12, r.left + 48));
+    const beside = right || r.left - 12 - w >= 12, y = beside ? r.top + r.height / 2 - h / 2 : r.bottom + h + 8 < innerHeight - 12 ? r.bottom + 8 : r.top - h - 8, top = Math.max(12, Math.min(innerHeight - h - 12, y));
+    peekEl.style.left = `${Math.round(x)}px`; peekEl.style.top = `${Math.round(top)}px`; peekEl.style.transformOrigin = `${beside ? (right ? '0' : '100%') : '40%'} ${Math.round(r.top + r.height / 2 - top)}px`; peekEl.classList.add('on');
+  }
+  function peekHide() { clearTimeout(peekIn); clearTimeout(peekOut); peekIn = peekOut = 0; peekFor = null; if (peekAt) { peekAt = null; peekEl.classList.remove('on'); } }
+  function peekMove(e) {
+    if (e.pointerType !== 'mouse' || e.buttons) return;
+    const inside = e.target.closest('.peek'), a = inside ? null : e.target.closest('a[href^="?t="]'), k = a && new URLSearchParams(a.getAttribute('href')).get('t');
+    if (inside || (a && a === peekAt?.a)) { clearTimeout(peekOut); clearTimeout(peekIn); peekOut = peekIn = 0; peekFor = null; return; }
+    if (a !== peekFor) { clearTimeout(peekIn); peekIn = 0; peekFor = a; if (a) peekIn = setTimeout(() => { peekIn = 0; peekFor = null; clearTimeout(peekOut); peekOut = 0; peekShow(a, k); }, peekAt ? 220 : 550); }
+    if (!a && peekAt && !peekOut) peekOut = setTimeout(peekHide, 240);
+  }
   function deskTitle({ t, k, d, x, w, wat, chs, meta, more, cast, facts, nx, cr }) {
     const loved = st.stars.has(k), won = wins(k), all = s.full.includes('cast');
     const place = ['all', ...S.map((v) => v[0])].map((c) => [(ch[c]?.[t.type] || []).findIndex((v) => v.k === k) + 1, c]).filter(([n]) => n).sort((a, b) => a[0] - b[0])[0];
@@ -602,6 +629,7 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
     paint(body, V[s.view](h));
     paint(tabs, tabsOf(tab));
     paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}</div>` : '');
+    if (peekAt) { if (peekAt.a.isConnected && T.get(peekAt.k)) paint(peekEl, peekOf(peekAt.k)); else peekHide(); }
     paintSheet(); const t = s.sheet ? 'Settings' : s.view === 'title' ? T.get(s.id)?.title : s.view === 'person' ? asked.get(`/person/${s.id}`)?.d?.name : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : pages().find(([k]) => k === s.view)?.[1];
     document.title = t ? `${t} · Tenner` : 'Tenner';
     const mark = $('.end-mark', body); if (mark) seenEnd.observe(mark);
@@ -738,6 +766,8 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
   topEl.addEventListener('focusin', () => app.classList.remove('fold'));
   addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
   app.addEventListener('dragstart', (e) => { if (e.target.closest('.dc')) e.preventDefault(); });
+  app.append(peekEl); app.addEventListener('pointermove', peekMove, { passive: true }); app.addEventListener('scroll', (e) => { if (!peekEl.contains(e.target)) peekHide(); }, { capture: true, passive: true });
+  app.addEventListener('pointerdown', (e) => { if (!e.target.closest('.peek')) peekHide(); }); document.documentElement.addEventListener('pointerleave', peekHide); addEventListener('keydown', peekHide); addEventListener('resize', peekHide);
   app.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') held = !!e.target.closest('.hero .tx, .dots'); });
   document.documentElement.addEventListener('pointerleave', () => { held = false; });
   addEventListener('keydown', (e) => {

@@ -473,3 +473,10 @@ main:has(>.wash){position:relative;z-index:0;margin-top:calc(-1*var(--hd));paddi
 }
 @media(min-width:761px) and (max-width:1300px){.app .tiles .box{flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:16px}.app .tiles b{font-size:var(--t2)}.tiles .ico{display:none}.tiles .dim{font-size:13px}}
 @media(min-width:761px) and (max-width:1100px){.bento{grid-template-columns:minmax(0,1fr)}}
+/* ---------- Peek: a title's main facts beside it, when the mouse rests there ---------- */
+.peek{position:fixed;z-index:20;left:0;top:0;width:320px;border-radius:12px;overflow:hidden;background:var(--menu);box-shadow:0 0 0 .5px rgba(128,128,128,.4),0 24px 64px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none;transform:scale(.94);transition:opacity .14s ease,transform .14s ease,visibility 0s .14s}
+.peek.on{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .18s ease,transform .26s cubic-bezier(.2,1.1,.3,1)}
+.pk-a{height:184px;background:var(--ctl);-webkit-mask-image:linear-gradient(#000 58%,transparent 94%);mask-image:linear-gradient(#000 58%,transparent 94%)}.pk-a img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+.pk-b{position:relative;margin-top:-8px;padding:0 16px 16px;display:grid;gap:8px}.app .peek h3{font-size:var(--t3);font-weight:700;letter-spacing:-.01em;line-height:1.25}.pk-b p.dim{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px}
+.pk-o{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.45}.peek .gh{height:54px}
+.peek ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px;font-weight:500}.peek li{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}.peek li svg{color:var(--accink);width:18px;height:18px}.peek li .dim{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.peek .acts{margin-top:4px}
