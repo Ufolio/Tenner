@@ -19,7 +19,7 @@
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
 import { pushRoute, pushRun, pushSend, pushMorning } from './push.js';
-import { authRoute, photoGet, caller } from './auth.js';
+import { feedback, authRoute, photoGet, caller } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
 
@@ -57,6 +57,7 @@ async function answer(req, env, ctx) {
   if (!ok) return json({ error: 'Not allowed from this site' }, 403, cors);
   if (url.pathname.startsWith('/push/')) return pushRoute(req, env, ctx, url, json, cors);
   if (/^\/(auth|me|share)(\/|$)/.test(url.pathname)) return authRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);
+  if (url.pathname === '/feedback' && req.method === 'POST') return feedback(req, env, json, cors);   // Tenner TV's Send Feedback (auth.js)
   if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
   if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);
   if (busy(req)) return json({ error: 'That’s a lot at once. Wait a minute, then try again' }, 429, { ...cors, 'retry-after': '60' });
