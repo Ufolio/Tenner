@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.32.1';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.32.2';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -19,7 +19,7 @@
   const [WEEKDAY, DATE, DATED] = [{ weekday: 'long' }, { day: 'numeric', month: 'long' }, { day: 'numeric', month: 'long', year: 'numeric' }].map((o) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }));
   const plus = (n) => iso(Date.now() + n * DAY);
   const when = (d) => { const n = Math.round((Date.parse(d) - Date.parse(today())) / DAY), x = new Date(d + 'T12:00:00Z'), far = x.getUTCFullYear() !== +today().slice(0, 4) && Math.abs(n) > 180; return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : (n > 1 && n < 7 ? WEEKDAY : far ? DATED : DATE).format(x); };
-  const mins = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h && `${h} hr`, r && `${r} min`].filter(Boolean).join(' '); };
+  const mins = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h && `${h.toLocaleString('en-GB')} hr`, r && `${r} min`].filter(Boolean).join(' '); };
   const list = (a) => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
   const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
 
@@ -29,12 +29,12 @@
   const data = {};
   // a title that's always one of the eight on the splash, until its last day. The rest are what's trending
   const PIN = { k: 't224377', from: '2026-12-25', until: '2027-01-31', ov: 'Harry, Ron and Hermione start their first year at Hogwarts, in a new series from the books.',
-    x: { title: 'Harry Potter', year: 2026, img: '/zqhAvZvEQ51ocWegraztkwAEucN.jpg', bd: '/8wWi0uWbHlsp2L304PnRI4CgeHY.jpg', lg: '/yt48YkQPnutGCyCXSXkHnpRjPFM.png', g: ['Sci-Fi & Fantasy', 'Action & Adventure'] } };
+    x: { title: 'Harry Potter', year: 2026, img: '/zqhAvZvEQ51ocWegraztkwAEucN.jpg', bd: '/8wWi0uWbHlsp2L304PnRI4CgeHY.jpg', lg: '/yt48YkQPnutGCyCXSXkHnpRjPFM.png', g: ['Sci-Fi and Fantasy', 'Action and Adventure'] } };
   const key = (x) => /^\d+$/.test(String(x.id)) ? (x.type === 'tv' ? 't' : 'm') + x.id : null;
   const clean = (s) => String(s || '').replace(/\\(?=['"])/g, '');
   function put(k, x) {
     let t = T.get(k); if (!t) T.set(k, t = { k, type: k[0] === 'm' ? 'movie' : 'tv', title: '', year: null, date: '', ov: '', r: 0, pop: 0, img: '', bd: '', s: [], g: [] });
-    for (const [f, v] of Object.entries(x)) if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && (!t[f] || f === 'soon' || f === 'info' || (Array.isArray(t[f]) && !t[f].length))) t[f] = v;
+    for (const [f, v] of Object.entries(x)) if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && (!t[f] || f === 'soon' || f === 'info' || (Array.isArray(t[f]) && !t[f].length))) t[f] = f === 'g' ? v.map((g) => g.replace(' & ', ' and ')) : v;
     return t;
   }
   const on = (t, s) => { if (s && NAME[s] && !t.s.includes(s)) t.s = [...t.s, s]; };
@@ -136,8 +136,8 @@
   const focusFind = () => { const f = [...document.querySelectorAll('.wide-f input, .find input')].sort((a, b) => !!b.closest('.wide-f') - !!a.closest('.wide-f')).find((x) => x.offsetWidth); if (f) { f.focus(); f.select(); } };
 
   // ---------- which titles count ----------
-  // the genres: TMDB files shows and films differently ("Science Fiction", "Sci-Fi & Fantasy"), so ones that belong together share a name
-  const HALLS = { Drama: 0, Comedy: 0, 'Action and Adventure': ['Action', 'Adventure', 'Action & Adventure'], 'Sci-Fi and Fantasy': ['Science Fiction', 'Fantasy', 'Sci-Fi & Fantasy'], Crime: 0, 'Mystery and Thriller': ['Mystery', 'Thriller'], Animation: 0, 'Family and Kids': ['Family', 'Kids'], Romance: 0, Horror: 0, Documentary: 0, 'Reality and Talk': ['Reality', 'Talk', 'News'], 'History and War': ['History', 'War', 'War & Politics'], Music: 0, Soaps: ['Soap'], Western: 0 };
+  // the genres: TMDB files shows and films differently ("Science Fiction", "Sci-Fi and Fantasy"), so ones that belong together share a name
+  const HALLS = { Drama: 0, Comedy: 0, 'Action and Adventure': ['Action', 'Adventure', 'Action and Adventure'], 'Sci-Fi and Fantasy': ['Science Fiction', 'Fantasy', 'Sci-Fi and Fantasy'], Crime: 0, 'Mystery and Thriller': ['Mystery', 'Thriller'], Animation: 0, 'Family and Kids': ['Family', 'Kids'], Romance: 0, Horror: 0, Documentary: 0, 'Reality and Talk': ['Reality', 'Talk', 'News'], 'History and War': ['History', 'War', 'War and Politics'], Music: 0, Soaps: ['Soap'], Western: 0 };
   const inGenre = (t, g = s.genre) => !g || (HALLS[g] ? t.g.some((x) => HALLS[g].includes(x)) : t.g.includes(g));
   const slug = (g) => g.toLowerCase().replace(/[^a-z]+/g, '-');
   let P = st.prefs.get(), mine = [], savedSet = new Set(), seenMap = {}, hiddenMap = {}, prog = {};
@@ -465,7 +465,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   }
   // the pictures on the advent calendar's doors
   const MOTIF = ['<path d="M24 5l10 13h-6l9 11h-7l9 11H9l9-11h-7l9-11h-6z"/><path d="M21 40h6v5h-6z"/>', '<path d="M24 5v38M7.500 14.5l33 19M40.500 14.5l-33 19M18 8l6 5 6-5M18 40l6-5 6 5M8 21l7-2-2-7M40 27l-7 2 2 7M40 21l-7-2 2-7M8 27l7 2-2 7" class="ln"/>', '<circle cx="24" cy="28" r="15"/><path d="M20 9h8v6h-8z"/><path d="M24 9V4" class="ln"/><path d="M10 26q7 6 14 0t14 0" class="cut"/>', '<path d="M24 4l5.800 12.700 13.900 1.600-10.300 9.400 2.800 13.700L24 34.5l-12.200 6.900 2.800-13.700L4.300 18.300l13.900-1.600z"/>', '<path d="M6 19h36v7H6zM9 28h30v15H9z"/><path d="M24 19v24" class="cut"/><path d="M24 18C14 18 12 7 18 7s6 11 6 11 0-11 6-11 4 11-6 11z" class="ln"/>', '<path d="M24 6c9 0 12 7 12 16 0 8 4 9 4 13H8c0-4 4-5 4-13 0-9 3-16 12-16z"/><circle cx="24" cy="40" r="4"/>', '<path d="M17 5h16v21c0 3 9 5 9 11 0 5-5 6-9 6H23c-4 0-6-3-6-6z"/><path d="M15 5h20v8H15z" class="cuff"/>'].map((x) => `<svg viewBox="0 0 48 48" aria-hidden="true">${x}</svg>`);
-  const chartWall = () => [...(ch.all?.tv || []), ...(ch.all?.movie || [])].map((x) => T.get(x.k)).filter(allowed).slice(0, 20).map((x) => x.img);   // the posters that drift behind Settings, and a phone's locked Watchlist
+  const chartWall = () => [...(ch.all?.tv || []), ...(ch.all?.movie || [])].map((x) => T.get(x.k)).filter(allowed).slice(0, 20).map((x) => x.img);   // the posters that drift behind Settings, and a locked Watchlist
   const SCORES = [['0', 'Any Score'], ['6', '6 and Up'], ['7', '7 and Up'], ['8', '8 and Up']], SORTS = () => [['pop', s.q ? 'Best Match' : 'Popular'], ['top', 'Top Rated'], ['new', 'Newest'], ['az', 'A to Z']];
   // Browse on phones: the same genres in one row
   const genreRow = () => { const l = wall(); return l.length ? `<div class="row gen" role="group" aria-label="Genre">${l.map((x) => `<button type="button" data-k="g-${slug(x.name)}" ${act('genre', x.name)} aria-pressed="${s.genre === x.name}">${x.t ? im(`${IMG}w300${x.t.bd}`) : ''}<span>${esc(x.name)}</span></button>`).join('')}</div>` : ''; };
@@ -508,7 +508,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         return `<main class="page" data-k="ton">${head}<section class="ton${won ? ' won' : ''}${s.spin ? ' go' : ''}">${glow?.bd ? `<div class="aura" data-k="au-${glow.k}" style="background-image:url(${IMG}w300${glow.bd})"></div>` : ''}
 <div class="time" data-k="time"><p class="big">I’ve got <b>${mins(s.time)}</b></p><input class="rng" type="range" min="20" max="200" step="10" value="${s.time}" data-i="time" aria-label="How long have you got?" aria-valuetext="${mins(s.time)}" style="--v:${(s.time - 20) / 1.8}%">${seg('who', s.who, [['me', 'Just Me'], ['two', 'Two of Us'], ['fam', 'Family']], 'Who is watching')}</div>
 ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="strip${at ? ' on' : ''}" style="--i:${at || 0}">${rl.map((k, i) => `<span class="rp${won && i === at ? ' win' : ''}" data-k="r${i}"><img src="${IMG}w342${T.get(k).img}" alt="" draggable="false"></span>`).join('')}</div></div>
-<div class="res" data-k="res" role="status">${won ? `<h2 data-k="w-${won.k}">${esc(won.title)}</h2><p class="sb" data-k="s-${won.k}">${badge(won)}${esc([mins(won.rt) + (won.type === 'tv' ? ' an episode' : ''), won.g[0], won.r ? `★ ${won.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="dim">Start now and finish at ${new Date(Date.now() + won.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>` : `<h2 data-k="ask">${s.spin ? 'Here We Go…' : 'Can’t Decide?'}</h2><p class="dim">${s.spin ? 'Finding tonight’s pick' : `${many(f.length, 'title')} ${{ me: 'fit', two: 'fit, all scoring 7.5 or higher', fam: 'fit, all rated U or PG' }[s.who]}. Let Tenner choose`}</p>`}</div>
+<div class="res" data-k="res" role="status">${won ? `<h2 data-k="w-${won.k}">${esc(won.title)}</h2><p class="sb" data-k="s-${won.k}">${badge(won)}${esc([mins(won.rt) + (won.type === 'tv' ? ' an episode' : ''), won.g[0], won.r ? `★ ${won.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="dim">Start now and finish at ${new Date(Date.now() + won.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>` : `<h2 data-k="ask">${s.spin ? 'Here We Go…' : 'Can’t Decide?'}</h2><p class="dim">${s.spin ? 'Finding tonight’s pick' : `${many(f.length, 'title')} ${{ me: 'fit', two: 'fit, all scoring 7.5 or higher', fam: 'fit, all rated U or PG' }[s.who]}. Let Tenner choose.`}</p>`}</div>
 <div class="acts" data-k="acts">${won && w?.href ? `<a class="btn pri" data-k="watch" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a><a class="btn" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : won ? `<a class="btn pri" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : ''}<button type="button" class="btn${won ? '' : ' pri'}" data-k="spin" ${act('spin')} aria-disabled="${!!s.spin}">${won ? 'Spin Again' : 'Pick for Me'}</button></div></section>
 <section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></div><div class="grid">${f.slice(0, 48).map((t) => cardOf(t, { sub: `${mins(t.rt)}${t.type === 'tv' ? ' an episode' : ''}` })).join('')}</div></section>` : `${none('Nothing Fits', 'Try a little longer, or change who’s watching.')}</section>`}</main>`;
       }
@@ -544,10 +544,10 @@ ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="str
       return `<main class="page" data-k="br"><div class="hd wrap"><div><h1>${q ? 'Search Results' : 'Browse'}</h1>${open ? '' : `<p class="dim" role="status">${n}</p>`}</div>${find}<div class="r flt">${lucky}${open ? '' : tools}</div></div>${folk}${open ? `${halls()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>All Titles</h2><p class="dim" role="status">${n}</p></div><div class="r">${tools}</div></div>${got}</section>` : got}</main>`;
     },
     watchlist() {
-      if (!st.account.token()) return `<main class="page" data-k="wl">${small.matches ? wallOf(chartWall()) : ''}<div class="hd"><h1>Watchlist</h1></div>${none('Your Watchlist Is Locked', 'It’s kept in your account, so only you can see it.', '<a class="btn pri" href="account.html?in">Sign In</a>')}</main>`;
+      if (!st.account.token()) return `<main class="page" data-k="wl">${wallOf(chartWall())}<div class="hd"><h1>Watchlist</h1></div>${none('Your Watchlist Is Locked', 'It’s kept in your account, so only you can see it.', '<a class="btn pri" href="account.html?in">Sign In</a>')}</main>`;
       const all = s.wl === 'seen' ? st.seen.list() : st.saved.all().filter((x) => !seen(x.k));
       const l = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: x.title, year: x.year, img: file(x.poster) }), x }).filter(({ t }) => t.img && (!s.kind || t.type === s.kind) && inGenre(t) && (!mine.length || t.s.some((k) => mine.includes(k))));
-      const sub = (t) => { if (s.wl === 'seen') return 'Watched'; const n = nextUp(t), nx = t.info?.nx; return n ? `Season ${n[0]}, Episode ${n[1]}` : nx && nx[0] >= today() ? `New ${when(nx[0])}` : undefined; };
+      const sub = (t) => { if (s.wl === 'seen') return 'Watched'; const n = nextUp(t), nx = t.info?.nx; return n ? `Season ${n[0]}, Episode ${n[1]}` : nx && nx[0] >= today() ? `New ${when(nx[0]).replace(/^(\d+ \w{3})\w*/, '$1')}` : undefined; };
       if (l.length && s.wl === 'todo' && !small.matches) return queue(l.map(({ t }) => t));
       return `<main class="page" data-k="wl">${listHead()}${l.length ? `<div class="grid">${l.map(({ t }) => cardOf(t, { sub: sub(t) })).join('')}</div>` : none(all.length ? 'No Matches' : 'No Titles', all.length ? 'Nothing here matches the services or filters above.' : s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', all.length ? btn('clear', 'Clear Filters') : `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
     },
@@ -735,7 +735,7 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
       face: u ? (url(u.picture) ? `<img class="av big" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av big" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase() || '?')}</span>`) : `<span class="av big">${I.user}</span>`,
       name: u ? esc(u.name || 'Your Account') : 'Settings',
       why: u ? 'Your Watchlist is on every device you sign in on.' : 'Sign in to keep your Watchlist on every device. Free.',
-      go: `<a class="btn ${u ? '' : 'pri'}" href="account.html${u ? '' : '?in'}">${u ? 'Manage' : 'Sign In…'}</a>`,
+      go: `<a class="btn ${u ? '' : 'pri'}" href="account.html${u ? '' : '?in'}">${u ? 'Manage' : 'Sign In'}</a>`,
       tally: tally(),
       svcs: `<div class="apps">${S.map(([k, n]) => `<button type="button" role="switch" aria-checked="${!mine.length || mine.includes(k)}" ${act('mine', k)}><span>${im(ico(k), 'ico')}<i>${I.tick}</i></span>${n}</button>`).join('')}</div>`,
       look: `<div class="looks" role="group" aria-label="Appearance">${[['light', 'Day'], ['dark', 'Night'], ['auto', 'Auto']].map(([v, n]) => `<button type="button" ${act('theme', v)} aria-pressed="${now === v}"><span class="${v}" aria-hidden="true"><b></b><i></i><i></i><i></i></span>${n}</button>`).join('')}</div>${sw('motion', '', 'Animations', st.get('tenner-motion') !== '0')}${sw('pref', 'moves', 'Chart movement', P.moves, 'Arrows for how far each title has moved')}${sw('pref', 'ratings', 'Star ratings', P.ratings)}`,
@@ -961,7 +961,7 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
   addEventListener('pointermove', (e) => {
     if (!drag || !e.isPrimary) return; drag.d = e.clientX - drag.x; if (Math.abs(drag.d) < 6 && !drag.on) return;
     if (!drag.on) { drag.on = true; drag.c.style.transition = 'none'; try { drag.c.setPointerCapture(e.pointerId); } catch {} }
-    const d = drag.d; drag.c.style.transform = drag.at = `translateX(${d}px) rotate(${d / 18}deg)`; drag.c.style.setProperty('--y', Math.min(1, Math.max(0, d / 90))); drag.c.style.setProperty('--n', Math.min(1, Math.max(0, -d / 90)));
+    const d = drag.d; drag.c.style.transform = drag.at = `translateX(${d}px) rotate(${d / 18}deg)`; drag.c.style.setProperty('--yes', Math.min(1, Math.max(0, d / 90))); drag.c.style.setProperty('--nope', Math.min(1, Math.max(0, -d / 90)));
   });
   const drop = (e) => {
     const g = drag; drag = null; if (!g?.on) return; dragged = Date.now(); const v = g.d / Math.max(1, e.timeStamp - g.t);

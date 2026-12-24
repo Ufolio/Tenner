@@ -104,7 +104,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   They're clear over a splash and turn to glass as the page moves (`.down`), folding to the services as you scroll down (`.fold`). Six tabs.
   Shows or Films, the genre and Browse's sort and score are in the Filter sheet (`filt`, a `layer()`; `s.filt`), which has no address: Back closes it.
   The button is blue while something's filtered. Never bring back a third row of controls: the owner found it looked like a template.
-  Posters in rows are 142 wide, New This Week and Out Now are wide pictures (`landed()`), and a locked Watchlist has posters drifting behind it.
+  Posters in rows are 142 wide, New This Week and Out Now are wide pictures (`landed()`), and a locked Watchlist has posters drifting behind it (on computers too).
 - **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`). The sidebar on every page is one still pane of frosted glass (`.glows`: a hint of the day's first splash under an even grey), ending in a hairline. In Day the page
   behind the words is white, so they turn dark and the title's name stands in for its logo, as on Top 10. Phones keep the picture full width, with its logo in Day too; the grey buttons on it are solid in Day so they read.
 - **Browse on computers** (`halls()`, `hallPage()`): a wall of genres, biggest first, each with its most watched title's picture and how many titles it has, then All Titles. A genre opens at
