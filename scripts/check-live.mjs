@@ -49,6 +49,12 @@ await Promise.all([
   part('hero titles', async () => fresh('hero titles', (await data('featured')).generatedAt, 36)),
   part('cinema', async () => fresh('cinema', (await data('cinema')).generatedAt, 36)),
   part('Netflix', async () => { const d = await data('netflix-status'); ok(d.ok, `Netflix's own Top 10 read (week to ${d.week})`); fresh('Netflix Top 10', d.fetchedAt, 36); }),
+  part('Tenner TV', async () => {
+    const TV = 'https://tv.tenner.stream', get = (n) => json(`${TV}/data/tv/${n}.json`), now = Date.now() / 6e4, on = (l) => l.some((p) => p.a <= now && p.z > now), [x, one, films, air, page] = await Promise.all([get('index'), get('bbcone'), get('films'), get('onair'), text(`${TV}/`)]);
+    ok(page.includes('/tv.js?v=') && /active development/.test(page) && (await text(`${TV}/tv.js`)).length > 2e4, 'Tenner TV is up, with its beta notice'); fresh('TV listings', x.generatedAt, 3); fresh('what’s on, for alerts', air.generatedAt, 3);
+    ok(x.ch.length >= 90, `${x.ch.length} channels`); ok(on(one), 'BBC One has something on now'); ok((one.at(-1).z - now) / 1440 >= 4, `listings run ${((one.at(-1).z - now) / 1440).toFixed(1)} days ahead`); ok(films.length > 100 && films.filter((f) => f.k).length > films.length * .6, `${films.length} films, ${films.filter((f) => f.k).length} matched to Tenner`);
+    const up = await Promise.all(x.ch.filter((c) => c.lg).map((c) => fetch(`${TV}/ch/${c.lg}.webp`, { method: 'HEAD' }).then((r) => r.ok))); ok(up.every(Boolean), `${up.length} channel logos`);
+  }),
   part('hourly job', async () => {
     const h = process.env.GITHUB_TOKEN ? { headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {}, get = async (u) => { const r = await fetch(u, h); if (r.status === 401 || r.status === 403) return JSON.parse(execFileSync('gh', ['api', u.replace('https://api.github.com/', '')], { encoding: 'utf8' })); /* refused here: GitHub's own tool may still get through */ if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
     const [w, r] = await Promise.all([get(RUNS), get(`${RUNS}/runs?per_page=5&status=completed`)]);

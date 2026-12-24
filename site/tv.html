@@ -3,39 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>We’re Down for Maintenance · Tenner TV</title>
-  <meta name="description" content="Tenner TV is down for maintenance while we build a new version. We expect it back in early January.">
-  <meta name="robots" content="noindex">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <!-- what every page of tv.tenner.stream shows while Tenner TV is redeveloped (site-worker/index.js).
-       Colours, sizes and the poster wall are the site's own (tenner.css) -->
-  <style>
-    :root{--win:#fff;--ink:#1d1d1f;--dim:#66666b;--acc:#0071e3;--h:min(330px,44vh);color-scheme:light}
-    @media(prefers-color-scheme:dark){:root{--win:#000;--ink:#f5f5f7;--dim:#a1a1a6;--acc:#0a84ff;color-scheme:dark}}
-    *{box-sizing:border-box;margin:0}
-    body{min-height:100vh;min-height:100dvh;overflow-x:hidden;background:var(--win);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-    .wall{position:absolute;inset:0 0 auto;height:var(--h);display:grid;gap:12px;align-content:start;overflow:hidden;opacity:.85;-webkit-mask-image:linear-gradient(#000 20%,transparent 92%);mask-image:linear-gradient(#000 20%,transparent 92%)}
-    .wall div{display:flex;width:max-content}.wall img{width:132px;height:198px;margin-right:12px;object-fit:cover;border-radius:8px}
-    @media(prefers-reduced-motion:no-preference){.wall div{animation:along 180s linear infinite}.wall div+div{animation-direction:reverse}}
-    @keyframes along{to{transform:translateX(-50%)}}
-    main{position:relative;max-width:552px;margin:0 auto;padding:calc(var(--h) - 80px) 16px max(32px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:12px;text-align:center}
-    main:before{content:"";position:absolute;z-index:-1;left:50%;top:calc(var(--h) - 130px);width:min(720px,100vw);height:300px;transform:translateX(-50%);background:radial-gradient(closest-side,var(--win) 45%,transparent)}
-    main img{width:80px;height:80px;border-radius:22.5%}
-    h1{font-size:32px;line-height:1.15;font-weight:700;letter-spacing:-.012em;margin-top:8px;text-wrap:balance}
-    p{color:var(--dim);text-wrap:pretty}
-    a{display:inline-flex;align-items:center;justify-content:center;width:140px;height:44px;margin-top:12px;border-radius:8px;background:var(--acc);color:#fff;font-size:15px;font-weight:500;text-decoration:none}
-    a:active{opacity:.8}a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
-    @media(max-width:760px){h1{font-size:34px}.wall img{width:104px;height:156px}:root{--h:min(270px,44vh)}}
-  </style>
+  <title>Tenner TV: what’s on Freeview, tonight and all week</title>
+  <meta name="description" content="A TV guide for every Freeview channel in the UK: what’s on now, tonight and for the week ahead, with films, sport and reminders.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/tv.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tenner TV">
+  <meta property="og:title" content="Tenner TV: what’s on Freeview, tonight and all week">
+  <meta property="og:description" content="A TV guide for every Freeview channel in the UK.">
+  <meta property="og:url" content="https://tv.tenner.stream/">
+  <meta property="og:image" content="https://tv.tenner.stream/tv-og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>/* Dark is the default; Light or Auto only when chosen */
+  function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
+    if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
+  try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
+  <link rel="preload" href="/data/tv/index.json" as="fetch" crossorigin>
+  <link rel="stylesheet" href="/tenner.css?v=3.36.0"><link rel="stylesheet" href="/tv.css?v=3.36.0">
 </head>
 <body>
-  <div class="wall" aria-hidden="true"><div><img src="https://image.tmdb.org/t/p/w342/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/tvdmO28R440JQVdThrNPrOl5vBm.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/y4fGncqELtnvRQuwSpuH8LncZqU.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/gO8Fo47KV1opiutRDdBS5jclTQB.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/pHNhUwSXuDQ9jPZOCb8SgJaQZsc.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/onTSipZ8R3bliBdKfPtsDuHTdlL.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/tvdmO28R440JQVdThrNPrOl5vBm.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/y4fGncqELtnvRQuwSpuH8LncZqU.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/gO8Fo47KV1opiutRDdBS5jclTQB.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/pHNhUwSXuDQ9jPZOCb8SgJaQZsc.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/onTSipZ8R3bliBdKfPtsDuHTdlL.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/tvdmO28R440JQVdThrNPrOl5vBm.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/y4fGncqELtnvRQuwSpuH8LncZqU.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/gO8Fo47KV1opiutRDdBS5jclTQB.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/pHNhUwSXuDQ9jPZOCb8SgJaQZsc.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/onTSipZ8R3bliBdKfPtsDuHTdlL.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/tvdmO28R440JQVdThrNPrOl5vBm.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/y4fGncqELtnvRQuwSpuH8LncZqU.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/gO8Fo47KV1opiutRDdBS5jclTQB.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/pHNhUwSXuDQ9jPZOCb8SgJaQZsc.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/onTSipZ8R3bliBdKfPtsDuHTdlL.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg" alt="" decoding="async"></div><div><img src="https://image.tmdb.org/t/p/w342/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/RYMX2wcKCBAr24UyPD7xwmjaTn.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/yvirUYrva23IudARHn3mMGVxWqM.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/fstEe6RsyNyPUnMwNcL20iNl0nE.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/RYMX2wcKCBAr24UyPD7xwmjaTn.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/yvirUYrva23IudARHn3mMGVxWqM.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/fstEe6RsyNyPUnMwNcL20iNl0nE.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/RYMX2wcKCBAr24UyPD7xwmjaTn.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/yvirUYrva23IudARHn3mMGVxWqM.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/fstEe6RsyNyPUnMwNcL20iNl0nE.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/RYMX2wcKCBAr24UyPD7xwmjaTn.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/yvirUYrva23IudARHn3mMGVxWqM.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt="" decoding="async"><img src="https://image.tmdb.org/t/p/w342/fstEe6RsyNyPUnMwNcL20iNl0nE.jpg" alt="" decoding="async"></div></div>
-  <main>
-    <img src="/icon-192.png" alt="">
-    <h1>We’re Down for Maintenance</h1>
-    <p>Tenner TV is back in private development while we build a new and improved version. We expect it to be ready in early January.</p>
-    <a href="https://tenner.stream/">Go to Tenner</a>
-  </main>
+  <div class="app tv" id="app">
+    <a class="skip" href="#main">Skip to the guide</a>
+    <div class="glows on own" aria-hidden="true"></div>
+    <aside class="side" aria-label="Sidebar"></aside>
+    <div class="pane">
+      <div class="beta"><p><b>Beta</b><span>Tenner TV is in active development. This is a beta.</span></p><button type="button" class="btn fb" data-a="fb">Send Feedback</button></div>
+      <div class="tt"></div>
+      <div class="body" id="main" tabindex="-1"><noscript><p class="page">Tenner TV needs JavaScript to show the listings.</p></noscript></div>
+      <nav class="tabs" aria-label="Pages"></nav>
+      <div class="live" role="status"></div>
+    </div>
+  </div>
+  <script src="/frame.js?v=3.36.0"></script>
+  <script src="/tv.js?v=3.36.0"></script>
 </body>
 </html>

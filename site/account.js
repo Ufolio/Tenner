@@ -46,10 +46,12 @@
       const or = $('.or'); if (or) or.hidden = false;
     }).catch(() => {});
   }
+  // Tenner TV sent you here to sign in (?to=tv): it's handed a session of its own, and you go back to it
+  const tv = async () => { if (new URLSearchParams(location.search).get('to') !== 'tv' || !A.token()) return false; try { location.replace((await A.call('POST', '/me/handoff')).to); return true; } catch { return false; } };
   let remember = get('tenner-keep') !== '0', me = null, f = { mode: 'in', email: '' };
   async function enter({ token, user }) {
     ['tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
-    dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync();
+    dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync(); if (await tv()) return;
     sessionStorage.setItem('tenner-hello', '1'); if (!/^\?in\b/.test(location.search)) { dispatchEvent(new Event('tn:in')); return; }
     // back to where you were, with a welcome. A move link came straight here, so there's no page of Tenner's behind it
     if (document.referrer.startsWith(location.origin + '/') && history.length > 1 && !/^{"take/.test(sessionStorage.getItem('tenner-want'))) history.back(); else location.replace('./');
@@ -191,7 +193,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   const h = new URLSearchParams(location.hash.slice(1)); if (h.has('reset') || h.has('verify')) history.replaceState(null, '', location.pathname);
   if (h.has('reset')) f = { mode: 'reset', token: h.get('reset'), email: h.get('e') || '' };
   addEventListener('hashchange', () => { if (/^#(reset|verify)=/.test(location.hash)) location.reload(); });
-  draw();
+  draw(); if (!h.has('verify') && !h.has('reset')) tv();
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify'), ticket: get('tenner-ticket') }).then(async (d) => {
     const asked = !A.user() && !!d.verified && get('tenner-signup') === d.verified;
     if (asked || theirs(d, d.verified || d.user.name)) await enter(d);

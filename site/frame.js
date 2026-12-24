@@ -55,7 +55,7 @@
   window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
-  if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
+  if (!document.querySelector('.ab,.tv')) addEventListener('load', () => setTimeout(async () => {
     if (lite() || document.hidden) return;
     try {
       const p = aboutPics(await (await fetch('data/trending.json')).json());

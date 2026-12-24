@@ -1,0 +1,302 @@
+// Tenner TV: a guide to every Freeview channel, one channel at a time. The listings are files made each hour by scripts/fetch-tv.mjs.
+(() => {
+  const { esc, I } = window.tnFrame, $ = (q, r = document) => r.querySelector(q), API = 'https://tenner-api.danseacroft.workers.dev', IMG = 'https://image.tmdb.org/t/p/', SKY = 'https://images.metadata.sky.com/pd-image/', MAIL = 'tv@tenner.stream';
+  const svg = (p, z = 18) => `<svg width="${z}" height="${z}" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const STAR = '<path d="M9 2.500l2 4.200 4.500.6-3.300 3.200.8 4.500L9 12.800 5 15l.8-4.500L2.500 7.300 7 6.700z"/>', star = (on) => on ? svg(STAR).replace('fill="none"', 'fill="currentColor"') : svg(STAR);
+  const IC = { guide: svg('<path d="M2.500 4.500h4M9 4.500h6.500M2.500 9h8M13 9h2.500M2.500 13.500h3M8 13.500h7.500"/>'), films: I.film, sport: svg('<circle cx="9" cy="9" r="6.500"/><path d="M9 5.800l3 2.200-1.100 3.500H7.100L6 8z"/>'), children: svg('<circle cx="9" cy="9" r="6.500"/><path d="M6.500 11a3 3 0 0 0 5 0M6.800 7.200v.1M11.200 7.200v.1"/>'), channels: star(0), reminders: I.bell, search: I.find, settings: I.gear };
+  const BELL = (on) => on ? I.bell.replace('fill="none"', 'fill="currentColor"') : I.bell;
+  const PAGES = [['', 'Guide', 'guide'], ['films', 'Films', 'films'], ['sport', 'Sport', 'sport'], ['children', 'Children', 'children'], ['channels', 'My Channels', 'channels'], ['reminders', 'Reminders', 'reminders']], NAMED = new Set(['films', 'sport', 'children', 'channels', 'reminders', 'search', 'settings']);
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off */ } } };
+  const list = (v) => Array.isArray(v) ? v : [], calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wide = () => innerWidth > 1000, lite = window.tnFrame.lite;
+  const app = $('#app'), side = $('.side'), top = $('.tt'), body = $('#main'), tabs = $('.tabs'), say = $('.live');
+
+  // ---------- time, always the UK's ----------
+  const mins = () => Math.floor(Date.now() / 6e4), DAY = 1440;
+  const fmt = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...o }), CLK = fmt({ hour: 'numeric', minute: '2-digit', hour12: true }), DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), LONG = fmt({ weekday: 'long', day: 'numeric', month: 'long' }), SHORT = fmt({ weekday: 'short', day: 'numeric' }), HR = fmt({ hour: '2-digit', hourCycle: 'h23' });
+  const parts = (m) => { const p = CLK.formatToParts(m * 6e4), g = (t) => p.find((x) => x.type === t)?.value || ''; return [`${+g('hour')}:${g('minute')}`, g('dayPeriod').toLowerCase().replace(/[^a-z]/g, '')]; };
+  const clock = (m) => parts(m).join(''), time = (m) => { const [a, b] = parts(m); return `<time class="pf" datetime="${new Date(m * 6e4).toISOString()}">${a}<small>${b}</small></time>`; };
+  const hour = (m) => +HR.format(m * 6e4);
+  const dayOf = (m) => DATE.format((m - 300) * 6e4);   // a day of telly runs from 5 in the morning
+  const noon = (d) => Date.parse(`${d}T12:00:00Z`), next = (d, n = 1) => DATE.format(noon(d) + n * 864e5);
+  const SPECIAL = { '12-24': 'Christmas Eve', '12-25': 'Christmas Day', '12-26': 'Boxing Day', '12-31': 'New Year’s Eve', '01-01': 'New Year’s Day' };
+  const dayName = (d, short) => { const t = dayOf(mins()); return d === t ? (hour(mins()) >= 17 || hour(mins()) < 5 ? 'Tonight' : 'Today') : SPECIAL[d.slice(5)] || (d === next(t) ? 'Tomorrow' : (short ? SHORT : LONG).format(noon(d))); };
+  const when = (m) => { const d = dayOf(m), n = dayName(d, 1); return d === dayOf(mins()) ? (hour(m) >= 17 || hour(m) < 5 ? 'Tonight' : 'Today') : n; };
+  const length = (n) => { const h = Math.floor(n / 60), m = n % 60; return [h && `${h}h`, m && `${m}m`].filter(Boolean).join(' ') || '0m'; };
+  const left = (p) => { const n = Math.max(1, p.z - mins()); return `${length(n)} left`; }, done = (p) => Math.min(1, Math.max(0, (Date.now() / 6e4 - p.a) / (p.z - p.a)));
+  const bar = (p) => `<span class="pb"><i data-a0="${p.a}" data-z0="${p.z}" style="transform:scaleX(${done(p).toFixed(4)})"></i></span>`;
+
+  // ---------- the listings ----------
+  let ix = null, ixAt = 0, byKey = new Map(), failed = false;
+  const files = new Map();   // name -> { at, d, p }
+  function load(name, max = 15) {
+    const f = files.get(name); if (f && (f.p || Date.now() - f.at < max * 6e4)) return f.p || Promise.resolve(f.d);
+    const e = { d: f?.d, at: f?.at || 0 }; files.set(name, e);
+    e.p = fetch(`/data/tv/${name}.json`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => { e.d = d; e.at = Date.now(); return d; }).catch((x) => { if (e.d) { e.at = Date.now() - (max - 1) * 6e4; return e.d; } files.delete(name); throw x; }).finally(() => { e.p = null; });
+    return e.p;
+  }
+  const have = (name) => files.get(name)?.d;
+  const where = () => ['e', 's', 'w', 'n'].includes(store.get('tenner-tv-where', 'e')) ? store.get('tenner-tv-where', 'e') : 'e';
+  const mine = () => (ix?.ch || []).filter((c) => !c.at || c.at.includes(where()));
+  const stars = () => list(store.get('tenner-tv-fav', [])).filter((k) => byKey.has(k));
+  const row = () => { const f = new Set(stars()), l = mine(); return [...l.filter((c) => f.has(c.k)), ...l.filter((c) => !f.has(c.k) && !['shop'].includes(c.g)), ...l.filter((c) => !f.has(c.k) && c.g === 'shop')]; };
+  const onNow = (c) => c.on.find((x) => x[0] <= mins() && x[1] > mins());
+  async function index(force) {
+    if (!force && ix && Date.now() - ixAt < 6e5) return;
+    const d = await load('index', force ? 0 : 10); if (!Array.isArray(d?.ch) || !d.ch.length) throw new Error('empty'); ix = d; ixAt = Date.now(); byKey = new Map(d.ch.map((c) => [c.k, c]));
+  }
+  const logo = (c, cls = '') => c.lg ? `<img src="/ch/${esc(c.lg)}.webp" alt="${esc(c.n)}"${cls}>` : `<b>${esc(c.n)}</b>`;
+  const chip = (c) => `<span class="chip">${logo(c, ' loading="lazy"')}</span>`;
+
+  // ---------- pictures and title logos ----------
+  const arts = (p, big) => { const w = big && innerWidth * Math.min(devicePixelRatio || 1, 2) > 1500 && !lite(); return [p.b && `${IMG}${big ? (w ? 'w1920_and_h1080_multi_faces' : 'w1280') : 'w780'}${p.b}`, p.i && `${SKY}${encodeURIComponent(p.i)}/16-9/${big ? (w ? 1920 : 1280) : 640}`, p.i && `${SKY}${encodeURIComponent(p.i)}/cover/${big ? 1280 : 640}`].filter(Boolean); };
+  const seen = new Map();
+  const art = (p) => { const k = p.b || p.i || ''; if (!k) return Promise.resolve(''); if (!seen.has(k)) seen.set(k, (async () => { for (const u of arts(p, 1)) { const i = new Image(); i.src = u; try { await i.decode(); return u; } catch { /* the next one */ } } return ''; })()); return seen.get(k); };
+  const logos = new Map();
+  function measure(lg) {   // a black logo would vanish into the picture: its name is shown instead
+    if (logos.has(lg)) return logos.get(lg).p; const e = { v: undefined }; logos.set(lg, e); if (lg.endsWith('.svg')) { e.v = 0; return e.p = Promise.resolve(); }
+    const img = new Image(); img.crossOrigin = 'anonymous'; img.src = `${IMG}w500${lg}?logo`;
+    return e.p = Promise.race([img.decode(), new Promise((_, no) => setTimeout(no, 5000))]).then(() => {
+      const c = document.createElement('canvas'), w = c.width = 60, h = c.height = Math.max(1, Math.round(60 * img.naturalHeight / img.naturalWidth)), g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { s += .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]; n++; }
+      const W = img.naturalWidth, H = img.naturalHeight, z = Math.min(360 / W, 132 / H, Math.sqrt(21000 / (W * H))) * (innerWidth <= 760 ? .8 : 1); e.v = n && s / n > 70 ? { src: img.src, w: Math.round(W * z), h: Math.round(H * z) } : 0;
+    }).catch(() => { e.v = 0; });
+  }
+  const name = (p) => { const [a, ...b] = p.t.split(': '), v = p.lg ? logos.get(p.lg)?.v : 0; return v ? `<h1><img class="lg" src="${esc(v.src)}" crossorigin="anonymous" alt="${esc(p.f ? p.t : a)}" style="width:${v.w}px;height:${v.h}px"></h1>${!p.f && b.length ? `<h2 class="pf">${esc(b.join(': '))}</h2>` : ''}` : `<h1 class="pf${p.t.length > 26 ? ' long' : ''}"><span class="${v === undefined ? 'wait' : ''}">${esc(p.t)}</span></h1>`; };
+  const words = (p) => String(p.d || '').replace(/^\(.*?\)\s*/, '').replace(/\s*\[[^\]]*\]\s*$/, '');
+  const ep = (p) => [p.s && `Series ${p.s}`, p.e && `Episode ${p.e}`].filter(Boolean).join(', '), sub = (p) => p.f ? ['Film', p.y, p.c].filter(Boolean).join(', ') : ep(p) || words(p) || length(p.z - p.a);
+
+  // ---------- where you are ----------
+  let v = { page: '', key: '', at: 0, q: '', day: '' }, scrolls = new Map(), shown = '';
+  const first = () => { const k = store.get('tenner-tv-last', ''), l = mine(); return l.some((c) => c.k === k) ? k : row()[0]?.k || 'bbcone'; };
+  function read() {
+    const seg = location.pathname.split('/')[1] || '', q = new URLSearchParams(location.search), at = parseInt(q.get('at') || '', 36) || 0;
+    if (NAMED.has(seg)) return { page: seg, key: '', at: 0, q: q.get('q') || '', day: q.get('day') || '' };
+    return { page: '', key: byKey.has(seg) ? seg : first(), at, q: '', day: '' };
+  }
+  const link = (k, a) => `/${k}${a ? `?at=${a.toString(36)}` : ''}`;
+  function go(to, { replace, keep } = {}) { scrolls.set(shown, body.scrollTop); if (to !== location.pathname + location.search) history[replace ? 'replaceState' : 'pushState'](null, '', to); v = read(); draw(); if (!keep) body.scrollTop = 0; }
+  addEventListener('popstate', () => { shut(1); scrolls.set(shown, body.scrollTop); v = read(); draw(); body.scrollTop = scrolls.get(shown) || 0; });
+  // only what changed is drawn again, and the focus stays where it was
+  const put = (el, html) => {
+    if (el._h === html) return false; const f = el.contains(document.activeElement) ? document.activeElement : null, key = f && (f.id ? `#${f.id}` : f.dataset.a ? `[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v || '')}"]` : f.getAttribute('href') ? `a[href="${CSS.escape(f.getAttribute('href'))}"]` : '');
+    el._h = html; el.innerHTML = html; if (key) $(key, el)?.focus({ preventScroll: true }); return true;
+  };
+
+  // ---------- the frame ----------
+  const u = () => acct.token() ? acct.user() || { name: 'Account' } : null;
+  const face = (p) => /^https:|^data:image/.test(p.picture || '') ? `<img class="av who" src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" style="--h:${+(p.hue ?? 210) || 0}">${esc((p.name || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
+  const brand = '<a class="brand" href="/"><img src="/icon-96.png" alt="">Tenner TV</a>';
+  function frame() {
+    const n = rem.all().length, me = u(), cur = (k) => v.page === k ? ' aria-current="page"' : '', nav = (l) => l.map(([k, t, i]) => `<a href="/${k}"${cur(k)}>${IC[i]}<span>${t.replace('My ', '<span class="my">My </span>')}</span>${i === 'reminders' && n ? `<span class="cnt">${n}</span>` : ''}</a>`).join('');
+    if (!$('.find input', side)) side.innerHTML = `${brand}<label class="find">${I.find}<input type="search" id="q" placeholder="Search" aria-label="Search programmes and channels" autocomplete="off"></label><nav class="nav" aria-label="Pages"></nav><div class="nav foot"></div>`;
+    if (document.activeElement !== $('#q')) $('#q').value = v.page === 'search' ? v.q : '';
+    put($('.nav', side), `<a class="to-find" href="/search"${cur('search')}>${IC.search}Search</a>${nav(PAGES)}`);
+    put($('.foot', side), `${me ? `<a href="/settings" title="Your account">${face(me)}<span class="nm">${esc(me.name || 'Account')}</span></a>` : `<button type="button" class="sign-in" data-a="in">${I.user}Sign In</button>`}<a href="/settings"${cur('settings')}>${I.gear}Settings</a><a href="https://tenner.stream/">${I.home}Tenner</a>`);
+    put(tabs, nav(PAGES.filter((x) => x[0] !== 'children').map(([k, t, i]) => [k, t.replace('My ', ''), i])));
+    if (!$('.strip', top)) { top.innerHTML = `<div class="mob phone">${brand}<a class="btn sq" href="/search" aria-label="Search">${I.find}</a><a class="btn sq" href="/settings" aria-label="Settings">${I.gear}</a></div><div class="strip-w" hidden><nav class="strip" aria-label="Channels"></nav><div class="arr"><button type="button" class="btn sq" data-a="slide" data-v="-1" aria-label="Earlier channels">${I.prev}</button><button type="button" class="btn sq" data-a="slide" data-v="1" aria-label="More channels">${I.next}</button></div></div>`; $('.strip').addEventListener('scroll', arrows, { passive: true }); }
+    const s = $('.strip', top); $('.strip-w', top).hidden = !!v.page || !ix; if (v.page || !ix) return;
+    let l = row(); if (!l.some((c) => c.k === v.key) && byKey.has(v.key)) l = [byKey.get(v.key), ...l];
+    const was = s._k; put(s, l.map((c) => `<a class="ct" href="/${c.k}" title="${esc(c.n)}"${c.k === v.key ? ' aria-current="page"' : ''}>${logo(c)}</a>`).join('')); s._k = v.key;
+    if (was !== v.key) { const e = $('[aria-current]', s); if (e) s.scrollTo({ left: e.offsetLeft - (s.clientWidth - e.offsetWidth) / 2, behavior: was && !calm() ? 'smooth' : 'auto' }); } arrows();
+  }
+  const arrows = () => { const s = $('.strip', top), [a, b] = top.querySelectorAll('.arr .btn'); a.disabled = s.scrollLeft < 8; b.disabled = s.scrollLeft > s.scrollWidth - s.clientWidth - 8; };
+
+  // ---------- the guide ----------
+  const cur = () => { const l = have(v.key); if (!l) return null; return (v.at && wide() && l.find((p) => p.a === v.at)) || l.find((p) => p.a <= mins() && p.z > mins()) || l.find((p) => p.a > mins()) || null; };
+  const live = (p) => p.a <= mins() && p.z > mins();
+  const id = (k, a) => `${k}.${a.toString(36)}`;
+  const bell = (k, p) => { const on = rem.has(id(k, p.a)); return `<button type="button" class="btn sq" data-a="rem" data-v="${k}:${p.a}" aria-pressed="${on}" aria-label="${esc(`${on ? 'Remove the reminder for' : 'Remind me about'} ${p.t} at ${clock(p.a)}`)}">${BELL(on)}</button>`; };
+  const actions = (k, p, more) => { const c = byKey.get(k), on = live(p), r = rem.has(id(k, p.a)); return `${on && c.w ? `<a class="btn pri" href="${esc(c.w[1])}" target="_blank" rel="noopener" title="Watch live on ${esc(c.w[0])}">${I.play}Watch</a>` : p.a > mins() ? `<button type="button" class="btn ${r ? '' : 'pri'}" data-a="rem" data-v="${k}:${p.a}" aria-pressed="${r}">${r ? 'Reminder Set' : 'Remind Me'}</button>` : ''}${more ? `<button type="button" class="btn" data-a="info" data-v="${k}:${p.a}">More Info</button>` : ''}`; };
+  function guide() {
+    const c = byKey.get(v.key), l = have(v.key), p = cur(); if (!$('.gd', body)) { body.innerHTML = '<div class="gd"><div class="g-art" aria-hidden="true"></div><section class="g-tx" aria-label="Programme"></section><section class="g-sch" aria-label="Schedule"><div class="g-day"></div><div class="g-l" tabindex="-1"></div></section></div>'; body._h = null; $('.g-l').addEventListener('scroll', spy, { passive: true }); }
+    const tx = $('.g-tx'), sch = $('.g-l'), day = $('.g-day');
+    if (!l) { put(tx, `<div class="chl">${logo(c)}</div>`); put(day, ''); put(sch, files.get(v.key)?.p ? '<div class="gh" style="height:320px"></div>' : ''); paint(null); load(v.key).then(() => draw(), () => { if (v.key === c.k) { put(sch, '<div class="none"><p>This channel’s listings didn’t load. Check your connection and try again.</p><button type="button" class="btn" data-a="again">Try Again</button></div>'); } }); return; }
+    load(v.key).then((d) => { if (d !== l && v.key === c.k) draw(); }, () => {});
+    if (!p) { put(tx, `<div class="chl">${logo(c)}</div><h1 class="pf">${esc(c.n)}</h1><p class="bl">There’s nothing in the listings for this channel at the moment.</p>`); put(day, ''); put(sch, ''); paint(null); return; }
+    if (p.lg && logos.get(p.lg)?.v === undefined) measure(p.lg).then(() => { if (!v.page && cur() === p) draw(); });
+    const st = live(p);
+    if (tx._p !== `${v.key}${p.a}${p.lg && logos.get(p.lg)?.v !== undefined}` || tx._r !== rem.has(id(v.key, p.a)) + '' + st) { tx._p = `${v.key}${p.a}${p.lg && logos.get(p.lg)?.v !== undefined}`; tx._r = rem.has(id(v.key, p.a)) + '' + st; put(tx, `<div class="chl">${logo(c)}</div>${name(p)}<p class="bl">${esc(words(p) || sub(p))}</p><div class="pr">${st ? `${bar(p)}<span data-left="${p.z}">${left(p)}</span>` : `<span class="pf">${clock(p.a)}</span><span>${esc(when(p.a))}</span>`}</div><div class="acts">${actions(v.key, p, 1)}</div>`); }
+    paint(p);
+    const from = l.filter((x) => x.z > mins()), days = [...new Set(from.map((x) => dayOf(x.a)))], today = dayOf(mins()); if (days[0] < today) days.shift();
+    put(day, days.length ? `<select class="pop" data-i="day" aria-label="Day">${days.map((d) => `<option value="${d}">${esc(dayName(d))}</option>`).join('')}</select>` : '');
+    let d0 = days[0]; const was = sch._c === v.key ? sch.scrollTop : 0; sch._c = v.key;
+    put(sch, `<ol>${from.map((x) => { const d = dayOf(x.a), h = d > d0 ? (d0 = d, `<li class="nd"><h2 id="d${d}">${esc(dayName(d))}</h2></li>`) : '', on = live(x); return `${h}<li class="sl${on ? ' now' : ''}"><button type="button" class="pick" data-a="pick" data-v="${v.key}:${x.a}"${wide() && x === p ? ' aria-current="true"' : ''}>${time(x.a)}<span><b>${esc(x.t)}</b><em>${on ? `<span data-left="${x.z}">${left(x)}</span>` : esc(sub(x))}</em>${on ? bar(x) : ''}</span></button>${on ? '' : bell(v.key, x)}</li>`; }).join('')}</ol>`); sch.scrollTop = was; spy();
+    clearTimeout(guide.t); guide.t = setTimeout(() => { if (lite() || document.hidden) return; const r = row(), i = r.findIndex((x) => x.k === c.k); [r[i + 1], r[i - 1]].forEach((x) => x && load(x.k).then((d) => { const n = d.find(live); if (n) { art(n); if (n.lg) measure(n.lg); } }, () => {})); }, 700);
+  }
+  function paint(p) {   // the picture fades in over the last one
+    const g = $('.g-art'), k = p ? p.b || p.i || 'none' : 'wait'; if (g._k === k) return; g._k = k; if (k === 'wait') return;
+    art(p).then((url) => { if (g._k !== k || !g.isConnected) return; const e = document.createElement('div'); e.className = url ? 'im' : 'im none'; if (url) e.style.backgroundImage = `url("${url}")`; const old = [...g.children]; g.append(e); setTimeout(() => old.forEach((x) => x.remove()), 700); });
+  }
+  const scroller = () => wide() ? $('.g-l') : body;
+  function spy() { const s = $('.g-day select'); if (!s || !wide()) return; const l = $('.g-l'), y = l.getBoundingClientRect().top + 40; let d = s.options[0]?.value; for (const h of l.querySelectorAll('h2')) if (h.getBoundingClientRect().top <= y) d = h.id.slice(1); if (d && s.value !== d) s.value = d; }
+  function jump(d) { const h = document.getElementById(`d${d}`), s = scroller(), off = wide() ? 0 : top.offsetHeight + $('.beta').offsetHeight; const aim = () => h ? s.scrollTop + h.getBoundingClientRect().top - (wide() ? s.getBoundingClientRect().top + 20 : off) : 0; s.scrollTo({ top: aim(), behavior: 'auto' }); requestAnimationFrame(() => { s.scrollTop = aim(); }); }
+  const step = (n) => { const l = row(), i = l.findIndex((c) => c.k === v.key), c = l[(i + n + l.length) % l.length]; if (c) go(link(c.k), { replace: true }); };
+
+  // ---------- films, sport and children ----------
+  const KIND = { films: ['Films', 'films', 'No films are listed for this day.'], sport: ['Sport', 'sport', 'No sport is listed on Freeview at the moment.'], children: ['Children', 'kids', 'Nothing for children is listed for this day.'] };
+  const card = (p) => { const c = byKey.get(p.h), on = live(p), a = arts(p); return `<a class="cd" href="${link(p.h, p.a)}" data-a="info" data-v="${p.h}:${p.a}">${a.length ? `<img src="${esc(a[0])}" ${a[1] ? `data-next="${esc(a.slice(1).join(' '))}"` : ''} alt="" loading="lazy" decoding="async">` : ''}${chip(c)}<span class="cp"><b class="pf">${esc(p.t)}</b><em><span>${on ? `<span data-left="${p.z}">${left(p)}</span>` : v.page === 'sport' ? `${esc(when(p.a))} at ${clock(p.a)}` : clock(p.a)}</span><span>${esc(p.f ? [p.y, p.c].filter(Boolean).join(', ') : ep(p) || length(p.z - p.a))}</span></em>${on ? bar(p) : ''}</span></a>`; };
+  const wait = '<div class="cds">' + '<div class="gh" style="aspect-ratio:16/9"></div>'.repeat(8) + '</div>';
+  const lost = '<div class="none"><p>The listings didn’t load. Check your connection and try again.</p><button type="button" class="btn" data-a="again">Try Again</button></div>';
+  function cards() {
+    const [title, file, empty] = KIND[v.page], d = have(file), ok = new Set(mine().map((c) => c.k)); let inner = wait, days = [];
+    load(file).then((x) => { if (x !== d) draw(); }, () => { if (KIND[v.page]?.[1] === file) page(title, lost); });
+    if (d) {
+      const l = d.filter((p) => ok.has(p.h) && p.z > mins()), t = dayOf(mins()); days = [...new Set(l.map((p) => dayOf(Math.max(p.a, mins()))))].sort(); const day = days.includes(v.day) ? v.day : days[0] || t, by = new Map(), add = (k, p) => { const g = by.get(k) || by.set(k, []).get(k); if (v.page === 'sport' || !g.some((x) => x.t === p.t)) g.push(p); };
+      if (v.page === 'sport') for (const p of l) add(live(p) ? 'On Now' : dayName(dayOf(p.a)), p);
+      else for (const p of l.filter((p) => dayOf(Math.max(p.a, mins())) === day)) { const h = hour(p.a); add(live(p) ? 'On Now' : h < 5 ? 'Late' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening', p); }
+      inner = (v.page === 'sport' ? '' : `<div class="days" role="group" aria-label="Day">${days.map((x) => `<a class="btn" href="/${v.page}?day=${x}" data-a="day" data-v="${x}"${x === day ? ' aria-current="true" aria-pressed="true"' : ''}>${esc(dayName(x, 1))}</a>`).join('')}</div>`) + ([...by].map(([k, g]) => `<section><div class="hd"><h2>${esc(k)}</h2></div><div class="cds">${g.map(card).join('')}</div></section>`).join('') || `<div class="none"><p>${empty}</p></div>`);
+    }
+    page(title, inner);
+  }
+  const page = (h, html, r = '') => put(body, `<main class="page" data-k="${v.page}"><div class="hd"><h1>${esc(h)}</h1>${r}</div>${html}</main>`);
+
+  // ---------- my channels, reminders, search and settings ----------
+  function channels() {
+    const f = new Set(stars()), by = new Map(), l = mine(), li = (c) => { const p = onNow(c), on = f.has(c.k); return `<div class="li"><a class="ct" href="/${c.k}" tabindex="-1" aria-hidden="true">${logo(c, ' loading="lazy"')}</a><a href="/${c.k}"><span class="nm">${esc(c.n)}</span><span class="sb dim">${p ? esc(p[2]) : 'Nothing listed now'}</span></a><button type="button" class="btn sq" data-a="star" data-v="${c.k}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Add'} ${esc(c.n)} ${on ? 'from' : 'to'} My Channels">${star(on)}</button></div>`; };
+    for (const c of l) if (!f.has(c.k)) (by.get(c.g) || by.set(c.g, []).get(c.g)).push(c);
+    const m = l.filter((c) => f.has(c.k)); page('My Channels', `<section>${m.length ? `<div class="box chs">${m.map(li).join('')}</div>` : '<p class="dim">Star the channels you watch most, and they come first in the guide.</p>'}</section>${Object.keys(ix.groups).filter((g) => by.has(g)).map((g) => `<section><div class="hd"><h2>${esc(ix.groups[g])}</h2></div><div class="box chs">${by.get(g).map(li).join('')}</div></section>`).join('')}`);
+  }
+  const keyOf = (r) => r.id.split('.')[0], startOf = (r) => Math.round(r.at / 6e4);
+  function reminders() {
+    const l = rem.all(), by = new Map(); for (const r of l) { const d = dayOf(startOf(r)); (by.get(d) || by.set(d, []).get(d)).push(r); }
+    page('Reminders', l.length ? `<p class="dim">You’ll be told five minutes before each one, while Tenner TV is open. Add them to your calendar to be told even when it’s closed.</p>${[...by].map(([d, g]) => `<section><div class="hd"><h2>${esc(dayName(d))}</h2></div><div class="box chs rems">${g.map((r) => { const c = byKey.get(keyOf(r)); return `<div class="li">${time(startOf(r))}<a href="${c ? link(c.k, startOf(r)) : '/'}"${c ? ` data-a="info" data-v="${c.k}:${startOf(r)}"` : ''}><span class="nm">${esc(r.t)}</span><span class="sb dim">${esc(r.ch)}</span></a><button type="button" class="btn sq" data-a="drop" data-v="${esc(r.id)}" aria-label="Remove the reminder for ${esc(r.t)}">${I.x}</button></div>`; }).join('')}</div></section>`).join('')}` : `<div class="none"><p>Nothing yet. Press the bell beside a programme and it’s kept here.</p><a class="btn" href="/">Open the Guide</a></div>`, l.length ? '<button type="button" class="btn" data-a="cal">To Calendar</button>' : '');
+  }
+  const fold = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  function search() {
+    const box = $('#q2'); if (!box) { page('Search', `<label class="find s-in">${I.find}<input type="search" id="q2" value="${esc(v.q)}" placeholder="Programmes and channels" aria-label="Search programmes and channels" autocomplete="off"></label><div class="res-l"></div>`); if (!wide() || innerWidth <= 1100) $('#q2').focus({ preventScroll: true }); } else if (document.activeElement !== box) box.value = v.q;
+    const out = $('.res-l', body), q = fold(v.q), f = have('find'); if (!f) load('find').then(() => draw(), () => put(out, lost));
+    if (q.length < 2) return put(out, '<p class="dim">Search the week ahead on every channel.</p>'); if (!f) return put(out, '<div class="gh" style="height:240px"></div>');
+    const ok = new Set(mine().map((c) => c.k)), ch = mine().filter((c) => fold(c.n).includes(q)).slice(0, 6), hit = [];
+    for (const [t, film, on] of f) { const n = fold(t), i = ` ${n}`.indexOf(` ${q}`); if (i < 0) continue; const x = on.filter((o) => ok.has(o[0]) && o[2] > mins()); if (x.length) hit.push([n === q ? 0 : i ? 2 : 1, x[0][1], t, film, x]); }
+    hit.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    put(out, (ch.length ? `<section><div class="hd"><h2>Channels</h2></div><div class="box chs">${ch.map((c) => `<div class="li"><a class="ct" href="/${c.k}" tabindex="-1" aria-hidden="true">${logo(c)}</a><a href="/${c.k}"><span class="nm">${esc(c.n)}</span><span class="sb dim">${esc(onNow(c)?.[2] || '')}</span></a></div>`).join('')}</div></section>` : '') + (hit.length ? `<section><div class="hd"><h2>Programmes</h2></div><div class="box chs">${hit.slice(0, 40).map(([, , t, film, x]) => { const [k, a, z] = x[0], c = byKey.get(k), more = x.length - 1; return `<div class="li"><span class="ct">${logo(c)}</span><a href="${link(k, a)}" data-a="info" data-v="${k}:${a}"><span class="nm">${esc(t)}</span><span class="sb dim">${a <= mins() && z > mins() ? 'On now' : `${esc(when(a))} at ${clock(a)}`} on ${esc(c.n)}${more > 0 ? `, and ${more} more` : ''}</span></a></div>`; }).join('')}</div></section>` : '') || `<div class="none"><p>Nothing called “${esc(v.q)}” is on Freeview in the next week.</p></div>`);
+    say.textContent = `${hit.length} ${hit.length === 1 ? 'programme' : 'programmes'} found`;
+  }
+  const note = () => !('Notification' in window) ? ['Not available in this browser', ''] : Notification.permission === 'granted' ? ['On', ''] : Notification.permission === 'denied' ? ['Blocked in your browser’s settings', ''] : ['Off', '<button type="button" class="btn" data-a="allow">Turn On</button>'];
+  function settings() {
+    const me = u(), [n, b] = note(), th = (() => { try { return localStorage.getItem('tenner-theme') || 'dark'; } catch { return 'dark'; } })(), seg = (i, l, on, label) => `<div class="seg" role="group" aria-label="${label}">${l.map(([k, t]) => `<button type="button" data-a="${i}" data-v="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>`;
+    page('Settings', `<section><div class="box"><div class="li"><span class="cp">Where You Live<span class="nt dim">Sets which BBC and ITV you see. Kept on this device.</span></span><span class="rt"><select class="pop" data-i="where" aria-label="Where you live">${[['e', 'England'], ['s', 'Scotland'], ['w', 'Wales'], ['n', 'Northern Ireland']].map(([k, t]) => `<option value="${k}"${k === where() ? ' selected' : ''}>${t}</option>`).join('')}</select></span></div><div class="li"><span class="cp">Look</span><span class="rt">${seg('look', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Auto']], th, 'Look')}</span></div><div class="li"><span class="cp">Notifications<span class="nt dim">${n}</span></span><span class="rt">${b}</span></div></div></section>
+      <section><div class="hd"><h2>Your Account</h2></div><div class="box"><div class="li">${me ? face(me) : ''}<span class="cp">${me ? esc(me.name || 'Account') : 'Tenner Account'}<span class="nt dim">${me ? 'Your channels and reminders are the same on all your devices.' : 'Sign in to keep your channels and reminders on all your devices.'}</span></span><span class="rt"><button type="button" class="btn" data-a="${me ? 'out' : 'in'}">${me ? 'Sign Out' : 'Sign In'}</button></span></div></div></section>
+      <section><p class="dim">Tenner TV is a beta. Listings are for Freeview and are updated every hour. Film and programme details come from TMDB, which doesn’t endorse or certify Tenner TV.</p><p class="foot-note"><a href="https://tenner.stream/">Tenner</a><a href="https://tenner.stream/legal.html">Privacy</a></p></section>`);
+  }
+
+  // ---------- a programme ----------
+  let dlg = null;
+  const shut = (now) => { const d = dlg; if (!d) return; dlg = null; if (now) { d.close(); return; } d.classList.add('bye'); setTimeout(() => d.close(), 220); };
+  function open(cls, html, label) {
+    shut(1); const from = document.activeElement, d = document.createElement('dialog'); d.className = `tvd ${cls}`; d.setAttribute('aria-labelledby', label); d.innerHTML = html; d.tabIndex = -1; app.append(d); dlg = d;
+    d.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); d.addEventListener('close', () => { d.remove(); if (dlg === d) dlg = null; if (from?.isConnected) from.focus({ preventScroll: true }); });
+    let down = false; d.addEventListener('pointerdown', (e) => { down = e.target === d; }); d.addEventListener('click', (e) => { if (e.target === d && down && !d.classList.contains('fbd')) shut(); });
+    d.showModal(); d.focus({ preventScroll: true }); return d;
+  }
+  async function info(k, a) {
+    const c = byKey.get(k); let l = null; try { l = await load(k); } catch { toast('That didn’t load. Check your connection and try again.'); return; }
+    const p = l.find((x) => x.a === a); if (!p || !c) { toast('That programme isn’t in the listings any more.'); return; }
+    const facts = [[p.r && p.r.toFixed(1), 'TMDB rating'], [p.c, 'Certificate'], [p.f && p.y, 'Year'], [length(p.z - p.a), 'Length']].filter((x) => x[0]);
+    const d = open('', `<button type="button" class="btn sq" data-a="shut" aria-label="Close">${I.x}</button><div class="tvd-s"><div class="tvd-a"></div><div class="tvd-b"><h2 class="pf" id="pT">${esc(p.t)}</h2><div class="tvd-m">${chip(c)}<span>${live(p) ? `On now until ${clock(p.z)}` : `${esc(when(p.a))}, ${clock(p.a)} to ${clock(p.z)}`}</span>${ep(p) ? `<span class="dim">${ep(p)}</span>` : ''}</div>${words(p) ? `<p>${esc(words(p))}</p>` : ''}<div class="tvd-f">${facts.map(([b, t]) => `<div><b class="pf">${esc(b)}</b><span>${t}</span></div>`).join('')}</div><div class="acts pa"></div><div class="also"></div>${live(p) && c.w ? `<p class="fine">Watch opens ${esc(c.w[0])}. You need a TV Licence to watch live.</p>` : ''}</div></div>`, 'pT');
+    d._p = [k, p]; acts(); art(p).then((x) => { if (x) $('.tvd-a', d).style.backgroundImage = `url("${x}")`; });
+    load('find').then((f) => { if (dlg !== d) return; const ok = new Set(mine().map((x) => x.k)), on = (f.find((x) => x[0] === p.t && !!x[1] === !!p.f)?.[2] || []).filter((o) => ok.has(o[0]) && o[2] > mins() && !(o[0] === k && o[1] === a)).slice(0, 5); if (on.length) $('.also', d).innerHTML = `<h3>Also On</h3>${on.map(([x, s]) => `<a class="li" href="${link(x, s)}" data-a="info" data-v="${x}:${s}">${chip(byKey.get(x))}<span class="cp">${esc(when(s))} at ${clock(s)}</span></a>`).join('')}`; }, () => {});
+  }
+  function acts() { const d = dlg; if (!d?._p) return; const [k, p] = d._p; put($('.pa', d), `${actions(k, p)}${p.a > mins() ? `<button type="button" class="btn" data-a="cal1" data-v="${k}:${p.a}">To Calendar</button>` : ''}<button type="button" class="btn" data-a="share" data-v="${k}:${p.a}">Share</button>${/^[mt]\d+$/.test(p.k || '') ? `<a class="btn" href="https://tenner.stream/?t=${p.k}">See on Tenner</a>` : ''}`); }
+  const find = (s) => { const [k, a] = s.split(':'); return [k, +a, have(k)?.find((x) => x.a === +a)]; };
+
+  // ---------- feedback ----------
+  let draft = '';
+  function feedback() {
+    const d = open('fbd', `<form><h2 id="fbT">Send Feedback</h2><textarea class="note" id="fb" maxlength="1000" placeholder="What’s working, what isn’t, what’s missing?" aria-labelledby="fbT">${esc(draft)}</textarea><div class="acts"><p role="status"></p><button type="button" class="btn" data-a="shut">Cancel</button><button class="btn pri">Submit</button></div></form>`, 'fbT'), t = $('#fb', d), b = $('.pri', d), msg = $('.acts p', d); t.focus(); b.disabled = !draft.trim();
+    t.addEventListener('input', () => { draft = t.value; b.disabled = !draft.trim(); msg.textContent = ''; });
+    $('form', d).addEventListener('submit', async (e) => {
+      e.preventDefault(); const text = t.value.trim(); if (!text || b.disabled) return; b.disabled = true; msg.textContent = 'Sending…';
+      try { const r = await fetch(`${API}/feedback`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, page: location.pathname }), signal: AbortSignal.timeout(15000) }); if (!r.ok) throw r; draft = ''; if (dlg === d) shut(); toast('Thank you. Your feedback has been sent.'); }
+      catch (x) { b.disabled = false; msg.innerHTML = x?.status === 429 ? 'That’s a lot for one day. Try again tomorrow.' : `That didn’t send. <a href="mailto:${MAIL}?subject=${encodeURIComponent('Tenner TV feedback')}&body=${encodeURIComponent(text)}">Email it instead</a>`; }
+    });
+  }
+  let toastT = 0;
+  function toast(t) { $('.toast', app)?.remove(); const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; $('.pane').append(e); say.textContent = t; clearTimeout(toastT); toastT = setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 250); }, 3600); }
+
+  // ---------- reminders: on this device, and in your account if you're signed in ----------
+  const REM = 'tenner-tv-rem', GONE = 'tenner-tv-gone', FIRED = 'tenner-tv-fired';
+  const rem = {
+    all: () => list(store.get(REM, [])).filter((r) => r?.id && r.end > Date.now()), has: (x) => rem.all().some((r) => r.id === x),
+    add(k, p) { const r = { id: id(k, p.a), t: p.t, ch: byKey.get(k).n, ep: ep(p) || undefined, at: p.a * 6e4, end: p.z * 6e4, add: Date.now() }, g = store.get(GONE, {}) || {}; delete g[r.id]; store.set(GONE, g); store.set(REM, [...rem.all().filter((o) => o.id !== r.id), r].sort((a, b) => a.at - b.at)); acct.soon(); },
+    drop(x) { const g = store.get(GONE, {}) || {}; g[x] = Date.now(); store.set(GONE, g); store.set(REM, rem.all().filter((r) => r.id !== x)); acct.soon(); },
+  };
+  async function remind(s) {
+    const [k, a, p] = find(s), x = id(k, a); if (rem.has(x)) { rem.drop(x); draw(); acts(); toast('Reminder removed.'); return; } if (!p) return;
+    rem.add(k, p); draw(); acts(); if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch { /* not allowed here */ } }
+    toast(`You’ll be told five minutes before ${p.t}, while Tenner TV is open.`);
+  }
+  const ics = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''), icsS = (t) => String(t || '').replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, '\\n');
+  function calendar(l) {
+    const ev = l.flatMap((r) => ['BEGIN:VEVENT', `UID:${r.id}@tv.tenner.stream`, `DTSTAMP:${ics(Date.now())}`, `DTSTART:${ics(r.at)}`, `DTEND:${ics(r.end)}`, `SUMMARY:${icsS(`${r.t} (${r.ch})`)}`, `LOCATION:${icsS(r.ch)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsS(r.t)}`, 'TRIGGER:-PT5M', 'END:VALARM', 'END:VEVENT']);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tenner//Tenner TV//EN', ...ev, 'END:VCALENDAR', ''].join('\r\n')], { type: 'text/calendar' })); a.download = 'Tenner TV.ics'; app.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  function check() {
+    const n = Date.now(), f = list(store.get(FIRED, []));
+    for (const r of rem.all()) { if (f.includes(r.id) || r.at - 3e5 > n || n > r.at + 6e5) continue; f.push(r.id); store.set(FIRED, f.slice(-60)); alarm(r); }
+  }
+  function alarm(r) {
+    const m = Math.round((r.at - Date.now()) / 6e4), head = `${m > 0 ? `Starts in ${m} ${m === 1 ? 'minute' : 'minutes'}` : 'Starting now'} on ${r.ch}`, c = byKey.get(keyOf(r)); $('.bann')?.remove();
+    const b = document.createElement('div'); b.className = 'bann'; b.popover = 'manual'; b.setAttribute('role', 'alert'); b.innerHTML = `<span class="cp"><b>${esc(r.t)}</b><span>${esc(head)}</span></span>${c?.w ? `<a class="btn pri" href="${esc(c.w[1])}" target="_blank" rel="noopener">Watch</a>` : ''}<button type="button" class="btn sq" data-a="hush" aria-label="Close">${I.x}</button>`; app.append(b); b.showPopover?.();
+    if ('Notification' in window && Notification.permission === 'granted') { const o = { body: head, tag: r.id, icon: '/icon-192.png', data: { url: c ? link(c.k, startOf(r)) : '/' } }; navigator.serviceWorker?.getRegistration().then((g) => { if (!g) throw 0; return g.showNotification(r.t, o); }).catch(() => { try { new Notification(r.t, o); } catch { /* the banner is enough */ } }); }
+  }
+
+  // ---------- your account: signed in on tenner.stream, which hands this site a session of its own ----------
+  const SESS = 'tenner-tv-session', USER = 'tenner-tv-user'; let soon = 0, syncing = null;
+  const acct = {
+    token: () => store.get(SESS, null), user: () => store.get(USER, null),
+    async call(m, p, b) { const t = acct.token(), r = await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: b && JSON.stringify(b) }), d = await r.json().catch(() => ({})); if (r.status === 401 && t && t === acct.token()) acct.forget(); if (!r.ok) throw new Error(d.error || r.status); return d; },
+    sync: () => !acct.token() ? Promise.resolve() : syncing ||= acct.call('PUT', '/me/data', { data: { tv: { pins: list(store.get('tenner-tv-fav', [])), pat: store.get('tenner-tv-pat', 0) || 0, rem: rem.all(), gone: store.get(GONE, {}) || {} } } }).then(({ data }) => {
+      const d = data?.tv; if (!d || !acct.token()) return; if ((d.pat || 0) >= (store.get('tenner-tv-pat', 0) || 0)) { const names = new Map((ix?.ch || []).map((c) => [c.n, c.k])); store.set('tenner-tv-fav', list(d.pins).map((x) => byKey.has(x) ? x : names.get(x)).filter(Boolean)); store.set('tenner-tv-pat', d.pat || 0); }
+      store.set(REM, list(d.rem)); store.set(GONE, d.gone || {}); draw();
+    }).catch(() => {}).finally(() => { syncing = null; }),
+    soon() { clearTimeout(soon); soon = setTimeout(acct.sync, 1200); },
+    forget(keep) { [SESS, USER, 'tenner-tv-wl', ...(keep ? [] : [REM, GONE, 'tenner-tv-fav', 'tenner-tv-pat'])].forEach((k) => store.set(k, null)); clearTimeout(soon); draw(); },
+  };
+  const signIn = () => { try { sessionStorage.setItem('tenner-tv-asked', '1'); } catch { /* storage off */ } location.href = 'https://tenner.stream/account.html?to=tv'; };
+  async function arrive() {   // only a session this tab asked for: a link from someone else can't sign you in as them
+    const m = location.hash.match(/^#signin=([\w-]{20,80})$/); if (!m) return acct.sync(); let asked = 0; try { asked = sessionStorage.getItem('tenner-tv-asked'); sessionStorage.removeItem('tenner-tv-asked'); } catch { /* storage off */ }
+    history.replaceState(null, '', location.pathname + location.search); if (!asked) return acct.sync(); store.set(SESS, m[1]);
+    try { store.set(USER, (await acct.call('GET', '/me')).user); await acct.sync(); draw(); toast('You’re signed in. Welcome to Tenner TV!'); } catch { acct.forget(1); toast('That sign-in didn’t work. Please try again.'); }
+  }
+
+  // ---------- drawing, and what the buttons do ----------
+  const TITLE = { films: 'Films', sport: 'Sport', children: 'Children', channels: 'My Channels', reminders: 'Reminders', search: 'Search', settings: 'Settings' };
+  function draw() {
+    shown = location.pathname + location.search; frame(); const t = `${v.page ? TITLE[v.page] : byKey.get(v.key)?.n || 'Guide'} | Tenner TV`; if (document.title !== t) document.title = t;
+    if (!ix && v.page !== 'settings') { put(body, `<main class="page">${failed ? lost : wait}</main>`); return; }
+    if (!v.page) { store.set('tenner-tv-last', v.key); guide(); } else ({ films: cards, sport: cards, children: cards, channels, reminders, search, settings })[v.page]();
+    body.classList.toggle('still', !v.page);
+  }
+  const DO = {
+    in: signIn, fb: feedback, shut: () => shut(), rem: remind, info: (s) => { const [k, a] = find(s); info(k, a); }, share: async (s) => { const [k, a, p] = find(s), url = location.origin + link(k, a); if (navigator.share) { try { await navigator.share({ title: p?.t, url }); } catch { /* changed their mind */ } return; } try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch { toast(url); } },
+    pick: (s) => { const [k, a, p] = find(s); if (!wide()) return info(k, a); if (p) { history.replaceState(null, '', live(p) ? link(k) : link(k, a)); v = read(); draw(); } },
+    slide: (n) => { const s = $('.strip'); s.scrollBy({ left: n * s.clientWidth * .7, behavior: calm() ? 'auto' : 'smooth' }); }, hush: () => $('.bann')?.remove(),
+    star: (k) => { const l = stars(); store.set('tenner-tv-fav', l.includes(k) ? l.filter((x) => x !== k) : [...l, k]); store.set('tenner-tv-pat', Date.now()); acct.soon(); draw(); }, drop: (x) => { rem.drop(x); draw(); }, cal: () => calendar(rem.all()), cal1: (s) => { const [k, a, p] = find(s); if (p) calendar([{ id: id(k, a), t: p.t, ch: byKey.get(k).n, at: p.a * 6e4, end: p.z * 6e4 }]); },
+    day: (d) => go(`/${v.page}?day=${d}`, { replace: true }), look: (t) => { try { localStorage.setItem('tenner-theme', t); } catch { /* storage off */ } window.tnTheme(t); draw(); }, allow: async () => { try { await Notification.requestPermission(); } catch { /* not allowed here */ } draw(); },
+    out: async () => { const t = acct.call('POST', '/auth/logout').catch(() => {}); await Promise.race([t, new Promise((r) => setTimeout(r, 2500))]); acct.forget(); toast('Thanks for stopping by. You’ve been signed out safely.'); }, again: () => start(),
+  };
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'), mod = e.metaKey || e.ctrlKey || e.shiftKey || e.button; if (b && !(b.href && mod)) { e.preventDefault(); DO[b.dataset.a]?.(b.dataset.v); return; }
+    const a = e.target.closest('a[href]'); if (!a || mod || a.target || a.download || a.origin !== location.origin || a.getAttribute('href')[0] === '#') return; e.preventDefault(); shut(1); go(a.getAttribute('href'), { replace: !v.page && a.matches('.strip a') });
+  });
+  app.addEventListener('change', (e) => { const i = e.target.dataset.i; if (i === 'day') jump(e.target.value); if (i === 'where') { store.set('tenner-tv-where', e.target.value); draw(); } });
+  let qT = 0; app.addEventListener('input', (e) => { if (!/^q2?$/.test(e.target.id)) return; const q = e.target.value; clearTimeout(qT); qT = setTimeout(() => { if (!q.trim() && v.page !== 'search') return; go(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`, { replace: v.page === 'search' }); }, 160); });
+  addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || dlg || e.target.matches?.('input,textarea,select')) return; if (e.key === '/') { e.preventDefault(); innerWidth > 1100 ? $('#q').focus() : go('/search'); } if (v.page || !ix) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } });
+  { let x = 0, y = 0, on = false; body.addEventListener('touchstart', (e) => { on = !v.page && e.touches.length === 1 && !!e.target.closest('.g-tx,.g-art,.gd') && !e.target.closest('.g-sch'); x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true }); body.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - x; if (on && Math.abs(dx) > 56 && Math.abs(dx) > 2 * Math.abs(t.clientY - y)) step(dx < 0 ? 1 : -1); on = false; }, { passive: true }); }
+  body.addEventListener('scroll', () => { top.classList.toggle('fr', body.scrollTop > (v.page ? 8 : 200)); }, { passive: true });
+  document.addEventListener('load', (e) => { if (e.target.matches?.('.cd>img')) e.target.dataset.ok = ''; }, true);
+  document.addEventListener('error', (e) => { const i = e.target; if (!i.matches?.('.cd>img')) return; const [n, ...r] = (i.dataset.next || '').split(' '); if (n) { i.dataset.next = r.join(' '); i.src = n; } else i.remove(); }, true);
+  let w0 = wide(); addEventListener('resize', () => { if (ix && wide() !== w0) { w0 = wide(); draw(); } arrows(); });
+  addEventListener('storage', (e) => { if (e.key?.startsWith('tenner-tv') && ix) draw(); });
+  function tick() {   // the bars and minutes move on; when a programme ends, the page moves to the next
+    if (document.hidden) return; const n = mins(); for (const i of document.querySelectorAll('[data-a0]')) i.style.transform = `scaleX(${done({ a: +i.dataset.a0, z: +i.dataset.z0 }).toFixed(4)})`; for (const s of document.querySelectorAll('[data-left]')) s.textContent = left({ z: +s.dataset.left });
+    check(); if ([...document.querySelectorAll('[data-z0]')].some((i) => +i.dataset.z0 <= n) || dayOf(n) !== tick.d) { tick.d = dayOf(n); draw(); } if (ix && Date.now() - ixAt > 6e5) index(1).then(draw, () => { ixAt = Date.now() - 48e4; });
+  }
+  tick.d = dayOf(mins()); setInterval(tick, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); acct.sync(); } });
+  async function start() {
+    failed = false; v = read(); draw(); try { await index(); } catch { failed = true; draw(); return; }
+    v = read(); draw(); check(); if (v.at) { load(v.key).then(() => { if (!wide()) info(v.key, v.at); }, () => {}); } if (!start.on) { start.on = 1; arrive(); }
+  }
+  start(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+})();

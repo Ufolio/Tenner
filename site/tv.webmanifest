@@ -1,0 +1,6 @@
+{
+  "name": "Tenner TV", "short_name": "Tenner TV", "id": "/", "start_url": "/", "scope": "/", "display": "standalone", "lang": "en-GB",
+  "description": "A TV guide for every Freeview channel in the UK.", "background_color": "#000000", "theme_color": "#000000", "categories": ["entertainment"],
+  "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }],
+  "shortcuts": [{ "name": "Films", "url": "/films" }, { "name": "Reminders", "url": "/reminders" }]
+}

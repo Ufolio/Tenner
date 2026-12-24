@@ -1,7 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
 const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
-const VERSION = '3.35.0';   // the same as the pages' own (?v=)
+const VERSION = '3.36.0';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -14,21 +14,21 @@ async function prints(html) {
   const all = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
   return (await Promise.all(all)).map((d) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(d)))}'`).join(' ');
 }
-async function rules(html, google) {
+async function rules(html, google, tv) {
   const g = google ? ` ${GOOGLE}` : '';
   return [`default-src 'self'`, `script-src 'self' ${await prints(html)}${g}`, `style-src 'self' 'unsafe-inline'${g}`, `connect-src 'self' ${API}${g}`,
-    `img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com ${API}`, `frame-src https://www.youtube-nocookie.com${g}`,
+    `img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com ${API}${tv ? ' https://images.metadata.sky.com' : ''}`, `frame-src https://www.youtube-nocookie.com${g}`,
     `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ');
 }
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    // Tenner TV is being redeveloped: every page at tv.tenner.stream is the notice in site/tv.html, and its service worker is one
-    // that clears the old app off people's devices. The app itself is kept in tv/
-    if (url.hostname === 'tv.tenner.stream' && !/\.(svg|png|ico)$/.test(url.pathname)) {
+    // Tenner TV is one page (site/tv.html) at every address on tv.tenner.stream, with its own service worker. Files are the same as here
+    if (url.hostname === 'tv.tenner.stream') {
       if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404, headers: EVERY });
-      url.pathname = url.pathname === '/sw.js' ? '/tv-sw.js' : '/tv'; request = new Request(url, request);
-    }
+      if (url.pathname === '/sw.js') url.pathname = '/tv-sw.js'; else if (!/\.(?!html$)[a-z0-9]+$/i.test(url.pathname)) url.pathname = '/tv';
+      request = new Request(url, request);
+    } else if (url.hostname === 'tenner.stream' && /^\/tv(\.html)?$/.test(url.pathname)) return Response.redirect('https://tv.tenner.stream/', 302);
     if (/^\/updates(\.html)?$/.test(url.pathname)) return Response.redirect(`${url.origin}/`, 301);   // What's New, now gone
     // a trailer's picture, passed on from YouTube, so that nobody's browser asks YouTube for anything until they press play
     const still = url.pathname.match(/^\/still\/([\w-]{11})\.jpg$/);
@@ -47,7 +47,7 @@ export default {
       text = html && got.body && request.method === 'GET' ? await got.text() : null, page = new Response(text ?? got.body, got), h = page.headers;
     for (const [k, v] of Object.entries(EVERY)) h.set(k, v);
     if (html) for (const [k, v] of Object.entries(PAGE)) h.set(k, v);
-    if (text !== null) h.set('content-security-policy', await rules(text, url.pathname === '/account'));
+    if (text !== null) h.set('content-security-policy', await rules(text, url.pathname === '/account', url.pathname === '/tv'));
     // Tenner promises no tracking and no cookies. no-transform stops Cloudflare adding its visitor analytics, and the bot
     // check that sets a cookie, to the pages on their way out. A 304 has no type, and must carry it too
     if (html || got.status === 304) {

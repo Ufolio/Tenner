@@ -178,31 +178,25 @@ before the update is called done. A new data file or automatic job gets a line i
 - **The search/accounts Worker (`worker/`) does not deploy itself.** `api.yml` is switched off, because it has never been checked
   against the live service's settings and database: leave it off, and update the Worker by hand in Cloudflare. Keep `worker/`
   the same on `main` and `live-site`, and the same as what's live. `update.yml`, `tv.yml` and `watchdog.yml` are off too; the
-  hourly job is `charts.yml` on `main`. What follows about Tenner TV and the watchdog describes them as they were.
+  hourly job is `charts.yml` on `main`. What follows about the watchdog describes it as it was.
 - **What the accounts Worker promises:** sign-up, sign-in, resets, passkeys, emails and searches are limited (429, with the message
   in `error`). An email address only counts once its owner has confirmed it: until then it's `waiting` on `/me`, and
   `/auth/password/verify` answers 403 with `needKey` when the link isn't enough by itself. Changing the password signs other
   devices out. `PUT /me/data` never loses a change made on another device at the same moment (409 "Busy" if it can't get in).
   It makes its own small tables (`tries`, `pushses`, `gone`, `photos`, `digests`) when it first needs them.
-- **Tenner TV is away until early January:** tenner-site answers for tv.tenner.stream with the notice in `site/tv.html`, through a
-  route (`tv.tenner.stream/*`) on tenner-site in the Cloudflare dashboard. To bring Tenner TV back, take that route off, and the
-  Tenner TV block out of `site-worker/index.js`. `tv.yml` can't deploy: this repository has no Cloudflare secrets.
-- **Tenner TV when it was live:**
-  Tenner TV runs `node tv/test.mjs` first; a failing test stops the deploy, so what's live keeps working.
-- **Tenner TV** (`tv/`, tv.tenner.stream): listings from the open Freeview EPG feed, built every 3 hours by
-  `scripts/fetch-tv.mjs` into compact day files (only the fields a programme has; Sky pictures as just their id), TVmaze
-  only for a day the feed doesn't cover, and the last good copy served if a source is down. Its own logos in `tv/public/logos`
-  (sized for where they're shown). A service worker (`tv/public/sw.js`) keeps the page on the device: it opens instantly
-  and works offline. Bump its `?v=` with every Tenner TV update (sed over `tv/public/index.html tv/public/sw.js`).
-  Signing in on Tenner TV goes through tenner.stream (`account.html?to=tv`), which asks the Worker for a session of its own
-  (`/me/handoff`) and sends you back with it in the address (`#signin=`); the TV's pins and reminders are kept in the
-  account's data as `tv` (merged in `auth.js`, untouched by tenner.stream's syncs), and the Watchlist feeds its shelf.
+- **Tenner TV** (tv.tenner.stream, a beta; a route on tenner-site in the Cloudflare dashboard): one page, `site/tv.html`, `tv.js`, `tv.css`
+  (only what a guide adds to `tenner.css`) and `tv-sw.js`, at every address on that host (`site-worker/index.js`). It goes out with the site and
+  has the same version. Paths are a channel's key (`/bbcone`, `?at=` its start in minutes, base 36) or a page (`/films`).
+  - Listings: `scripts/fetch-tv.mjs`, a step of the hourly charts job, from the open Freeview EPG feed into `site/data/tv/`: `index.json`, a file for
+    each channel, films, sport, kids, `find.json`, `onair.json` (for Watchlist alerts) and `match.json` (TMDB matches, kept a month). If
+    the feed's down the last files stay up. A new channel is added by itself under More Channels; `LIST` gives it a name, a logo (`site/ch/`) and a Watch link.
+  - Signing in goes through tenner.stream (`account.html?to=tv`, `/me/handoff`) and comes back with `#signin=`, taken only if this tab asked. Stars
+    and reminders are kept in the account's data as `tv` (merged in `auth.js`).
+  - Send Feedback posts to `/feedback` on the accounts Worker, which emails tv@tenner.stream; if it can't, the box offers email instead.
 - **Alerts and the Sunday email** (the search/accounts Worker's hourly cron): Watchlist alerts for arrivals each hour; from
   9am UK time a morning pass for new episodes out today, titles leaving within three days, Watchlist titles on Freeview
   later that day and ones that got cheaper to rent or buy (`push.js`); on Sunday mornings
   the opt-in Sunday email through Resend, with a signed unsubscribe link (`digest.js`).
-- **On TV this week**: `scripts/fetch-tv.mjs` also writes `onair.json` (title → next showings); tenner.stream's title sheet
-  reads it from tenner-tv's workers.dev address at `/api/onair` (the Worker adds the cross-site header; a file in `public/` is served without the Worker running), and the line opens Tenner TV's search with `?q=`.
 - **Watchdog** (`watchdog.yml`, hourly): checks the site, the charts' age, the search service and Tenner TV; re-runs
   whatever's behind, re-checks after 7 minutes, and only then fails (GitHub emails the owner). It also checks that titles' own links
   (Netflix, Disney+, Prime Video, HBO Max and Apple TV, found on Wikidata by TMDB or IMDb ID) are still being looked up, checks the Watch live
