@@ -104,6 +104,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   (`.fold`), six tabs, and title pages that open on their picture (`.wash`) with Back in the header.
 - **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`). The sidebar on every page is one still pane of frosted glass (`.glows`: a hint of the day's first splash under an even grey), ending in a hairline. In Day the page
   behind the words is white, so they turn dark and the title's name stands in for its logo, as on Top 10. Phones keep the picture full width.
+- **New on computers** (`deskNew()`, `.prem`): the biggest title arriving in the next week fills the top like Home's splash, with a countdown to its day in the UK; then Out Now (wide
+  pictures), Coming Up (posters with the date on them), Leaving Soon and cinemas. See All opens a row out in place. It picks everything by itself from `new.json`; with nothing to come it shows the newest. Phones keep the plain list.
 - **Top 10 on phones** (`oneChart()` in `tenner.js`) shows one service at a time: a row of named icons, Shows or Films, the No. 1 as a big
   picture, then the list. Its choice (`s.svc`, `s.show`) is its own: the services and genre picked on Home don't change it. See All on Home opens
   the chart it belongs to. The tab bar is frosted.
