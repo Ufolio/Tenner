@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.14.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.15.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -93,34 +93,38 @@
 
   // ---------- where you are ----------
   const STEP = 60;   // titles added at a time on a long page, well before you reach the end
-  const s = { view: 'home', id: null, q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: STEP, wl: 'todo', season: null, long: false, full: '', alerts: '', sheet: false, tab: 'you', svc: 'all', show: '' };
+  const s = { view: 'home', id: null, q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: STEP, wl: 'todo', season: null, long: false, full: '', alerts: '', sheet: false, face: '', tab: 'you', svc: 'all', show: '' };
   const small = matchMedia('(max-width: 760px)');   // a phone: Settings is a sheet over the page you're on
-  let under = '';
+  let under = '', shown = null;   // shown: the address of the page itself. A person opens over it, and it stays just as it was
+  const urlOf = () => location.search + location.hash;
+  // reads the address. True if only the popup changed, and the page beneath it is the one already there
   function route() {
-    const p = new URLSearchParams(location.search), t = p.get('t'), who = p.get('p'); let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch { /* a stray % in a link: read it as it is */ }
+    const who = new URLSearchParams(location.search).get('p'), was = s.face; s.face = /^\d{1,9}$/.test(who || '') ? who : '';
+    if (s.face) s.more = false; const at = s.face ? String(history.state?.on || '') : urlOf(); if (at === shown && (s.face || was)) { s.sheet = false; s.menu = ''; return true; }
+    shown = at; const cut = at.indexOf('#'), t = new URLSearchParams(cut < 0 ? at : at.slice(0, cut)).get('t'); let h = cut < 0 ? '' : at.slice(cut + 1); try { h = decodeURIComponent(h); } catch { /* a stray % in a link: read it as it is */ }
     if (h.startsWith('take=')) { history.replaceState(history.state, '', base() + '#settings'); route(); if (st.account.token()) transfer((x) => x.take(h.slice(5))); else signIn({ take: h.slice(5) }); return; }
-    s.sheet = h === 'settings' && !t && !who && small.matches;
+    s.sheet = h === 'settings' && !t && small.matches;
     if (s.sheet) { if (s.view === 'settings') s.view = 'home'; s.menu = ''; return; }
     s.menu = ''; s.season = null; s.long = false; s.full = ''; s.id = null; s.max = STEP;
     if (/^[mt]\d{1,9}$/.test(t || '')) { s.view = 'title'; s.id = t; return; }
-    if (/^\d{1,9}$/.test(who || '')) { s.view = 'person'; s.id = who; return; }
     s.q = '';
     if (h.startsWith('q=')) { s.view = 'browse'; s.q = h.slice(2).replace(/\+/g, ' ').slice(0, 80); return; }
     if (h === 'search') { s.view = 'browse'; setTimeout(focusFind, 60); return; }
     if (h === 'discover') { s.view = 'tonight'; s.mode = 'deck'; return; }
     s.view = h === 'settings' || pages().some(([k]) => k === h) ? h : 'home';
   }
-  const place = () => { try { history.replaceState({ ...history.state, y: body.scrollTop }, ''); } catch {} };
+  const place = () => { try { history.replaceState({ ...history.state, y: body.scrollTop, ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
   const base = () => location.pathname.replace(/[^/]*$/, '');
   function go(to, y = 0) {   // to: '#new', '?t=m603', ''
-    place(); const from = history.state?.n || 0; if (!s.sheet) under = location.href;
-    if (to !== location.search + location.hash) history.pushState({ n: from + 1, tab: s.view === 'title' || s.view === 'person' ? history.state?.tab : s.view, y: 0 }, '', base() + to);
-    route(); if (!s.sheet) { lastLayer = null; arm(); } draw(); if (!s.sheet) body.scrollTop = y;
+    place(); const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet) under = location.href;
+    if (!s.face) shown = on;   // what you've typed or picked since is part of the page
+    if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', base() + to);
+    const same = route(); if (!s.sheet && !same) { lastLayer = null; arm(); } draw(); if (!s.sheet && !same) body.scrollTop = y;
   }
-  const back = () => { if (history.state?.n) history.back(); else go(''); };
+  const back = () => { if (history.state?.n) history.back(); else go(s.face ? history.state?.on || '' : ''); };
   addEventListener('popstate', () => {
     if (s.sheet && location.href === under) { s.sheet = false; draw(); return; }   // the page beneath hasn't moved
-    route(); draw(); if (s.sheet) return;
+    const same = route(); draw(); if (s.sheet || same) return;
     lastLayer = null; settled = s.q; body.scrollTop = history.state?.y || 0;
   });
   small.addEventListener('change', () => { if (location.hash === '#settings') route(); draw(); });
@@ -454,16 +458,6 @@ ${shelf('More Like This', more.map((v) => cardOf(v, { sub: [W[v.type], v.year].f
 ${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></div><div class="revs">${x.reviews.map((r) => `<article class="box"><div class="hd"><h3>${esc(r.by)}</h3>${r.stars ? `<span class="r dim">★ ${esc(r.stars)}</span>` : ''}</div><p>${esc(r.text)}</p>${url(r.url) ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener">Read on TMDB</a>` : ''}</article>`).join('')}</div></section>` : ''}
 ${facts.length ? `<section data-k="facts"><div class="hd"><h2>Information</h2></div><dl class="facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></section>` : ''}</main>`;
     },
-    person() {
-      const d = ask(`/person/${s.id}`), top = `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>`;
-      if (!small.matches && d === undefined) return deskWait(`p-${s.id}`);
-      if (!d) return `<main class="page" data-k="p-${s.id}">${top}${d === null ? none('This Page Didn’t Load', 'Check your connection, then try again.', btn('retry', 'Try Again')) : '<section class="det"><span class="ps gh"></span><div class="i"><span class="gh" style="width:50%;height:34px"></span></div></section>'}</main>`;
-      const bio = String(d.bio || ''), cut = bio.length > 420 && !s.long, l = (a) => (a || []).map((x) => ({ t: T.get(x.k), x })).filter(({ t }) => t?.img);
-      const born = d.born ? new Date(d.born + 'T12:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-      if (!small.matches) return deskPerson(d, l, born);
-      return `<main class="page" data-k="p-${s.id}">${top}<section class="det"><span class="ps">${file(d.photo) ? im(`${IMG}h632${file(d.photo)}`) : ''}</span><div class="i"><h1>${esc(d.name)}</h1><div class="meta">${[{ Acting: 'Actor', Directing: 'Director', Writing: 'Writer', Production: 'Producer' }[d.dept] || d.dept, born && `Born ${born}`, d.place].filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('')}</div>${bio ? `<p>${esc(cut ? bio.slice(0, 400).replace(/\s+\S*$/, '') + '…' : bio)}</p>${bio.length > 420 ? `<button type="button" class="link" ${act('long')}>${cut ? 'Read More' : 'Show Less'}</button>` : ''}` : ''}</div></section>
-${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || String(t.year || '') })), { id: `known-${s.id}` })}${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const v = l(a).slice(0, 60); return v.length ? `<section data-k="${n}"><div class="hd"><h2>${n}</h2></div><div class="grid">${v.map(({ t, x }) => cardOf(t, { sub: [x.year, x.role].filter(Boolean).join(', ') })).join('')}</div></section>` : ''; }).join('')}</main>`;
-    },
   };
   // ---------- a title and a person on computers: everything at a glance ----------
   // The picture melts into the page and sidebar as Home's does, four facts sit across its foot, and the rest is in cards.
@@ -486,9 +480,9 @@ ${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || Str
     if (h.o && !(h.n && h.o[1] === 'netflix')) l.push([I.top10, `No. 1 for ${many(h.o[0], 'Day')}`, h.o[1] === 'all' ? 'Across UK streaming' : `On ${NAME[h.o[1]] || 'its service'}`]);
     return l;
   }
-  // each season folds away; the one you're part way through starts open
+  // each season folds away, and all of them start closed
   function seasons(t, named) {
-    const p = prog[t.k], nx = nextUp(t), day = today(), at = nx?.[0] || p?.[0] || 1, open = s.season ?? (p ? at : 0), len = t.sz.length;
+    const p = prog[t.k], nx = nextUp(t), day = today(), at = nx?.[0] || p?.[0] || 1, open = s.season || 0, len = t.sz.length;
     const from = Math.max(0, Math.min(at - 2, len - 6)), list = t.sz.map((n, i) => [i + 1, n]).filter(([sn], i) => s.full.includes('seasons') || len <= 7 || (i >= from && i < from + 6) || sn === open);
     return `<section class="box" data-k="eps"><div class="hd"><h2>Episodes</h2>${len > 7 ? `<div class="r">${showAll('seasons', many(len, 'season'))}</div>` : ''}</div>${list.map(([sn, n]) => {
       const done = (e) => !!p && (sn < p[0] || (sn === p[0] && e <= p[1])), got = !p || sn > p[0] ? 0 : sn < p[0] ? n : Math.min(n, p[1]), on = sn === open, d = on ? ask(`/season/${t.k}/${sn}`) : null;
@@ -507,7 +501,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
 <div class="acts">${w?.href ? `<a class="btn pri" tabindex="-1" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', `${savedSet.has(k) ? I.tick : I.plus}${t.soon && !savedSet.has(k) ? 'Remind Me' : 'Watchlist'}`, { v: k })}</div></div>`;
   }
   function peekShow(a, k) {
-    if (!a.isConnected || !T.get(k)?.title || document.querySelector('dialog[open]')) return;
+    if (!a.isConnected || !T.get(k)?.title || [...document.querySelectorAll('dialog[open]')].some((d) => !d.contains(a))) return;
     peekAt = { a, k }; paint(peekEl, peekOf(k)); peekEl.scrollTop = 0;
     // beside the poster: on its right if there's room, else its left, and always whole on the screen
     const r = (a.querySelector('.ps') && a.matches('.card') ? a.querySelector('.ps') : a).getBoundingClientRect(), w = 320, h = peekEl.offsetHeight, right = r.right + 12 + w < innerWidth - 12, x = right ? r.right + 12 : r.left - 12 - w >= 12 ? r.left - 12 - w : Math.max(12, Math.min(innerWidth - w - 12, r.left + 48));
@@ -547,10 +541,21 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
 `<h1 aria-label="${esc(t.title)}">${t.bd ? nameOf(t) : esc(t.title)}</h1><div class="meta">${meta.filter((m) => !/on TMDB$/.test(m)).map((m) => `<span>${esc(m)}</span>`).join('')}${nx ? `<span class="nx">${esc(nx)}</span>` : ''}</div>${t.tl ? `<p class="tline">${esc(t.tl)}</p>` : ''}${t.ov ? `<p class="blurb">${esc(t.ov)}</p>` : ''}
 <div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', `${savedSet.has(k) ? I.tick : I.plus}${t.soon && !savedSet.has(k) ? 'Remind Me' : 'Watchlist'}`, { v: k, al: savedSet.has(k) ? 'In Watchlist' : t.soon ? 'Remind Me' : 'Add to Watchlist', c: !w?.href ? 'pri' : '' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<div class="rel"><button type="button" class="btn sq" ${act('menu')} aria-expanded="${!!s.menu}" aria-label="More" title="More">${I.more}</button>${s.menu ? `<button type="button" class="veil" ${act('menu')} aria-label="Close menu" tabindex="-1"></button><div class="menu ${s.menu}">${menu.map(([a, n]) => `<button type="button" ${act(a, k)}>${n}</button>`).join('')}</div>` : ''}</div></div>`)}
 <div class="page">${tiles(four, t.bd)}
-<div class="bento${long && (s.season ?? prog[k]) ? '' : ' level'}"><div>${cardBox('won', 'Achievements', won.length ? `<div class="wins">${won.map(([ic, a, b]) => `<div class="li"><span class="acc">${ic}</span><span class="cp"><span class="nm">${esc(a)}</span><span class="sb">${esc(b)}</span></span></div>`).join('')}</div>` : '')}${long ? seasons(t, x?.seasons) : ''}${cast.length ? `<section class="box" data-k="cast"><h2>Cast and Crew</h2><div class="mates">${cast.map(face).join('')}</div></section>` : cr === undefined ? '<section class="box" data-k="cast"><h2>Cast and Crew</h2><div class="gh" style="height:264px"></div></section>' : ''}${long ? '' : extras}</div>
+<div class="bento${long && s.season ? '' : ' level'}"><div>${cardBox('won', 'Achievements', won.length ? `<div class="wins">${won.map(([ic, a, b]) => `<div class="li"><span class="acc">${ic}</span><span class="cp"><span class="nm">${esc(a)}</span><span class="sb">${esc(b)}</span></span></div>`).join('')}</div>` : '')}${long ? seasons(t, x?.seasons) : ''}${cast.length ? `<section class="box" data-k="cast"><h2>Cast and Crew</h2><div class="mates">${cast.map(face).join('')}</div></section>` : cr === undefined ? '<section class="box" data-k="cast"><h2>Cast and Crew</h2><div class="gh" style="height:264px"></div></section>' : ''}${long ? '' : extras}</div>
 <div>${cardBox('where', 'Where to Watch', wat || (d === undefined ? '' : `<div class="li dim">${t.cin && cinema.now.includes(k) ? 'In cinemas now' : 'Not on a UK streaming service at the moment'}</div>`))}${cardBox('ch', 'In the Charts Today', chs)}${about.length ? cardBox('facts', 'Information', factRows(about) + (out.length ? `<div class="acts">${out.map(([h, n]) => `<a class="btn" href="${esc(h)}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>` : '')) : ''}${note}</div></div>${long ? extras : ''}
 ${shelf('More Like This', more.map((v) => cardOf(v, { sub: [W[v.type], v.year].filter(Boolean).join(', ') })), { id: `like-${k}` })}
 ${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></div><div class="revs">${x.reviews.map((r) => `<article class="box"><div class="hd"><h3>${esc(r.by)}</h3>${r.stars ? `<span class="r dim">★ ${esc(r.stars)}</span>` : ''}</div><p>${esc(r.text)}</p>${url(r.url) ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener">Read on TMDB</a>` : ''}</article>`).join('')}</div></section>` : ''}</div></main>`;
+  }
+  // a person: a popup over the page you're on, and on phones a sheet you can pull down
+  function personOf() {
+    const d = ask(`/person/${s.face}`);
+    if (!small.matches && d === undefined) return '<div class="home deep who-p"><section class="hero gh"></section></div>';
+    if (!d) return `<div class="page">${d === null ? none('This Page Didn’t Load', 'Check your connection, then try again.', btn('retry', 'Try Again')) : '<section class="det"><span class="ps gh"></span><div class="i"><span class="gh" style="width:50%;height:34px"></span></div></section>'}</div>`;
+    const bio = String(d.bio || ''), cut = bio.length > 420 && !s.more, l = (a) => (a || []).map((x) => ({ t: T.get(x.k), x })).filter(({ t }) => t?.img);
+    const born = d.born ? new Date(d.born + 'T12:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    if (!small.matches) return deskPerson(d, l, born);
+    return `<div class="page"><section class="det"><span class="ps">${file(d.photo) ? im(`${IMG}h632${file(d.photo)}`) : ''}</span><div class="i"><h1>${esc(d.name)}</h1><div class="meta">${[{ Acting: 'Actor', Directing: 'Director', Writing: 'Writer', Production: 'Producer' }[d.dept] || d.dept, born && `Born ${born}`, d.place].filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('')}</div>${bio ? `<p>${esc(cut ? bio.slice(0, 400).replace(/\s+\S*$/, '') + '…' : bio)}</p>${bio.length > 420 ? `<button type="button" class="link" ${act('more')}>${cut ? 'Read More' : 'Show Less'}</button>` : ''}` : ''}</div></section>
+${shelf('Known For', l(d.known).map(({ t, x }) => cardOf(t, { sub: x.role || String(t.year || '') })), { id: `known-${s.face}` })}${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const v = l(a).slice(0, 60); return v.length ? `<section data-k="${n}"><div class="hd"><h2>${n}</h2></div><div class="grid">${v.map(({ t, x }) => cardOf(t, { sub: [x.year, x.role].filter(Boolean).join(', ') })).join('')}</div></section>` : ''; }).join('')}</div>`;
   }
   // the picture behind a person: from the best-known thing they're in
   const personPic = (d) => (d?.known || []).map((x) => T.get(x.k)).find((t) => t?.bd && allowed(t));
@@ -563,11 +568,11 @@ ${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></
     const four = [now.length && { name: 'Streaming Now', big: now.length, say: now.length === 1 ? 'Title to watch' : 'Titles to watch' }, films && { name: 'Films', big: films, say: 'So far' }, shows && { name: 'Shows', big: shows, say: 'So far' },
       age && !d.died && { name: 'Age', big: age, say: d.born.slice(5) === today().slice(5) ? 'Birthday today' : `Birthday ${turns}` }, best1 && P.ratings !== false && { name: 'Best Rated', big: best1.r.toFixed(1), say: best1.title, k: best1.k }, first && { name: 'First Film', big: first, say: early?.title || 'On screen', k: early?.k }].filter(Boolean).slice(0, 6);
     const info = [['Known for', job], ['Born', born], ['Died', d.died && `${end.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}${age ? `, aged ${age}` : ''}`], ['From', d.place]].filter((v) => v[1]);
-    return `<main class="home deep who-p" data-k="p-${s.id}">${deskHero(personPic(d), deskTop(), `${file(d.photo) ? `<span class="ps">${im(`${IMG}h632${file(d.photo)}`)}</span>` : ''}<div><h1>${esc(d.name)}</h1><div class="meta">${[job, d.place].filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('')}</div></div>`)}
+    return `<div class="home deep who-p">${deskHero(personPic(d), '', `${file(d.photo) ? `<span class="ps">${im(`${IMG}h632${file(d.photo)}`)}</span>` : ''}<div><h1>${esc(d.name)}</h1><div class="meta">${[job, d.place].filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('')}</div></div>`)}
 <div class="page">${tiles(four, personPic(d)?.bd)}
-${shelf('Ready to Watch', now.slice(0, 20).map(({ t, x }) => cardOf(t, { sub: x.role || String(t.year || '') })), { id: `ready-${s.id}` })}
-<div class="bento"><div>${cardBox('roles', 'Best-Known Roles', roles.map(({ t, x }) => `<a class="li" data-k="r${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}><span class="cp"><span class="nm">${esc(x.role)}</span></span><span class="fv dim">${esc([t.title, t.year].filter(Boolean).join(', '))}</span></a>`).join(''))}${bio ? cardBox('bio', 'About', `<p class="bio">${esc(bio.length > 620 && !s.long ? bio.slice(0, 600).replace(/\s+\S*$/, '') + '…' : bio)}</p>${bio.length > 620 ? btn('long', s.long ? 'Show Less' : 'Read More') : ''}`) : ''}</div><div>${cardBox('info', 'Details', factRows(info))}</div></div>
-${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const v = l(a).slice(0, 60); return v.length ? `<section data-k="${n}"><div class="hd"><h2>${n}</h2></div><div class="grid">${v.map(({ t, x }) => cardOf(t, { sub: [x.year, x.role].filter(Boolean).join(', ') })).join('')}</div></section>` : ''; }).join('')}</div></main>`;
+${shelf('Ready to Watch', now.slice(0, 20).map(({ t, x }) => cardOf(t, { sub: x.role || String(t.year || '') })), { id: `ready-${s.face}` })}
+<div class="bento"><div>${cardBox('roles', 'Best-Known Roles', roles.map(({ t, x }) => `<a class="li" data-k="r${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}><span class="cp"><span class="nm">${esc(x.role)}</span></span><span class="fv dim">${esc([t.title, t.year].filter(Boolean).join(', '))}</span></a>`).join(''))}${bio ? cardBox('bio', 'About', `<p class="bio">${esc(bio.length > 620 && !s.more ? bio.slice(0, 600).replace(/\s+\S*$/, '') + '…' : bio)}</p>${bio.length > 620 ? btn('more', s.more ? 'Show Less' : 'Read More') : ''}`) : ''}</div><div>${cardBox('info', 'Details', factRows(info))}</div></div>
+${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const v = l(a).slice(0, 60); return v.length ? `<section data-k="${n}"><div class="hd"><h2>${n}</h2></div><div class="grid">${v.map(({ t, x }) => cardOf(t, { sub: [x.year, x.role].filter(Boolean).join(', ') })).join('')}</div></section>` : ''; }).join('')}</div></div>`;
   }
   // what you've watched, in numbers. Watched counts most towards your favourites, then loved, then saved
   function myTenner() {
@@ -653,9 +658,9 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
   const draw = () => { if (!queued) { queued = 1; const run = () => { if (queued) { queued = 0; paintAll(); } }; if (document.hidden) setTimeout(run); else { requestAnimationFrame(run); } } };
   const now = () => { queued = 0; paintAll(); };
   function paintAll() {
-    remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = ['title', 'person'].includes(s.view), tab = deep ? history.state?.tab || 'home' : s.view;
+    remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = deep ? history.state?.tab || 'home' : s.view;
     app.classList.toggle('still', calm());
-    const lit = home ? layers(h) : one && !small.matches ? [(({ l, at }) => l[at]?.t)(tenOf())].filter((t) => t?.bd).map((t) => t.k) : deep && !small.matches ? [s.view === 'title' ? T.get(s.id) : personPic(asked.get(`/person/${s.id}`)?.d)].filter((t) => t?.bd).map((t) => t.k) : [];   // whose colours show behind the sidebar
+    const lit = home ? layers(h) : one && !small.matches ? [(({ l, at }) => l[at]?.t)(tenOf())].filter((t) => t?.bd).map((t) => t.k) : deep && !small.matches ? [T.get(s.id)].filter((t) => t?.bd).map((t) => t.k) : [];   // whose colours show behind the sidebar
     glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map((k) => `<div class="glow" data-k="${k}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     paint(side, sideOf(tab, s.q));
     topEl.classList.toggle('over', home || (s.view === 'home' && !data.trending && !failed));
@@ -665,30 +670,35 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
     paint(tabs, tabsOf(tab));
     paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}</div>` : '');
     if (peekAt) { if (peekAt.a.isConnected && T.get(peekAt.k)) paint(peekEl, peekOf(peekAt.k)); else peekHide(); }
-    paintSheet(); const t = s.sheet ? 'Settings' : s.view === 'title' ? T.get(s.id)?.title : s.view === 'person' ? asked.get(`/person/${s.id}`)?.d?.name : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : pages().find(([k]) => k === s.view)?.[1];
+    sheet.paint(); whos.paint(); const t = s.sheet ? 'Settings' : s.face ? asked.get(`/person/${s.face}`)?.d?.name : s.view === 'title' ? T.get(s.id)?.title : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : pages().find(([k]) => k === s.view)?.[1];
     document.title = t ? `${t} · Tenner` : 'Tenner';
     const mark = $('.end-mark', body); if (mark) seenEnd.observe(mark);
     const on = s.sheet ? 'settings' : s.view; if (on === 'settings' && drawnFor !== on) st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });
     drawnFor = on;
   }
-  // the sheet: a real dialog, so the page beneath can't be reached; pull it down, tap outside or go Back to close it
-  const sheet = document.createElement('dialog'), liveAt = live.parentNode; let shutting = 0, pull = null;
-  sheet.className = 'sheet'; sheet.tabIndex = -1; sheet.setAttribute('aria-label', 'Settings'); sheet.innerHTML = '<div class="sh"></div>'; app.append(sheet);
-  function paintSheet() {
-    if (s.sheet) {
-      paint(sheet.firstChild, sheetOf()); if (sheet.open && !shutting) return;
-      clearTimeout(shutting); shutting = 0; sheet.classList.remove('bye'); sheet.style.transform = ''; if (!sheet.open) { sheet.append(live); sheet.showModal(); sheet.focus(); }
-    } else if (sheet.open && !shutting) {
-      sheet.classList.add('bye'); shutting = setTimeout(() => { shutting = 0; liveAt.append(live); sheet.close(); sheet.classList.remove('bye'); sheet.style.transform = ''; }, calm() ? 0 : 240);
-    }
+  // Settings on phones, and a person anywhere, open over the page: real dialogs, so what's beneath can't be reached.
+  // Escape, a click outside, going Back or (on phones) pulling down by the top closes them. `box` is the part that moves
+  function layer(name, on, html, inner) {
+    const el = document.createElement('dialog'); el.className = name; el.tabIndex = -1; el.innerHTML = '<div class="sh"></div>'; app.append(el);
+    const pane = el.firstChild, box = inner ? pane : el; let shutting = 0, pull = null;
+    const done = () => { shutting = 0; liveAt.append(live); app.append(peekEl); el.close(); el.classList.remove('bye'); box.style.transform = ''; };
+    el.addEventListener('cancel', (e) => { if (e.target === el) { e.preventDefault(); back(); } });
+    el.addEventListener('close', (e) => { if (e.target === el && on()) back(); });
+    el.addEventListener('click', (e) => { if (e.target === el && Date.now() - dragged > 250) back(); });
+    el.addEventListener('pointerdown', (e) => { if (e.isPrimary && small.matches && e.target.closest('.sh-t') && !e.target.closest('button')) { pull = { y: e.clientY, t: e.timeStamp, d: 0 }; try { el.setPointerCapture(e.pointerId); } catch {} } });
+    el.addEventListener('pointermove', (e) => { if (pull) { pull.d = Math.max(0, e.clientY - pull.y); box.style.transition = 'none'; box.style.transform = `translateY(${pull.d}px)`; } });
+    const letGo = (e) => { const g = pull; pull = null; if (!g) return; box.style.transition = ''; dragged = Date.now(); if (e.type === 'pointerup' && (g.d > 110 || (g.d > 30 && g.d / Math.max(1, e.timeStamp - g.t) > .5))) back(); else box.style.transform = ''; };
+    el.addEventListener('pointerup', letGo); el.addEventListener('pointercancel', letGo);
+    return { el, paint() {
+      if (on()) {
+        const [label, h] = html(); el.setAttribute('aria-label', label); paint(pane, h); if (el.open && !shutting) return;
+        clearTimeout(shutting); shutting = 0; el.classList.remove('bye'); box.style.transform = ''; el.append(live, peekEl); if (!el.open) { el.showModal(); el.focus(); }
+        const b = $('.sh-b', pane); if (inner && b) b.scrollTop = history.state?.py || 0;
+      } else if (el.open && !shutting) { peekHide(); el.classList.add('bye'); shutting = setTimeout(done, calm() ? 0 : 240); }
+    } };
   }
-  sheet.addEventListener('cancel', (e) => { if (e.target === sheet) { e.preventDefault(); back(); } });
-  sheet.addEventListener('close', (e) => { if (e.target === sheet && s.sheet) back(); });
-  sheet.addEventListener('click', (e) => { if (e.target === sheet && Date.now() - dragged > 250) back(); });
-  sheet.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.target.closest('.sh-t') && !e.target.closest('button')) { pull = { y: e.clientY, t: e.timeStamp, d: 0 }; try { sheet.setPointerCapture(e.pointerId); } catch {} } });
-  sheet.addEventListener('pointermove', (e) => { if (pull) { pull.d = Math.max(0, e.clientY - pull.y); sheet.style.transition = 'none'; sheet.style.transform = `translateY(${pull.d}px)`; } });
-  const letGo = (e) => { const g = pull; pull = null; if (!g) return; sheet.style.transition = ''; dragged = Date.now(); if (e.type === 'pointerup' && (g.d > 110 || (g.d > 30 && g.d / Math.max(1, e.timeStamp - g.t) > .5))) back(); else sheet.style.transform = ''; };
-  sheet.addEventListener('pointerup', letGo); sheet.addEventListener('pointercancel', letGo);
+  const liveAt = live.parentNode, sheet = layer('sheet', () => s.sheet, () => ['Settings', sheetOf()]);
+  const whos = layer('whos', () => !!s.face, () => [asked.get(`/person/${s.face}`)?.d?.name || 'Cast and Crew', `<div class="sh-t"><h2>Cast and Crew</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div><div class="sh-b" data-k="p-${s.face}">${personOf()}</div>`], true);
   let gl = [], glN = 0;
   function allGenres() { if (glN !== T.size + (data.titles ? 1e6 : 0)) { glN = T.size + (data.titles ? 1e6 : 0); const n = {}; for (const t of T.values()) for (const g of t.g) n[g] = (n[g] || 0) + 1; gl = Object.keys(n).filter((g) => n[g] > 3).sort(); } return s.genre && !gl.includes(s.genre) ? [...gl, s.genre].sort() : gl; }
   const seenEnd = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seenEnd.disconnect(); s.max += STEP; draw(); } }, { root: body, rootMargin: '1600px' });
@@ -713,14 +723,14 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
     spot(k) { if (tenIs === k) go(`?t=${k}`); else { s.spot = k; now(); } },
     top(v) { [s.svc, s.show] = v.split(' '); s.spot = ''; go('#top10'); inStrip(true); }, show(v) { s.show = v; s.spot = ''; now(); toTop(); }, chart(v) { s.svc = v; s.spot = ''; now(); toTop(); inStrip(); },
     allSvc() { setMine([]); refilter(); }, svc(k) { setMine(mine.includes(k) ? mine.filter((x) => x !== k) : [...mine, k]); refilter(); },
-    mine(k) { setMine(!mine.length ? S.map((x) => x[0]).filter((x) => x !== k) : mine.includes(k) ? mine.filter((x) => x !== k) : [...mine, k]); if (mine.length === 1 && mine[0] === k) say('Showing every service'); else draw(); }, tab(v) { s.tab = v; draw(); $('.sh-b', sheet).scrollTop = 0; },
+    mine(k) { setMine(!mine.length ? S.map((x) => x[0]).filter((x) => x !== k) : mine.includes(k) ? mine.filter((x) => x !== k) : [...mine, k]); if (mine.length === 1 && mine[0] === k) say('Showing every service'); else draw(); }, tab(v) { s.tab = v; draw(); $('.sh-b', sheet.el).scrollTop = 0; },
     kind(v) { s.kind = v; st.put('tenner-kind', v || 'both'); refilter(); }, clear() { setMine([]); s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.min = '0'; if (s.q) go('#browse'); refilter(); },
     dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); draw(); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
     lucky() { const l = popular().filter((t) => !seen(t.k) && (t.r || 0) >= Math.max(6, +s.min)), t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); },
-    menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + 200 > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); }, full(id) { s.full = s.full.includes(id) ? s.full.replace(id, '') : s.full + id; draw(); }, fold(n) { const b = $(`[data-k="s${n}"] [aria-expanded]`, body); s.season = b?.getAttribute('aria-expanded') === 'true' ? 0 : +n; draw(); },
+    menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + 200 > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); }, more() { s.more = !s.more; draw(); }, full(id) { s.full = s.full.includes(id) ? s.full.replace(id, '') : s.full + id; draw(); }, fold(n) { const b = $(`[data-k="s${n}"] [aria-expanded]`, body); s.season = b?.getAttribute('aria-expanded') === 'true' ? 0 : +n; draw(); },
     seen(k) { const t = T.get(k), y = !seen(k); st.seen.set(asSaved(t), y ? 1 : 0); if (y && P.seenoff !== false && savedSet.has(k)) st.saved.toggle(asSaved(t)); s.menu = ''; say(y ? 'Marked as watched' : 'Marked as not watched'); },
     star(k) { const y = st.stars.toggle(k); s.menu = ''; say(y ? 'We’ll suggest more like this' : 'Removed'); },
     hide(k) { const y = !st.hidden.has(k); st.hidden.set(asSaved(T.get(k)), y ? 1 : 0); s.menu = ''; say(y ? 'Hidden from your suggestions' : 'Showing again'); },
@@ -808,10 +818,10 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
   document.documentElement.addEventListener('pointerleave', () => { held = false; });
   addEventListener('keydown', (e) => {
     const typed = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
-    if (e.key === 'Escape') { if (s.menu) { s.menu = ''; draw(); } else if (!typed && !$('dialog[open]') && ['title', 'person'].includes(s.view)) back(); return; }
+    if (e.key === 'Escape') { if (s.menu) { s.menu = ''; draw(); } else if (!typed && !$('dialog[open]') && s.view === 'title') back(); return; }
     const rung = e.target.closest?.('.ten-l button'); if (rung && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const n = rung[e.key === 'ArrowUp' ? 'previousElementSibling' : 'nextElementSibling']; if (n?.matches('button')) { n.focus(); n.click(); } return; }
     if (!typed && s.view === 'tonight' && s.mode === 'deck' && !e.metaKey && !e.altKey && !e.target.closest('.seg') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const t = deckOf()[0]; if (t) { e.preventDefault(); toss(t.k, e.key === 'ArrowRight'); } return; }
-    if ((e.key === '/' && !typed && !e.metaKey && !e.ctrlKey) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); if ($('.find', side)?.offsetWidth) focusFind(); else A.find(); }
+    if (!$('dialog[open]') && ((e.key === '/' && !typed && !e.metaKey && !e.ctrlKey) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); if ($('.find', side)?.offsetWidth) focusFind(); else A.find(); }
   });
   ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:marks', 'tn:swiped', 'tn:account'].forEach((n) => addEventListener(n, draw));
   addEventListener('tn:account', wanted); wanted();

@@ -111,7 +111,9 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   and sidebar like Home's splash, with Back, Love and Share on it instead of the services; up to six facts across its foot (`.fcs`) on a strip of the picture that drifts slowly, with the big values in Playfair Display (`fonts/playfair-latin.woff2`, the owner's choice), its one use on the site. The owner found coloured cards with drawings childish: keep titles serious and cinematic; then cards
   (`.bento`). The facts are chosen, most useful first, from what's known about that title, so the row is always
   full (fewer on a smaller window). Trailers and Extras gets its pictures from `/still/` in `site-worker/index.js`, so nothing loads from YouTube until play is pressed.
-  Everything on these pages comes from the hourly files or is asked for when the page opens: nothing is ever filled in by hand. Seasons fold away, and the one you're part way through starts open. Phones keep their own layout until their redesign.
+  Everything on these pages comes from the hourly files or is asked for when the page opens: nothing is ever filled in by hand. Anything that folds away starts closed, seasons included: opening it is up to you. Phones keep their own layout until their redesign.
+- **People** (`?p=`, `personOf()`, `layer('whos')`): a popup over the page you're on, and on phones a sheet you can pull down. The page beneath isn't redrawn: `shown` is its
+  address, `history.state.on` carries it so Back and reload bring both back, and `s.face` is the person. A shared link opens over Home. `layer()` also makes the phone Settings sheet.
 - **Peek** (`peekOf()`, `peekMove()`, `.peek`): rest the mouse on any link to a title (`a[href^="?t="]`) and its main facts open beside it, with Watch and
   Watchlist. Mouse only; it goes on scrolling, clicking or typing. A new kind of title link gets it without doing anything.
 - **Achievements** (`wins()`, from `data/honours.json`): awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
