@@ -12,45 +12,52 @@ const enc = new TextEncoder();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sign = async (env, uid) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`digest|${uid}|${env.RESEND_API_KEY}`)))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
 const LABEL = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to watch' };
-const MAX = 90;   // Resend's free plan sends 100 a day
+const MAX = 75;   // Resend's free plan sends 100 a day, and sign-ups and password resets need some
 
 export async function digestOff(req, env, url) {
-  const uid = url.searchParams.get('u') || '', ok = env.DB && env.RESEND_API_KEY && /^[\w-]{6,64}$/.test(uid) && url.searchParams.get('s') === await sign(env, uid);
+  // opening the link only asks: mail apps open links to check them, which shouldn't unsubscribe anyone
+  const uid = url.searchParams.get('u') || '', real = env.DB && env.RESEND_API_KEY && /^[\w-]{6,64}$/.test(uid) && url.searchParams.get('s') === await sign(env, uid), ok = real && req.method === 'POST';
   if (ok) {
-    const row = await env.DB.prepare('SELECT data FROM userdata WHERE user_id = ?').bind(uid).first();
-    if (row) {
+    for (let i = 0, done = false; i < 8 && !done; i++) {   // (a device may be saving at the same moment)
+      const row = await env.DB.prepare('SELECT data, updated FROM userdata WHERE user_id = ?').bind(uid).first(); if (!row) break;
       const d = JSON.parse(row.data); d.settings = { ...(d.settings || {}), digest: false }; d.pfat = Date.now();
-      await env.DB.prepare('UPDATE userdata SET data = ?, updated = ? WHERE user_id = ?').bind(JSON.stringify(d), Date.now(), uid).run();
+      done = !!(await env.DB.prepare('UPDATE userdata SET data = ?, updated = ? WHERE user_id = ? AND updated = ?').bind(JSON.stringify(d), Math.max(Date.now(), row.updated + 1), uid, row.updated).run()).meta.changes;
     }
   }
-  if (req.method === 'POST') return new Response(ok ? 'OK' : 'No', { status: ok ? 200 : 400 });   // the mail app's one-click unsubscribe
-  const msg = ok ? ['You’re unsubscribed', 'You won’t get Tenner’s Sunday email any more. You can switch it back on in Settings.'] : ['That link didn’t work', 'Turn the Sunday email off in Tenner’s Settings instead.'];
+  if (req.method === 'POST' && url.searchParams.get('page') !== '1') return new Response(ok ? 'OK' : 'No', { status: ok ? 200 : 400 });   // the mail app's one-click unsubscribe
+  const msg = !real ? ['That link didn’t work', 'Turn the Sunday email off in Tenner’s Settings instead.'] : ok ? ['You’re unsubscribed', 'You won’t get Tenner’s Sunday email any more. You can switch it back on in Settings.'] : ['Unsubscribe?', 'You’ll stop getting Tenner’s Sunday email.'];
   return new Response(`<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${msg[0]} | Tenner</title>
     <body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;background:#000;color:#f5f5f7;display:grid;place-items:center;min-height:100vh;text-align:center;padding:24px;box-sizing:border-box">
     <div><img src="${SITE}/apple-touch-icon.png" width="64" height="64" alt="" style="border-radius:15px"><h1 style="font-size:24px;font-weight:600;margin:20px 0 8px">${msg[0]}</h1>
-    <p style="color:#a1a1a6;line-height:1.5;max-width:340px;margin:0 auto 24px">${msg[1]}</p><a href="${SITE}/settings.html" style="color:#0a84ff;text-decoration:none">Open Settings</a></div></body></html>`,
-    { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    <p style="color:#a1a1a6;line-height:1.5;max-width:340px;margin:0 auto 24px">${msg[1]}</p>${real && !ok ? `<form method="post" action="${esc(url.pathname + url.search)}&amp;page=1"><button style="appearance:none;border:0;border-radius:12px;background:#0a72e8;color:#fff;font:500 16px -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;padding:14px 22px;min-height:44px">Unsubscribe</button></form>` : `<a href="${SITE}/#settings" style="color:#0a84ff;text-decoration:none">Open Settings</a>`}</div></body></html>`,
+    { status: real ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' } });
 }
 
 export async function digestRun(env, force = false) {
   if (!env.DB || !env.RESEND_API_KEY || !env.PUSH) return;
   const { day, hour } = ukNow(), sunday = new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
   if (!force && (!sunday || hour < 9 || (await env.PUSH.get('meta:digest')) === day)) return;
-  await env.PUSH.put('meta:digest', day);
   const get = (p) => fetch(`${DATA}/data/${p}?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [fresh, week] = await Promise.all([get('new.json'), get('week.json')]);
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS digests (user_id TEXT PRIMARY KEY, day TEXT NOT NULL, sent INTEGER NOT NULL)').run();
   // everyone with the Sunday email on, and the confirmed address to send it to
   const { results = [] } = await env.DB.prepare(`SELECT u.id, u.name, d.data, COALESCE(v.email, CASE WHEN u.google_sub IS NOT NULL THEN u.email END) AS email
     FROM userdata d JOIN users u ON u.id = d.user_id LEFT JOIN passwords p ON p.user_id = u.id LEFT JOIN verified v ON v.email = p.email AND v.user_id = u.id
-    WHERE d.data LIKE '%"digest":true%'`).all();
-  let sent = 0;
+      LEFT JOIN digests g ON g.user_id = u.id
+    WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? ORDER BY COALESCE(g.day, ''), u.created LIMIT 400`).bind(day).all();   // whoever's waited longest goes first
+  let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0;
+  const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) VALUES (?, ?, ?)').bind(u.id, day, s).run();
   for (const u of results) {
     if (sent >= MAX) break;
+    if (failed >= 3) return;   // the mail service is down: the next hour carries on from here
     let d; try { d = JSON.parse(u.data); } catch { continue; }
     if (d.settings?.digest !== true || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.email || '')) continue;
     const mail = await build(env, u, d, fresh, week, day);
-    if (mail && await sendMail(env, u.email, mail.subject, mail).catch(() => false)) sent++;
+    if (!mail) { await done(u, 0); continue; }
+    if (await sendMail(env, u.email, mail.subject, mail).catch(() => false)) { sent++; await done(u, 1); } else failed++;
   }
+  if (failed) return;
+  await env.PUSH.put('meta:digest', day);
   console.log(`Sunday email: ${sent} sent`);
 }
 
@@ -61,12 +68,12 @@ async function build(env, u, d, fresh, week, day) {
   const eps = [];
   for (const x of wl.filter((x) => x.k[0] === 't').slice(0, 60)) {
     const e = await nextEpisode(env, x.k.slice(1)).catch(() => null);
-    if (e?.nx && e.nx[0] >= day && e.nx[0] <= end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${when(e.nx[0])}`, at: e.nx[0] });
+    if (e?.nx && e.nx[0] >= day && e.nx[0] < end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${when(e.nx[0])}`, at: e.nx[0] });
   }
   eps.sort((a, b) => a.at.localeCompare(b.at));
-  const arrived = (fresh?.items || []).filter((x) => x.id && want.has(key(x)) && x.date >= since && x.date <= day)
+  const arrived = (fresh?.items || []).filter((x) => x.id && want.has(key(x)) && x.date > since && x.date <= day)
     .map((x) => ({ k: key(x), line: `${x.title}${x.season > 1 ? ` season ${x.season}` : ''}, now on ${LABEL[x.service] || 'streaming'}` }));
-  const leaving = (fresh?.leaving || []).filter((x) => x.id && want.has(key(x)) && x.date >= day && x.date <= end)
+  const leaving = (fresh?.leaving || []).filter((x) => x.id && want.has(key(x)) && x.date >= day && x.date < end)
     .map((x) => ({ k: key(x), line: `${x.title} leaves ${LABEL[x.service] || 'its service'} ${when(x.date)}` }));
   const mine = (d.services || []).length ? d.services : Object.keys(LABEL);
   const c = (week?.climbers || []).find((x) => week.items?.[x.k] && mine.includes(x.c.split(':')[0]));

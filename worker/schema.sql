@@ -82,5 +82,3 @@ CREATE TABLE IF NOT EXISTS gone (       -- sessions of deleted accounts, so thei
   token TEXT PRIMARY KEY,
   at INTEGER NOT NULL
 );
--- passwords made before email checks began count as checked
-INSERT OR IGNORE INTO verified (email, user_id, at) SELECT email, user_id, created FROM passwords WHERE created < 1792755100000;

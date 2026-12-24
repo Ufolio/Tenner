@@ -176,6 +176,11 @@ before the update is called done. A new data file or automatic job gets a line i
   against the live service's settings and database: leave it off, and update the Worker by hand in Cloudflare. Keep `worker/`
   the same on `main` and `live-site`, and the same as what's live. `update.yml`, `tv.yml` and `watchdog.yml` are off too; the
   hourly job is `charts.yml` on `main`. What follows about Tenner TV and the watchdog describes them as they were.
+- **What the accounts Worker promises:** sign-up, sign-in, resets, passkeys, emails and searches are limited (429, with the message
+  in `error`). An email address only counts once its owner has confirmed it: until then it's `waiting` on `/me`, and
+  `/auth/password/verify` answers 403 with `needKey` when the link isn't enough by itself. Changing the password signs other
+  devices out. `PUT /me/data` never loses a change made on another device at the same moment (409 "Busy" if it can't get in).
+  It makes its own small tables (`tries`, `pushses`, `gone`, `photos`, `digests`) when it first needs them.
 - **Tenner TV is away until early January:** tenner-site answers for tv.tenner.stream with the notice in `site/tv.html`, through a
   route (`tv.tenner.stream/*`) on tenner-site in the Cloudflare dashboard. To bring Tenner TV back, take that route off, and the
   Tenner TV block out of `site-worker/index.js`. `tv.yml` can't deploy: this repository has no Cloudflare secrets.

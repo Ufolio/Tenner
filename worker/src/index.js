@@ -19,7 +19,7 @@
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
 import { pushRoute, pushRun, pushSend, pushMorning } from './push.js';
-import { authRoute, photoGet } from './auth.js';
+import { authRoute, photoGet, caller } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
 
@@ -28,83 +28,99 @@ const TMDB = 'https://api.themoviedb.org/3', IMG = 'https://image.tmdb.org/t/p',
 export default {
   // every hour: Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
   // Sunday morning, the Sunday email (digest.js)
-  async scheduled(event, env, ctx) { ctx.waitUntil(pushRun(env)); ctx.waitUntil(pushMorning(env)); ctx.waitUntil(digestRun(env)); },
+  async scheduled(event, env, ctx) {   // (one after another: two at once would write over each other's notes of who's been told)
+    ctx.waitUntil((async () => { for (const f of [pushRun, pushMorning, digestRun]) await f(env).catch((e) => console.log(f.name, e.message)); })());
+  },
+  // whatever goes wrong, the page gets an answer it can read
   async fetch(req, env, ctx) {
-    const url = new URL(req.url), origin = req.headers.get('origin') || '';
-    if (url.pathname === '/push/send' && req.method === 'POST') return pushSend(req, env);   // the hourly run's batches (signed)
-    if (url.pathname.startsWith('/photo/')) return photoGet(req, env, ctx, url);   // profile photos (auth.js)
-    if (url.pathname === '/digest/off') return digestOff(req, env, url);   // the Sunday email's unsubscribe link (signed)
-    const allowed = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-    const ok = allowed.includes(origin);
-    const cors = ok ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
-    if (req.method === 'OPTIONS') return new Response(null, { status: ok ? 204 : 403, headers: { ...cors, 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' } });
-    if (!ok) return json({ error: 'Not allowed from this site' }, 403, cors);
-    if (url.pathname.startsWith('/push/')) return pushRoute(req, env, ctx, url, json, cors);
-    if (/^\/(auth|me|share)(\/|$)/.test(url.pathname)) return authRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);
-    if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
-    if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);
-
-    if (/^\/seen\/[mt]\d{1,9}$/.test(url.pathname)) return seenIn(env, ctx, url, cors);
-    let path, params, shape, ttl, links = false, fix = null;
-    if (url.pathname === '/search') {
-      const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
-      if (q.length < 2) return json({ results: [] }, 200, cors);
-      const page = Math.min(10, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));   // more as you scroll, up to ten pages
-      path = '/search/multi'; params = { query: q, language: 'en-GB', region: REGION, include_adult: 'false', ...(page > 1 ? { page: String(page) } : {}) }; shape = searchShape; ttl = 86400;
-      if (page === 1) fix = (body) => smarter(body, q, (t) => tmdb(env, path, { ...params, query: t }).then((d) => (d ? searchShape(d) : null)));
-    } else if (url.pathname === '/people') {
-      const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
-      if (q.length < 2) return json({ results: [] }, 200, cors);
-      path = '/search/person'; params = { query: q, language: 'en-GB', include_adult: 'false' }; shape = peopleShape; ttl = 86400;
-      fix = (body) => smarter(body, q, (t) => tmdb(env, path, { ...params, query: t }).then((d) => (d ? peopleShape(d) : null)));
-    } else if (/^\/person\/\d{1,9}$/.test(url.pathname)) {
-      path = url.pathname; params = { language: 'en-GB', append_to_response: 'combined_credits' }; shape = personShape; ttl = 86400;
-    } else if (/^\/credits\/[mt]\d{1,9}$/.test(url.pathname)) {
-      const k = url.pathname.split('/')[2], type = k[0] === 'm' ? 'movie' : 'tv';
-      path = `/${type}/${k.slice(1)}/${type === 'tv' ? 'aggregate_credits' : 'credits'}`; params = { language: 'en-GB' }; shape = (d) => creditsShape(d, type); ttl = 86400;
-    } else if (/^\/find\/tt\d{1,10}$/.test(url.pathname)) {
-      path = url.pathname; params = { external_source: 'imdb_id', language: 'en-GB' }; shape = findShape; ttl = 604800;
-    } else if (/^\/more\/[mt]\d{1,9}$/.test(url.pathname)) {
-      const k = url.pathname.split('/')[2], type = k[0] === 'm' ? 'movie' : 'tv';
-      path = `/${type}/${k.slice(1)}`; ttl = 86400; shape = (d) => moreShape(d, type);
-      params = { language: 'en-GB', append_to_response: 'recommendations,similar,external_ids,videos,images,reviews', include_image_language: 'en,null', include_video_language: 'en,null' };
-    } else if (/^\/season\/t\d{1,9}\/\d{1,3}$/.test(url.pathname)) {
-      const [, , k, n] = url.pathname.split('/');
-      path = `/tv/${k.slice(1)}/season/${n}`; params = { language: 'en-GB' }; shape = seasonShape; ttl = 21600;
-    } else if (/^\/collection\/\d{1,9}$/.test(url.pathname)) {
-      path = url.pathname; params = { language: 'en-GB' }; shape = collectionShape; ttl = 604800;
-    } else if (url.pathname === '/discover') {
-      const page = Math.min(500, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));
-      // films out now that enough people have rated to be worth a card; the date is today's, so the cache turns over daily
-      params = { language: 'en-GB', region: REGION, include_adult: 'false', include_video: 'false', sort_by: 'popularity.desc', 'vote_count.gte': '150',
-        'primary_release_date.lte': new Date().toISOString().slice(0, 10), page: String(page),
-        ...(url.searchParams.get('no18') ? { certification_country: REGION, 'certification.lte': '15' } : {}) };
-      path = '/discover/movie'; shape = discoverShape; ttl = 86400;
-    } else {
-      const m = url.pathname.match(/^\/title\/([mt])(\d{1,9})$/);
-      if (!m) return json({ error: 'Not found' }, 404, cors);
-      const type = m[1] === 'm' ? 'movie' : 'tv';
-      path = `/${type}/${m[2]}`; params = { language: 'en-GB', append_to_response: `watch/providers,videos,images,${type === 'movie' ? 'release_dates' : 'content_ratings,external_ids'}`, include_image_language: 'en,null' };
-      shape = (d) => titleShape(d, type, m[1] + m[2]); ttl = 21600; links = true;
+    try { return await answer(req, env, ctx); } catch (e) {
+      console.log(new URL(req.url).pathname, e.message); const o = req.headers.get('origin') || '';
+      return json({ error: 'Something went wrong. Try again' }, 502, sites(env).includes(o) ? { 'access-control-allow-origin': o, vary: 'origin' } : {});
     }
-
-    // the edge cache, keyed on the request without its origin
-    const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v7' : 'v6'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
-    let hit = await cache.match(key);
-    if (!hit) {
-      const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
-      if (!r.ok) return json({ error: `TMDB ${r.status}` }, r.status === 404 ? 404 : 502, cors);
-      const raw = await r.json(); let body = shape(raw);
-      if (fix) body = await fix(body).catch(() => body);
-      if (links && body.items) await addLinks(body, raw.imdb_id || raw.external_ids?.imdb_id);   // the title's own page on each service, from Wikidata
-      hit = new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } });
-      ctx.waitUntil(cache.put(key, hit.clone()));
-    }
-    const out = new Response(hit.body, hit);
-    for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
-    return out;
   },
 };
+const sites = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+// Searches and details: 900 a minute for one connection, more than bringing in a long list needs. Counted in memory, so it costs nothing
+const calls = new Map(); let since = 0;
+function busy(req) {
+  const t = Date.now(), ip = caller(req); if (t - since > 6e4 || calls.size > 5e4) { calls.clear(); since = t; }
+  const n = (calls.get(ip) || 0) + 1; calls.set(ip, n); return !!ip && n > 900;
+}
+async function answer(req, env, ctx) {
+  const url = new URL(req.url), origin = req.headers.get('origin') || '';
+  if (url.pathname === '/push/send' && req.method === 'POST') return pushSend(req, env);   // the hourly run's batches (signed)
+  if (url.pathname.startsWith('/photo/')) return photoGet(req, env, ctx, url);   // profile photos (auth.js)
+  if (url.pathname === '/digest/off') return digestOff(req, env, url);   // the Sunday email's unsubscribe link (signed)
+  const ok = sites(env).includes(origin);
+  const cors = ok ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
+  if (req.method === 'OPTIONS') return new Response(null, { status: ok ? 204 : 403, headers: { ...cors, 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' } });
+  if (!ok) return json({ error: 'Not allowed from this site' }, 403, cors);
+  if (url.pathname.startsWith('/push/')) return pushRoute(req, env, ctx, url, json, cors);
+  if (/^\/(auth|me|share)(\/|$)/.test(url.pathname)) return authRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);
+  if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
+  if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);
+  if (busy(req)) return json({ error: 'That’s a lot at once. Wait a minute, then try again' }, 429, { ...cors, 'retry-after': '60' });
+
+  if (/^\/seen\/[mt]\d{1,9}$/.test(url.pathname)) return seenIn(env, ctx, url, cors);
+  let path, params, shape, ttl, links = false, fix = null;
+  if (url.pathname === '/search') {
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    if (q.length < 2) return json({ results: [] }, 200, cors);
+    const page = Math.min(10, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));   // more as you scroll, up to ten pages
+    path = '/search/multi'; params = { query: q, language: 'en-GB', region: REGION, include_adult: 'false', ...(page > 1 ? { page: String(page) } : {}) }; shape = searchShape; ttl = 86400;
+    if (page === 1) fix = (body) => smarter(body, q, (t) => tmdb(env, path, { ...params, query: t }).then((d) => (d ? searchShape(d) : null)));
+  } else if (url.pathname === '/people') {
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    if (q.length < 2) return json({ results: [] }, 200, cors);
+    path = '/search/person'; params = { query: q, language: 'en-GB', include_adult: 'false' }; shape = peopleShape; ttl = 86400;
+    fix = (body) => smarter(body, q, (t) => tmdb(env, path, { ...params, query: t }).then((d) => (d ? peopleShape(d) : null)));
+  } else if (/^\/person\/\d{1,9}$/.test(url.pathname)) {
+    path = url.pathname; params = { language: 'en-GB', append_to_response: 'combined_credits' }; shape = personShape; ttl = 86400;
+  } else if (/^\/credits\/[mt]\d{1,9}$/.test(url.pathname)) {
+    const k = url.pathname.split('/')[2], type = k[0] === 'm' ? 'movie' : 'tv';
+    path = `/${type}/${k.slice(1)}/${type === 'tv' ? 'aggregate_credits' : 'credits'}`; params = { language: 'en-GB' }; shape = (d) => creditsShape(d, type); ttl = 86400;
+  } else if (/^\/find\/tt\d{1,10}$/.test(url.pathname)) {
+    path = url.pathname; params = { external_source: 'imdb_id', language: 'en-GB' }; shape = findShape; ttl = 604800;
+  } else if (/^\/more\/[mt]\d{1,9}$/.test(url.pathname)) {
+    const k = url.pathname.split('/')[2], type = k[0] === 'm' ? 'movie' : 'tv';
+    path = `/${type}/${k.slice(1)}`; ttl = 86400; shape = (d) => moreShape(d, type);
+    params = { language: 'en-GB', append_to_response: 'recommendations,similar,external_ids,videos,images,reviews', include_image_language: 'en,null', include_video_language: 'en,null' };
+  } else if (/^\/season\/t\d{1,9}\/\d{1,3}$/.test(url.pathname)) {
+    const [, , k, n] = url.pathname.split('/');
+    path = `/tv/${k.slice(1)}/season/${n}`; params = { language: 'en-GB' }; shape = seasonShape; ttl = 21600;
+  } else if (/^\/collection\/\d{1,9}$/.test(url.pathname)) {
+    path = url.pathname; params = { language: 'en-GB' }; shape = collectionShape; ttl = 604800;
+  } else if (url.pathname === '/discover') {
+    const page = Math.min(500, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));
+    // films out now that enough people have rated to be worth a card; the date is today's, so the cache turns over daily
+    params = { language: 'en-GB', region: REGION, include_adult: 'false', include_video: 'false', sort_by: 'popularity.desc', 'vote_count.gte': '150',
+      'primary_release_date.lte': new Date().toISOString().slice(0, 10), page: String(page),
+      ...(url.searchParams.get('no18') ? { certification_country: REGION, 'certification.lte': '15' } : {}) };
+    path = '/discover/movie'; shape = discoverShape; ttl = 86400;
+  } else {
+    const m = url.pathname.match(/^\/title\/([mt])(\d{1,9})$/);
+    if (!m) return json({ error: 'Not found' }, 404, cors);
+    const type = m[1] === 'm' ? 'movie' : 'tv';
+    path = `/${type}/${m[2]}`; params = { language: 'en-GB', append_to_response: `watch/providers,videos,images,${type === 'movie' ? 'release_dates' : 'content_ratings,external_ids'}`, include_image_language: 'en,null' };
+    shape = (d) => titleShape(d, type, m[1] + m[2]); ttl = 21600; links = true;
+  }
+
+  // the edge cache, keyed on the request without its origin
+  const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v7' : 'v6'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
+  let hit = await cache.match(key);
+  if (!hit) {
+    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
+    if (!r.ok) return json({ error: `TMDB ${r.status}` }, r.status === 404 ? 404 : 502, cors);
+    const raw = await r.json(); let body = shape(raw);
+    if (fix) body = await fix(body).catch(() => body);
+    if (links && body.items) await addLinks(body, raw.imdb_id || raw.external_ids?.imdb_id);   // the title's own page on each service, from Wikidata
+    hit = new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } });
+    ctx.waitUntil(cache.put(key, hit.clone()));
+  }
+  const out = new Response(hit.body, hit);
+  for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+  return out;
+}
 
 // ---------- "You've seen them in": which of a title's cast are in things you've watched ----------
 // everything one person has been in or made, biggest parts first

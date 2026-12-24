@@ -12,7 +12,7 @@
 // The hourly run works through subscribers in batches of ten; with a SELF service binding (optional) each batch runs
 // as its own request (POST /push/send), so a long list never makes one run too long.
 
-import { linkAlerts } from './auth.js';
+import { linkAlerts, over, caller } from './auth.js';
 
 // the site's data, straight from its own Worker rather than round through the domain
 export const DATA = 'https://tenner-site.danseacroft.workers.dev';
@@ -33,6 +33,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
   const j = vapid(env);
   if (url.pathname === '/push/key') return json({ key: publicKey(j) }, 200, { ...cors, 'cache-control': 'public, max-age=3600' });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405, cors);
+  if (+req.headers.get('content-length') > 2e4) return json({ error: 'Bad request' }, 413, cors);
   let body; try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400, cors); }
   if (url.pathname === '/push/unsubscribe') {
     if (typeof body?.endpoint === 'string') await env.PUSH.delete(`sub:${await sha(body.endpoint)}`);
@@ -41,18 +42,26 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
   if (url.pathname === '/push/subscribe') {
     const sub = body?.sub, ep = sub?.endpoint;
     let host = ''; try { host = new URL(ep).hostname; } catch {}
-    if (!/^https:\/\//.test(ep || '') || !PUSH_HOSTS.test(host) || !sub.keys?.p256dh || !sub.keys?.auth) return json({ error: 'Not a push address' }, 400, cors);
+    if (typeof ep !== 'string' || ep.length > 1000 || !/^https:\/\//.test(ep) || !PUSH_HOSTS.test(host) || !/^B[\w-]{86}=?$/.test(sub.keys?.p256dh) || !/^[\w-]{22}(==)?$/.test(sub.keys?.auth) || !await encrypt(sub.keys, enc.encode('x')).catch(() => null)) return json({ error: 'Not a push address' }, 400, cors);
     let watch = [...new Set((Array.isArray(body.watch) ? body.watch : []).filter((k) => /^[mt]\d{1,9}$/.test(k)))].slice(0, 500);
     const id = `sub:${await sha(ep)}`, old = await env.PUSH.get(id, 'json');
+    if (!old && env.DB) {   // a new device: a few a day from one connection, and only an address its push service answers to
+      if (await over(env, `ps:${caller(req)}`, 20, 864e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
+      const hello = await send(sub, { title: 'Alerts are on', body: 'Tenner will tell you when something on your Watchlist arrives, has a new episode or is about to leave.', url: '/#watchlist', tag: 'tenner-hello' }, env).catch(() => null);
+      if (hello && [400, 401, 403, 404, 410].includes(hello.status)) return json({ error: 'Not a push address' }, 400, cors);
+    }
     const acct = await linkAlerts(req, env, id).catch(() => null);   // signed in: this device's alerts follow the account's Watchlist
     if (acct) watch = acct.watch;
     await env.PUSH.put(id, JSON.stringify({ sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, watch, ...(acct ? { al: acct.al } : {}), seen: old?.seen || [], at: Date.now() }));
-    if (!old) ctx.waitUntil(send(sub, { title: 'Alerts are on', body: 'Tenner will tell you when something on your Watchlist arrives, has a new episode or is about to leave.', url: '/#watchlist', tag: 'tenner-hello' }, env).catch(() => {}));
     return json({ ok: true, watching: watch.length }, 200, cors);
   }
   return json({ error: 'Not found' }, 404, cors);
 }
 
+// what's been told is added to the device's entry as it is now: another run, or a Watchlist change, may have written it since
+async function told(env, id, tags) {
+  const v = await env.PUSH.get(id, 'json'); if (v) await env.PUSH.put(id, JSON.stringify({ ...v, seen: [...new Set([...(v.seen || []), ...tags])].slice(-300) }));
+}
 // Settings (signed in): an alert you've switched off, or quiet hours (UK time) when arrivals wait until they're over
 const wants = (s, c) => !s.al?.off?.includes(c);
 export const quietNow = (q, hour = ukNow().hour) => !!q && (q[0] > q[1] ? hour >= q[0] || hour < q[1] : hour >= q[0] && hour < q[1]);
@@ -207,7 +216,7 @@ async function morningBatch(env, ids, fresh) {
       : { title: `${hits.length} things from your Watchlist today`, body: hits.slice(0, 4).map((h) => h.short).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-morning', badge: hits.filter((h) => h.ep).length }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id); continue; }
-    if (res?.ok) { for (const h of hits) seen.add(h.tag); await env.PUSH.put(id, JSON.stringify({ ...s, seen: [...seen].slice(-300) })); }
+    if (res?.ok) await told(env, id, hits.map((h) => h.tag));
   }
 }
 async function sendBatch(env, ids, fresh) {
@@ -226,7 +235,7 @@ async function sendBatch(env, ids, fresh) {
       : { title: `${hits.length} from your Watchlist are on now`, body: hits.slice(0, 4).map((x) => `${what(x)} (${label[x.service] || 'streaming'})`).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-watchlist' }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id); continue; }   // that browser turned alerts off
-    if (res?.ok) { for (const x of hits) seen.add(`${x.type[0]}${x.id}:${x.season || 0}`); await env.PUSH.put(id, JSON.stringify({ ...s, seen: [...seen].slice(-300) })); }
+    if (res?.ok) await told(env, id, hits.map((x) => `${x.type[0]}${x.id}:${x.season || 0}`));
   }
 }
 
@@ -234,7 +243,8 @@ async function sendBatch(env, ids, fresh) {
 async function send(sub, payload, env) {
   const j = vapid(env), aud = new URL(sub.endpoint).origin;
   const jwt = await sign({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:support@tenner.stream' }, j);
-  const body = await encrypt(sub.keys, enc.encode(JSON.stringify(payload)));
+  const body = await encrypt(sub.keys, enc.encode(JSON.stringify(payload))).catch(() => null);
+  if (!body) return new Response(null, { status: 410 });   // keys nothing can be locked with: never a real device
   return fetch(sub.endpoint, { method: 'POST', body, headers: {
     TTL: '172800', Urgency: 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
     Authorization: `vapid t=${jwt}, k=${publicKey(j)}`, Topic: (payload.tag || 'tenner').slice(0, 32) } });
