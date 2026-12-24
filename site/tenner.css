@@ -602,3 +602,17 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .fv{margin-left:auto;text-align:right;min-width:0;overflow-wrap:anywhere}
 }
 @media(max-width:350px){.deep .hero [data-a=save] svg{display:none}.fc b{font-size:22px}.app .hero h1{font-size:34px}}
+/* ---------- the Watchlist on computers: hours to go, then a numbered list you put in order ---------- */
+.togo .big{display:flex;align-items:flex-end;gap:16px}.app .togo b{font:600 96px/.74 Playfair,Georgia,serif;font-variant-numeric:lining-nums;padding-bottom:3px}.togo .big>span{font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.012em}.togo .dim{display:block;font-size:14px;font-weight:450;letter-spacing:0}
+.split{display:flex;gap:3px;height:10px;margin-top:26px}.split i{flex:1 0 0;min-width:6px;border-radius:3px;transform-origin:0 50%;animation:grow .6s cubic-bezier(.2,.8,.2,1)}@keyframes grow{from{transform:scaleX(0)}}
+.keys{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 24px;font-size:13px}.keys li{display:flex;align-items:center;gap:8px;white-space:nowrap}.keys li:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}.app .keys .ico{width:18px;height:18px}.keys .dim{display:inline;font-size:13px}
+.app main[data-k=wq] .hd>h2+.dim{margin-left:12px;align-self:flex-end;padding-bottom:3px}
+.qu{list-style:none;margin:0;padding:0;border-radius:12px;background:var(--grp);user-select:none;-webkit-user-select:none}
+.qr{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) clamp(96px,15vw,190px) 108px 32px;align-items:center;gap:16px;height:88px;padding:0 14px 0 10px;border-radius:12px}.qr+.qr:before{content:"";position:absolute;left:70px;right:0;top:0;height:1px;background:var(--sep)}
+.app .qr em{font:600 34px/1 Playfair,Georgia,serif;font-variant-numeric:lining-nums;text-align:center}.app .qr:nth-child(n+100) em{font-size:24px}
+.app .qt{display:flex;align-items:center;gap:16px;min-width:0}.qt:after{content:"";position:absolute;inset:0;border-radius:12px}.app .qt:focus-visible{outline:0}.qt:focus-visible:after{outline:3px solid color-mix(in srgb,var(--acc) 65%,transparent);outline-offset:-3px}
+.qp{position:relative;z-index:1;flex:none;width:128px;height:72px;border-radius:6px;overflow:hidden;background:var(--ctl);box-shadow:var(--art)}.qp img{display:block;width:100%;height:100%;object-fit:cover}.qt .cp{min-width:0}.app .qt .nm{display:block;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app .qt .sb{margin-top:4px;font-size:13px}
+.lf{display:grid;gap:8px;white-space:nowrap;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}.pb{display:block;height:4px;border-radius:2px;background:var(--ctl2);overflow:hidden}.pb i{display:block;height:100%;border-radius:2px;background:var(--ink)}
+.app .qr>.btn{position:relative;z-index:1;width:100%;min-width:0}.app .grip{position:relative;z-index:1;width:32px;height:44px;display:grid;place-items:center;border-radius:8px;color:var(--dim);cursor:grab;touch-action:none}.app .grip:hover{color:var(--ink)}
+.qu.on,.app .qu.on .grip{cursor:grabbing}.qu.on .qr:not(.held),.qr.drop{transition:transform .24s cubic-bezier(.2,.8,.2,1)}.qr.held{z-index:3;background:var(--menu);box-shadow:0 0 0 1px var(--sep),0 18px 48px rgba(0,0,0,.45)}.qr.held:before,.qr.held+.qr:before{opacity:0}
+@media(min-width:761px) and (max-width:1000px){.qr{gap:12px;grid-template-columns:32px minmax(0,1fr) 112px 92px 28px}.app .qt{gap:12px}.qp{width:96px;height:54px}.app .qr em{font-size:28px}.qr+.qr:before{left:54px}}

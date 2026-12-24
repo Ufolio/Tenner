@@ -28,6 +28,13 @@
       saved.set(on ? l.filter((x) => x.k !== t.k) : [{ k: t.k, type: t.type, title: t.title, year: t.year || null, poster: t.poster || null, at: Date.now() }, ...l].slice(0, 500));
       return !on;
     },
+    // puts a title straight after another, or first. Accounts keep the list newest first and trust the newer copy of a title, so times only ever go up
+    move(k, after) {
+      const l = saved.all(), x = l.find((y) => y.k === k), r = l.filter((y) => y !== x); if (!x) return;
+      r.splice(after ? r.findIndex((y) => y.k === after) + 1 : 0, 0, x);
+      for (let i = r.length - 2; i >= 0; i--) if ((r[i].at || 0) <= (r[i + 1].at || 0)) r[i] = { ...r[i], at: (r[i + 1].at || 0) + 1 };
+      saved.set(r);
+    },
   };
   // watched, not interested and notes: { k: [value, when, title, year, poster] }
   const marks = (key) => ({

@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.30.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.31.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -195,6 +195,41 @@
   const none = (h, p, b = '') => `<div class="none"><h2>${h}</h2>${p ? `<p class="dim">${p}</p>` : ''}${b}</div>`;
   const shelf = (name, items, o = {}) => items.length ? `<section class="shelf ${o.c || ''}" data-k="${esc(o.id || name)}-${mine}"><div class="hd">${o.ic ? im(ico(o.ic), 'ico') : ''}<h2>${esc(name)}</h2><div class="r"><div class="arr">${btn('left', I.prev, { c: 'sq', al: 'Scroll back' })}${btn('right', I.next, { c: 'sq', al: 'Scroll forward' })}</div>${o.all ? `<a class="link" href="${o.all}" ${o.top ? act('top', o.top) : act('go', o.all)}>See All</a>` : ''}${o.more || ''}</div></div><div class="row">${items.join('')}</div></section>` : '';
   const ghost = `<div class="page" aria-hidden="true">${[1, 2].map(() => `<section class="shelf"><div class="hd"><span class="gh" style="width:130px;height:18px"></span></div><div class="row">${'<span class="card"><span class="ps gh"></span></span>'.repeat(9)}</div></section>`).join('')}</div>`;
+
+  // ---------- the Watchlist on computers: how long it'll take, then what's next, in the order you've put it ----------
+  const listHead = () => `<div class="hd"><h1>Watchlist</h1><div class="r">${seg('wl', s.wl, [['todo', 'To Watch'], ['seen', 'Watched']], 'List')}${btn('shareList', I.share, { c: 'sq', al: 'Share Watchlist' })}</div></div>`;
+  const TINT = { netflix: '#f0323c', disney: '#19b5c5', prime: '#1f9bff', hbomax: '#8f7bff', paramount: '#2a5cff', appletv: '#98989d', free: '#2fb35a' };
+  // the day a title you can't watch yet arrives: a new title, or the next episode of a show you've caught up with
+  const waits = (t) => t.soon || (prog[t.k] && !nextUp(t) && t.info?.nx?.[0] >= today() ? t.info.nx[0] : '');
+  // what's left of a title, in minutes, and how much of it you've seen. A length Tenner doesn't know yet is a usual one, as in My Tenner
+  function toGo(t) {
+    if (t.type === 'movie') return { m: t.rt || 110, pc: 0 };
+    const p = prog[t.k], sz = t.sz || [], all = sz.reduce((a, b) => a + b, 0), done = p ? sz.slice(0, p[0] - 1).reduce((a, b) => a + b, 0) + p[1] : 0;
+    return { m: Math.max(0, (all || done + 1) - done) * (t.rt || 45), pc: all ? Math.min(1, done / all) : 0 };
+  }
+  function queue(l) {
+    const up = l.filter((t) => !waits(t)), wait = l.filter(waits).map((t) => ({ k: t.k, t, date: waits(t) })).sort((a, b) => a.date.localeCompare(b.date)), by = {};
+    let m = 0; for (const t of up) { const g = toGo(t).m; m += g; by[best(t) || ''] = (by[best(t) || ''] || 0) + g; }
+    const hrs = (n) => Math.max(1, Math.round(n / 60)).toLocaleString('en-GB'), on = Object.entries(by).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), name = (k) => NAME[k] || 'Not Streaming';
+    const line = (t, i) => {
+      const n = nextUp(t), g = toGo(t), w = watch(t), what = n ? `Season ${n[0]}, Episode ${n[1]}` : prog[t.k] ? 'Up to date' : t.type === 'movie' ? 'Film' : t.sz?.length ? many(t.sz.length, 'season') : 'Show';
+      return `<li class="qr" data-k="${esc(t.k)}"><em>${i + 1}</em><a class="qt" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}><span class="qp">${t.bd || t.img ? im(IMG + (t.bd ? 'w300' + t.bd : 'w342' + t.img)) : ''}</span><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${badge(t)}<span>${what}</span></span></span></a><span class="lf">${g.pc ? `<span class="pb"><i style="width:${Math.round(g.pc * 100)}%"></i></span>` : ''}${g.m ? `<span>${mins(g.m)}${g.pc ? ' left' : ''}</span>` : ''}</span>${w?.href ? `<a class="btn${i ? '' : ' pri'}" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(`${w.label}: ${t.title}`)}" title="${esc(w.label)}">${w.face.replace(/^<img[^>]*>/, '')}</a>` : `<a class="btn" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>More Info</a>`}${up.length > 1 ? `<button type="button" class="grip" aria-label="${esc(`Move ${t.title}, number ${i + 1} of ${up.length}. Use the up and down arrow keys`)}">${I.grip}</button>` : ''}</li>`;
+    };
+    return `<main class="page" data-k="wq">${listHead()}${m ? `<section class="togo" data-k="togo"><p class="big"><b>${hrs(m)}</b><span>${hrs(m) === '1' ? 'hour' : 'hours'} to watch<span class="dim">${many(up.length, 'title')}${wait.length ? `, and ${wait.length} on the way` : ''}</span></span></p>
+<div class="split" aria-hidden="true">${on.map(([k, v]) => `<i data-k="${k || 'no'}" style="flex-grow:${Math.round(v)};background:${TINT[k] || 'var(--seg)'}"></i>`).join('')}</div><ul class="keys">${on.map(([k, v]) => `<li data-k="${k || 'no'}" style="--c:${TINT[k] || 'var(--seg)'}">${k ? im(ico(k), 'ico') : ''}${name(k)}<span class="dim">${hrs(v)} hr</span></li>`).join('')}</ul></section>` : ''}
+${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.length > 1 ? '<span class="dim">Drag to change the order</span>' : ''}</div><ol class="qu">${up.map(line).join('')}</ol></section>` : ''}${wait.length ? `<section data-k="wait"><div class="hd"><h2>On the Way</h2></div><div class="grid">${wait.map(dated).join('')}</div></section>` : ''}</main>`;
+  }
+  // moving a row: it follows its handle, the others make room, and it drops into place. The arrow keys move it one at a time
+  let lift = null, landing = 0;
+  const hold = (r) => { settle(); const l = [...r.parentNode.children]; lift = { r, l, i: l.indexOf(r), to: l.indexOf(r), h: r.offsetHeight }; r.parentNode.classList.add('on'); r.classList.add('held'); };
+  const shift = (to) => { const { r, l, i, h } = lift; lift.to = to; l.forEach((x, n) => { const by = x === r ? 0 : n > i && n <= to ? -1 : n < i && n >= to ? 1 : 0; if (x !== r) x.style.transform = by ? `translateY(${by * h}px)` : ''; x.firstChild.textContent = (x === r ? to : n + by) + 1; }); };
+  const setDown = () => { const g = lift; if (!g) return; g.r.classList.add('drop'); g.r.style.transform = `translateY(${(g.to - g.i) * g.h}px)`; clearTimeout(landing); landing = setTimeout(settle, calm() ? 0 : 240); };
+  function settle() {
+    const g = lift; if (!g) return; clearTimeout(landing); lift = null; const { r, l, i, to } = g, had = r.contains(document.activeElement), box = r.parentNode;
+    l.forEach((x) => { x.style.transform = ''; }); r.classList.remove('held', 'drop'); box?.classList.remove('on');
+    if (box && to !== i) { const rest = l.filter((x) => x !== r); box.insertBefore(r, rest[to] || null); st.saved.move(r.dataset.k, rest[to - 1]?.dataset.k); }
+    if (had) { now(); r.querySelector('.grip')?.focus({ preventScroll: true }); } else draw();   // (focusing again reads out its new number)
+  }
 
   // ---------- the splash ----------
   let behind = '';   // the picture under the sidebar's frosted glass: the first of the day's splashes, and it stays put
@@ -512,7 +547,8 @@ ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="str
       const all = s.wl === 'seen' ? st.seen.list() : st.saved.all().filter((x) => !seen(x.k));
       const l = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: x.title, year: x.year, img: file(x.poster) }), x }).filter(({ t }) => t.img && (!s.kind || t.type === s.kind) && inGenre(t) && (!mine.length || t.s.some((k) => mine.includes(k))));
       const sub = (t) => { if (s.wl === 'seen') return 'Watched'; const n = nextUp(t), nx = t.info?.nx; return n ? `Season ${n[0]}, Episode ${n[1]}` : nx && nx[0] >= today() ? `New ${when(nx[0])}` : undefined; };
-      return `<main class="page" data-k="wl"><div class="hd"><h1>Watchlist</h1><div class="r">${seg('wl', s.wl, [['todo', 'To Watch'], ['seen', 'Watched']], 'List')}${btn('shareList', I.share, { c: 'sq', al: 'Share Watchlist' })}</div></div>${l.length ? `<div class="grid">${l.map(({ t }) => cardOf(t, { sub: sub(t) })).join('')}</div>` : none(all.length ? 'No Matches' : 'No Titles', all.length ? 'Nothing here matches the services or filters above.' : s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', all.length ? btn('clear', 'Clear Filters') : `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
+      if (l.length && s.wl === 'todo' && !small.matches) return queue(l.map(({ t }) => t));
+      return `<main class="page" data-k="wl">${listHead()}${l.length ? `<div class="grid">${l.map(({ t }) => cardOf(t, { sub: sub(t) })).join('')}</div>` : none(all.length ? 'No Matches' : 'No Titles', all.length ? 'Nothing here matches the services or filters above.' : s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', all.length ? btn('clear', 'Clear Filters') : `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
     },
     christmas() {
       const y = today().slice(0, 4), d = +today().slice(8), doors = st.obj(`tenner-advent-${y}`).doors || {};
@@ -606,14 +642,14 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
     if (!a.isConnected || !T.get(k)?.title || [...document.querySelectorAll('dialog[open]')].some((d) => !d.contains(a))) return;
     peekAt = { a, k }; paint(peekEl, peekOf(k)); peekEl.scrollTop = 0;
     // beside the poster: on its right if there's room, else its left, and always whole on the screen
-    const r = (a.querySelector('.ps') && a.matches('.card') ? a.querySelector('.ps') : a).getBoundingClientRect(), w = 320, h = peekEl.offsetHeight, right = r.right + 12 + w < innerWidth - 12, x = right ? r.right + 12 : r.left - 12 - w >= 12 ? r.left - 12 - w : Math.max(12, Math.min(innerWidth - w - 12, r.left + 48));
+    const r = ((a.matches('.card, .qt') && a.querySelector('.ps, .qp')) || a).getBoundingClientRect(), w = 320, h = peekEl.offsetHeight, right = r.right + 12 + w < innerWidth - 12, x = right ? r.right + 12 : r.left - 12 - w >= 12 ? r.left - 12 - w : Math.max(12, Math.min(innerWidth - w - 12, r.left + 48));
     const beside = right || r.left - 12 - w >= 12, y = beside ? r.top + r.height / 2 - h / 2 : r.bottom + h + 8 < innerHeight - 12 ? r.bottom + 8 : r.top - h - 8, top = Math.max(12, Math.min(innerHeight - h - 12, y));
     peekEl.style.left = `${Math.round(x)}px`; peekEl.style.top = `${Math.round(top)}px`; peekEl.style.transformOrigin = `${beside ? (right ? '0' : '100%') : '40%'} ${Math.round(r.top + r.height / 2 - top)}px`; peekEl.classList.add('on');
   }
   function peekHide() { clearTimeout(peekIn); clearTimeout(peekOut); peekIn = peekOut = 0; peekFor = null; if (peekAt) { peekAt = null; peekEl.classList.remove('on'); } }
   function peekMove(e) {
     if (e.pointerType !== 'mouse' || e.buttons) return;
-    const inside = e.target.closest('.peek'), a = inside ? null : e.target.closest('a[href^="?t="]'), k = a && new URLSearchParams(a.getAttribute('href')).get('t');
+    const inside = e.target.closest('.peek'), a = inside ? null : e.target.closest('a[href^="?t="]:not(.qt), .qp')?.closest('a'), k = a && new URLSearchParams(a.getAttribute('href')).get('t');
     if (inside || (a && a === peekAt?.a)) { clearTimeout(peekOut); clearTimeout(peekIn); peekOut = peekIn = 0; peekFor = null; return; }
     if (a !== peekFor) { clearTimeout(peekIn); peekIn = 0; peekFor = a; if (a) peekIn = setTimeout(() => { peekIn = 0; peekFor = null; clearTimeout(peekOut); peekOut = 0; peekShow(a, k); }, peekAt ? 220 : 550); }
     if (!a && peekAt && !peekOut) peekOut = setTimeout(peekHide, 240);
@@ -755,6 +791,7 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
   const draw = () => { if (!queued) { queued = 1; const run = () => { if (queued) { queued = 0; paintAll(); } }; if (document.hidden) setTimeout(run); else { requestAnimationFrame(run); } } };
   const now = () => { queued = 0; paintAll(); };
   function paintAll() {
+    if (lift) return;   // a row's being moved: settle() draws once it's down
     remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = deep ? history.state?.tab || 'home' : s.view;
     app.classList.toggle('still', calm());
     if (!behind && heroes.length) { behind = heroes[0].k; try { localStorage.setItem('tenner-behind', heroes[0].bd); } catch {} }
@@ -929,6 +966,24 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
     const g = drag; drag = null; if (!g?.on) return; dragged = Date.now(); const v = g.d / Math.max(1, e.timeStamp - g.t);
     if (e.type === 'pointerup' && (Math.abs(g.d) > 90 || (Math.abs(v) > .5 && Math.abs(g.d) > 30))) toss(g.c.dataset.k, g.d > 0, g.at); else g.c.style.cssText = '';
   };
+  // the Watchlist's rows, by their handles. Near the top or bottom edge the page scrolls to meet you
+  const carry = () => {
+    if (!lift?.id) return; const b = body.getBoundingClientRect(), up = b.top + 64 + 56 - lift.y, dn = lift.y - (b.bottom - 56), was = body.scrollTop;
+    if ((up > 0 && lift.to > 0) || (dn > 0 && lift.to < lift.l.length - 1)) body.scrollTop += up > 0 ? -Math.min(14, up / 4) : Math.min(14, dn / 4);
+    const d = Math.max(-lift.i * lift.h, Math.min((lift.l.length - 1 - lift.i) * lift.h, lift.y - lift.y0 + body.scrollTop - lift.s0)), to = lift.i + Math.round(d / lift.h);
+    lift.r.style.transform = `translateY(${d}px)`; if (to !== lift.to) shift(to);
+    lift.af = was !== body.scrollTop ? requestAnimationFrame(carry) : 0;
+  };
+  body.addEventListener('pointerdown', (e) => { const h = e.target.closest('.grip'); if (!h || !e.isPrimary || e.button) return; e.preventDefault(); hold(h.closest('.qr')); Object.assign(lift, { id: e.pointerId + 1, y: e.clientY, y0: e.clientY, s0: body.scrollTop }); try { h.setPointerCapture(e.pointerId); } catch {} });
+  addEventListener('pointermove', (e) => { if (lift?.id !== e.pointerId + 1) return; lift.y = e.clientY; if (!lift.af) lift.af = requestAnimationFrame(carry); });
+  const letDown = (back) => { cancelAnimationFrame(lift.af); lift.id = 0; if (back) shift(lift.i); setDown(); };
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (lift?.id === e.pointerId + 1) letDown(n === 'pointercancel'); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && lift?.id) letDown(true); });
+  body.addEventListener('keydown', (e) => {
+    const h = e.target.closest('.grip'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!h) return;
+    if (!d || lift?.id) return; e.preventDefault(); const r = h.closest('.qr'); hold(r); const to = lift.i + d; if (to < 0 || to >= lift.l.length) { settle(); return; }
+    shift(to); setDown(); r.scrollIntoView({ block: 'nearest' });
+  });
   // on a phone: swipe the splash to the next title, and the header folds to the services while you scroll down
   let swipe = null, lastY = 0;
   app.addEventListener('pointerdown', (e) => { swipe = e.pointerType === 'touch' && e.isPrimary && heroes.length > 1 && e.target.closest('.hero') ? { x: e.clientX, y: e.clientY } : null; });
