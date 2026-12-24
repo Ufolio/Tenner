@@ -271,6 +271,14 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* Browse's own search box */
 .app .wide-f{order:3;flex:none;width:100%;height:52px;margin:6px 0 4px;padding:0 16px;gap:12px;border-radius:8px}.app .wide-f input{font-size:18px;font-weight:500}.wide-f svg{width:20px;height:20px}
 @media(max-width:760px){.app .wide-f{order:0;height:48px;margin:0;padding:0 12px}.app .wide-f input{font-size:17px}}
+/* Phones: Browse leads with its search; the title and count fall to one slim line, so the posters start sooner */
+@media(max-width:760px){
+.app main[data-k=br]>.hd{gap:10px}
+.app main[data-k=br]>.hd>.wide-f{order:0}
+.app main[data-k=br]>.hd>div:first-child{order:1;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-height:0}
+.app main[data-k=br]>.hd>div:first-child h1{font-size:var(--t2)}
+.app main[data-k=br]>.hd>.flt{order:2}
+}
 /* The advent calendar */
 .advent{position:relative;isolation:isolate;overflow:hidden;border-radius:12px;padding:64px 32px 76px;color:#fff;background:radial-gradient(90% 60% at 78% 0,#24508a 0,transparent 70%),linear-gradient(#0a1c3d,#123a56 70%,#1c5468)}
 .advent:after{content:"";position:absolute;z-index:-1;left:-5%;right:-5%;bottom:-70px;height:150px;background:radial-gradient(38% 100% at 18% 100%,#fff 98%,transparent),radial-gradient(46% 78% at 60% 100%,#e9f3fb 98%,transparent),radial-gradient(34% 104% at 94% 100%,#fff 98%,transparent)}
@@ -317,6 +325,8 @@ main:has(>.wash){position:relative;z-index:0;margin-top:calc(-1*var(--hd));paddi
 .app .det .i{align-items:stretch;gap:16px}.det .meta{font-size:14px;gap:4px 12px}.det p{font-size:16px}.det .i:has(.acts) p{order:1}
 
 /* headings, lists and gaps to match */
+/* one rhythm on every inner page: the title sits a little closer to its content, so the posters come up sooner */
+.app .page>.hd:first-child+*{margin-top:16px}
 .app .form .li h3{font-size:16px}
 .app main[data-k=wl] .hd .r{width:100%;margin:12px 0 0}.app main[data-k=wl] .hd .seg{flex:1}.app main[data-k=wl] .hd .seg button{flex:1}
 .none .btn{margin-top:12px}.app main[data-k=ton]>.shelf,.app main[data-k=ton]>section:last-child{margin-top:32px}
