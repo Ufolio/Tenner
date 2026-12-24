@@ -692,6 +692,17 @@ export async function sendMail(env, to, subject, { html, text, headers }) {
 }
 // the mail service sends 100 a day: stop short of it, whoever's asking
 const post = async (env, to, subject, m) => !await over(env, 'mail', 95, DAY) && sendMail(env, to, subject, m);
+// Send Feedback on Tenner TV: what was typed, and the page it was typed on, emailed to us. Nothing about who sent it, and nothing's kept.
+// Five a day from one connection, and forty in all, so there's always post left for people's accounts
+export async function feedback(req, env, json, cors) {
+  const b = await req.text().then((t) => t.length < 8000 ? JSON.parse(t) : null).catch(() => null), text = typeof b?.text === 'string' ? b.text.trim().slice(0, 1000) : '';
+  if (!text) return json({ error: 'Write something first' }, 400, cors);
+  if (await over(env, `fb|${caller(req)}`, 5, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
+  if (await over(env, 'fb', 40, DAY)) return json({ error: 'Try again tomorrow' }, 503, cors);
+  const page = typeof b.page === 'string' && /^\/[\w-]{0,30}$/.test(b.page) ? b.page : '/', e = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), from = `Sent from tv.tenner.stream${page}`;
+  const sent = await post(env, 'tv@tenner.stream', 'Tenner TV feedback', { text: `${text}\n\n${from}`, html: `<p style="font:16px/1.5 -apple-system,sans-serif;white-space:pre-wrap">${e(text)}</p><p style="font:13px -apple-system,sans-serif;color:#6e6e73">${e(from)}</p>` });
+  return sent ? json({ ok: true }, 200, cors) : json({ error: 'That didn’t send. Try again later' }, 502, cors);
+}
 const isVerified = async (env, email, userId) => !!(await env.DB.prepare('SELECT 1 FROM verified WHERE email = ? AND user_id = ?').bind(email, userId).first());
 // the welcome email with its "Confirm your email" link (a day to use it; at most one a minute and five a day for an account)
 async function sendVerify(env, userId, email) {

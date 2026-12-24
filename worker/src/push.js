@@ -172,8 +172,8 @@ async function morningBatch(env, ids, fresh) {
   const { day } = ukNow(), last = new Date(Date.parse(day) + 3 * 864e5).toISOString().slice(0, 10);
   const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to watch' };
   const leaving = (fresh.leaving || []).filter((x) => x.id && x.date >= day && x.date <= last);
-  // On Freeview today (Tenner TV's list, rebuilt every three hours), and what's got cheaper (pushMorning)
-  const air = await fetch('https://tenner-tv.danseacroft.workers.dev/api/onair', { cf: { cacheTtl: 900 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // On Freeview today (Tenner TV's list, rebuilt every hour), and what's got cheaper (pushMorning)
+  const air = await fetch('https://tenner.stream/data/tv/onair.json', { cf: { cacheTtl: 900 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const drops = await env.PUSH.get('meta:drops', 'json').then((d) => (d?.day === day ? d.drops : [])).catch(() => []);
   const money = (n) => `£${n.toFixed(2)}`;
   for (const id of ids) {
