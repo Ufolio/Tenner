@@ -579,8 +579,9 @@ async function weeksAre(k, x, from) {
   const [mine, ...theirs] = await Promise.all([k.slice(1), ...rivals.map((y) => y.id)].map((id) => tmdb(`/tv/${id}`)));
   return ownNetflix(mine) && !theirs.some(ownNetflix);
 }
+const NAMES_V = 2;   // bump when the matching changes, so the next run goes through Netflix's file again
 export async function buildHonours(items, named, life, prev) {
-  const old = prev?.v === 1 ? prev : null, out = {}, keys = Object.keys(items); let nfAt = old?.nfAt || 0, weeks = null, wd = {}, failed = 0;
+  const old = prev?.v === 1 ? prev : null, out = {}, keys = Object.keys(items); let nfAt = old?.names === NAMES_V ? old.nfAt || 0 : 0, weeks = null, wd = {}, failed = 0;
   if (hoursAgo(nfAt) > 20) try { weeks = readNetflixWeeks(await getText(NETFLIX_TSV)); if (Object.keys(weeks).length < 200) throw new Error('hardly any UK titles in it'); nfAt = Date.now(); } catch (err) { weeks = null; failed++; warn('Honours', `Netflix's chart history not read (${err.message}); keeping the last`); }
   const due = keys.filter((k) => hoursAgo(old?.items?.[k]?.at || 0) > 168).sort((a, b) => (old?.items?.[a]?.at || 0) - (old?.items?.[b]?.at || 0)).slice(0, 700);
   if (due.length) try { wd = await wikidataAwards(due, items); } catch (err) { failed++; warn('Honours', `Wikidata didn't answer (${err.message}); keeping the last awards`); }
@@ -596,7 +597,7 @@ export async function buildHonours(items, named, life, prev) {
     if (!e.aw?.length) delete e.aw; if (!e.n) delete e.n; if (!e.w) delete e.w; if (!e.at) delete e.at;
     if (Object.keys(e).length) out[k] = e;
   }
-  return { v: 1, generatedAt: new Date().toISOString(), nfAt, failed, items: out };
+  return { v: 1, names: NAMES_V, generatedAt: new Date().toISOString(), nfAt, failed, items: out };
 }
 
 // ---------- Title details: where to watch in the UK, runtime, age rating, trailer, logo ----------
