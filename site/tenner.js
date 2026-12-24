@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.19.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.20.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -673,7 +673,7 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
   function paintAll() {
     remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = deep ? history.state?.tab || 'home' : s.view;
     app.classList.toggle('still', calm());
-    const lit = home ? small.matches ? layers(h) : [] : one && !small.matches ? s.side ? [] : [(({ l, at }) => l[at]?.t)(tenOf())].filter((t) => t?.bd).map((t) => t.k) : deep && !small.matches ? [T.get(s.id)].filter((t) => t?.bd).map((t) => t.k) : [];   // whose colours show behind the sidebar
+    const lit = home ? layers(h) : one && !small.matches ? s.side ? [] : [(({ l, at }) => l[at]?.t)(tenOf())].filter((t) => t?.bd).map((t) => t.k) : deep && !small.matches ? [T.get(s.id)].filter((t) => t?.bd).map((t) => t.k) : [];   // whose colours show behind the sidebar
     glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map((k) => `<div class="glow" data-k="${k}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     paint(side, sideOf(tab, s.q));
     topEl.classList.toggle('over', home || (s.view === 'home' && !data.trending && !failed));
