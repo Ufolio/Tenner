@@ -84,7 +84,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   computers and 44px on phones.
 - **Chart numbers:** a frosted glass tab in the poster's top left corner, with no border (`.rk`), and plain numbers in lists
   (`.no`). Never animated.
-- **The Christmas calendar** has painted doors that swing open, snow, lights and a countdown. Doors people have opened are kept in `tenner-advent-YYYY`.
+- **The Christmas calendar** has painted doors that swing open, snow, lights and a countdown. Doors people have opened are kept in `tenner-advent-YYYY`. Everything Christmas hangs on `XMAS()` in `site/frame.js`: it comes up on 1 December and goes at 23:59 on Boxing Day (UK), even on a page left open.
 - **Tonight** has energy: a reel that spins and lands on a pick, and a deck of cards to throw. All of it stops when animations are off.
 - **Layout:** spacing comes from one scale (2 4 6 8 12 16 20 24 32 40 48 64). `--m` is the page margin, `--g` the gap between
   posters and `--n` how many fit across: columns stretch, gaps don't, and rows and grids share the same edges. Things that belong
