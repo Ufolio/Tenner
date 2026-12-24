@@ -77,7 +77,7 @@
   };
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
-  const hello = () => { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
+  const hello = () => { try { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');

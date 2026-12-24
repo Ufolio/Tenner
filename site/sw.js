@@ -3,7 +3,7 @@
 // last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
 // 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.32.2', IMGS = 'tenner-img-v1', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v1';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.33.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
@@ -76,15 +76,18 @@ async function networkFirst(e) {
 // a moment later; with no connection at all, the same picture at another size if one's kept. The oldest are let go now
 // and then (about one new picture in 25), not after every one, so a fast scroll isn't held up tidying the cache.
 const IMG_MAX = 400;
+// asked for in the way that says whether it worked: otherwise an error can't be told from a picture, and gets kept as one
+// (a copy the browser kept from before can lack that answer, so a refusal is asked for afresh)
+const pic = (u) => fetch(u, { mode: 'cors', credentials: 'omit' }).catch(() => fetch(u, { mode: 'cors', credentials: 'omit', cache: 'reload' }));
 async function artwork(e) {
   const req = e.request, c = await caches.open(IMGS);
-  const hit = (await caches.match(req, { cacheName: KEEP })) || (await c.match(req));
+  const hit = (await caches.match(req, { cacheName: KEEP, ignoreVary: true })) || (await c.match(req, { ignoreVary: true }));
   if (hit) return hit;
   let res;
-  try { res = await fetch(req); } catch {
-    try { await new Promise((r) => setTimeout(r, 1200)); res = await fetch(req); } catch { return (await otherSize(req.url)) || Response.error(); }
+  try { res = await pic(req.url); } catch {
+    try { await new Promise((r) => setTimeout(r, 1200)); res = await pic(req.url); } catch { return (await otherSize(req.url)) || Response.error(); }
   }
-  if (res.ok || res.type === 'opaque') {
+  if (res.ok) {
     const copy = res.clone();
     e.waitUntil(c.put(req, copy).then(() => (Math.random() < .04 ? trim(c, IMG_MAX) : null)).catch(() => {}));
   }
@@ -142,7 +145,7 @@ async function keep(items) {
   const have = new Set((await c.keys()).map((r) => r.url));
   await Promise.all([...have].filter((u) => !want.has(u)).map((u) => c.delete(u)));
   const todo = [...want].filter(([u]) => !have.has(u));
-  const one = async () => { for (let x; (x = todo.shift());) { try { const [u, api] = x, r = await fetch(u, api ? {} : { mode: 'no-cors' }); if (r.ok || r.type === 'opaque') await c.put(u, r); } catch {} } };
+  const one = async () => { for (let x; (x = todo.shift());) { try { const [u, api] = x, r = await (api ? fetch(u) : pic(u)); if (r.ok) await c.put(u, r); } catch {} } };
   await Promise.all([one(), one(), one()]);
 }
 

@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.32.2">
+  <link rel="stylesheet" href="tenner.css?v=3.33.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -31,7 +31,7 @@
     <div class="pane">
       <div class="top"></div>
       <div class="body" id="main" tabindex="-1"><main class="page form legal"><div class="hd"><h1>Privacy and Terms</h1></div><nav class="toc" aria-label="On this page"><a href="#privacy">Privacy Policy</a><a href="#cookies">Cookies</a><a href="#terms">Terms of Service</a><a href="#copyright">Copyright</a><a href="#credits">Credits</a><a href="#accessibility">Accessibility</a><a href="#legal-notice">Who runs Tenner</a></nav><section class="box" id="support"><div class="li"><span class="cp">Need help?<span class="dim nt">Support is by email. Write to <a class="contact-email" href="mailto:support@tenner.stream">support@tenner.stream</a> and a real person will reply, usually within a day.</span></span></div></section><article id="privacy"><h2 id="privacy-h">Privacy Policy</h2>
-            <p class="lg-meta">Updated 23 December 2026</p>
+            <p class="lg-meta">Updated 24 December 2026</p>
 
             <h3>1. Overview</h3>
             <p>Tenner (“we”, “us”, “our”) is a website that shows the UK’s most popular shows and films on Netflix, Disney+, Prime Video, HBO Max, Paramount+ and Apple TV, updated every hour. This policy explains what information is involved when you visit the site and what choices you have.</p>
@@ -56,6 +56,7 @@
               <li><strong>Your photo,</strong> if you add one. It has a long random address, and anyone who has that address can open it. It’s deleted when you change it, remove it or delete your account, though copies already loaded can take up to a week to disappear;</li>
               <li><strong>What you keep in Tenner:</strong> your Watchlist, the titles you’ve loved, which way you swiped titles in Discover, where you’re up to in shows, what you’ve marked as watched or not interested, your notes on titles (only you can see them), your services and your settings, and any channels you pinned or reminders you set in the Tenner TV trial, which has now closed, so they’re the same on every device you sign in on;</li>
               <li><strong>Where you’re signed in:</strong> the kind of device (such as “iPhone”), when you signed in and when it was last used. The sign-in itself is a random code kept on your device; we store only a scrambled copy of it;</li>
+              <li><strong>A count of tries,</strong> so nobody can guess passwords or flood an inbox: when you sign up, sign in or ask us for an email, a scrambled form of your connection’s address (and of the email address typed) is kept for up to a day and then deleted;</li>
               <li><strong>Your shared list link</strong>, if you turn sharing on. Anyone with the link can see your name, picture and Watchlist until you turn it off.</li>
             </ul>
             <p>This is kept in a database run by Cloudflare. We use it only to run your account. You can see it on the Account page, sign out of any device, and <a href="account.html">delete your account</a> there at any time, which removes everything above straight away. Accounts don’t use cookies: how this device stays signed in is explained in section 3.</p>
@@ -194,7 +195,7 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.32.2"></script>
-  <script src="frame.js?v=3.32.2"></script>
+  <script src="store.js?v=3.33.0"></script>
+  <script src="frame.js?v=3.33.0"></script>
 </body>
 </html>

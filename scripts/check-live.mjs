@@ -39,12 +39,13 @@ await Promise.all([
     const css = (await (await fetch(`${SITE}/`)).text()).match(/tenner\.css\?v=[\d.]+/)?.[0] || 'tenner.css', kept = async (u) => !/no-store/.test((await fetch(`${SITE}/${u}`)).headers.get('cache-control') || '');
     ok(css.includes('?v=') && await kept(css), 'the page and the server are on the same version'); ok(!await kept('tenner.css?v=0.0.0'), 'styles from another version are never kept');
   }),
+  part('old share links', async () => { const r = await fetch(`${SITE}/t/m999999999/`, { redirect: 'manual' }); ok(r.status === 302 && r.headers.get('location') === `${SITE}/?t=m999999999`, 'a share link whose page has gone still opens Tenner'); }),
   part('trailer pictures', async () => { const r = await fetch(`${SITE}/still/KPLWWIOCOOQ.jpg`); ok(r.ok && r.headers.get('content-type') === 'image/jpeg', 'trailer pictures come through'); }),
   part('achievements', async () => { const d = await data('honours'), l = Object.values(d.items); fresh('achievements', d.generatedAt, 2); fresh('Netflix chart history', new Date(d.nfAt).toISOString(), 72);
     ok(l.filter((x) => x.aw).length >= 80 && l.filter((x) => x.w).length >= 40, `achievements: ${l.filter((x) => x.aw).length} titles with awards, ${l.filter((x) => x.w).length} with weeks in Netflix's Top 10`); }),
   part('prices', async () => fresh('rent and buy prices', (await data('prices')).generatedAt, 2)),
   part('This Week', async () => fresh('This Week', (await data('week')).generatedAt, 2)),
-  part('New', async () => fresh('New', (await data('new')).generatedAt, 36)),
+  part('New', async () => { const d = await data('new'); fresh('New', d.generatedAt, 36); ok(d.items.length >= 10, `New has ${d.items.length} titles`); }),
   part('hero titles', async () => fresh('hero titles', (await data('featured')).generatedAt, 36)),
   part('cinema', async () => fresh('cinema', (await data('cinema')).generatedAt, 36)),
   part('Netflix', async () => { const d = await data('netflix-status'); ok(d.ok, `Netflix's own Top 10 read (week to ${d.week})`); fresh('Netflix Top 10', d.fetchedAt, 36); }),

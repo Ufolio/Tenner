@@ -164,6 +164,13 @@ before the update is called done. A new data file or automatic job gets a line i
   takes a waiting push's place.
   It also writes a small page per title (`site/t/<key>/`, not in git) whose tags give shared links that title's artwork and
   name; the sheet's Share uses it, and it sends people on to `/?t=<key>`.
+  They're built afresh each run, so a title that's gone leaves no page behind; the site worker sends its old link to `/?t=<key>`.
+  All the asking in one run stops after eight minutes and the last good copies carry on. A service that comes back empty keeps
+  its last chart and titles. Watchmode's list is America's, so a show already streaming here on another service is left out of New.
+- **A title is "not out yet" (`t.soon`) only when nobody streams it here so far.** A new season of a show you can already watch
+  stays watchable; New says which season is coming.
+- **Pictures in the service worker are asked for with `mode: 'cors'`** so an error is never kept as a picture. Keep its second try
+  with `cache: 'reload'`: a copy the browser already had can lack the answer that needs.
 - **On a push to `live-site`**: Cloudflare deploys the site itself, in a minute or three.
 - **The search/accounts Worker (`worker/`) does not deploy itself.** `api.yml` is switched off, because it has never been checked
   against the live service's settings and database: leave it off, and update the Worker by hand in Cloudflare. Keep `worker/`

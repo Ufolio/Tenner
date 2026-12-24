@@ -1,7 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
 const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
-const VERSION = '3.32.2';   // the same as the pages' own (?v=)
+const VERSION = '3.33.0';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -41,8 +41,10 @@ export default {
       url.pathname = url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
       request = new Request(url, request);
     }
-    const got = await env.ASSETS.fetch(request), html = got.headers.get('content-type')?.startsWith('text/html');
-    const text = html && got.body && request.method === 'GET' ? await got.text() : null, page = new Response(text ?? got.body, got), h = page.headers;
+    const got = await env.ASSETS.fetch(request), gone = got.status === 404 && url.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);
+    if (gone) return Response.redirect(`${url.origin}/?t=${gone[1]}`, 302);   // a shared link whose page has been cleared away
+    const html = got.headers.get('content-type')?.startsWith('text/html'),
+      text = html && got.body && request.method === 'GET' ? await got.text() : null, page = new Response(text ?? got.body, got), h = page.headers;
     for (const [k, v] of Object.entries(EVERY)) h.set(k, v);
     if (html) for (const [k, v] of Object.entries(PAGE)) h.set(k, v);
     if (text !== null) h.set('content-security-policy', await rules(text, url.pathname === '/account'));
@@ -53,7 +55,8 @@ export default {
       if (html || /max-age=0/.test(kept)) h.set('cache-control', `${kept}, no-transform`);
     }
     // while a new version goes out, its page can reach this one for its styles and scripts: these are the old ones, so nobody may keep them under the new name
-    const v = url.searchParams.get('v'); if (v && v !== VERSION) h.set('cache-control', 'no-store');
+    const v = url.searchParams.get('v'); if (v && v !== VERSION && /\.(js|css)$/.test(url.pathname)) h.set('cache-control', 'no-store');
+    if (got.status >= 400) h.set('cache-control', `no-store${html ? ', no-transform' : ''}`);   // something missing now may be there in a minute
     return page;
   },
 };
