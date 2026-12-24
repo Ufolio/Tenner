@@ -65,6 +65,7 @@ jobs:
             for (const n of fs.readdirSync("site/data")) if (n.endsWith(".json") && read(n).sample) throw new Error(n + " is sample data");
             const t = read("trending.json");
             if (t.overall.tv.length < 5 || t.overall.movie.length < 5) throw new Error("the chart is too short");
+            for (const x of t.services) if (x.tv.length < 5 || x.movie.length < 5) console.log("::warning title=A short chart::" + x.label + " has only " + x.tv.length + " shows and " + x.movie.length + " films");
             if (read("browse.json").items.length < 100) throw new Error("the Browse list is too short");
             if (Object.keys(read("titles.json").items).length < 300) throw new Error("too few title details");
             // nothing may lose more than half of what was there an hour ago (a run by hand can, if it is meant)
@@ -105,7 +106,17 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/charts.yml/enable"
 
-      # A failed run makes GitHub email the owner. Said after about three hours, then twice a day while it lasts.
+      # The site itself: three tries, a minute apart, so a passing wobble says nothing. A failed run makes GitHub email the owner.
+      - name: Is the site up?
+        if: always() && github.event_name == 'schedule'
+        run: |
+          for i in 1 2 3; do
+            [ $i = 1 ] || sleep 60
+            curl -fsS -m 20 "https://tenner.stream/data/trending.json?v=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{JSON.parse(s)})' 2>/dev/null && exit 0
+          done
+          echo "::error title=tenner.stream is down::The site, or its chart, can't be read"; exit 1
+
+      # Said after about three hours, then twice a day while it lasts.
       - name: Say so if the charts have stopped moving
         if: github.event_name == 'schedule' && steps.gate.outputs.go == 'yes'
         env: { LIVE: '${{ steps.gate.outputs.mins }}', SAVED: '${{ steps.last.outputs.mins }}' }
