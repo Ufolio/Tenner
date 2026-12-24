@@ -109,6 +109,10 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   behind the words is white, so they turn dark and the title's name stands in for its logo, as on Top 10. Phones keep the picture full width, with its logo in Day too; the grey buttons on it are solid in Day so they read.
 - **Home's rows:** after the charts comes Proving Popular Now (`proving()`: in several services' charts, climbing or new to one, and not already on the page). Then two rows by genre (`byGenre()`, names in `CALL`): "Dramas We Think You'll Love" and "Love Horror? Try These",
   from what you've loved, watched, started and saved (`tastes()`). Until Tenner knows enough, there's one, with a genre that changes each day. They leave out anything you've seen, saved or skipped, and hide while a genre is chosen.
+- **Title pages on computers** (`sides()`): Information goes on the right, on the left or underneath, and the trailers on the left or underneath, whichever leaves the two columns closest in length. Boxes only stretch to line up (`.level`) when
+  the gap is under 120px, so a page with little on it never gets a huge empty box. A title with no wide picture on TMDB shows its poster instead (`.alone`).
+- **Signing in** (`out()` in `account.js`, `.way-in` in the styles) is a full page with no sidebar or tabs: one of today's top ten films (`scene()`, rated 7.5 or more, a different one each day) melts into the form. Google's button is drawn by Google, so its look and its 40px height can't change;
+  always call it as `window.google`, because the page has its own function called `google`.
 - **Notes on title pages** are only for people who are signed in: signed out, the box isn't there.
 - **Browse on computers** (`halls()`, `hallPage()`): a wall of genres, biggest first, each with its most watched title's picture and how many titles it has, then All Titles. A genre opens at
   `#browse/crime` with a splash like Home's; leaving Browse clears it. `HALLS` groups TMDB's show and film genres under one name, and the toolbar's genre list on computers uses the same names.

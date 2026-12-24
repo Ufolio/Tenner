@@ -2,7 +2,7 @@
 // ways to sign in, devices, sharing and deleting it all. The accounts Worker is worker/src/auth.js; what's kept in step
 // is store.js's job.
 (() => {
-  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, wall, tally, wait } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
+  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, brand, wall, tally, wait } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
   const GOOGLE = '573684167951-69isfjep31v7kl8hs0083228flhbq53e.apps.googleusercontent.com';
   const HUES = { 210: 'Blue', 265: 'Purple', 330: 'Pink', 5: 'Red', 30: 'Orange', 145: 'Green', 175: 'Teal' };
   const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -35,14 +35,14 @@
     gsi ||= new Promise((y, n) => { const e = document.createElement('script'); e.src = 'https://accounts.google.com/gsi/client'; e.async = true; e.onload = y; e.onerror = () => { gsi = null; e.remove(); n(); }; document.head.append(e); });
     gsi.then(() => {
       if (!window.google?.accounts?.id || !el.isConnected) return;
-      google.accounts.id.initialize({ client_id: GOOGLE, ux_mode: 'popup', callback: async ({ credential }) => {
+      window.google.accounts.id.initialize({ client_id: GOOGLE, ux_mode: 'popup', callback: async ({ credential }) => {
         const go = async (replace) => { const d = await A.call('POST', '/auth/google', { credential, ...(replace ? { replace: true } : {}) }); if (d.token) await enter(d); else done(); };
         try { await go(false); } catch (e) {
           const o = e.data?.other; if (!o) { bad(e); return; }
           if (confirm(`That Google account is linked to ${o.name ? `“${o.name}”` : 'another Tenner account'}, made ${day(o.created)}${+o.titles ? `, with ${many(+o.titles, 'title')} on its Watchlist` : ''}. Delete that account and link Google to this one instead? This can’t be undone.`)) go(true).catch(bad);
         }
       } });
-      el.innerHTML = ''; google.accounts.id.renderButton(el, { type: 'standard', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(360, el.clientWidth || 300) });
+      el.innerHTML = ''; window.google.accounts.id.renderButton(el, { type: 'standard', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(400, el.clientWidth || 300) });
       const or = $('.or'); if (or) or.hidden = false;
     }).catch(() => {});
   }
@@ -59,7 +59,7 @@
 
   { let w = null; try { w = JSON.parse(sessionStorage.getItem('tenner-want')); } catch {} if (w && !A.token()) f.note = w.take ? 'Sign in to bring your Watchlist to this device' : `Sign in to add ${w.save?.title || 'this'} to your Watchlist`; }
   // the page is drawn inside `hold`, so the posters behind it keep drifting; it fades in only when it's a different page
-  main.innerHTML = '<div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
+  main.innerHTML = '<div class="scene"></div><div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
   const putIn = (name, html) => {   // drawn again after every change: where you were, and a new password half typed, stay put
     const e = hold.contains(document.activeElement) ? document.activeElement : null, at = e?.id ? '#' + e.id : e?.dataset.a ? `[data-a="${e.dataset.a}"]${e.dataset.v ? `[data-v="${CSS.escape(e.dataset.v)}"]` : ''}` : '', typed = shown === name ? ['wEm', 'wPw'].map((id) => [id, $('#' + id)?.value]) : [];
     hold.classList.toggle('same', shown === name); const same = shown === name; shown = name; hold.innerHTML = html;
@@ -69,13 +69,23 @@
   data('trending').then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20); if (l.length) $('.wall').outerHTML = wall(l); });
 
   // ---------- signed out ----------
+  // the picture behind signing in: one of today's most watched films, a different one each day
+  let lit = false;
+  const scene = async () => {
+    if (lit) return; lit = true; const d = await data('trending'), all = ['movie', 'tv'].map((k) => (d?.overall?.[k] || []).filter((x) => /\/[\w-]+\.(jpg|png)$/.test(x.backdrop || ''))), l = all[0].filter((x) => +x.rating >= 7.5), pick = l.length ? l : all.flat(); if (!pick.length) return;
+    const x = pick[Math.floor(Date.now() / 864e5) % pick.length], i = new Image(); i.alt = ''; i.src = `https://image.tmdb.org/t/p/${innerWidth > 760 ? 'w1920_and_h1080_multi_faces' : 'w1280'}${x.backdrop.match(/\/[\w-]+\.(?:jpg|png)$/)[0]}`;
+    await i.decode().catch(() => {}); if (!i.naturalWidth) return; const e = $('.scene'); e.replaceChildren(i); e.insertAdjacentHTML('beforeend', `<p><span>Trending today</span>${esc(x.title)}</p>`);
+  };
   const field = (id, type, auto, label, x = '') => `<input class="in" id="${id}" type="${type}" autocomplete="${auto}" placeholder="${label}" aria-label="${label}" ${x}>`;
   function out() {
-    const up = f.mode === 'up', set = f.mode === 'reset' || f.mode === 'confirm', now = f.mode === 'in' || f.mode === 'confirm', T = { in: ['Sign In', 'Your Watchlist and settings on every device.'], up: ['Create an Account', 'Free, and it keeps every device in step.'], check: ['Check Your Inbox', f.fresh ? `We’ve sent a link to ${f.email}. Tap it to confirm your email and finish making your account.` : `${f.email} isn’t confirmed yet. Tap the link we emailed you, or have it sent again.`], confirm: ['Confirm Your Email', `Enter your Tenner password to confirm ${f.email}. If you didn’t ask for this, close this page and nothing changes.`], reset: ['Choose a New Password', 'Then you’re straight back in.'] }[f.mode];
-    const form = f.mode === 'check' ? '<button type="button" class="btn" data-a="resend">Resend</button>'
-      : `${set ? '' : '<div class="gbtn"></div><p class="or dim" hidden>or</p>'}<form novalidate>${up ? field('nm', 'text', 'given-name', 'Your name', 'maxlength="40"') : ''}${field('em', 'email', up ? 'email' : 'username', 'Email', `value="${esc(f.email)}" ${set ? 'readonly' : ''}`)}${field('pw', 'password', now ? 'current-password' : 'new-password', now ? 'Password' : 'Password (8 or more characters)')}
-${set ? '' : `<button type="button" class="li keep" role="switch" aria-checked="${remember}" data-a="remember"><span class="cp">Remember me</span><span class="sw"></span></button>`}<div class="acts"><button class="btn pri">${{ in: 'Sign In', up: 'Create', reset: 'Save', confirm: 'Confirm' }[f.mode]}</button>${!set && window.PublicKeyCredential ? `<button type="button" class="btn" data-a="passkey">Use Passkey</button>` : ''}</div></form>`;
-    putIn(f.mode, `<main class="page acct"><section class="you"><img class="face" src="icon-192.png" alt=""><h1>${T[0]}</h1><p>${esc(T[1])}</p></section><section class="box sign">${form}<p class="msg" role="status">${esc(f.note || '')}</p><p>${f.mode === 'in' ? '<button type="button" class="link" data-a="forgot">Forgot password?</button>' : ''}<button type="button" class="link" data-a="${f.mode === 'in' ? 'up' : 'in'}">${f.mode === 'in' ? 'Create an account' : f.mode === 'up' ? 'I already have an account' : 'Back to sign in'}</button></p></section></main>`);
+    const up = f.mode === 'up', set = f.mode === 'reset' || f.mode === 'confirm', now = f.mode === 'in' || f.mode === 'confirm', T = { in: ['Sign In', 'Your Watchlist and settings on every device.'], up: ['Create Account', 'Free, and it keeps every device in step.'], check: ['Check Your Inbox', f.fresh ? `We’ve sent a link to ${f.email}. Tap it to confirm your email and finish making your account.` : `${f.email} isn’t confirmed yet. Tap the link we emailed you, or have it sent again.`], confirm: ['Confirm Your Email', `Enter your Tenner password to confirm ${f.email}. If you didn’t ask for this, close this page and nothing changes.`], reset: ['Choose a New Password', 'Then you’re straight back in.'] }[f.mode];
+    const go = (b) => `<button class="btn pri">${b}</button>`, to = (a, l, ask) => `<p class="alt">${ask ? `${ask} ` : ''}<button type="button" class="link" data-a="${a}">${l}</button></p>`, key = !!window.PublicKeyCredential;
+    const form = f.mode === 'check' ? '<button type="button" class="btn pri" data-a="resend">Resend the Email</button><p class="msg" role="status"></p>'
+      : `<form novalidate>${up ? field('nm', 'text', 'given-name', 'Your name', 'maxlength="40"') : ''}${field('em', 'email', up ? 'email' : 'username', 'Email', `value="${esc(f.email)}" ${set ? 'readonly' : ''}`)}${field('pw', 'password', now ? 'current-password' : 'new-password', now ? 'Password' : 'Password (8 or more characters)')}
+${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch" aria-checked="${remember}" data-a="remember"><span class="sw"></span>Remember me</button>${up ? '' : '<button type="button" class="link" data-a="forgot">Forgot password?</button>'}</div>`}${go({ in: 'Sign In', up: 'Create Account', reset: 'Save Password', confirm: 'Confirm Email' }[f.mode])}<p class="msg" role="status"></p></form>${set ? '' : `<p class="or"${key ? '' : ' hidden'}>or</p>${key ? `<button type="button" class="btn" data-a="passkey">${I.key}Use a Passkey</button>` : ''}<div class="gbtn"></div>`}`;
+    // a full page of its own: today's picture melting into the form, with nothing else to press but the way back
+    $('.app').classList.add('way-in'); scene();
+    putIn(f.mode, `<main class="way"><header>${brand}<button type="button" class="btn sq" data-a="shut" aria-label="Close" title="Close">${I.x}</button></header><section class="enter${set || f.mode === 'check' ? ' few' : ''}"><h1>${T[0]}</h1><p class="say">${esc(f.note || T[1])}</p>${form}${f.mode === 'in' ? to('up', 'Create an Account', 'New to Tenner?') : up ? to('in', 'Sign In', 'Already have an account?') : to('in', 'Back to Sign In')}</section></main>`);
     f.note = ''; const g = $('.gbtn'); if (g) google(g, () => {}, (e) => msg(says(e)));
   }
   const msg = (m) => { const e = $('.msg'); if (e) e.textContent = m; else toast(m); };
@@ -113,6 +123,7 @@ ${set ? '' : `<button type="button" class="li keep" role="switch" aria-checked="
     t.showPopover(); const r = t.previousElementSibling.getBoundingClientRect(), w = t.offsetWidth; t.style.left = `${Math.max(16, Math.min(innerWidth - w - 16, r.left + (r.width - w) / 2))}px`; t.style.top = `${r.bottom + 8}px`;
   };
   function inside() {
+    $('.app').classList.remove('way-in');
     const u = me?.user || A.user() || {}, share = u.share_id && `${location.origin}/list.html?u=${u.share_id}`, typed = document.activeElement?.id === 'acName' ? $('#acName').value : null;
     const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`, joined = new Date(u.created || NaN), since = isNaN(joined) ? 'Signed in' : `With Tenner since ${joined.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
     putIn('me', `<main class="page acct"><section class="you">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase())}</span>`}<h1>${esc(u.name || 'You')}</h1><p>${esc(u.email || me?.password || since)}</p><div class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : me?.sessions.length ? `<button type="button" data-a="devs" aria-describedby="devs">${I.tick}Synced on every device</button>${devices()}` : `${I.tick}Synced on every device`}</div></section>
@@ -153,6 +164,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   }
   const act = {
     devs: () => tip(matchMedia('(hover:hover)').matches || !$('#devs').matches(':popover-open')),
+    shut() { if (new URLSearchParams(location.search).get('to') === 'tv') location.href = 'https://tv.tenner.stream/'; else if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.href = './'; },
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; b.setAttribute('aria-checked', remember); },
     async forgot() { const e = $('#em').value.trim(); if (!e) { $('#em').focus(); msg('Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },
