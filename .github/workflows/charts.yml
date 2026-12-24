@@ -8,6 +8,7 @@ on:
     # GitHub drops many scheduled runs when it's busy, so it's asked three times an hour; a try that finds the live
     # chart under 40 minutes old stops straight away
     - cron: '7,27,47 * * * *'
+    - cron: '35 9 * * *'   # the daily check
   workflow_dispatch:
 
 permissions:
@@ -88,7 +89,8 @@ jobs:
         run: |
           [ -d site/ch ] || exit 0   # the old Tenner TV
           cp -r site/data/tv /tmp/tv-was 2>/dev/null || true
-          node scripts/fetch-tv.mjs || { echo "::warning title=Tenner TV::The listings could not be made, so the last ones stay up"; rm -rf site/data/tv; [ -d /tmp/tv-was ] && mv /tmp/tv-was site/data/tv; exit 0; }
+          timeout 300 node scripts/fetch-tv.mjs || {   # (stopped here before the step's own limit, which would stop Publish too)
+          echo "::warning title=Tenner TV::The listings could not be made, so the last ones stay up"; rm -rf site/data/tv; [ -d /tmp/tv-was ] && mv /tmp/tv-was site/data/tv; exit 0; }
 
       # Saves only the data and the share pages. If the last commit was this job's own, it's replaced, so the repository
       # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
@@ -132,9 +134,36 @@ jobs:
         env: { LIVE: '${{ steps.gate.outputs.mins }}', SAVED: '${{ steps.last.outputs.mins }}' }
         run: |
           node -e '
-            const due = (mins) => mins >= 180 && Math.floor(mins / 60) % 12 === 3;
+            const due = (mins) => mins >= 180 && [3, 4].includes(Math.floor(mins / 60) % 12);   // two hours wide, as GitHub skips some runs
             const made = Date.parse(JSON.parse(fs.readFileSync("site/data/trending.json", "utf8")).generatedAt), old = (Date.now() - made) / 60000;
             const behind = +process.env.LIVE < 99999 ? process.env.LIVE - process.env.SAVED : 0;
             if (due(old)) { console.log("::error title=The chart is stuck::TMDB has not given a chart for " + Math.floor(old / 60) + " hours"); process.exit(1); }
             if (due(behind)) { console.log("::error title=The site is not updating::Cloudflare is " + Math.floor(behind / 60) + " hours behind the live-site branch"); process.exit(1); }
           '
+
+  # Everything looked over once a day. A failed run makes GitHub email the owner.
+  check:
+    if: github.ref == 'refs/heads/main' && (github.event.schedule == '35 9 * * *' || github.event_name == 'workflow_dispatch')
+    needs: charts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: live-site }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Is everything live, fresh and running?
+        env: { GITHUB_TOKEN: '${{ github.token }}', GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for i in 1 2 3; do   # a passing wobble says nothing
+            [ $i = 1 ] || sleep 90
+            node scripts/check-live.mjs && exit 0
+          done
+          echo "::error title=Tenner needs a look::The daily check found a problem: see the lines marked FAIL"; exit 1
+      - name: Is the address paid for?
+        if: always()
+        run: |
+          days=$(curl -s -L -m 30 -H 'Accept: application/rdap+json' https://rdap.org/domain/tenner.stream | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const e=(JSON.parse(s).events||[]).find(x=>/expir/i.test(x.eventAction));console.log(e?Math.floor((Date.parse(e.eventDate)-Date.now())/864e5):"")}catch{console.log("")}})')
+          [ -n "$days" ] || { echo "::warning::The renewal date for tenner.stream couldn't be read"; exit 0; }
+          echo "tenner.stream is registered for another $days days"
+          [ "$days" -ge 14 ] || { echo "::error title=Renew tenner.stream::It runs out in $days days. Renew it, or turn on auto-renew, with its registrar."; exit 1; }

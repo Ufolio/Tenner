@@ -55,8 +55,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Content first; glass is the controls layer.** Navigation, bars, buttons and pills float above the content in glass.
   Use glass sparingly: only for the important functional elements, never stacked glass on glass.
 - **Blend, never cut off.** Artwork and backgrounds melt into the page with soft masks and fades. No straight hard
-  edges where an image or panel stops. Hero artwork runs the full width beside the sidebar, and the sidebar picks up
-  its colours underneath (Apple's "background extension"). Scroll boxes fade at their edges.
+  edges where an image or panel stops. Hero artwork runs the full width beside the sidebar. The one
+  sharp edge is the sidebar's own hairline, as in Apple Music (the owner's choice). Scroll boxes fade at their edges.
 - **Rounded and concentric.** Corners echo their container (a card's corner inside a sheet is a little tighter than the
   sheet's). No square corners on cards, tiles or hovers, and no boxy hover states.
 - **Fluid motion.** Spring easing, things that grow and glide rather than snap. Prefer native, off-main-thread motion
@@ -69,81 +69,141 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   (`<input type="checkbox" switch>` with a drawn fallback), the share sheet (`navigator.share`), passkeys, web push,
   `position: sticky`, `backdrop-filter`, scroll snap. Don't rebuild what the platform already does well.
 
-### Tenner's house style (learned the hard way: these are rules, not suggestions)
-- **One list design everywhere:** the homepage's chart list (`.cl` in styles.css): small poster, title, grey second
-  line, hairline separators, frosted hover, two columns on computers, one on phones. New This Week, Watchlist,
-  Cast & Crew Top 10 and Browse's list view all use it. Rows of posters use `.nr`.
-- **Glass tokens:** `--gl-fill`, `--gl-rim`, `--gl-hover` (defined for light, auto-dark and forced dark).
-- **Buttons (the owner's chosen design, use it for every button):** solid deep tinted fills (`--bt-fill` navy, `--bt-round`
-  dark grey for icon-only circles), no glass or rim, softly rounded rectangles, never capsules, circles when there's only an icon, an icon beside the words where there is one, and **white words and icons**, in Day and Night.
-  Regular weight (500) with font smoothing, never bold. Pills and badges that aren't buttons stay glass.
-- **The sidebar (computers):** its original shape (full height, against the window's edge, no rounded pane or rim), fixed
-  in place; a light frost (milky by day, smoky by night), regular-weight names and plain monochrome icons.
-- **My services:** the iOS Subscriptions card: round back button, centred title, Active / Inactive headings, a rounded
-  card per service (logo tile, name, grey line, note, chevron) and the all-six switch in its own card.
-- **One corner everywhere:** every button, search bar, box, card, panel, sheet and poster uses `--r` (9px) in
-  styles.css; never a one-off radius. Only icon-only circles, switches, app-icon logos and hairline-thin bars differ.
-- **One frost everywhere:** every box, bar, search box, sheet and popup uses `--fr-bg` (the page colour at 80%) over
-  `--fr-blur` (40px blur) with a `--fr-rim` edge, like the My services card; a box inside a frosted one uses the faint
-  `--fr-in` tint instead (never glass on glass). Buttons keep their deep tint, a touch see-through, over the same blur.
-- **Shows / Films / Both** is a native dropdown (`.dd` with a `<select>`) except where a segmented switch was approved
-  (Browse's search bar).
-- **The chart numbers never shine:** no rainbow sweep, colour turn (`hue-rotate`) or any other moving effect on the neon
-  ranks, on hover or otherwise. It was removed twice because it slowed the site; the glow is drawn once and stays still.
-- **Every new feature introduces itself once** (the owner's rule): call the shared tip from the feature's own code,
-  once its button or box is on the page:
-  `tn.tip({ id: 'live-picks', for: '#pickList', title: 'Your picks', text: 'What it is and how it works, in a sentence or two.' })`.
-  `id` is a new kebab-case name per feature (never reuse one); `for` is a selector or element to point at; `delay` (ms,
-  default 1200) is optional. The frosted box (`.ft` in styles.css, `tn.tip` in shell.js) points at the feature, waits until it's
-  on screen and the privacy note is away, shows one tip at a time, and is never shown again once seen: kept in
-  `tenner-tips` and synced with the account (`tips` in `worker/src/auth.js`). Works inside sheets too. Playwright skips tips
-  unless the test sets `window.tnTipsTest = true`.
-- **Selected states** (e.g. Browse collections) get Tenner's rainbow underline.
-- **Popups** look like iOS alerts or sheets: centred glass, blurred backdrop, one clear primary button, tap outside to close.
-- **Colour:** premium and restrained. No muddy greens or browns; Apple system colours (blue `#0a84ff`, pink `#ff375f`,
-  green `#30d158`, purple `#bf5af2`) and artwork colours, blurred.
-- **Type:** one text font everywhere (`--font`: San Francisco on Apple devices, Inter elsewhere), the owner's favourite (the About
-  page's lede). The display font (`--font-display`) is only for big headlines, 30px and up. Sentence case for buttons and labels.
+### Tenner's house style (3.0, the owner's approved redesign: native macOS and Apple TV app, tidy and unified)
+- **Where things are:** `site/tenner.js` draws the whole main site (Home, New, Top 10, Tonight, Browse, Watchlist, Christmas,
+  Settings, titles, people) from one state with one `draw()`; `store.js` keeps saved things and syncs the account (never
+  change its localStorage names or shapes without `worker/src/auth.js`); `frame.js` has the icons, sidebar and tabs every
+  page shares; `transfer.js` does backups, imports and moving device; `tenner.css` is the one stylesheet. The old site is
+  on the branch `claude/site-2.125.0`, and the design it was built from on `claude/new-design`.
+- **Services at the top:** the real app icons (`svc/`), one or several at once, and every page reorganises around them.
+- **The splash:** a big picture of a trending title that melts into the toolbar and page, with the title's own logo.
+- **Quiet controls:** small corners (7px controls, 8px posters, 10px boxes), one blue for the main action, grey for the
+  rest, no gradients, glows, frosted cards or decoration. Grouped boxes with hairlines, the way System Settings does it.
+- **Night is black (`#000`), Day is white (`#fff`)**, every page and bar included; only the frosted sidebar, boxes and buttons are tinted.
+- **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 30px on
+  computers and 44px on phones.
+- **Chart numbers:** a frosted glass tab in the poster's top left corner, with no border (`.rk`), and plain numbers in lists
+  (`.no`). Never animated.
+- **The Christmas calendar** has painted doors that swing open, snow, lights and a countdown to the page going away. Doors people have opened are kept in `tenner-advent-YYYY`. Everything Christmas hangs on `XMAS()` in `site/frame.js`: it comes up on 1 December and goes at 23:59 on Boxing Day (UK), even on a page left open.
+- **Tonight** has energy: a reel that spins and lands on a pick, and a deck of cards to throw. All of it stops when animations are off.
+- **Layout:** spacing comes from one scale (2 4 6 8 12 16 20 24 32 40 48 64). `--m` is the page margin, `--g` the gap between
+  posters and `--n` how many fit across: columns stretch, gaps don't, and rows and grids share the same edges. Things that belong
+  together sit 8 to 16 apart, sections 32 to 40. From 761 to 1100px the sidebar is a slim rail. Touch screens get 40px controls.
+- **Settings** is a page on computers (`V.settings`: poster wall, account, services as icons, cards, and `mini()`, a live
+  preview) and a sheet on phones (`sheetOf`, a `<dialog>` over the page you were on, with tabs). Both are made from `parts()`:
+  add a setting there and it appears in both.
+- **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.
+- **One design language, and it is Apple's** (the owner's standing rule). Every page looks like part of the same app: check any change against Apple's Human Interface Guidelines and the shared parts already in `tenner.css` before adding a style, and never bring in another look. Use the installed design skills (`design:design-system`, `design:design-critique`, `design:accessibility-review`) to check work.
+- **Type and corners come from one scale:** `--t1` page title, `--t2` section title, `--t3` card title, weight 700; corners 8px for controls and artwork, 12px for cards.
+- **Every button is one size** (`.btn`: 108 wide; 32 tall, 40 on touch tablets, 44 on phones). Labels stay short enough to fit; the full wording goes in `aria-label`.
+- **Rows in a box don't highlight on hover** (the owner asked for it out). Only the switch, tick or button inside responds.
+- **My Tenner** (`tally()`): what you've watched in numbers, favourite genres and services, for everyone, signed in or not. It
+  lives in Settings: the first card on computers, the Account tab on phones. Not a page of its own.
+- **Signing in** starts from every page: `tnFrame.me()` is Sign In in the sidebar and the phone header, then your picture or initial. In the sidebar Sign Out (`data-out`, handled in `frame.js`) takes Sign In's place. The Watchlist, its alerts and Your Data in Settings need an account: `saved` in `store.js` is empty while signed out, and saving a title or opening a move link goes through `signIn()` in `tenner.js`, which does it once you're back. Every way of being signed out goes through `forget()` in `store.js`, which also clears the Watchlist and the rest from the device (the account keeps them) and turns its alerts off; `leave()` is Sign Out, and sends anything unsaved first. Signing in and out each show the note card (`card()` in `frame.js`): centred, one icon, a title and a line, an X with a five-second ring. Use it for anything else that needs a notice; `tnFrame.wait()` is the same card without the X while something is switched on (the Watchlist link: three seconds, then the switch shows on). On the account page "Synced on every device" shows the devices you're signed in on and when each was last used (`devices()`, `.tip`): on hover, Tab or a tap. About (`about.html`, `about.js`, the last block of `tenner.css`) is the one page with its own bigger display type; every number on it (10 shows, 9 am alerts, 8 heroes, 7 services, 6 pages, 5 import formats, 4 free players, 3 'who', hourly charts) is a fact about the app, so change it there when the app changes. Its animations play once, the first time you reach each box (`.play`), and only ever move, turn or fade things that are already drawn: no live blur, and no animated mask or gradient (they made it lag).
+- **Phones:** two rows at the top: Tenner with Search and Settings, then the services with Filter at the end (`--hd` is their height).
+  They're clear over a splash and turn to glass as the page moves (`.down`), folding to the services as you scroll down (`.fold`). Six tabs.
+  Shows or Films, the genre and Browse's sort and score are in the Filter sheet (`filt`, a `layer()`; `s.filt`), which has no address: Back closes it.
+  The button is blue while something's filtered. Never bring back a third row of controls: the owner found it looked like a template.
+  Posters in rows are 142 wide, New This Week and Out Now are wide pictures (`landed()`), and a locked Watchlist has posters drifting behind it (on computers too).
+- **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`). The sidebar on every page is one still pane of frosted glass (`.glows`: a hint of the day's first splash under an even grey), ending in a hairline. In Day the page
+  behind the words is white, so they turn dark and the title's name stands in for its logo, as on Top 10. Phones keep the picture full width, with its logo in Day too; the grey buttons on it are solid in Day so they read.
+- **Home's rows:** after the charts comes Proving Popular Now (`proving()`: in several services' charts, climbing or new to one, and not already on the page). Then two rows by genre (`byGenre()`, names in `CALL`): "Dramas We Think You'll Love" and "Love Horror? Try These",
+  from what you've loved, watched, started and saved (`tastes()`). Until Tenner knows enough, there's one, with a genre that changes each day. They leave out anything you've seen, saved or skipped, and hide while a genre is chosen.
+- **Title pages on computers** (`sides()`): Information goes on the right, on the left or underneath, and the trailers on the left or underneath, whichever leaves the two columns closest in length. Boxes only stretch to line up (`.level`) when
+  the gap is under 120px, so a page with little on it never gets a huge empty box. A title with no wide picture on TMDB shows its poster instead (`.alone`).
+- **Signing in** (`out()` in `account.js`, `.way-in` in the styles) is a full page with no sidebar or tabs: one of today's top ten films (`scene()`, rated 7.5 or more, a different one each day) melts into the form. Google's button is drawn by Google, so its look and its 40px height can't change;
+  always call it as `window.google`, because the page has its own function called `google`.
+- **Notes on title pages** are only for people who are signed in: signed out, the box isn't there.
+- **Browse on computers** (`halls()`, `hallPage()`): a wall of genres, biggest first, each with its most watched title's picture and how many titles it has, then All Titles. A genre opens at
+  `#browse/crime` with a splash like Home's; leaving Browse clears it. `HALLS` groups TMDB's show and film genres under one name, and the toolbar's genre list on computers uses the same names.
+  Everything follows the chosen services by itself, and `spans()` fills the wall with no gaps however many genres there are. Phones show the same genres as one row (`genreRow()`),
+  and tapping one filters the page in place.
+  Under the pointer a genre lifts and leans towards it (`lean()`): light follows the pointer, its picture glows behind it and the others dim. Reduce Motion gets a plain brightening.
+- **New** (`bigNew()`, `.prem`): the biggest title arriving in the next week fills the top like Home's splash, with a countdown to its day in the UK; then Out Now (wide
+  pictures), Coming Up (posters with the date on them), Leaving Soon and cinemas. See All opens a row out in place. It picks everything by itself from `new.json`; with nothing to come it shows the newest.
+- **Top 10 on phones** (`oneChart()` in `tenner.js`) shows one service at a time: a row of named icons, Shows or Films, the No. 1 as a big
+  picture, then the list. Its choice (`s.svc`, `s.show`) is its own: the services and genre picked on Home don't change it. See All on Home opens
+  the chart it belongs to. The tab bar is frosted.
+- **Top 10 on computers** (`deskChart()`, `.ten-*`) keeps the same choice of service and Shows or Films: the ten down the left, and the picked one
+  (`s.spot`) filling the page behind, with its facts, achievements, Watch and Watchlist. Click or arrow keys pick; clicking the picked one again opens it. The rows share the window's height, so all ten fit.
+- **Top 10 side by side** (`sideChart()`, `.sbs`, `.sc`): the switch by Shows or Films turns either page into a column for each service. Every service shows until you pick some
+  (`s.cmp`); container queries on `.sc` give wide columns pictures and narrow ones a poster and a list, and `--p` sizes the No. 1 so all ten fit the window. A column's heading opens
+  that service on its own. On phones you swipe between services. The layout and services are remembered on the device (`tenner-top-view`, `tenner-top-picks`).
+- **Titles, and people on computers** (`titlePage()` and `deskPerson()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
+  like Home's splash, with Back, Love and Share on it instead of the services; up to six facts across its foot (`.fcs`) on a strip of the picture that drifts slowly, with the big values in Playfair Display (`fonts/playfair-latin.woff2`, the owner's choice), used there, for the numbers and names on Top 10 (side by side, only the No. 1's: 2 to 10 are in the normal font so they're easier to read), for a name without a logo on Home's splash, for New (countdown, dates, Out Now names), for the Christmas page's countdown, for the big numbers on About, for the time itself in Tonight's "I've got 3 hr", for the Watchlist's hours and numbers on computers, and on computers for Browse's genres, and nowhere else. The owner found coloured cards with drawings childish: keep titles serious and cinematic; then cards
+  (`.bento`). The facts are chosen, most useful first, from what's known about that title, so the row is always
+  full (fewer on a smaller window). Trailers and Extras gets its pictures from `/still/` in `site-worker/index.js`, so nothing loads from YouTube until play is pressed.
+  Everything on these pages comes from the hourly files or is asked for when the page opens: nothing is ever filled in by hand. Anything that folds away starts closed, seasons included: opening it is up to you.
+  Phones have the same page in one column (`.stack`), Where to Watch first, with Love and Share in the header. There the splash is a grid, so the picture always ends just under the buttons.
+- **People** (`?p=`, `personOf()`, `layer('whos')`): a popup over the page you're on, and on phones a sheet you can pull down. The page beneath isn't redrawn: `shown` is its
+  address, `history.state.on` carries it so Back and reload bring both back, and `s.face` is the person. A shared link opens over Home. `layer()` also makes the phone Settings sheet.
+- **Peek** (`peekOf()`, `peekMove()`, `.peek`): rest the mouse on any link to a title (`a[href^="?t="]`) and its main facts open beside it, with Watch and
+  Watchlist. Mouse only; it goes on scrolling, clicking or typing. A new kind of title link gets it without doing anything.
+- **The Watchlist on computers** (`queue()` in `tenner.js`) is the owner's choice, "The Queue": hours to watch in Playfair with a bar split by service, Up Next as a numbered list you drag by its handle
+  (or move with the arrow keys), then On the Way with dates (titles not out yet, and shows you've caught up with that have a next episode). Phones keep their posters, in the same order. The order is saved by `saved.move()` in `store.js`: accounts keep the
+  list newest first and trust the newer copy of a title, so it only ever moves `at` up. Never lower it, or the old order comes back from the account. Peek opens from a row's picture, so it never covers Watch.
+- **Achievements** (`wins()`, from `data/honours.json`): awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
+  Tenner's history. Only what's on record: a title with none has no card. Made by the hourly job (`buildHonours` in `fetch-data.mjs`),
+  which keeps the last copy when a source is down.
+- **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
+- **Type:** San Francisco on Apple devices, Inter elsewhere. Title Case for headings and buttons, sentence case for the rest.
 - **Nothing off the page:** no element may run past the edge of the screen (check 320, 375, 390, 430, 768, 1100, 1440px).
 - **Writing:** plain British English, short and friendly, no jargon.
 - **Before shipping anything visual:** screenshot it on phone and computer, light and dark, and look at it critically.
 
 ## How we work
 - Merge and push without asking. Always `git pull --rebase` first (the site is also edited from another device).
-- Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/shell.js site/sw.js`.
+- Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js site-worker/index.js`. The server only lets styles and scripts be kept if their version is its own.
 - After each update: a quick code check, and remove any code that's no longer used.
 - Test what you change (Playwright on phone and computer sizes, both themes); run the worker's auth tests after touching accounts.
 
+## After every push: check it's live and running (the owner's standing rule)
+`site-worker/index.js` marks every page `no-transform`: without it Cloudflare adds its analytics and a cookie, and Tenner promises neither.
+
+Run `node scripts/check-live.mjs` once the push is out. It checks tenner.stream is serving the new version, that the hourly chart job
+(`charts.yml` on `main`) is on and succeeding, and that every chart and data file is fresh and full. Anything that FAILs gets fixed
+before the update is called done. A new data file or automatic job gets a line in that script.
+
 ## Runs by itself (keep it that way)
-- **Hourly** (`update.yml`): charts, Browse, New, cinema and title details rebuilt and deployed; keeps its own schedule alive.
+- **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema, title details and Tenner TV's listings rebuilt and saved to `live-site`; keeps its own schedule alive.
   GitHub skips many scheduled runs, so it's asked three times an hour and a try that finds the live chart under 40 minutes
-  old stops at once (pushes and runs by hand always build). Only the deploy job queues on `pages`, so a spare try never
-  takes a waiting push's place.
+  old stops at once (runs by hand always build).
   It also writes a small page per title (`site/t/<key>/`, not in git) whose tags give shared links that title's artwork and
   name; the sheet's Share uses it, and it sends people on to `/?t=<key>`.
-- **On every push**: the site (`update.yml`), the search/accounts Worker (`api.yml`) and Tenner TV (`tv.yml`) deploy themselves.
-  Tenner TV runs `node tv/test.mjs` first; a failing test stops the deploy, so what's live keeps working.
-- **Tenner TV** (`tv/`, tv.tenner.stream): listings from the open Freeview EPG feed, built every 3 hours by
-  `scripts/fetch-tv.mjs` into compact day files (only the fields a programme has; Sky pictures as just their id), TVmaze
-  only for a day the feed doesn't cover, and the last good copy served if a source is down. Its own logos in `tv/public/logos`
-  (sized for where they're shown). A service worker (`tv/public/sw.js`) keeps the page on the device: it opens instantly
-  and works offline. Bump its `?v=` with every Tenner TV update (sed over `tv/public/index.html tv/public/sw.js`).
-  Signing in on Tenner TV goes through tenner.stream (`account.html?to=tv`), which asks the Worker for a session of its own
-  (`/me/handoff`) and sends you back with it in the address (`#signin=`); the TV's pins and reminders are kept in the
-  account's data as `tv` (merged in `auth.js`, untouched by tenner.stream's syncs), and the Watchlist feeds its shelf.
+  They're built afresh each run, so a title that's gone leaves no page behind; the site worker sends its old link to `/?t=<key>`.
+  All the asking in one run stops after eight minutes and the last good copies carry on. A service that comes back empty keeps
+  its last chart and titles. Watchmode's list is America's, so a show already streaming here on another service is left out of New.
+- **A title is "not out yet" (`t.soon`) only when nobody streams it here so far.** A new season of a show you can already watch
+  stays watchable; New says which season is coming.
+- **Pictures in the service worker are asked for with `mode: 'cors'`** so an error is never kept as a picture. Keep its second try
+  with `cache: 'reload'`: a copy the browser already had can lack the answer that needs.
+- **On a push to `live-site`**: Cloudflare deploys the site itself, in a minute or three.
+- **The search/accounts Worker (`worker/`) does not deploy itself.** `api.yml` is switched off, because it has never been checked
+  against the live service's settings and database: leave it off, and update the Worker by hand in Cloudflare. Keep `worker/`
+  the same on `main` and `live-site`, and the same as what's live. It needs the `DB` and `PUSH` bindings,
+  its secrets and an hourly cron, all set in Cloudflare.
+- **What the accounts Worker promises:** sign-up, sign-in, resets, passkeys, emails and searches are limited (429, with the message
+  in `error`). An email address only counts once its owner has confirmed it: until then it's `waiting` on `/me`, and
+  `/auth/password/verify` answers 403 with `needKey` when the link isn't enough by itself. Changing the password signs other
+  devices out. `PUT /me/data` never loses a change made on another device at the same moment (409 "Busy" if it can't get in).
+  It makes its own small tables (`tries`, `pushses`, `gone`, `photos`, `digests`) when it first needs them.
+- **Tenner TV** (tv.tenner.stream, a beta; a route on tenner-site in the Cloudflare dashboard): one page, `site/tv.html`, `tv.js`, `tv.css`
+  (only what a guide adds to `tenner.css`) and `tv-sw.js`, at every address on that host (`site-worker/index.js`). It goes out with the site and
+  has the same version. Paths are a channel's key (`/bbcone`, `?at=` its start in minutes, base 36) or a page (`/films`).
+  - Listings: `scripts/fetch-tv.mjs`, a step of the hourly charts job, from the open Freeview EPG feed into `site/data/tv/`: `index.json`, a file for
+    each channel, films, sport, kids, `find.json`, `onair.json` (for Watchlist alerts) and `match.json` (TMDB matches, kept a month). If
+    the feed's down the last files stay up. A new channel is added by itself under More Channels; `LIST` gives it a name, a logo (`site/ch/`) and a Watch link.
+  - Signing in goes through tenner.stream (`account.html?to=tv`, `/me/handoff`) and comes back with `#signin=`, taken only if this tab asked. Stars
+    and reminders are kept in the account's data as `tv` (merged in `auth.js`). Stars changed on a device wait in `tenner-tv-ops` and go on top of the account's list.
+  - Send Feedback posts to `/feedback` on the accounts Worker, which emails tv@tenner.stream; if it can't, the box offers email instead.
 - **Alerts and the Sunday email** (the search/accounts Worker's hourly cron): Watchlist alerts for arrivals each hour; from
   9am UK time a morning pass for new episodes out today, titles leaving within three days, Watchlist titles on Freeview
   later that day and ones that got cheaper to rent or buy (`push.js`); on Sunday mornings
   the opt-in Sunday email through Resend, with a signed unsubscribe link (`digest.js`).
-- **On TV this week**: `scripts/fetch-tv.mjs` also writes `onair.json` (title → next showings); tenner.stream's title sheet
-  reads it from tenner-tv's workers.dev address at `/api/onair` (the Worker adds the cross-site header; a file in `public/` is served without the Worker running), and the line opens Tenner TV's search with `?q=`.
-- **Watchdog** (`watchdog.yml`, hourly): checks the site, the charts' age, the search service and Tenner TV; re-runs
-  whatever's behind, re-checks after 7 minutes, and only then fails (GitHub emails the owner). It also checks that titles' own links
-  (Netflix, Disney+, Prime Video, HBO Max and Apple TV, found on Wikidata by TMDB or IMDb ID) are still being looked up, checks the Watch live
-  links still open, and fails a fortnight before tenner.stream's registration runs out (from its public RDAP record).
-  `tv.yml` likewise fails a fortnight before the Cloudflare token's end date, if it has one. tv.tenner.stream is behind Cloudflare's bot check, so it checks Tenner TV at its workers.dev address.
+- **The daily check** (a job in `charts.yml`): runs `check-live.mjs` each morning, and fails a fortnight before tenner.stream's
+  registration runs out (from its public RDAP record). A failed run makes GitHub email the owner.
 - Anything new should follow the same pattern: no step that needs a person, a fallback when a source is down, and a check
-  in the watchdog.
+  in `check-live.mjs`.
 
 ## Security
 - Never post API keys or tokens in chat.
@@ -151,4 +211,5 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - Secrets live in GitHub Secrets only: TMDB_TOKEN, WATCHMODE_API_KEY, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
   SUPPORT_EMAIL, RESEND_API_KEY. Public IDs (the Google client ID) are fine in code.
 - Escape every outside value before it goes into HTML (`esc`). Email links point at https://tenner.stream only.
+- **What a page may load is listed in `site-worker/index.js`** (Content-Security-Policy). Anything from a new address (pictures, scripts, an API, a video player) has to be added there or browsers refuse it. No `onclick=` and the like: they never run.
 - Keep third-party GitHub Actions pinned to exact commits.
