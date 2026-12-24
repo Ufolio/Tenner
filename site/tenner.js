@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.17.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.18.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -244,7 +244,7 @@
   function hero(h) {
     const w = watch(h), off = s.still || calm(), name = nameOf(h); fetchPic(h);   // (in this order: fetching measures the logo too)
     return `<section class="hero" aria-label="Trending now"><div class="art" aria-hidden="true">${layers(h).map((k) => `<div class="bg" data-k="${k}" style="background-image:url(${bigPic(T.get(k))})"></div>`).join('')}<div class="shade"></div></div>
-<div class="tx" data-k="tx-${h.k}"><p class="on">${badge(h)}${esc(claim(h))}</p><h1 aria-label="${esc(h.title)}">${name}</h1><p class="ln">${esc(h.ov || PIN.ov)}</p>
+<div class="tx" data-k="tx-${h.k}"><p class="on">${badge(h)}${esc(claim(h))}</p><h1 aria-label="${esc(h.title)}">${name}${logos.get(h.k)?.v ? `<span class="ten-n">${esc(h.title)}</span>` : ''}</h1><p class="ln">${esc(h.ov || PIN.ov)}</p>
 <div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : h.soon && !savedSet.has(h.k) ? btn('save', 'Remind Me', { c: 'pri', v: h.k, al: `Remind me about ${h.title}` }) : ''}<a class="btn" href="?t=${h.k}" ${act('go', '?t=' + h.k)}>More Info</a>${h.soon && !savedSet.has(h.k) ? '' : btn('save', savedSet.has(h.k) ? I.tick : I.plus, { c: 'sq', v: h.k, al: savedSet.has(h.k) ? 'In Watchlist' : 'Add to Watchlist' })}</div></div>
 ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending titles">${heroes.map((t, i) => `<button type="button" ${act('dot', i)} aria-pressed="${i === hi}" aria-label="${esc(t.title)}"><i></i></button>`).join('')}<button type="button" ${act('pause')} aria-label="${off ? 'Play' : 'Pause'}" title="${off ? 'Play' : 'Pause'}">${off ? I.play : I.pause}</button></div>` : ''}</section>`;
   }
@@ -673,7 +673,7 @@ ${[['Acting', d.acting], ['Behind the Camera', d.crew]].map(([n, a]) => { const 
   function paintAll() {
     remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = deep ? history.state?.tab || 'home' : s.view;
     app.classList.toggle('still', calm());
-    const lit = home ? layers(h) : one && !small.matches ? s.side ? [] : [(({ l, at }) => l[at]?.t)(tenOf())].filter((t) => t?.bd).map((t) => t.k) : deep && !small.matches ? [T.get(s.id)].filter((t) => t?.bd).map((t) => t.k) : [];   // whose colours show behind the sidebar
+    const lit = home ? small.matches ? layers(h) : [] : one && !small.matches ? s.side ? [] : [(({ l, at }) => l[at]?.t)(tenOf())].filter((t) => t?.bd).map((t) => t.k) : deep && !small.matches ? [T.get(s.id)].filter((t) => t?.bd).map((t) => t.k) : [];   // whose colours show behind the sidebar
     glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map((k) => `<div class="glow" data-k="${k}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     paint(side, sideOf(tab, s.q));
     topEl.classList.toggle('over', home || (s.view === 'home' && !data.trending && !failed));
