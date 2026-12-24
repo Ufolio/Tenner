@@ -556,7 +556,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .hall-n{display:flex;align-items:baseline;gap:12px}
 .hallp .hero{height:clamp(420px,48vh,540px);overflow:clip}.app .hallp .hero .tx{bottom:76px;gap:14px;max-width:600px;align-items:flex-start}.app .hallp .hero h1{margin:0;font-size:clamp(52px,6vw,100px);line-height:1}.app .hallp .hero .btn{width:auto;padding:0 14px 0 8px}}
 @media(min-width:761px) and (hover:hover){.halls:has(.hall:hover) .hall:not(:hover){opacity:.68}.hall:active .hall-b{filter:brightness(.88)}.still .hall:hover .hall-b{filter:brightness(1.12)}}
-@media(min-width:761px){.app .time .big b{font-family:Playfair,Georgia,serif;font-weight:600;font-size:52px;line-height:1;letter-spacing:0;margin-left:3px;font-variant-numeric:lining-nums tabular-nums}}   /* Tonight: only the time itself */
+.app .time .big b{font-family:Playfair,Georgia,serif;font-weight:600;font-size:1.3em;line-height:1;letter-spacing:0;margin-left:3px;font-variant-numeric:lining-nums tabular-nums}@media(max-width:760px){.app .time .big{font-size:clamp(23px,7.5vw,34px);white-space:nowrap}}   /* Tonight: only the time itself */
 /* ---------- Phones: the header is clear over a picture and turns to glass as the page moves ---------- */
 .app .flt-b,.fil{display:none}
 @media(max-width:760px){
