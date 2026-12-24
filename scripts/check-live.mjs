@@ -34,6 +34,10 @@ await Promise.all([
   }),
   part('Browse', async () => { const d = await data('browse'); fresh('Browse', d.generatedAt, 2); ok(d.items.length >= 100, `Browse has ${d.items.length} titles`); }),
   part('title details', async () => { const d = await data('titles'); fresh('title details', d.generatedAt, 2); ok(Object.keys(d.items).length >= 300, `details for ${Object.keys(d.items).length} titles`); if (d.links?.checked) fresh('links to each service', d.links.checked, 48); }),
+  part('versions', async () => {
+    const css = (await (await fetch(`${SITE}/`)).text()).match(/tenner\.css\?v=[\d.]+/)?.[0] || 'tenner.css', kept = async (u) => !/no-store/.test((await fetch(`${SITE}/${u}`)).headers.get('cache-control') || '');
+    ok(css.includes('?v=') && await kept(css), 'the page and the server are on the same version'); ok(!await kept('tenner.css?v=0.0.0'), 'styles from another version are never kept');
+  }),
   part('trailer pictures', async () => { const r = await fetch(`${SITE}/still/KPLWWIOCOOQ.jpg`); ok(r.ok && r.headers.get('content-type') === 'image/jpeg', 'trailer pictures come through'); }),
   part('achievements', async () => { const d = await data('honours'), l = Object.values(d.items); fresh('achievements', d.generatedAt, 2); fresh('Netflix chart history', new Date(d.nfAt).toISOString(), 72);
     ok(l.filter((x) => x.aw).length >= 80 && l.filter((x) => x.w).length >= 40, `achievements: ${l.filter((x) => x.aw).length} titles with awards, ${l.filter((x) => x.w).length} with weeks in Netflix's Top 10`); }),
