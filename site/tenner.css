@@ -82,7 +82,7 @@ main{animation:fade .22s ease-out}.shelf{animation:fade .3s ease-out}
 .app h3{font-size:13px;font-weight:600}
 .hd{display:flex;align-items:center;gap:8px;min-height:30px;margin-bottom:12px}
 .hd .ico{width:22px;height:22px}
-.hd .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.hd .r{margin-left:auto;display:flex;gap:8px;align-items:center}.hd .r .link{white-space:nowrap}
 .app .link{display:inline-flex;align-items:center;color:var(--accink);height:30px;padding:0 2px}
 .app .link:hover{text-decoration:underline}
 .arr{display:flex;gap:4px;opacity:0;transition:opacity .15s}
