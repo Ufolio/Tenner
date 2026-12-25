@@ -78,6 +78,34 @@ CREATE TABLE IF NOT EXISTS photos (     -- profile photos (auth.js makes this to
   data TEXT NOT NULL,                   -- base64
   created INTEGER NOT NULL
 );
+-- The Staff Portal (staff.js makes all of these too if they're missing, with the two rules that stop its log being changed)
+CREATE TABLE IF NOT EXISTS staff (      -- the one account that can use it, put in by hand; there can only be one row
+  one INTEGER PRIMARY KEY CHECK (one = 1),
+  user_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS holds (      -- accounts that are locked, suspended or banned
+  user_id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('lock', 'suspend', 'ban')),
+  until INTEGER,                        -- when a suspension ends by itself; empty: when it's lifted
+  at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bans (       -- emails and Google accounts that can't sign up again
+  id TEXT PRIMARY KEY,                  -- a hash, never the address itself
+  user_id TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS bans_user ON bans(user_id);
+CREATE TABLE IF NOT EXISTS stafflog (   -- everything done in the Staff Portal, for a year
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  staff_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS stafflog_user ON stafflog(user_id, id);
 CREATE TABLE IF NOT EXISTS gone (       -- sessions of deleted accounts, so their other devices clear themselves
   token TEXT PRIMARY KEY,
   at INTEGER NOT NULL

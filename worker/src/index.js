@@ -8,28 +8,26 @@
 //   GET /more/m123    the rest of TMDB's page for a title, for the sheet: its logo, More Like This, trailers and extras,
 //                     seasons, the film series it's part of, reviews, the Information section and its IMDb number
 //   GET /season/t123/2  one season's episodes (name, date, running time, still, description)
-//   GET /collection/123 a film series, in order
-//   GET /discover?page=…&no18=1  a page of TMDB's whole film catalogue, most popular first (Discover's deck draws on it
-//                     beyond the six services); 20 a page, up to page 500; no18 leaves out films rated 18 in the UK
 //   /push/…           Watchlist alerts (push.js)
 //   /auth/…, /me…, /share/…  accounts: passkeys, Google, sync, shared lists (auth.js)
 //   /digest/off       the Sunday email's unsubscribe link (digest.js)
-//   GET /seen/m123?p=…&w=…  which of its cast (p) are in things you've watched (w)
 //   GET /photo/…      a profile photo (auth.js)
+//   /staff/…          the staff page, for one account only (staff.js)
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
-import { pushRoute, pushRun, pushSend, pushMorning } from './push.js';
-import { feedback, authRoute, photoGet, caller } from './auth.js';
+import { pushRoute, pushRun, pushMorning } from './push.js';
+import { feedback, authRoute, photoGet, caller, sweep } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
+import { staffRoute } from './staff.js';
 
 const TMDB = 'https://api.themoviedb.org/3', IMG = 'https://image.tmdb.org/t/p', REGION = 'GB';
 
 export default {
-  // every hour: Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
+  // every hour: what's run out is cleared (auth.js); Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
   // Sunday morning, the Sunday email (digest.js)
   async scheduled(event, env, ctx) {   // (one after another: two at once would write over each other's notes of who's been told)
-    ctx.waitUntil((async () => { for (const f of [pushRun, pushMorning, digestRun]) await f(env).catch((e) => console.log(f.name, e.message)); })());
+    ctx.waitUntil((async () => { for (const f of [sweep, pushRun, pushMorning, digestRun]) await f(env).catch((e) => console.log(f.name, e.message)); })());
   },
   // whatever goes wrong, the page gets an answer it can read
   async fetch(req, env, ctx) {
@@ -40,7 +38,7 @@ export default {
   },
 };
 const sites = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-// Searches and details: 900 a minute for one connection, more than bringing in a long list needs. Counted in memory, so it costs nothing
+// 900 requests a minute for one connection, more than bringing in a long list needs. Counted in memory, so it costs nothing
 const calls = new Map(); let since = 0;
 function busy(req) {
   const t = Date.now(), ip = caller(req); if (t - since > 6e4 || calls.size > 5e4) { calls.clear(); since = t; }
@@ -48,21 +46,19 @@ function busy(req) {
 }
 async function answer(req, env, ctx) {
   const url = new URL(req.url), origin = req.headers.get('origin') || '';
-  if (url.pathname === '/push/send' && req.method === 'POST') return pushSend(req, env);   // the hourly run's batches (signed)
-  if (url.pathname.startsWith('/photo/')) return photoGet(req, env, ctx, url);   // profile photos (auth.js)
   if (url.pathname === '/digest/off') return digestOff(req, env, url);   // the Sunday email's unsubscribe link (signed)
   const ok = sites(env).includes(origin);
   const cors = ok ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
+  if (busy(req)) return json({ error: 'That’s a lot at once. Wait a minute, then try again' }, 429, { ...cors, 'retry-after': '60' });
+  if (url.pathname.startsWith('/photo/')) return photoGet(req, env, ctx, url);   // profile photos (auth.js)
   if (req.method === 'OPTIONS') return new Response(null, { status: ok ? 204 : 403, headers: { ...cors, 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' } });
   if (!ok) return json({ error: 'Not allowed from this site' }, 403, cors);
   if (url.pathname.startsWith('/push/')) return pushRoute(req, env, ctx, url, json, cors);
   if (/^\/(auth|me|share)(\/|$)/.test(url.pathname)) return authRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);
+  if (url.pathname.startsWith('/staff/')) return staffRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);   // the staff page (staff.js)
   if (url.pathname === '/feedback' && req.method === 'POST') return feedback(req, env, json, cors);   // Tenner TV's Send Feedback (auth.js)
   if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
   if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);
-  if (busy(req)) return json({ error: 'That’s a lot at once. Wait a minute, then try again' }, 429, { ...cors, 'retry-after': '60' });
-
-  if (/^\/seen\/[mt]\d{1,9}$/.test(url.pathname)) return seenIn(env, ctx, url, cors);
   let path, params, shape, ttl, links = false, fix = null;
   if (url.pathname === '/search') {
     const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
@@ -89,15 +85,6 @@ async function answer(req, env, ctx) {
   } else if (/^\/season\/t\d{1,9}\/\d{1,3}$/.test(url.pathname)) {
     const [, , k, n] = url.pathname.split('/');
     path = `/tv/${k.slice(1)}/season/${n}`; params = { language: 'en-GB' }; shape = seasonShape; ttl = 21600;
-  } else if (/^\/collection\/\d{1,9}$/.test(url.pathname)) {
-    path = url.pathname; params = { language: 'en-GB' }; shape = collectionShape; ttl = 604800;
-  } else if (url.pathname === '/discover') {
-    const page = Math.min(500, Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1));
-    // films out now that enough people have rated to be worth a card; the date is today's, so the cache turns over daily
-    params = { language: 'en-GB', region: REGION, include_adult: 'false', include_video: 'false', sort_by: 'popularity.desc', 'vote_count.gte': '150',
-      'primary_release_date.lte': new Date().toISOString().slice(0, 10), page: String(page),
-      ...(url.searchParams.get('no18') ? { certification_country: REGION, 'certification.lte': '15' } : {}) };
-    path = '/discover/movie'; shape = discoverShape; ttl = 86400;
   } else {
     const m = url.pathname.match(/^\/title\/([mt])(\d{1,9})$/);
     if (!m) return json({ error: 'Not found' }, 404, cors);
@@ -123,40 +110,6 @@ async function answer(req, env, ctx) {
   return out;
 }
 
-// ---------- "You've seen them in": which of a title's cast are in things you've watched ----------
-// everything one person has been in or made, biggest parts first
-async function personKeys(env, ctx, id) {
-  const key = new Request(`https://tenner-cache/seen-p/${id}`), hit = await caches.default.match(key);
-  if (hit) return hit.json();
-  const r = await fetch(`${TMDB}/person/${id}/combined_credits?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
-  if (!r.ok) return [];
-  const d = await r.json(), out = [], seen = new Set();
-  const self = (c) => /^(himself|herself|self|themselves)\b/i.test(c.character || '');
-  const size = (c) => c.media_type === 'movie' ? 100 - Math.min(99, c.order ?? 50) : Math.min(100, (c.episode_count || 1) * 5);
-  for (const c of [...(d.cast || []).filter((c2) => !self(c2)).sort((a, b) => size(b) - size(a)), ...d.crew || []]) {
-    if (c.media_type !== 'movie' && c.media_type !== 'tv') continue;
-    const k = `${c.media_type === 'movie' ? 'm' : 't'}${c.id}`;
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push([k, String(c.title || c.name || '').slice(0, 120), String(c.character || c.job || '').slice(0, 80)]);
-    if (out.length >= 600) break;
-  }
-  ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=86400' } })));
-  return out;
-}
-// GET /seen/m123?p=6384,…&w=t1399,…  p: the cast, w: what you’ve watched. Never cached: it holds what you’ve watched
-async function seenIn(env, ctx, url, cors) {
-  const here = url.pathname.split('/')[2];
-  const ids = [...new Set((url.searchParams.get('p') || '').split(',').filter((x) => /^\d{1,9}$/.test(x)))].slice(0, 12);
-  const w = new Set((url.searchParams.get('w') || '').split(',').filter((x) => /^[mt]\d{1,9}$/.test(x) && x !== here).slice(0, 300));
-  if (!ids.length || !w.size) return json({ people: {} }, 200, { ...cors, 'cache-control': 'no-store' });
-  const people = {};
-  await Promise.all(ids.map(async (id) => {
-    const hits = (await personKeys(env, ctx, id).catch(() => [])).filter((x) => w.has(x[0])).slice(0, 2);
-    if (hits.length) people[id] = hits.map(([k, title, role]) => ({ k, title, role }));
-  }));
-  return json({ people }, 200, { ...cors, 'cache-control': 'no-store' });
-}
 const tmdb = (env, path, params) => fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const json = (o, status, headers) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', ...headers } });
 
@@ -167,18 +120,6 @@ function searchShape(d) {
       k: `${x.media_type === 'movie' ? 'm' : 't'}${x.id}`, type: x.media_type, title: x.title || x.name,
       year: (x.release_date || x.first_air_date || '').slice(0, 4) || null, rating: x.vote_count >= 20 ? Math.round(x.vote_average * 10) / 10 : null,
       poster: x.poster_path || null, backdrop: x.backdrop_path || null, overview: (x.overview || '').slice(0, 400),
-    })),
-  };
-}
-
-// in the same shape as data/browse.json's items, so Discover deals them like its own; poster and backdrop paths are
-// TMDB's, for its image sizes
-function discoverShape(d) {
-  return {
-    page: d.page || 1, pages: Math.min(500, d.total_pages || 1),
-    items: (d.results || []).filter((x) => x.poster_path && !x.adult).map((x) => ({
-      i: x.id, t: 'movie', n: x.title, d: x.release_date || undefined, r: x.vote_count >= 20 ? Math.round(x.vote_average * 10) / 10 : undefined,
-      p: Math.round(x.popularity || 0), img: x.poster_path, bd: x.backdrop_path || undefined, g: (x.genre_ids || []).slice(0, 3), ov: (x.overview || '').slice(0, 400) || undefined,
     })),
   };
 }
@@ -213,14 +154,11 @@ function titleShape(d, type, k) {
     logo: `${IMG}/w154`, providers, items: { [k]: item },
     info: { k, type, title: d.title || d.name, year: (d.release_date || d.first_air_date || '').slice(0, 4) || null,
       rating: d.vote_count >= 20 ? Math.round(d.vote_average * 10) / 10 : null, overview: d.overview || '',
-      poster: d.poster_path ? `${IMG}/w342${d.poster_path}` : null, backdrop: d.backdrop_path ? `${IMG}/w1280${d.backdrop_path}` : null, bds: stillsOf(d) },
+      poster: d.poster_path ? `${IMG}/w342${d.poster_path}` : null, backdrop: d.backdrop_path ? `${IMG}/w1280${d.backdrop_path}` : null },
   };
 }
 
 // its best wordless wide pictures, up to eight
-function stillsOf(d) {
-  return (d.images?.backdrops || []).filter((x) => x.file_path && !x.iso_639_1 && x.width >= 1280 && x.aspect_ratio > 1.6).sort((a, b) => b.vote_average - a.vote_average || b.vote_count - a.vote_count).slice(0, 8).map((x) => x.file_path);
-}
 // the title's own logo (the Apple TV app shows one over the artwork in place of the name): English or wordless, the
 // best liked; just its file name, as data/titles.json keeps it (shown from TMDB's w500 size)
 function logoOf(d) {
@@ -278,10 +216,6 @@ function seasonShape(d) {
     eps: (d.episodes || []).map((e) => ({ n: e.episode_number, name: e.name || `Episode ${e.episode_number}`, date: e.air_date || null, rt: e.runtime || null,
       still: e.still_path ? `${IMG}/w300${e.still_path}` : null, ov: (e.overview || '').trim().slice(0, 500), rating: e.vote_count >= 5 ? Math.round(e.vote_average * 10) / 10 : null })),
   };
-}
-function collectionShape(d) {
-  return { id: d.id, name: d.name, overview: (d.overview || '').trim(),
-    parts: (d.parts || []).filter((x) => !x.adult).sort((a, b) => (a.release_date || '9999').localeCompare(b.release_date || '9999')).map((x) => cardOf(x, 'movie')) };
 }
 // Each title's own page on Netflix, Disney+, Prime Video, HBO Max and Apple TV, from Wikidata (as the hourly job does):
 // found by its TMDB ID or its IMDb ID, keeping the first ID of each kind in the shape that service's addresses take

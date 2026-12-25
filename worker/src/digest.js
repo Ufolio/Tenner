@@ -4,8 +4,9 @@
 // services. Sent through Resend, only to an address that's been confirmed (a password account's checked email, or the
 // Google account's). Every email has a one-tap unsubscribe link (and the List-Unsubscribe header mail apps show).
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
-import { sendMail } from './auth.js';
+import { over, sendMail } from './auth.js';
 import { DATA, nextEpisode, ukNow } from './push.js';
+import { heldIds } from './staff.js';
 
 const SITE = 'https://tenner.stream', API = 'https://tenner-api.danseacroft.workers.dev';
 const enc = new TextEncoder();
@@ -20,7 +21,7 @@ export async function digestOff(req, env, url) {
   if (ok) {
     for (let i = 0, done = false; i < 8 && !done; i++) {   // (a device may be saving at the same moment)
       const row = await env.DB.prepare('SELECT data, updated FROM userdata WHERE user_id = ?').bind(uid).first(); if (!row) break;
-      const d = JSON.parse(row.data); d.settings = { ...(d.settings || {}), digest: false }; d.pfat = Date.now();
+      const d = JSON.parse(row.data); d.settings = { ...(d.settings || {}), digest: false }; d.pfat = d.dat = Math.max(Date.now(), (d.pfat || 0) + 1, (d.dat || 0) + 1);
       done = !!(await env.DB.prepare('UPDATE userdata SET data = ?, updated = ? WHERE user_id = ? AND updated = ?').bind(JSON.stringify(d), Math.max(Date.now(), row.updated + 1), uid, row.updated).run()).meta.changes;
     }
   }
@@ -39,6 +40,7 @@ export async function digestRun(env, force = false) {
   if (!force && (!sunday || hour < 9 || (await env.PUSH.get('meta:digest')) === day)) return;
   const get = (p) => fetch(`${DATA}/data/${p}?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [fresh, week] = await Promise.all([get('new.json'), get('week.json')]);
+  if (!fresh) return;   // the site didn't answer: the next hour tries again
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS digests (user_id TEXT PRIMARY KEY, day TEXT NOT NULL, sent INTEGER NOT NULL)').run();
   // everyone with the Sunday email on, and the confirmed address to send it to
   const { results = [] } = await env.DB.prepare(`SELECT u.id, u.name, d.data, COALESCE(v.email, CASE WHEN u.google_sub IS NOT NULL THEN u.email END) AS email
@@ -47,13 +49,16 @@ export async function digestRun(env, force = false) {
     WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? ORDER BY COALESCE(g.day, ''), u.created LIMIT 400`).bind(day).all();   // whoever's waited longest goes first
   let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0;
   const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) VALUES (?, ?, ?)').bind(u.id, day, s).run();
+  const off = await heldIds(env);   // accounts staff have locked, suspended or banned
   for (const u of results) {
+    if (off.has(u.id)) continue;
     if (sent >= MAX) break;
     if (failed >= 3) return;   // the mail service is down: the next hour carries on from here
     let d; try { d = JSON.parse(u.data); } catch { continue; }
     if (d.settings?.digest !== true || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.email || '')) continue;
     const mail = await build(env, u, d, fresh, week, day);
     if (!mail) { await done(u, 0); continue; }
+    if (await over(env, 'mail', 85, 864e5)) break;   // counted with the day's other post, leaving some for people's accounts
     if (await sendMail(env, u.email, mail.subject, mail).catch(() => false)) { sent++; await done(u, 1); } else failed++;
   }
   if (failed) return;

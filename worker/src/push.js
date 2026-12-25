@@ -9,10 +9,9 @@
 //   GET  /push/key          { key }: the public key the browser subscribes with
 //   POST /push/subscribe    { sub, watch: ['t123', 'm456', …] }: turn alerts on, or update the Watchlist
 //   POST /push/unsubscribe  { endpoint }
-// The hourly run works through subscribers in batches of ten; with a SELF service binding (optional) each batch runs
-// as its own request (POST /push/send), so a long list never makes one run too long.
+// The hourly run works through subscribers in batches of ten.
 
-import { linkAlerts, over, caller } from './auth.js';
+import { linkAlerts, unlinkAlerts, over, caller } from './auth.js';
 
 // the site's data, straight from its own Worker rather than round through the domain
 export const DATA = 'https://tenner-site.danseacroft.workers.dev';
@@ -36,7 +35,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
   if (+req.headers.get('content-length') > 2e4) return json({ error: 'Bad request' }, 413, cors);
   let body; try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400, cors); }
   if (url.pathname === '/push/unsubscribe') {
-    if (typeof body?.endpoint === 'string') await env.PUSH.delete(`sub:${await sha(body.endpoint)}`);
+    if (typeof body?.endpoint === 'string') { const id = `sub:${await sha(body.endpoint)}`; await env.PUSH.delete(id); if (env.DB) await unlinkAlerts(env, id); }
     return json({ ok: true }, 200, cors);
   }
   if (url.pathname === '/push/subscribe') {
@@ -44,6 +43,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
     let host = ''; try { host = new URL(ep).hostname; } catch {}
     if (typeof ep !== 'string' || ep.length > 1000 || !/^https:\/\//.test(ep) || !PUSH_HOSTS.test(host) || !/^B[\w-]{86}=?$/.test(sub.keys?.p256dh) || !/^[\w-]{22}(==)?$/.test(sub.keys?.auth) || !await encrypt(sub.keys, enc.encode('x')).catch(() => null)) return json({ error: 'Not a push address' }, 400, cors);
     let watch = [...new Set((Array.isArray(body.watch) ? body.watch : []).filter((k) => /^[mt]\d{1,9}$/.test(k)))].slice(0, 500);
+    if (env.DB && await over(env, `pa:${caller(req)}`, 300, 36e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
     const id = `sub:${await sha(ep)}`, old = await env.PUSH.get(id, 'json');
     if (!old && env.DB) {   // a new device: a few a day from one connection, and only an address its push service answers to
       if (await over(env, `ps:${caller(req)}`, 20, 864e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
@@ -52,8 +52,9 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
     }
     const acct = await linkAlerts(req, env, id).catch(() => null);   // signed in: this device's alerts follow the account's Watchlist
     if (acct) watch = acct.watch;
-    await env.PUSH.put(id, JSON.stringify({ sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, watch, ...(acct ? { al: acct.al } : {}), seen: old?.seen || [], at: Date.now() }));
-    return json({ ok: true, watching: watch.length }, 200, cors);
+    const entry = { sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, watch, ...(acct ? { al: acct.al } : {}) }, same = ['sub', 'watch', 'al'].every((k) => JSON.stringify(old?.[k]) === JSON.stringify(entry[k]));
+    if (!same) await env.PUSH.put(id, JSON.stringify({ ...entry, seen: old?.seen || [], at: Date.now() }));
+    return json({ ok: true }, 200, cors);
   }
   return json({ error: 'Not found' }, 404, cors);
 }
@@ -77,21 +78,8 @@ export async function pushRun(env, force = false) {
   await env.PUSH.delete('meta:held');   // someone's quiet hours held an alert back: this run tries again
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
-  for (let i = 0; i < ids.length; i += 10) {
-    const batch = ids.slice(i, i + 10);
-    if (env.SELF) await env.SELF.fetch('https://self/push/send', { method: 'POST', headers: { 'x-tenner-run': await sha(env.VAPID_JWK) }, body: JSON.stringify({ ids: batch, generatedAt: fresh.generatedAt }) });
-    else await sendBatch(env, batch, fresh);
-  }
+  for (let i = 0; i < ids.length; i += 10) await sendBatch(env, ids.slice(i, i + 10), fresh);
 }
-// one batch: each subscriber's matches, as one notification each
-export async function pushSend(req, env) {
-  if (req.headers.get('x-tenner-run') !== await sha(env.VAPID_JWK || '')) return new Response('No', { status: 403 });
-  const { ids, kind } = await req.json();
-  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }); if (!r.ok) return new Response('No list', { status: 502 });
-  await (kind === 'morning' ? morningBatch : sendBatch)(env, ids, await r.json());
-  return new Response('OK');
-}
-
 // ---------- the morning run (once a day, from 9am UK time) ----------
 // New episodes out today of the shows on each Watchlist (TMDB's next episode, looked up once a day per show and shared by
 // everyone through the edge cache), and Watchlist titles leaving their service in the next three days (the site's
@@ -105,17 +93,13 @@ export async function pushMorning(env, force = false) {
   if (!ready(env) || !env.TMDB_TOKEN) return;
   const { day, hour } = ukNow();
   if (!force && (hour < 9 || (await env.PUSH.get('meta:morning')) === day)) return;
+  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }), fresh = r.ok ? await r.json() : {};   // no answer at all: the next hour tries again
+  if (!r.ok && hour < 12) return;
   await env.PUSH.put('meta:morning', day);
-  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
-  const fresh = r.ok ? await r.json() : {};
   await priceDrops(env, day).catch(() => {});
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
-  for (let i = 0; i < ids.length; i += 10) {
-    const batch = ids.slice(i, i + 10);
-    if (env.SELF) await env.SELF.fetch('https://self/push/send', { method: 'POST', headers: { 'x-tenner-run': await sha(env.VAPID_JWK) }, body: JSON.stringify({ ids: batch, kind: 'morning' }) });
-    else await morningBatch(env, batch, fresh);
-  }
+  for (let i = 0; i < ids.length; i += 10) await morningBatch(env, ids.slice(i, i + 10), fresh);
 }
 // Cheaper to rent or buy: the site's prices (data/prices.json: popular new films to buy or rent) against the
 // day before's. A drop of a tenth or more is kept for the day's batches (meta:drops); today's prices are remembered.
