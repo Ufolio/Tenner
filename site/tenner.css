@@ -163,7 +163,7 @@ main{animation:fade .22s ease-out}.shelf{animation:fade .3s ease-out}
 .app .mob .btn{width:44px;height:44px;background:none}
 .tool{height:68px;gap:0;padding:0 8px 8px 0}.end{display:none}
 .svcs{flex:1;min-width:0;padding:6px 28px 6px 16px;margin:0;gap:12px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.app .svc{width:44px;height:44px}
-.seg,.app .pop,.app .btn{height:44px}.app .seg button{padding:0 12px}.app .btn.sq{width:44px}.app .pop{max-width:none}
+.seg,.app .pop,.app .btn{height:36px;font-size:14px}.app .seg button{padding:0 12px}.app .btn.sq:not(.mob *){width:36px}.app .pop{max-width:none}
 .page{padding:16px 16px 32px}.page>*+*{margin-top:32px}
 
 .hero{height:clamp(480px,80svh,740px)}.home .page{margin-top:-32px}.hero .bg{background-position:center top}.hero .shade{background:linear-gradient(0deg,rgba(0,0,0,.88) 6%,rgba(0,0,0,.5) 48%,transparent 78%)}.hero .tx{left:16px;right:16px;bottom:92px}.dots{left:0;right:0;bottom:54px;justify-content:center}.lg{zoom:.86}
@@ -568,7 +568,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .hero .art:after{content:"";position:absolute;inset:0 0 auto;height:200px;background:linear-gradient(rgba(0,0,0,.66),rgba(0,0,0,.34) 52%,transparent)}
 .app .flt-b{display:inline-flex;background:none;border-radius:50%}.app .flt-b.on{background:var(--fill);color:#fff}
 .app .hero h1{font-size:40px;line-height:1.04}.hero .ln{font-size:15px}
-.app .hero .acts{flex-wrap:nowrap}.app .hero .acts .btn:not(.sq){flex:1 1 0;width:auto;min-width:0;font-weight:600}
+.app .hero .acts{flex-wrap:nowrap}.app .hero .acts .btn:not(.sq){flex:0 1 100px;min-width:0;font-weight:600}
 .row .nm,.grid .nm{font-size:14px}
 /* the Filter sheet */
 .fil{display:block;height:auto;max-height:86dvh}.fil:not([open]){display:none}.fil .sh{height:auto;max-height:86dvh}
@@ -593,7 +593,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 [data-theme=light] .app .hero .btn:not(.pri){background:color-mix(in srgb,#000 9%,#fff);color:#000;backdrop-filter:none}
 .app .home.deep .page{margin-top:0;padding-top:24px}.app .on-h svg{fill:#ff375f;stroke:#ff375f}
 /* Trailer is just its icon on a phone, so Watch and Watchlist have room */
-.app .deep .hero .acts [data-a=trailer]{flex:none;width:44px;font-size:0}.app .deep .hero .btn[data-a=trailer] svg{display:block}
+.app .deep .hero .acts [data-a=trailer]{flex:none;width:36px;font-size:0}.app .deep .hero .btn[data-a=trailer] svg{display:block}
 .stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.app .home.deep .page>.stack{margin-top:16px}.stack .box{padding:16px}.app .stack .box h2{font-size:var(--t3);font-weight:700;letter-spacing:-.01em}.stack .box>.hd{margin:0}.stack .box>h2{margin-bottom:4px}
 .stack .row{margin:8px -16px 0}.wins .li,.stack .li{min-height:52px}.wins .sb{display:block;white-space:normal}.app .stack .note{background:var(--ctl);box-shadow:none;margin-top:8px;font-size:16px}
 .fcs{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 0;padding:20px 0;border-radius:12px;overflow:hidden;color:#fff;background:#111}.fcs>i{position:absolute;inset:-4%;background-size:cover;background-position:50% 38%;filter:brightness(.42) saturate(1.15) blur(3px)}
@@ -625,7 +625,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 [data-theme=dark] .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;background:linear-gradient(rgba(0,0,0,.5),transparent)}.scene img{display:block;width:100%;height:100%;object-fit:cover;object-position:60% 50%;animation:fade .6s ease;--mx:linear-gradient(90deg,transparent 26%,rgba(0,0,0,.18) 36%,rgba(0,0,0,.6) 48%,#000 62%);--my:linear-gradient(0deg,transparent,rgba(0,0,0,.4) 14%,#000 34%);-webkit-mask-image:var(--mx),var(--my);mask-image:var(--mx),var(--my);-webkit-mask-composite:source-in;mask-composite:intersect}
 .scene p{position:absolute;right:40px;bottom:32px;max-width:40%;text-align:right;font-size:17px;font-weight:600;animation:fade .6s ease}.scene span{display:block;font-size:13px;font-weight:400;color:var(--dim)}
 .way{position:relative;z-index:1;display:grid;grid-template-rows:auto 1fr;padding:0 32px 0 max(32px,6.67vw)}.way header{display:flex;align-items:center;justify-content:space-between;height:96px;margin-right:0}.app .way .brand{padding:0;font-size:17px;height:44px}.way .brand img{width:32px;height:32px}
-.app .way header .btn{width:44px;height:44px;border-radius:50%;background:rgba(60,60,64,.72);color:#fff}
+.app .way header .btn{width:36px;height:36px;border-radius:50%;background:rgba(60,60,64,.72);color:#fff}
 .enter{align-self:center;width:360px;max-width:100%;padding:16px 0 96px;display:grid;gap:12px}.enter>*,.enter form>*{min-width:0}.app .enter h1{font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.02em}.enter .say{font-size:17px;line-height:1.4;color:var(--dim);margin-bottom:20px;overflow-wrap:anywhere}
 .enter form{display:grid;gap:12px}.app .enter .in{width:100%;height:44px;padding:0 14px;font-size:16px}.app .enter .in[readonly]{color:var(--dim)}.app .enter .btn{width:100%;height:44px;padding:0 16px;font-weight:600}.app .enter .btn:not(.pri){background:#2c2c2e}.enter .btn svg{width:18px;height:18px}[data-theme=light] .app .enter .btn:not(.pri){background:#ececee}
 .opts{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;white-space:nowrap}.app .enter .keep{display:flex;align-items:center;gap:12px;height:44px;padding:0}.enter .sw{margin:0}.app .enter .link{height:44px;padding:0}
@@ -634,14 +634,14 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(max-width:1100px) and (min-width:761px){.scene img{--mx:linear-gradient(90deg,transparent 44%,rgba(0,0,0,.3) 60%,#000 86%)}}
 @media(max-width:760px){
 .way-in .scene{position:absolute;inset:0 0 auto;height:min(48svh,440px);margin:0}.scene img{object-position:70% 50%;-webkit-mask-image:linear-gradient(0deg,transparent,rgba(0,0,0,.36) 24%,#000 62%);mask-image:linear-gradient(0deg,transparent,rgba(0,0,0,.36) 24%,#000 62%);-webkit-mask-composite:source-over;mask-composite:add}.scene p{display:none}[data-theme=dark] .way .brand{color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.6)}
-.way{padding:0 24px max(24px,env(safe-area-inset-bottom))}.way header{height:60px;margin:var(--sa) -8px 0}.way .brand img{width:28px;height:28px}.enter{align-self:end;width:100%;--top:clamp(88px,20svh,200px);position:relative;max-width:440px;margin:0 auto;padding:var(--top) 0 0}.enter.few{--top:calc(min(48svh,440px) - 140px);align-self:start}.enter:before{content:"";position:absolute;z-index:-1;left:50%;top:calc(var(--top) - 88px);width:100vw;height:360px;transform:translateX(-50%);background:linear-gradient(transparent,color-mix(in srgb,var(--win) 84%,transparent) 25%,var(--win) 42%)}.app .enter h1{font-size:40px}.enter .say{font-size:16px;margin-bottom:8px}.app .enter .btn,.app .enter .in{height:48px}.enter .alt{margin:0;text-align:center}
+.way{padding:0 24px max(24px,env(safe-area-inset-bottom))}.way header{height:60px;margin:var(--sa) -8px 0}.way .brand img{width:28px;height:28px}.enter{align-self:end;width:100%;--top:clamp(88px,20svh,200px);position:relative;max-width:440px;margin:0 auto;padding:var(--top) 0 0}.enter.few{--top:calc(min(48svh,440px) - 140px);align-self:start}.enter:before{content:"";position:absolute;z-index:-1;left:50%;top:calc(var(--top) - 88px);width:100vw;height:360px;transform:translateX(-50%);background:linear-gradient(transparent,color-mix(in srgb,var(--win) 84%,transparent) 25%,var(--win) 42%)}.app .enter h1{font-size:40px}.enter .say{font-size:16px;margin-bottom:8px}.app .enter .btn,.app .enter .in{height:44px}.enter .alt{margin:0;text-align:center}
 }
 @media(max-width:360px){.way{padding:0 16px 24px}.way header{margin:var(--sa) 0 0}.opts,.app .enter .keep{gap:8px}.app .opts button{font-size:14px}}
 @media(min-width:761px) and (max-height:820px){.enter{padding-bottom:32px}.way header{height:76px}}
 /* the title in the spotlight (band()) */
 .band{position:relative;overflow:hidden;border-radius:8px;margin:24px 0;aspect-ratio:16/10;background:#000;color:#fff;box-shadow:var(--art)}.band>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}.band:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 20%,rgba(0,0,0,.86))}
 .band .ico{width:24px;height:24px;flex:none}.band .tx{position:absolute;z-index:1;left:16px;right:16px;bottom:16px}.band p{margin:0}.band .on{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500}.app .band h2{margin:6px 0 12px;color:#fff;font:600 32px/1.1 Playfair,Georgia,serif}.band .ln{display:none}.band .acts{display:flex;gap:8px}.band .acts .btn:not(.pri){background:rgba(60,60,62,.86);color:#fff}
-@media(max-width:760px){.app .band{margin-top:32px}.band .acts .btn{flex:1}}
+@media(max-width:760px){.app .band{margin-top:32px}.band .acts .btn{flex:none}}
 @media(min-width:761px){.band{aspect-ratio:auto;height:clamp(240px,23vw,380px)}.band:after{background:linear-gradient(90deg,rgba(0,0,0,.88),rgba(0,0,0,.5) 38%,transparent 72%)}.band .tx{left:24px;right:auto;bottom:24px;max-width:420px}.app .band h2{font-size:clamp(34px,3.4vw,56px)}.band .ln{display:block;margin-bottom:16px;font-size:14px;line-height:1.45;color:rgba(255,255,255,.88)}}
 /* a person: their picture in a circle over their best-known title's, and the rest of the cast along the foot */
 .whoh{position:relative}.whoh .art{height:clamp(300px,44vh,400px);margin:0 calc(var(--m)*-1);-webkit-mask-image:linear-gradient(#000 40%,rgba(0,0,0,.5) 70%,transparent);mask-image:linear-gradient(#000 40%,rgba(0,0,0,.5) 70%,transparent)}.whoh .art img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
@@ -671,7 +671,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* the lock at the top of Home: at the end of the toolbar, or just under it where there isn't room */
 .app .lock{position:relative;flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:8px;font-size:13px;white-space:nowrap;background:var(--ctl)}.lock svg{width:18px;height:18px;flex:none;fill:none;stroke:#98989d;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.lock[aria-pressed=true] svg{stroke:currentColor}.lock[aria-pressed=true] rect{fill:currentColor}
 .app:not(.down) .over .lock{background:color-mix(in srgb,var(--win) 58%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}[data-theme=light] .app:not(.down) .over .lock{background:color-mix(in srgb,var(--win) 80%,transparent)}
-@media(max-width:1320px){.app .lock{position:absolute;right:var(--m);top:100%}.down .lock{visibility:hidden}}@media(max-width:760px){.app .lock{height:44px;right:16px}}
+@media(max-width:1320px){.app .lock{position:absolute;right:var(--m);top:100%}.down .lock{visibility:hidden}}@media(max-width:760px){.app .lock{height:36px;right:16px}}
 @media(prefers-reduced-transparency:reduce){.app .over .lock{background:var(--win)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
 
 /* Privacy and Terms, after Settings: a card for each document, whose sections fold away, with the short version beside them */
@@ -687,3 +687,5 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(max-width:760px){.app .legal .you{margin-top:64px}.app .legal>.small-print{margin-top:32px}.app .small-print .box{padding:16px 16px 4px}.app .small-print .help{padding-bottom:16px}.app .legal .faq summary,.legal .faq .tx{font-size:16px}}
 /* a locked account: covers the whole page */
 .app .barred{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:24px;background:var(--win);color:var(--ink);overflow-y:auto}.barred[open]{display:grid;place-items:center}.barred>div{display:grid;justify-items:center;gap:12px;max-width:440px;text-align:center}.barred svg{color:var(--dim);margin-bottom:8px}.barred p{line-height:1.5}.barred p:empty{display:none}.app .barred p .link{display:inline;height:auto;padding:0}.barred .acts{justify-content:center;margin:12px 0}.barred:focus{outline:none}
+/* buttons on phones: compact to look at, but a finger still gets 44px, from a margin nobody sees */
+@media(max-width:760px){.app .btn:not(.sq,.in-now,.mob *,.enter *,.sh-f *,.tens *,.qr *){width:100px}:where(.app .btn,.app .seg button){position:relative}.app .tens{padding-block:4px;margin-block:-4px}.app .btn:not(.mob *):after,.app .lock:after{content:"";position:absolute;inset:-4px}.app .seg button:after{content:"";position:absolute;inset:-6px 0}.app .btn .ico{width:16px;height:16px}}

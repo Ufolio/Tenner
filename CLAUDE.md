@@ -95,7 +95,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.
 - **One design language, and it is Apple's** (the owner's standing rule). Every page looks like part of the same app: check any change against Apple's Human Interface Guidelines and the shared parts already in `tenner.css` before adding a style, and never bring in another look. Use the installed design skills (`design:design-system`, `design:design-critique`, `design:accessibility-review`) to check work.
 - **Type and corners come from one scale:** `--t1` page title, `--t2` section title, `--t3` card title, weight 700; corners 8px for controls and artwork, 12px for cards.
-- **Every button is one size** (`.btn`: 108 wide; 32 tall, 40 on touch tablets, 44 on phones). Labels stay short enough to fit; the full wording goes in `aria-label`.
+- **Every button is one size** (`.btn`: 108 wide and 32 tall; 40 tall on touch tablets; 100 by 36 on phones, where an invisible margin keeps 44px to tap). Labels stay short enough to fit; the full wording goes in `aria-label`.
 - **Rows in a box don't highlight on hover** (the owner asked for it out). Only the switch, tick or button inside responds.
 - **My Tenner** (`tally()`): what you've watched in numbers, favourite genres and services, for everyone, signed in or not. It
   lives in Settings: the first card on computers, the Account tab on phones. Not a page of its own.
