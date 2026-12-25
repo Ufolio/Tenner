@@ -34,7 +34,7 @@
   function top({ one, screen, haze }) {
     if (!screen) return;
     if (one) { const a = document.createElement('a'), p = $('.top1'); a.href = `./?t=t${+one.id}`; a.textContent = one.title; const l = document.createElement('span'), m = document.createElement('span'); l.append(a, ' is the No. 1 show today.'); m.textContent = 'Tomorrow, it could be anything.'; p.replaceChildren(l, m); }
-    const big = pic(screen); unpack(big).then(() => { if (!big.naturalWidth) return; const i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); for (const [k, v] of Object.entries({ href: screen, x: -82, width: 693, height: 1040 })) i.setAttribute(k, v); $('.no1 g').append(i); });
+    const big = pic(screen); unpack(big).then(() => { if (big.naturalWidth) $('.no1 div').append(big); });
     const small = new Image(); small.crossOrigin = 'anonymous'; small.onload = () => { for (const g of document.querySelectorAll('.haze')) try { g.replaceChildren(blurred(small, g)); } catch { /* the room stays dark */ } }; small.src = haze;
   }
   // its light on the room: the picture blurred once into a few hundred dots and stretched, where a live blur this big is worked out again on every frame
@@ -73,6 +73,8 @@
   if (quiet || !('IntersectionObserver' in window)) return;
   [...$('.n5 .wd').children].forEach((x, i) => x.style.setProperty('--i', i));   // the five ways in arrive in turn
   const root = $('.body'), boxes = document.querySelectorAll('.ab .cdb');
+  // phones: the big 1 slides into the side as you scroll past it, and back again. The CSS ties it to the scroll; browsers that can't yet are told how far here
+  if (!CSS.supports('animation-timeline: view()')) { const top = $('.cine'); let due = 0; root.addEventListener('scroll', () => { due ||= requestAnimationFrame(() => { due = 0; const p = Math.min(1, root.scrollTop / top.offsetHeight / .8); if (p < 1 || top.style.getPropertyValue('--p') !== '1') top.style.setProperty('--p', p); }); }, { passive: true }); }
   // phones: each box waits off the side until its place scrolls into view
   page.classList.add('slides');
   const seen = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) { e.target.classList.add('here'); seen.unobserve(e.target); } }, { root, rootMargin: '0px 0px -18% 0px' });
