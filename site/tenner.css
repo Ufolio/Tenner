@@ -218,16 +218,14 @@ html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden
 .app .av.big{width:52px;height:52px;font-size:22px}
 .app .hues button{width:26px;height:26px;border-radius:50%;background:hsl(var(--h) 60% 48%)}.app .hues button[aria-pressed=true]{box-shadow:0 0 0 2px var(--grp),0 0 0 4px var(--acc)}
 .app .pwf{flex-wrap:wrap}.pwf .in{flex:1 1 150px}.url{word-break:break-all}
-.faq details+details{border-top:1px solid var(--sep)}.faq summary{padding:12px 0;font-weight:500;cursor:default;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:'+';color:var(--dim);font-size:20px;line-height:1}.faq [open]>summary:after{content:'−'}.faq details p{padding:0 0 16px;line-height:1.55;color:var(--dim)}.app .faq a,.app .legal article a,.app .legal .nt a{color:var(--accink);text-decoration:underline;text-underline-offset:2px}
-.toc{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:24px}.app .toc a{color:var(--accink)}
-.legal article{margin-top:48px;font-size:14px;line-height:1.6;scroll-margin-top:24px}.legal article h2{margin-bottom:12px}.app .legal article h3{margin:24px 0 8px;font-size:var(--t3)}.legal article p,.legal article ul{margin:0 0 12px}.legal article li{margin:6px 0}.legal article ul{padding-left:20px}
+.faq details+details{border-top:1px solid var(--sep)}.faq summary{padding:12px 0;font-weight:500;cursor:default;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:'+';color:var(--dim);font-size:20px;line-height:1}.faq [open]>summary:after{content:'−'}.faq details p{padding:0 0 16px;line-height:1.55;color:var(--dim)}.app .faq a{color:var(--accink);text-decoration:underline;text-underline-offset:2px}
 
 .ask{border:0;border-radius:12px;padding:24px;width:min(340px,92vw);background:var(--menu);color:var(--ink);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}.ask::backdrop{background:rgba(0,0,0,.5)}.ask svg{width:100%;height:auto;border-radius:8px;margin:16px 0}.ask .dim{margin-top:6px}.ask .acts{justify-content:flex-end;margin-top:16px}
-@media(max-width:760px){.page>.hd h1+.r{margin-left:auto}.hd:has(.seg+.sq){flex-wrap:wrap}.li .in{height:44px;width:55%}.app .hues{gap:8px}.app .hues button{width:32px;height:32px}.app .foot-note a,.app .toc a{min-height:44px;display:inline-flex;align-items:center}.faq summary{padding:16px 0}}
+@media(max-width:760px){.page>.hd h1+.r{margin-left:auto}.hd:has(.seg+.sq){flex-wrap:wrap}.li .in{height:44px;width:55%}.app .hues{gap:8px}.app .hues button{width:32px;height:32px}.app .foot-note a{min-height:44px;display:inline-flex;align-items:center}.faq summary{padding:16px 0}}
 @media(max-width:760px){.app .mob .brand{height:44px}.app .seg button{position:relative}.app .seg button:after{content:"";position:absolute;inset:-2px 0}}
 @media(max-width:340px){.app .seg button{padding:0 8px}}
 /* Row titles: big enough for SF's display cut, and clearly above the posters */
-.app .page .hd h2,.app .form .hd h3,.app .legal article h2,.app .none h2{font-size:var(--t2);line-height:1.25;font-weight:700;letter-spacing:-.018em}
+.app .page .hd h2,.app .form .hd h3,.app .none h2{font-size:var(--t2);line-height:1.25;font-weight:700;letter-spacing:-.018em}
 .page section>.hd{margin-bottom:12px}.page section>.hd .ico{width:26px;height:26px}
 /* Chart numbers: a frosted glass tab in the corner of the poster */
 .ps:has(.rk){position:relative}
@@ -675,3 +673,15 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .app:not(.down) .over .lock{background:color-mix(in srgb,var(--win) 58%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}[data-theme=light] .app:not(.down) .over .lock{background:color-mix(in srgb,var(--win) 80%,transparent)}
 @media(max-width:1320px){.app .lock{position:absolute;right:var(--m);top:100%}.down .lock{visibility:hidden}}@media(max-width:760px){.app .lock{height:44px;right:16px}}
 @media(prefers-reduced-transparency:reduce){.app .over .lock{background:var(--win)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* Privacy and Terms, after Settings: a card for each document, whose sections fold away, with the short version beside them */
+.app .legal{max-width:1112px;margin:0 auto}.app .legal .you .av{display:grid;place-items:center;border-radius:50%;color:#fff;background:var(--fill)}.app .legal .foot-note{justify-content:center;margin-top:32px}
+.app .legal>.small-print{margin-top:48px}.small-print{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}.small-print>*{display:grid;gap:16px;min-width:0}.small-print aside{position:sticky;top:24px}
+.app .small-print .box{padding:16px 20px 4px;scroll-margin-top:16px}.app .small-print .box h2,.app .small-print .hd h2{font-size:var(--t3);font-weight:700;letter-spacing:-.01em}.app .small-print .hd{min-height:0;margin-bottom:4px}.small-print .hd .r{font-size:13px;white-space:nowrap}
+.legal details{scroll-margin-top:16px}.app .legal .faq summary{min-height:48px;align-items:center;font-size:15px}.app .legal .faq summary:after{content:"";flex:none;width:8px;height:8px;margin:0 4px;border:solid var(--dim);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .2s ease}.app .legal .faq [open]>summary:after{transform:rotate(45deg)}
+.legal .faq .tx{max-width:68ch;padding-bottom:20px;font-size:15px;line-height:1.6}.app .legal .faq .tx p{margin:0 0 12px;padding:0;color:inherit;line-height:inherit}.legal .tx :is(ul,ol){margin:0 0 12px;padding-left:20px}.legal .tx li{margin:6px 0}.app .legal .faq .tx>:last-child{margin-bottom:0}.legal .tx strong{font-weight:600}
+.app .legal .tx .rows{list-style:none;margin:16px 0;padding:0 16px;border-radius:8px;background:var(--ctl)}.legal .tx .rows li{margin:0;padding:12px 0;color:var(--dim);overflow-wrap:anywhere}.legal .tx .rows li+li{border-top:1px solid var(--sep)}.legal .rows :is(strong,b){color:var(--ink);font-weight:600}.legal .pairs li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}
+.ticks{list-style:none;margin:0;padding:0}.ticks li{display:flex;align-items:center;gap:12px;min-height:44px}.ticks li+li{border-top:1px solid var(--sep)}.ticks svg{color:var(--accink)}
+.app .small-print .help{padding-bottom:20px}.app .help p{margin:4px 0 16px;text-wrap:balance}
+@media(max-width:1100px){.small-print{grid-template-columns:minmax(0,1fr);gap:16px}.small-print aside{display:contents}.small-print aside .box:first-child{order:-1}}
+@media(max-width:760px){.app .legal .you{margin-top:64px}.app .legal>.small-print{margin-top:32px}.app .small-print .box{padding:16px 16px 4px}.app .small-print .help{padding-bottom:16px}.app .legal .faq summary,.legal .faq .tx{font-size:16px}}
