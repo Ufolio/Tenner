@@ -654,3 +654,5 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(prefers-reduced-transparency:reduce){.cbar{background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(min-width:761px){.whos .row>.lnd{width:300px}.cbar>div:not(:has(>:nth-child(14))){justify-content:safe center}}
 @media(max-width:760px){.whos .sh-t{position:absolute;z-index:4;left:0;right:0;top:0;padding:12px}.whos .sh-t h2{visibility:hidden}.whos .sh-t:before{background:rgba(140,140,144,.75)}.app .whos .sh-t .btn{background:rgba(50,50,52,.66);color:#fff}.whoh .art{height:270px}.whoh .tx{display:block;margin-top:-104px}.whoh .ph{width:124px;height:124px;font-size:42px}.whoh .i{padding:16px 0 0}.app .whoh h1{font-size:34px}.app .whos .page>*+*{margin-top:28px}.app .whos .page>.whoh+[data-k=bio]{margin-top:14px}.whos .bio{font-size:16px;line-height:1.5}}
+/* Settings, signed out: what can be changed first, then what needs an account */
+.app .glance.out{grid-template-areas:"cards see" "have see"}.lk{display:flex;color:var(--dim)}.lk svg{width:18px;height:18px}@media(min-width:761px) and (max-width:1240px){.app .glance.out{grid-template-areas:"cards see" "have have"}}
