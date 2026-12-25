@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: node scripts/fetch-catalogue.mjs --now
+      - run: node scripts/fetch-catalogue.mjs --now --occasions
         env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}' }
       - run: |
           git config user.name x; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
