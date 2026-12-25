@@ -255,7 +255,8 @@
   const SESS = 'tenner-tv-session', USER = 'tenner-tv-user'; let soon = 0, syncing = null, owed = false, changed = false;   // owed: something here hasn't reached the account; changed: it's happened since the last send
   const acct = {
     token: () => store.get(SESS, null), user: () => store.get(USER, null),
-    async call(m, p, b, t = acct.token()) { const r = await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: b && JSON.stringify(b) }), d = await r.json().catch(() => ({})); if (r.status === 401 && t && t === acct.token()) acct.forget(); if (!r.ok) throw new Error(d.error || r.status); return d; },
+    async call(m, p, b, t = acct.token()) { const r = await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: b && JSON.stringify(b) }), d = await r.json().catch(() => ({})); if (r.status === 401 && t && t === acct.token()) acct.forget(); if (t && t === acct.token() && (r.ok || r.status === 423)) acct.lock(!r.ok); if (!r.ok) throw Object.assign(new Error(d.error || r.status), { status: r.status }); return d; },
+    lock(on) { store.set('tenner-tv-held', on || null); window.tnFrame.held(on, () => acct.call('GET', '/me'), async () => { await acct.call('POST', '/auth/logout').catch(() => {}); acct.forget(); }); },   // locked in the Staff Portal: the page is covered until it's unlocked
     // The account's channels come first, then any stars changed here go on top of them, so two devices never undo each other. Anything changed
     // while an answer is on its way goes round again, rather than being written over by it
     sync: () => !acct.token() ? Promise.resolve() : syncing ||= (async () => {
@@ -270,7 +271,7 @@
       }
     })().catch(() => {}).finally(() => { syncing = null; }),
     soon() { if (!acct.token()) return; owed = changed = true; clearTimeout(soon); soon = setTimeout(acct.sync, 1200); },
-    forget() { [SESS, USER, 'tenner-tv-wl', REM, GONE, FAV, PAT, OPS].forEach((k) => store.set(k, null)); clearTimeout(soon); owed = false; draw(); },
+    forget() { acct.lock(false); [SESS, USER, 'tenner-tv-wl', REM, GONE, FAV, PAT, OPS].forEach((k) => store.set(k, null)); clearTimeout(soon); owed = false; draw(); },
   };
   const signIn = () => { try { sessionStorage.setItem('tenner-tv-asked', String(Date.now())); } catch { /* storage off */ } location.href = 'https://tenner.stream/account.html?to=tv'; };
   async function arrive() {   // only a session this tab asked for: a link from someone else can't sign you in as them

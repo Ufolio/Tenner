@@ -22,8 +22,8 @@
 //   DELETE /me/passkeys/:id, DELETE /me/google, DELETE /me (the account and everything in it)
 //   GET  /share/:id               a shared Watchlist: { name, picture, hue, list }
 // A session is a random token kept on the device (no cookies); only a hash of it is stored here.
-// An account staff have locked, suspended or banned can't be used: see staff.js (gate, held, barred, unlocked).
-import { gate, held, barred, unlocked, isStaff } from './staff.js';
+// An account staff have locked, suspended or banned can't be used: see staff.js (gate, held, lockedIn, barred).
+import { gate, held, lockedIn, barred, isStaff } from './staff.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64u = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -338,7 +338,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (!env.GOOGLE_CLIENT_ID) return fail('Google sign-in isn’t set up yet', 503);
       const g = await verifyGoogle(body.credential, env), me = await sessionUser(req, env);
       const owner = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?').bind(g.sub).first();
-      if (owner) await gate(env, owner.id); else await barred(env, { email: g.email, google: g.sub }, me?.id);
+      if (owner) await gate(env, owner.id, !!me); else await barred(env, { email: g.email, google: g.sub }, me?.id);
       if (me) {   // linking Google to the account you're signed in to
         if (owner && owner.id !== me.id) {
           if (!body.replace) {   // say whose it is, so the page can ask before that account is replaced
@@ -424,7 +424,6 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         await env.DB.batch([env.DB.prepare('UPDATE passwords SET salt = ?, hash = ?, fails = 0 WHERE user_id = ? AND email = ?').bind(salt, hash, uid, r.email),
           env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(uid), env.DB.prepare('DELETE FROM verifies WHERE user_id = ?').bind(uid), env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
           env.DB.prepare('INSERT OR REPLACE INTO verified (email, user_id, at) SELECT email, user_id, ? FROM passwords WHERE user_id = ? AND email = ?').bind(now(), uid, r.email)]);   // the reset link proved the address
-        await unlocked(env, uid);
         await dropAlerts(env, uid);
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         if (!u) return fail('That account has been deleted', 404);
@@ -458,7 +457,11 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     // ---- everything else needs you signed in
     const me = await sessionUser(req, env);
     if (!me) {
-      const t = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const t = (req.headers.get('authorization') || '').replace(/^Bearer /, ''), h = t.length >= 20 ? await hashToken(t) : '';
+      if (h && await lockedIn(env, h)) {   // still signed in, but signing out is all a locked account can do
+        if (p !== '/auth/logout' || m !== 'POST') return json({ error: 'Your account is locked', locked: true }, 423, cors);
+        await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return ok({ ok: true });
+      }
       if (t.length >= 20 && await goneTable(env).then(async () => env.DB.prepare('SELECT 1 FROM gone WHERE token = ?').bind(await hashToken(t)).first()).catch(() => null)) return json({ error: 'That account has been deleted', deleted: true }, 401, cors);
       return fail('Signed out', 401);
     }

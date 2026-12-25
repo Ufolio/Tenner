@@ -74,12 +74,12 @@
     const first = esc((u.name || 'They').split(' ')[0]), b = (a, t, c = '', off = '') => `<button type="button" class="btn ${c}" data-act="${a}" ${off ? 'disabled' : ''}>${t}</button>`;
     const noReset = !u.password ? 'They don’t use a password' : !u.confirmed ? 'They haven’t confirmed their email yet' : u.kind && u.kind !== 'lock' ? 'Not while they’re restricted' : '';
     const ways = [u.password && 'Password', u.google && 'Google', u.passkeys && (u.passkeys === 1 ? 'Passkey' : `${u.passkeys} passkeys`)].filter(Boolean).join(', ') || 'Nothing yet';
-    const why = { lock: u.password && u.confirmed ? `Until ${first} resets the password, or you unlock it.` : 'Until you unlock it.', suspend: `${first} can’t sign in ${ends(u.until)}.`, ban: `${first} can’t sign in, or sign up again with the same email.` }[u.kind];
+    const why = { lock: `${first} can sign in, but can’t use Tenner until you unlock it.`, suspend: `${first} can’t sign in ${ends(u.until)}.`, ban: `${first} can’t sign in, or sign up again with the same email.` }[u.kind];
     return `<div class="who">${face(u, 'l')}<div><h1>${esc(u.name || 'No name')}</h1><p class="dim">${esc(u.email || 'No email')}</p></div>${mark(u)}</div>
       ${u.kind ? `<div class="bn k-${u.kind}">${svg(KIND[u.kind][1], 24)}<span class="cp"><b>This account is ${KIND[u.kind][0].toLowerCase()}.</b><span class="dim nt">${why}</span></span>${b('lift', u.kind === 'lock' ? 'Unlock' : u.kind === 'ban' ? 'Lift Ban' : 'Lift', 'pri')}</div>` : ''}
       <div class="g2"><div>${u.you ? box('Your Account', '<p class="dim empty">This is the account you’re signed in to, so nothing here can lock, ban or delete it.</p>') : `
         ${box('Help', li('Password reset', noReset || 'Emails them a link that lasts an hour', b('reset', 'Send', '', noReset)) + li('Sign out everywhere', u.devices.length ? 'They can sign straight back in' : 'They aren’t signed in anywhere', b('signout', 'Sign Out', '', !u.devices.length)))}
-        ${box('Restrict', (u.kind ? '' : li('Lock', u.password && u.confirmed ? 'Until they reset their password or you unlock it' : 'Until you unlock it', b('lock', 'Lock'))) + (u.kind === 'ban' ? '' : li('Suspend', u.kind === 'suspend' ? 'Choose a different length' : 'No access for a time you choose', b('suspend', u.kind === 'suspend' ? 'Change' : 'Suspend')) + li('Ban', 'For good. The same email can’t sign up again', b('ban', 'Ban', 'red'))) + li('Delete account', 'Removes everything. It can’t be undone', b('delete', 'Delete', 'red')))}`}</div>
+        ${box('Restrict', (u.kind ? '' : li('Lock', 'They can sign in, but can’t use Tenner until you unlock it', b('lock', 'Lock'))) + (u.kind === 'ban' ? '' : li('Suspend', u.kind === 'suspend' ? 'Choose a different length' : 'No access for a time you choose', b('suspend', u.kind === 'suspend' ? 'Change' : 'Suspend')) + li('Ban', 'For good. The same email can’t sign up again', b('ban', 'Ban', 'red'))) + li('Delete account', 'Removes everything. It can’t be undone', b('delete', 'Delete', 'red')))}`}</div>
       <div>${box('History', (u.history.map((x) => event(x)).join('')) + `<div class="li ev"><time>${when(u.created)}<span>${time(u.created)}</span></time><span class="cp">Joined</span></div>`)}
         ${box('Account', val('Joined', day(u.created, { day: 'numeric', month: 'short', year: 'numeric' })) + val('Last active', u.seen ? when(u.seen) : 'Not signed in') + (u.password ? val('Email', u.confirmed ? 'Confirmed' : 'Not confirmed') : '') + val('Signs in with', ways) + val('Shared Watchlist', u.shared ? 'On' : 'Off'))}
         ${u.devices.length ? box('Devices', u.devices.map((x) => li(esc(x.label || 'Browser'), `Last used ${lower(x.seen)}`)).join('')) : ''}</div></div>`;
@@ -119,15 +119,15 @@
 
   // ---------- the sheet for each action: what will happen, how long, why ----------
   function sheet(a) {
-    const u = s.acc, first = esc((u.name || 'They').split(' ')[0]), n = esc(u.name || 'this account'), pw = u.password && u.confirmed;
+    const u = s.acc, first = esc((u.name || 'They').split(' ')[0]), n = esc(u.name || 'this account');
     const A = {
       reset: [`Send ${n} a Password Reset?`, `An email goes to ${esc(u.password)} with a link that lasts an hour. The password stays the same until it’s used.`, 'Send'],
       signout: [`Sign ${n} Out Everywhere?`, `${first} will be signed out on ${many(u.devices.length, 'device')}, and can sign straight back in.`, 'Sign Out'],
-      lock: [`Lock ${n}?`, `${first} will be signed out on every device and can’t sign in until ${pw ? 'the password is reset or you unlock it' : 'you unlock it'}. Nothing is deleted. Alerts and emails stop.`, 'Lock'],
+      lock: [`Lock ${n}?`, `${first} stays signed in, but can’t use anything in Tenner until you unlock it. Nothing is deleted. Alerts and emails stop.`, 'Lock'],
       suspend: [`Suspend ${n}?`, `${first} will be signed out on every device and can’t sign in until it ends. Nothing is deleted. Alerts and emails stop.`, 'Suspend'],
       ban: [`Ban ${n}?`, `${first} will be signed out for good, and can’t sign up again with the same email${u.google ? ' or Google account' : ''}. Nothing is deleted, and you can lift it later.`, 'Ban'],
       delete: [`Delete ${n}?`, `The account and everything in it goes straight away, on every device. It can’t be undone.${u.kind === 'ban' ? ' The ban stays, so the same email still can’t sign up.' : ''}`, 'Delete'],
-      lift: [u.kind === 'lock' ? `Unlock ${n}?` : u.kind === 'ban' ? `Lift ${n}’s Ban?` : `Lift ${n}’s Suspension?`, `${first} can sign in again straight away.`, u.kind === 'lock' ? 'Unlock' : 'Lift'],
+      lift: [u.kind === 'lock' ? `Unlock ${n}?` : u.kind === 'ban' ? `Lift ${n}’s Ban?` : `Lift ${n}’s Suspension?`, u.kind === 'lock' ? `${first} can use Tenner again straight away.` : `${first} can sign in again straight away.`, u.kind === 'lock' ? 'Unlock' : 'Lift'],
     }[a], must = ['lock', 'suspend', 'ban', 'delete'].includes(a), bad = a === 'ban' || a === 'delete';
     const d = document.createElement('dialog'); d.className = 'ask act'; d.setAttribute('aria-labelledby', 'actH');
     d.innerHTML = `<form method="dialog"><div class="who">${face(u)}<div><h2 id="actH">${A[0]}</h2><p class="dim">${esc(u.email || 'No email')}</p></div></div><p class="dim">${A[1]}</p>
