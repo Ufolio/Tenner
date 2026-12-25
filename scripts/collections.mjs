@@ -19,16 +19,16 @@ const AWARDS = [
   ['emmy-series', 'Emmy-Winning Series', ['Q989438', 'Primetime Emmy Award for Outstanding Drama Series'], ['Q2110156', 'Primetime Emmy Award for Outstanding Comedy Series'], ['Q20714679', 'Primetime Emmy Award for Outstanding Limited Miniseries']],
   ['globe-series', 'Golden Globe-Winning Series', ['Q1255198', 'Golden Globe Award for Best Television Series – Drama'], ['Q596294', 'Golden Globe Award for Best Television Series – Musical or Comedy']],
 ];
-// TMDB's companies
+// TMDB's companies: a number, or a name to look up
 const STUDIOS = [['pixar', 'Pixar', 3], ['marvel', 'Marvel Studios', 420], ['ghibli', 'Studio Ghibli', 10342], ['a24', 'A24', 41077], ['disney-animation', 'Walt Disney Animation Studios', 6125], ['dreamworks', 'DreamWorks Animation', 521], ['illumination', 'Illumination', 6704], ['lucasfilm', 'Lucasfilm', 1],
-  ['aardman', 'Aardman', 297], ['blumhouse', 'Blumhouse', 3172], ['working-title', 'Working Title', 10163], ['film4', 'Film4', 9349], ['bbc-film', 'BBC Film', 288], ['hammer', 'Hammer', 1314], ['ealing', 'Ealing Studios', 6172]];
+  ['aardman', 'Aardman', 297], ['blumhouse', 'Blumhouse', 3172], ['working-title', 'Working Title', 10163], ['film4', 'Film4', 'Film4 Productions'], ['bbc-film', 'BBC Film', 288], ['hammer', 'Hammer', 1314], ['ealing', 'Ealing Studios', 'Ealing Studios']];
 const DIRECTORS = ['Steven Spielberg', 'Christopher Nolan', 'Alfred Hitchcock', 'Quentin Tarantino', 'Martin Scorsese', 'Ridley Scott', 'Stanley Kubrick', 'Wes Anderson', 'David Fincher', 'Denis Villeneuve', 'James Cameron', 'Peter Jackson', 'Tim Burton', 'Edgar Wright', 'Danny Boyle', 'Guy Ritchie', 'Joel Coen', 'Hayao Miyazaki', 'Bong Joon Ho', 'Kathryn Bigelow', 'Sofia Coppola', 'Jordan Peele', 'Spike Lee', 'Clint Eastwood', 'Francis Ford Coppola', 'Akira Kurosawa', 'Greta Gerwig', 'Ron Howard', 'Robert Zemeckis', 'Paul Thomas Anderson', 'Ken Loach', 'Michael Mann', 'Sam Mendes', 'Christopher Guest', 'Nora Ephron', 'Jane Campion'];
 // words: TMDB's keywords, any of them; from: a country; fits: which of those count
 const THEMES = [
   ['true-stories', 'Based on a True Story', { words: ['based on true story'] }], ['whodunnits', 'Whodunnits', { words: ['whodunit'] }], ['heists', 'Heists', { words: ['heist'] }], ['time-travel', 'Time Travel', { words: ['time travel'] }],
-  ['space', 'Lost in Space', { words: ['space', 'spacecraft', 'outer space', 'space travel'] }], ['superheroes', 'Superheroes', { words: ['superhero'] }], ['spies', 'Spies', { words: ['spy', 'secret agent', 'espionage'] }], ['end-of-the-world', 'The End of the World', { words: ['post-apocalyptic future', 'dystopia', 'end of the world'] }],
+  ['space', 'Space', { words: ['space', 'spacecraft', 'outer space', 'space travel'] }], ['superheroes', 'Superheroes', { words: ['superhero'] }], ['spies', 'Spies', { words: ['spy', 'secret agent', 'espionage'] }], ['end-of-the-world', 'The End of the World', { words: ['post-apocalyptic future', 'dystopia', 'end of the world'] }],
   ['coming-of-age', 'Growing Up', { words: ['coming of age'] }], ['robots', 'Robots and AI', { words: ['artificial intelligence (a.i.)', 'robot', 'android'] }], ['zombies', 'Zombies', { words: ['zombie'] }], ['big-monsters', 'Dinosaurs and Monsters', { words: ['dinosaur', 'giant monster', 'kaiju'] }],
-  ['martial-arts', 'Martial Arts', { words: ['martial arts'] }], ['road-trips', 'Road Trips', { words: ['road trip'] }], ['courtroom', 'In the Courtroom', { words: ['courtroom', 'court case', 'trial'] }], ['musicals', 'Musicals', { words: ['musical'] }], ['sport', 'For the Love of Sport', { words: ['sports', 'football (soccer)', 'boxing', 'formula one'] }],
+  ['martial-arts', 'Martial Arts', { words: ['martial arts'] }], ['road-trips', 'Road Trips', { words: ['road trip'] }], ['courtroom', 'In the Courtroom', { words: ['courtroom', 'court case', 'trial'] }], ['musicals', 'Musicals', { words: ['musical'] }], ['sport', 'For the Love of Sport', { words: ['sports', 'football (soccer)', 'boxing'], fits: (x) => x.r >= 60 && x.v >= 200 && !x.g.includes(80) }],
   ['best-of-british', 'Best of British', { from: 'GB', fits: (x) => x.r >= 70 && x.v >= 200 }], ['world-cinema', 'World Cinema', { from: 'FR|ES|IT|DE|JP|KR|DK|SE|NO|MX|BR|IN|IR|PL', foreign: true, fits: (x) => film(x) && x.r >= 72 && x.v >= 300 && !has(x, 'animation') }],
   ['fifties', 'The Fifties and Before', { fits: years(1900, 1959) }], ['sixties', 'The Sixties', { fits: years(1960, 1969) }], ['seventies', 'The Seventies', { fits: years(1970, 1979) }], ['eighties', 'The Eighties', { fits: years(1980, 1989) }], ['nineties', 'The Nineties', { fits: years(1990, 1999) }], ['noughties', 'The Noughties', { fits: years(2000, 2009) }],
 ];
@@ -66,12 +66,13 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   // ---------- studios, directors and themes ----------
   const inAll = async (q, types = ['movie', 'tv']) => { const out = []; for (const type of types) for (const r of await whole(type, { ...base, ...q })) out.push(type[0] + r.id); return titles(out).sort(byPop); };
   await each(STUDIOS, group('studios', 'Studios'), async ([id, name, num], g) => {
+    if (typeof num === 'string') { const f = (await tmdb('/search/company', { query: num })).results?.filter((c) => fold(c.name) === fold(num)).map((c) => c.id); if (!f?.length) throw new Error('TMDB doesn’t know it'); return add(g, id, name, (await inAll({ with_companies: f.join('|') })).filter((x) => x.v >= 20).slice(0, 200)); }
     const c = await tmdb(`/company/${num}`); if (!fold(c.name).includes(fold(name).slice(0, 8)) && !fold(name).includes(fold(c.name).slice(0, 8))) throw new Error(`company ${num} is ${c.name}`);
     add(g, id, name, (await inAll({ with_companies: num })).filter((x) => x.v >= 20).slice(0, 200));
   });
   await each(DIRECTORS, group('directors', 'Directors'), async (name, g) => {
     const p = (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name) && x.known_for_department === 'Directing') || (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name)); if (!p) throw new Error('TMDB doesn’t know them');
-    const c = await tmdb(`/person/${p.id}/movie_credits`); add(g, `d${p.id}`, name === 'Joel Coen' ? 'The Coen Brothers' : name, titles((c.crew || []).filter((x) => x.job === 'Director').map((x) => `m${x.id}`)).filter((x) => x.v >= 50 && !has(x, 'documentary', 'music')).sort(byPop), 4);
+    const c = await tmdb(`/person/${p.id}/movie_credits`); add(g, `d${p.id}`, name === 'Joel Coen' ? 'The Coen Brothers' : name, titles((c.crew || []).filter((x) => x.job === 'Director').map((x) => `m${x.id}`)).filter((x) => x.v >= 50 && x.n !== 'The Tragedy of Macbeth' && !has(x, 'documentary', 'music')).sort(byPop), 4);
   });
   await each(THEMES, group('themes', 'Themes and Eras'), async ([id, name, o], g) => {
     let t = o.words ? titles(await filed(o.words)) : o.from ? await inAll({ with_origin_country: o.from }, o.foreign ? ['movie'] : undefined) : l;

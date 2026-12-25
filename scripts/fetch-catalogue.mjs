@@ -125,4 +125,4 @@ await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length }));   
 await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, left }));
 
 // last, so nothing here can hold up the rest: if it fails, yesterday's collections stay
-try { await buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 300, dir: OUT, today }); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }
+try { await buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today }); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }
