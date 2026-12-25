@@ -8,7 +8,7 @@
 //   GET  /staff/account/:id             one account. Never its Watchlist, notes, passwords, passkeys or sessions' codes
 //   POST /staff/account/:id/:action     reset, signout, lock, suspend, lift, ban, delete
 //   POST /staff/unban                   { email }: lifts a ban whose account has been deleted
-// The rest of this file is what the accounts service asks before it lets anyone in: gate(), held(), barred() and unlocked().
+// The rest of this file is what the accounts service asks before it lets anyone in: gate(), held(), lockedIn() and barred().
 import { b64u, rand, sha, hashToken, sessionUser, over, dropAlerts, eraseUser, forgetPending, isVerified, post, resetMail } from './auth.js';
 
 const SITE = 'https://tenner.stream', HELP = 'support@tenner.stream', DAY = 864e5, KEEP = 365;   // days the log is kept
@@ -53,13 +53,17 @@ export async function heldIds(env) {
 }
 const ukDate = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
 const ukTime = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
-// stops a sign-in to an account that's held, saying why it can't be used but never the reason staff gave
-export async function gate(env, id) {
-  const h = await held(env, id); if (!h) return;
+// stops a sign-in to an account that's suspended or banned, saying why it can't be used but never the reason given. A locked one
+// can sign in, and is then told it's locked (lockedIn). What would change one says so instead (locked): moving its Google account, or confirming an email
+export async function gate(env, id, locked = '') {
+  const h = await held(env, id); if (!h || (h.kind === 'lock' && !locked)) return;
+  if (h.kind === 'lock') throw new Error(`${locked}. Email ${HELP} for help`);
   if (h.kind === 'ban') throw new Error(`This account has been closed to sign-ins. If you think that’s a mistake, email ${HELP}`);
-  if (h.kind === 'suspend') throw new Error(`This account is suspended${h.until ? ` until ${ukDate(h.until)} at ${ukTime(h.until)}` : ''}. If you think that’s a mistake, email ${HELP}`);
-  const pw = await env.DB.prepare('SELECT 1 FROM passwords p JOIN verified v ON v.email = p.email AND v.user_id = p.user_id WHERE p.user_id = ?').bind(id).first();
-  throw new Error(pw ? `This account is locked to keep it safe. Reset your password to unlock it, or email ${HELP}` : `This account is locked to keep it safe. Email ${HELP} to unlock it`);
+  throw new Error(`This account is suspended${h.until ? ` until ${ukDate(h.until)} at ${ukTime(h.until)}` : ''}. If you think that’s a mistake, email ${HELP}`);
+}
+// whether this session (its hash) is signed in to a locked account: it stays signed in, but all it can do is sign out
+export async function lockedIn(env, token) {
+  await tables(env); return !!await env.DB.prepare(`SELECT 1 FROM sessions s JOIN holds h ON h.user_id = s.user_id WHERE s.token = ? AND h.kind = 'lock'`).bind(token).first();
 }
 // a banned address, however it's written: capitals, +tags and Gmail's dots don't make it another one. Kept only as a scrambled code
 const plain = (email) => { let [n, d] = String(email).trim().toLowerCase().split('@'); n = n.split('+')[0]; if (d === 'googlemail.com') d = 'gmail.com'; if (d === 'gmail.com') n = n.replace(/\./g, ''); return `${n}@${d}`; };
@@ -69,17 +73,17 @@ export async function barred(env, { email, google } = {}, id = '') {
   const ids = await Promise.all([email && banId('email', email), google && banId('google', google)].filter(Boolean));
   for (const b of ids) if (await env.DB.prepare('SELECT 1 FROM bans WHERE id = ? AND user_id != ?').bind(b, id).first()) throw new Error(`That email can’t be used for a Tenner account. If you think that’s a mistake, email ${HELP}`);
 }
-// a password reset, by the link in their own email, opens a lock (never a suspension or a ban)
-export async function unlocked(env, id) {
-  await tables(env); await env.DB.prepare(`DELETE FROM holds WHERE user_id = ? AND kind = 'lock'`).bind(id).run();
-}
 
 // ---------- who can use it ----------
 // (the accounts service says so with that account's own data, which is what makes the Staff Portal button show)
 export async function isStaff(env, id) { await tables(env); return !!await env.DB.prepare('SELECT 1 FROM staff WHERE user_id = ?').bind(id).first(); }
 async function member(req, env) {
   const me = await sessionUser(req, env);
-  if (!me) throw new Say('Signed out', 401);
+  if (!me) {
+    const t = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+    if (t.length >= 20 && await lockedIn(env, await hashToken(t))) throw new Say('Your account is locked', 423);   // still signed in, so not a 401
+    throw new Say('Signed out', 401);
+  }
   if (!await isStaff(env, me.id)) throw new Say('Not found', 404);
   await rules(env);   // nothing is done here without a log that can't be changed
   return me;
@@ -154,7 +158,7 @@ async function act(env, ctx, who, id, action, body) {
     const until = action === 'suspend' && days ? t + days * DAY : null;
     const bans = action !== 'ban' ? [] : await Promise.all([u.confirmed && ['email', u.password], typeof u.google === 'string' && ['email', u.google], u.google && ['google', (await db('SELECT google_sub AS g FROM users WHERE id = ?', id).first())?.g]].filter(Boolean).map(([k, v]) => banId(k, v)));
     await env.DB.batch([db('INSERT OR REPLACE INTO holds (user_id, kind, until, at) VALUES (?, ?, ?, ?)', id, action, until, t),
-      ...bans.map((b) => db('INSERT OR IGNORE INTO bans (id, user_id, at) VALUES (?, ?, ?)', b, id, t)), ...out(), log(action === 'suspend' ? until ? String(until) : 'open' : '')]);
+      ...bans.map((b) => db('INSERT OR IGNORE INTO bans (id, user_id, at) VALUES (?, ?, ?)', b, id, t)), ...(action === 'lock' ? forgetPending(env, id) : out()), log(action === 'suspend' ? until ? String(until) : 'open' : '')]);
     await dropAlerts(env, id);
   } else if (action === 'lift') {
     if (!u.kind) throw new Say('There’s nothing to lift');
