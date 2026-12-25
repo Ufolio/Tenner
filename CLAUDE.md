@@ -190,6 +190,9 @@ before the update is called done. A new data file or automatic job gets a line i
   files don't know as `far`; only `everything()` (Browse, search, Surprise Me) shows those, so Home stays quick. `browse.json` is still the
   popular 1,200 or so. Shows' age ratings come one at a time, so they're kept in `data/ratings.json` and asked for again every 60 days.
   With Hide 18s on, a far title with no known rating is hidden too. Tonight and Discover use it too: a far title has to be well liked (`liked()`).
+  Last in the same job, `scripts/collections.mjs` makes `data/collections.json`: Browse's Collections (`#collections`, `#collection/<id>`), in five
+  groups: award winners (Wikidata), film series, studios, directors, and themes and eras (TMDB). Add one by adding a line there. Which series each
+  film is in is remembered in `data/series.json`, so only new films are asked about. If it fails, the last collections stay.
   `data/picks.json` is a few hundred chosen from it each day, for Home (Hidden Gems, Under 90 Minutes, Classic Films) and New (Also Just
   Added, Recently Released), so those pages never need the big file.
   Home's row for the time of year (Halloween, Valentine's, Sunday afternoons…) is in `scripts/occasions.mjs`: dates, headings and what

@@ -10,6 +10,7 @@
 //   m minutes long (0: not known, or over 200)
 //   i posters (no slash or .jpg)   g genres, a letter each from gi   s services, a bit each from sk   c age rating, from ck (0: none known)
 import { mkdir, writeFile } from 'node:fs/promises';
+import { buildCollections } from './collections.mjs';
 import { OCCASIONS, occasionsOn } from './occasions.mjs';
 import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn } from './fetch-data.mjs';
 
@@ -47,7 +48,7 @@ for (const [bit, s] of SERVICES.entries()) {
     if (!r.poster_path || r.adult) continue;
     const k = type[0] + r.id, x = all.get(k); if (x) { x.s |= 1 << bit; continue; }
     const date = (type === 'tv' ? r.first_air_date : r.release_date) || '';
-    all.set(k, { k, n: (type === 'tv' ? r.name : r.title) || '', d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0 });
+    all.set(k, { k, n: (type === 'tv' ? r.name : r.title) || '', d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0, b: (r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
   }
 }
 console.log(`${all.size} titles after ${secs().toFixed(0)}s`);
@@ -122,3 +123,6 @@ await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows
 console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${came.length} arrived`);
 await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length }));   // for the About page
 await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, left }));
+
+// last, so nothing here can hold up the rest: if it fails, yesterday's collections stay
+try { await buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today }); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }
