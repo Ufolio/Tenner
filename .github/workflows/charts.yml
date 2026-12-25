@@ -69,7 +69,7 @@ jobs:
             for (const n of fs.readdirSync("site/data")) if (n.endsWith(".json") && read(n).sample) throw new Error(n + " is sample data");
             const t = read("trending.json");
             if (t.overall.tv.length < 5 || t.overall.movie.length < 5) throw new Error("the chart is too short");
-            for (const x of t.services) if (x.tv.length < 5 || x.movie.length < 5) console.log("::warning title=A short chart::" + x.label + " has only " + x.tv.length + " shows and " + x.movie.length + " films");
+            for (const x of t.services) if (x.tv.length < 5 || (x.movie.length < 5 && x.key !== "discovery")) console.log("::warning title=A short chart::" + x.label + " has only " + x.tv.length + " shows and " + x.movie.length + " films");
             if (read("browse.json").items.length < 100) throw new Error("the Browse list is too short");
             if (Object.keys(read("titles.json").items).length < 300) throw new Error("too few title details");
             // nothing may lose more than half of what was there an hour ago (a run by hand can, if it is meant)
