@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.53.1">
+  <link rel="stylesheet" href="tenner.css?v=3.54.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -179,7 +179,7 @@
         </section>
         <section class="box faq" id="copyright"><div class="hd"><h2>Copyright</h2></div>
           <details><summary>Copyright and Trademarks</summary><div class="tx">
-            <p>© 2026 Tenner. The Tenner name, logo, design, writing and code are ours; please don’t copy them or use them in a way that suggests you’re Tenner or that we endorse you.</p>
+            <p>© Tenner. The Tenner name, logo, design, writing and code are ours; please don’t copy them or use them in a way that suggests you’re Tenner or that we endorse you.</p>
             <p>Posters, artwork, trailers and title information belong to their studios, distributors and creators, and reach Tenner through TMDB and YouTube. Netflix, Disney+, Prime Video, HBO Max, Paramount+, Apple TV, NOW, Discovery+, Tubi, Sky, Freeview and the other names and logos shown are trademarks of their owners. They’re used only to show where titles are available, and don’t mean those companies endorse Tenner.</p>
             <p>Think something on Tenner uses your work without permission? See <a href="#takedown">Report copyright infringement</a>.</p>
           </div></details>
@@ -253,8 +253,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.53.1"></script>
-  <script src="frame.js?v=3.53.1"></script>
-  <script src="legal.js?v=3.53.1"></script>
+  <script src="store.js?v=3.54.0"></script>
+  <script src="frame.js?v=3.54.0"></script>
+  <script src="legal.js?v=3.54.0"></script>
 </body>
 </html>

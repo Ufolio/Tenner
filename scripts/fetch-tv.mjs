@@ -167,7 +167,10 @@ export function build(xml, now = Date.now()) {
     else { delete p.y; if (!p.s && !p.e && e - s >= 75 && !SPORT.test(p.t)) p.q = 1; }   // it might be: match() asks TMDB
     if (!raw.has(id)) raw.set(id, []); raw.get(id).push(p);
   }
-  const known = new Set(LIST.map((c) => c.id)), chans = [...LIST];
+  // a channel whose number in the feed has changed is found by its name instead, so it keeps its place and its Watch link
+  const bare = (id) => id.replace(/\.\w+$/, ''), there = new Set([...raw.keys()].map(bare)), said = (n) => fold(n).replace(/ (hd|sd|london)$/, ''), found = new Map();
+  for (const c of LIST) if (!there.has(c.id) && LIST.filter((x) => said(x.n) === said(c.n)).findIndex((x) => x === c) === 0) { const id = [...names].find(([id, n]) => /\.uk$/.test(id) && raw.has(id) && said(n) === said(c.n) && !LIST.some((x) => x.id === bare(id)))?.[0]; if (id) { found.set(c.k, bare(id)); console.log(`::warning title=Tenner TV::${c.n} is now ${id} in the feed, found by its name`); } }
+  const list = LIST.map((c) => found.has(c.k) ? { ...c, id: found.get(c.k) } : c), known = new Set(list.map((c) => c.id)), chans = [...list];
   const taken = new Set([...LIST.map((c) => c.k), ...PAGES, 'channels', 'reminders', 'search', 'settings', 'children']), keyOf = (b) => { let k = b.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); while (taken.has(k)) k += 'tv'; taken.add(k); return k; };
   for (const [id, n] of names) { const b = id.replace(/\.\w+$/, ''); if (known.has(b) || SKIP.test(id) || SKIP.test(b) || !/\.uk$/.test(id)) continue; chans.push({ k: keyOf(b), n: n.replace(/ HD$/, ''), id: b, g: 'more', w: '', at: '' }); }
   const ids = new Map([...raw.keys()].sort((a, b) => /\.ie$/.test(b) - /\.ie$/.test(a)).map((id) => [id.replace(/\.\w+$/, ''), id]));   // the same name in both countries: the UK's

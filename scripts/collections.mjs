@@ -61,6 +61,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
       add(awards, id, name, titles(got.filter((x) => ok.some((q) => x.a.value.endsWith(`/${q}`))).flatMap((x) => [x.m && `m${x.m.value}`, x.t && `t${x.t.value}`]).filter(Boolean)).filter((x) => x.v >= 20).sort((a, b) => b.d - a.d));
     }
   } catch (e) { warn('Collections', `no awards today (${e.message}); the last ones stay`); awards.keep = true; }
+  const last = await readFile(new URL('collections.json', dir), 'utf8').then(JSON.parse).catch(() => null), awardsAt = awards.keep ? last?.awardsAt || last?.generatedAt : new Date().toISOString();
   if (series.items.length) groups.push(series);
 
   // ---------- studios, directors and themes ----------
@@ -81,13 +82,14 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   });
 
   // each one's picture is its best known title's, and no two share one. Not an 18's while there's another
-  const used = new Set(), last = await readFile(new URL('collections.json', dir), 'utf8').then(JSON.parse).catch(() => null);
+  const used = new Set();
   for (const g of groups) for (const c of g.items) { const by = c.l.filter((x) => x.b).sort((a, b) => b.v - a.v), t = by.find((x) => !used.has(x.k) && x.c && !['18', 'R18'].includes(x.c)) || by.find((x) => !used.has(x.k)) || by[0]; if (t) { used.add(t.k); c.b = t.b; } }
   const out = groups.map((g) => g.keep ? last?.groups?.find((x) => x.id === g.id) : { id: g.id, name: g.name, items: g.items.filter((c) => c.b).map((c) => ({ id: c.id, name: c.name, b: c.b, k: c.l.map((x) => x.k), ...(c.of > c.l.length ? { of: c.of } : {}) })) }).filter((g) => g?.items.length);
   console.log(`collections: ${out.map((g) => `${g.name} ${g.items.length}`).join(', ')}`);
   if (process.argv.includes('--occasions')) for (const g of out) for (const c of g.items.slice(0, 60)) console.log(`  [${g.id}] ${c.name} (${c.k.length}${c.of ? ` of ${c.of}` : ''}): ${c.k.slice(0, 7).map((k) => all.get(k).n).join(' | ')}`);
   for (const k of Object.keys(films)) if (!all.has(k)) delete films[k];
+  const live = new Set(Object.values(films).map((f) => String(f[0]))); for (const id of Object.keys(sets)) if (!live.has(id)) delete sets[id];
   await writeFile(new URL('series.json', dir), JSON.stringify({ films, sets }));
   if (out.length < 3) throw new Error('hardly any');
-  await writeFile(new URL('collections.json', dir), JSON.stringify({ generatedAt: new Date().toISOString(), groups: out }));
+  await writeFile(new URL('collections.json', dir), JSON.stringify({ generatedAt: new Date().toISOString(), awardsAt, groups: out }));
 }

@@ -15,7 +15,7 @@ window.tnTransfer = (say) => {
     const j = async (u, n = 0) => { const r = await fetch(API + u).catch(() => null); if (r?.status === 429 && n < 8) { await new Promise((y) => setTimeout(y, 1e4)); return j(u, n + 1); } return r?.ok ? r.json().catch(() => null) : null; };   // asked too fast: wait, then carry on
     if (/^tt\d{1,10}$/.test(imdb || '')) { const x = await j(`/find/${imdb}`); if (x?.k) return x; }
     if (!title) return null;
-    const l = ((await j(`/search?q=${encodeURIComponent(String(title).slice(0, 80))}`))?.results || []).filter((x) => !type || x.type === type), same = l.filter((x) => fold(x.title) === fold(title)), near = (x) => year && x.year && Math.abs(x.year - year) <= 1;
+    const l = ((await j(`/search?q=${encodeURIComponent([...String(title)].slice(0, 80).join(''))}`))?.results || []).filter((x) => !type || x.type === type), same = l.filter((x) => fold(x.title) === fold(title)), near = (x) => year && x.year && Math.abs(x.year - year) <= 1;
     const like = (x) => { const [a, b] = [fold(x.title), fold(title)]; return a.includes(b) || b.includes(a); };   // never just whatever came first
     const x = same.find(near) || same[0] || l.find((x) => like(x) && (!year || near(x))); return x && { ...x, poster: x.poster ? IMG + x.poster : null };
   }

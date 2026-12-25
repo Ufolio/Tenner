@@ -164,7 +164,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   }
   const act = {
     devs: () => tip(matchMedia('(hover:hover)').matches || !$('#devs').matches(':popover-open')),
-    shut() { sessionStorage.removeItem('tenner-want'); if (new URLSearchParams(location.search).get('to') === 'tv') location.href = 'https://tv.tenner.stream/'; else if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.href = './'; },
+    shut() { try { sessionStorage.removeItem('tenner-want'); } catch {} if (new URLSearchParams(location.search).get('to') === 'tv') location.href = 'https://tv.tenner.stream/'; else if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.href = './'; },
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; b.setAttribute('aria-checked', remember); },
     async forgot() { const e = $('#em').value.trim(); if (!e) { $('#em').focus(); msg('Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },

@@ -111,7 +111,7 @@
   function go() {
     const h = location.hash.slice(1), m = h.match(/^a\/([\w-]{6,64})$/), was = s.id;
     if (h === 'main') return;
-    s.id = m ? m[1] : null; if (!m) s.view = h in VIEWS ? h : ''; if (m && s.view === 'log') s.view = '';
+    s.id = m ? m[1] : null; if (!m) s.view = Object.hasOwn(VIEWS, h) ? h : ''; if (m && s.view === 'log') s.view = '';
     if (s.id !== was) s.acc = null; document.title = `${s.id ? 'Account' : VIEWS[s.view].n} · Staff Portal · Tenner`;
     frame(); draw(); body.scrollTop = 0; $('#det')?.scrollTo(0, 0);
     load().then((ok) => { if (ok && s.id && !s.acc) open(s.id); });

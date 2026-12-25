@@ -178,6 +178,8 @@ before the update is called done. A new data file or automatic job gets a line i
 
 ## Runs by itself (keep it that way)
 - **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema, title details and Tenner TV's listings rebuilt and saved to `live-site`; keeps its own schedule alive.
+- **A service that disappears** from TMDB keeps its last chart for up to two weeks (`kept` in `trending.json`); `check-live.mjs` complains after two days.
+- **About's big 1** is the UK's No. 1 show, from `trending.json` (`aboutPics()` in `frame.js`), in TMDB's own crop round the star (`w600_and_h900_face`).
   GitHub skips many scheduled runs, so it's asked three times an hour and a try that finds the live chart under 40 minutes
   old stops at once (runs by hand always build).
   It also writes a small page per title (`site/t/<key>/`, not in git) whose tags give shared links that title's artwork and

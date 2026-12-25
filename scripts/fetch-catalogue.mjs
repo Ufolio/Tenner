@@ -76,7 +76,8 @@ for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];
 const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p), was = old?.t?.length || 0;
 const per = SERVICES.map((s, bit) => [s.label, l.filter((x) => x.s & 1 << bit).length]);
 console.log(`${l.length} titles, ${cut} left out, ${asked} of ${due.length} show ratings asked for, ${l.filter((x) => x.c).length} with an age rating, ${l.filter((x) => x.m).length} with a running time, ${secs().toFixed(0)}s`, per.map((x) => x.join(' ')).join(', '));
-if (l.length < 15000 || l.length < was * .7 || per.some(([, n]) => n < 100)) throw new Error(`only ${l.length} titles (${was} before)`);
+// a big drop is a slip the first few days, and the truth after that (a service that has closed or merged)
+if (l.length < 15000 || (age < 72 && (l.length < was * .7 || per.some(([, n]) => n < 100)))) throw new Error(`only ${l.length} titles (${was} before)`);
 const gi = [...new Set(l.flatMap((x) => x.g))].sort((a, b) => a - b), ck = ['', ...new Set(l.map((x) => x.c).filter(Boolean))], ABC = '0123456789abcdefghijklmnopqrstuvwxyz';
 if (gi.length > ABC.length) throw new Error('more genres than letters');
 const pack = (l) => ({ v: 1, generatedAt: new Date().toISOString(), gi, sk: SERVICES.map((s) => s.key), ck,
@@ -105,7 +106,7 @@ const rows = {
   recent: l.filter((x) => x.d >= ymd(45) && x.d <= ymd(0) && !x.g.some((g) => g === 10763 || g === 10767)).slice(0, 60),
 };
 // Home's rows for the time of year: today's and the next two days', in case this doesn't run. --occasions prints every one, to see how they'd look
-const uk = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }), show = process.argv.includes('--occasions'), on = Object.fromEntries([0, 1, 2].map((n) => [uk(n), occasionsOn(uk(n))]));
+const here = Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' })), uk = (n) => new Date(here + n * 864e5).toISOString().slice(0, 10), show = process.argv.includes('--occasions'), on = Object.fromEntries([0, 1, 2].map((n) => [uk(n), occasionsOn(uk(n))]));
 for (const o of OCCASIONS) if (show || Object.values(on).flat().some((x) => x.id === o.id)) try {
   const about = o.words && (o.id === 'christmas' ? festive : await filed(o.words));
   rows[o.id] = choose((x) => (!about || about.has(x.k)) && o.fits(x), o.id === 'christmas');
@@ -126,5 +127,6 @@ console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).j
 await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length }));   // for the About page
 await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, left }));
 
-// last, so nothing here can hold up the rest: if it fails, yesterday's collections stay
-try { await buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today }); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }
+// last, so nothing here can hold up the rest: if it fails, or takes too long, yesterday's collections stay
+try { await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), Math.max(3e4, 48e4 - secs() * 1e3))), buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today })]); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }
+process.exit(0);

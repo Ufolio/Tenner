@@ -88,7 +88,7 @@
   };
 
   // ---------- the account ----------
-  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here';
+  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here', UNSENT = 'tenner-unsent';
   const brief = () => get(KEEP) === '0' && !!get(SES);   // signed in without "stay signed in": ends soon after the last window closes
   let beat = 0;
   const alive = () => {
@@ -113,7 +113,7 @@
     leave() {
       return leaving ||= (async () => {
         if (owed && !account.locked()) {
-          const done = (async () => { await busy; return account.sync(); })();
+          const done = (async () => { await busy; for (let i = 0; i < 3 && owed; i++) await account.sync(); return !owed; })();   // (again if something changed on the way)
           if (!await Promise.race([done, new Promise((r) => setTimeout(r, 6000))]) && get(SES) && !confirm('Your latest changes haven’t reached your account. If you sign out now, they’ll be lost. Sign out anyway?')) return false;
         }
         if (get(SES)) { account.call('POST', '/auth/logout').catch(() => {}); account.forget(); }
@@ -169,12 +169,21 @@
   // without "stay signed in", the last window closed a while ago: out, with anything unsent sent first
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !here && navigator.onLine && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
-      const headers = { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` }, body = JSON.stringify({ data: account.local() });
-      [SES, ACC, KEEP, ALIVE, HELD, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe();
+      put(UNSENT, JSON.stringify({ t: get(SES), at: Date.now(), data: account.local() }));
+      [SES, ACC, KEEP, ALIVE, HELD, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe(); window.caches?.delete('tenner-api-v1').catch(() => {});
       addEventListener('load', () => alerts.disable());
-      const send = (left) => fetch(`${API}/me/data`, { method: 'PUT', headers, body }).then((r) => r.ok || r.status === 401 || Promise.reject()).catch(() => left && new Promise((r) => setTimeout(r, 1500)).then(() => send(left - 1)));
-      send(4).then(() => fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers })).catch(() => {});
     } }
+  // what that left behind waits here until the account has it, however long the connection takes (two weeks at most)
+  let sending = false, tries = 0;
+  const unsent = async () => {
+    const u = obj(UNSENT); if (!u.t || sending) return; if (Date.now() - u.at > 12096e5) { put(UNSENT, null); return; }
+    sending = true; const headers = { 'content-type': 'application/json', authorization: `Bearer ${u.t}` };
+    try {
+      const r = await fetch(`${API}/me/data`, { method: 'PUT', headers, body: JSON.stringify({ data: u.data }) });
+      if (r.ok || r.status === 401) { put(UNSENT, null); if (r.ok) fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers }).catch(() => {}); } else if (r.status === 400 || r.status === 413) put(UNSENT, null); else throw new Error(r.status);
+    } catch { setTimeout(unsent, tries++ < 4 ? 1500 : 6e4); } finally { sending = false; }
+  };
+  unsent(); addEventListener('online', unsent);
   alive();
   if (get(SES)) setTimeout(account.sync, 600);
   // an account locked or unlocked while a page is open: asked when you come back to it, and every five minutes while you're there

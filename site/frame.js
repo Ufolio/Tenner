@@ -22,7 +22,7 @@
 
   const NAV = [['home', 'Home'], ['new', 'New'], ['top10', 'Top 10'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
-  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
+  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.prefs.get().seenoff === false ? {} : st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
   const link = (k, n, now, c = '') => `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
   // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
@@ -42,14 +42,14 @@
   const nav = (now) => { const c = count(); return pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join(''); };
   const side = (now, q = '') => `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder="Search" aria-label="Search shows, films and people" autocomplete="off"></label><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
-  // About's pictures: its cinema screen (always HBO's Harry Potter, at Christmas), the title on box 8's, ten posters, and more for the wall
-  const SCREEN = '/8wWi0uWbHlsp2L304PnRI4CgeHY.jpg', screen = (size) => `https://image.tmdb.org/t/p/${size}${SCREEN}`;
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
+  // About's pictures: the No. 1 for the top, the title on box 8's, ten posters, and more for the wall
   function aboutPics(d = {}) {
     const art = (u, size) => { const m = /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[\w-]+\.(?:jpg|png|webp))$/.exec(u || ''); return m && `https://image.tmdb.org/t/p/${size}${m[1]}`; };
     const shows = d.overall?.tv || [], wide = (d.overall?.movie || []).concat(shows).map((x) => art(x.backdrop, 'w1280')).filter(Boolean);
-    return { screen: screen(innerWidth * Math.min(devicePixelRatio || 1, 2) > 1500 && !lite() ? 'w1920_and_h1080_multi_faces' : 'w1280'), haze: `${screen('w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
+    const one = shows.find((x) => art(x.backdrop, 'w300'));   // the UK's No. 1 show, inside About's big 1
+    return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
   window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };

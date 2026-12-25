@@ -3,7 +3,7 @@
 // last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
 // 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.53.1', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.54.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
@@ -13,7 +13,9 @@ const CORE = ['./', 'index.html', 'tenner.css', 'links.js', 'store.js', 'frame.j
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled(CORE.map((u) => c.add(new Request(u, { cache: 'reload' })))))
-    .catch(() => {}).then(() => Promise.race([freshData(), new Promise((r) => setTimeout(r, 8000))])).then(() => self.skipWaiting()));   // 'reload': past the browser's cache, so this version's own files
+    .catch(() => {}).then(async () => {   // a connection that dropped half way: the version before stays, and the browser tries again later
+      const c = await caches.open(SHELL); for (const u of ['./', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'tenner.js']) if (!await c.match(u)) throw new Error('not all here');
+    }).then(() => Promise.race([freshData(), new Promise((r) => setTimeout(r, 8000))])).then(() => self.skipWaiting()));   // 'reload': past the browser's cache, so this version's own files
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => ![SHELL, IMGS, FONTS, API, KEEP].includes(k)).map((k) => caches.delete(k))))
@@ -135,8 +137,9 @@ self.addEventListener('notificationclick', (e) => {
 self.addEventListener('message', (e) => {
   if (e.data?.type === 'keep' && Array.isArray(e.data.items)) e.waitUntil(keep(e.data.items.slice(0, 500)));
 });
+let run = 0;   // a newer list stops the one before, so nothing is put back after it's been let go
 async function keep(items) {
-  const c = await caches.open(KEEP), want = new Map();
+  const me = ++run, c = await caches.open(KEEP), want = new Map();
   for (const x of items) {
     if (!/^[mt]\d{1,9}$/.test(x?.k || '')) continue;
     want.set(`${APIS}/title/${x.k}`, 1);
@@ -147,7 +150,7 @@ async function keep(items) {
   const have = new Set((await c.keys()).map((r) => r.url)); have.delete(at);
   await Promise.all([...have].filter((u) => !want.has(u)).map((u) => c.delete(u)));
   const todo = [...want].filter(([u, api]) => !have.has(u) || (old && api));
-  const one = async () => { for (let x; (x = todo.shift());) { try { const [u, api] = x, r = await (api ? fetch(u) : pic(u)); if (r.ok) { await c.put(u, r); got += api; } } catch {} } };
+  const one = async () => { for (let x; me === run && (x = todo.shift());) { try { const [u, api] = x, r = await (api ? fetch(u) : pic(u)); if (r.ok && me === run) { await c.put(u, r); got += api; } } catch {} } };
   await Promise.all([one(), one(), one()]);
   if (old && got) await c.put(at, new Response(String(Date.now())));
 }

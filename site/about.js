@@ -1,18 +1,9 @@
-// The About page's moving parts: what's on the cinema screen, today's posters, the dial, the boxes (on phones they
+// The About page's moving parts: today's No. 1 in the big 1, the posters, the dial, the boxes (on phones they
 // slide in as you scroll, from the left, then the right), and what some of them do as you reach them. The words are all in about.html, so the page reads without this.
 (() => {
   const $ = (s) => document.querySelector(s), page = $('.ab'), { still, aboutPics } = window.tnFrame, quiet = still();
   const going = new Map(), stop = (el) => { cancelAnimationFrame(going.get(el)); going.delete(el); }, ease = (x) => x < .5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2;   // what's running, by its element
   const pic = (src, cls = '') => { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.className = cls; i.src = src; return i; };
-
-  // the audience: three rows, darkest at the front
-  const head = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cy="-38" rx="17" ry="21"/><path d="M-42 40C-42 2-26-12 0-12S42 2 42 40z"/></g>`;
-  const seat = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-46 70V8q0-20 20-20h52q20 0 20 20v62z"/>`;
-  $('.seats').innerHTML = [[92, .62, 20, '#120d0b'], [138, .86, 15, '#0a0706'], [196, 1.2, 11, '#000']].map(([y, s, n, fill]) => {
-    let row = '';
-    for (let i = 0; i <= n; i++) { const x = (i + (n % 2 ? .5 : 0)) * 1200 / n; row += ((i * 7 + n) % 5 < 2 ? head(x, y - 6 * s, s) : '') + seat(x, y, s); }
-    return `<g fill="${fill}">${row}<path d="M0 ${y + 40 * s}H1200V260H0z"/></g>`;
-  }).join('');
 
   // the six pages, with the menu's own icons and links
   $('.six').append(...[...document.querySelectorAll('.tabs a')].slice(0, 6).map((a) => { const c = a.cloneNode(true); c.removeAttribute('aria-current'); return c; }));
@@ -39,10 +30,14 @@
   function time(v) { rng.value = v; const t = mins(Math.round(v / 10) * 10); $('.sld b i').textContent = t; rng.setAttribute('aria-valuetext', t); $('.sld').style.setProperty('--v', `${(v - 20) / 1.8}%`); }
   rng.addEventListener('pointerdown', () => stop(rng)); rng.addEventListener('input', () => { stop(rng); time(+rng.value); });
 
-  const { screen, haze } = aboutPics();
-  $('.scr').prepend(pic(screen));
-  // the screen's light on the room: the picture blurred once into a few hundred dots and stretched, where a live blur this big is worked out again on every frame
-  const glow = new Image(); glow.crossOrigin = 'anonymous'; glow.onload = () => { for (const g of document.querySelectorAll('.haze')) try { g.replaceChildren(blurred(glow, g)); } catch { /* the room stays dark */ } }; glow.src = haze;
+  // today's No. 1, inside the big 1: TMDB crops the picture round its star, who stands in the number's stem
+  function top({ one, screen, haze }) {
+    if (!screen) return;
+    if (one) { const a = document.createElement('a'), p = $('.top1'); a.href = `./?t=t${+one.id}`; a.textContent = one.title; const l = document.createElement('span'), m = document.createElement('span'); l.append(a, ' is the No. 1 show today.'); m.textContent = 'Tomorrow, it could be anything.'; p.replaceChildren(l, m); }
+    const big = pic(screen); unpack(big).then(() => { if (!big.naturalWidth) return; const i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); for (const [k, v] of Object.entries({ href: screen, x: -82, width: 693, height: 1040 })) i.setAttribute(k, v); $('.one g').append(i); });
+    const small = new Image(); small.crossOrigin = 'anonymous'; small.onload = () => { for (const g of document.querySelectorAll('.haze')) try { g.replaceChildren(blurred(small, g)); } catch { /* the room stays dark */ } }; small.src = haze;
+  }
+  // its light on the room: the picture blurred once into a few hundred dots and stretched, where a live blur this big is worked out again on every frame
   function blurred(img, box) {
     const DOT = 26, S = 64 / DOT, w = Math.max(8, Math.round(box.clientWidth / DOT)), h = Math.max(8, Math.round(box.clientHeight / DOT)), floor = box.classList.contains('floor');
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; g.imageSmoothingQuality = 'high';
@@ -56,7 +51,7 @@
     }
     for (let i = 0; i < w * h; i++) {
       const x = (i % w + .5) / w, y = (Math.floor(i / w) + .5) / h, o = a[i * 4 + 3] / 255 || 1, [R, G, B] = [0, 1, 2].map((q) => a[i * 4 + q] / o), l = .213 * R + .715 * G + .072 * B;
-      const fade = floor ? 1 - Math.hypot((x - .5) / .56, (y - .46) / .5) : (1 - y) / .4;   // it fades out in a pool on the floor, and towards the seats
+      const fade = floor ? 1 - Math.hypot((x - .5) / .56, (y - .46) / .5) : (1 - y) / .4;   // it fades out in a pool on the floor, and towards the foot
       [R, G, B].forEach((v, q) => { d[i * 4 + q] = (l + (v - l) * 1.6) / 2; }); d[i * 4 + 3] = a[i * 4 + 3] * Math.min(1, Math.max(0, fade));
     }
     g.putImageData(px, 0, 0); return c;
@@ -68,7 +63,7 @@
   const unpack = (i) => Promise.race([i.decode(), new Promise((_, no) => setTimeout(no, 6000))]).catch(() => {});
   fetch('data/trending.json').then((r) => r.json()).then((d) => {
     made = Date.parse(d.generatedAt) || 0; dial();
-    const p = aboutPics(d);
+    const p = aboutPics(d); top(p);
     $('.nall').insertAdjacentHTML('afterbegin', window.tnFrame.wall(p.many));   // more posters, drifting behind the biggest number
     const cards = p.posters.map((u) => pic(u)); Promise.all(cards.map(unpack)).then(() => { $('.fan').append(...cards); });   // all together, or not yet
     if (!p.big) return;
