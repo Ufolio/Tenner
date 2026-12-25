@@ -3,7 +3,7 @@
 // IMDb numbers go to Tenner's search service, to find each one.
 window.tnTransfer = (say) => {
   const { API, saved, progress, services, prefs, stars, account } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';
-  const KEYS = ['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'crunchyroll', 'discovery', 'tubi', 'free'], many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const KEYS = ['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'tubi', 'free'], many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const good = (k) => typeof k === 'string' && /^[mt]\d{1,9}$/.test(k), spot = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n > 0 && n < 1000);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
   // the newest state is read again just before saving, so nothing you add meanwhile is lost

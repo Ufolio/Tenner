@@ -38,10 +38,9 @@ export const SERVICES = [
   // the free UK services together (Channel 4, BBC iPlayer, ITVX, 5), found by TMDB's numbers only
   { key: 'free',      label: 'Free to watch', match: /(?!)/, ids: [103, 38, 41, 333], logo: 'free.svg' },
   // new ones go at the end. Eleven is the most there can be until the accounts service keeps more than ten choices (worker/src/auth.js)
-  { key: 'now',         label: 'NOW',         match: /^now( tv.*)?$/ },
-  { key: 'crunchyroll', label: 'Crunchyroll', match: /^crunchyroll/ },
-  { key: 'discovery',   label: 'Discovery+',  match: /^discovery ?plus/ },
-  { key: 'tubi',        label: 'Tubi',        match: /^tubi/ },
+  { key: 'now',       label: 'NOW',         match: /^now( tv.*)?$/ },
+  { key: 'discovery', label: 'Discovery+',  match: /^discovery ?plus/ },
+  { key: 'tubi',      label: 'Tubi',        match: /^tubi/ },
 ];
 const RESELLER = /\b(amazon|apple tv|roku premium|roku) channel\b/;
 

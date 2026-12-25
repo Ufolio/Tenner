@@ -2,14 +2,14 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.52.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.53.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
   const folded = new Map(), foldName = (s) => { let f = folded.get(s); if (f === undefined) folded.set(s, f = fold(s)); return f; };   // every title's name is compared as you type
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
   const file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp|svg))$/i.exec(u || ''); return m ? '/' + m[1] : ''; };
-  const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['crunchyroll', 'Crunchyroll'], ['discovery', 'Discovery+'], ['tubi', 'Tubi'], ['free', 'Free to Watch']];
+  const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['tubi', 'Tubi'], ['free', 'Free to Watch']];
   const NAME = Object.fromEntries(S), FREE = new Set(['BBC iPlayer', 'ITVX', 'Channel 4', '5']), ico = (k) => `svc/${k}.${k === 'free' ? 'svg' : 'webp'}`;
   const DAY = 864e5, UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), iso = (d) => UK.format(new Date(d)), MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
   const untilOf = (ms) => [[Math.floor(ms / 864e5), 'Day'], [Math.floor(ms / 36e5) % 24, 'Hour'], [Math.floor(ms / 6e4) % 60, 'Minute']].filter(([v], i) => i || v);   // for a countdown
@@ -269,7 +269,7 @@
 
   // ---------- the Watchlist on computers: how long it'll take, then what's next, in the order you've put it ----------
   const listHead = () => `<div class="hd"><h1>Watchlist</h1><div class="r">${seg('wl', s.wl, [['todo', 'To Watch'], ['seen', 'Watched']], 'List')}${btn('shareList', I.share, { c: 'sq', al: 'Share Watchlist' })}</div></div>`;
-  const TINT = { netflix: '#f0323c', disney: '#19b5c5', prime: '#1f9bff', hbomax: '#8f7bff', paramount: '#2a5cff', appletv: '#98989d', now: '#0e9a86', crunchyroll: '#ff6400', discovery: '#6b7cff', tubi: '#8a1aff', free: '#2fb35a' };
+  const TINT = { netflix: '#f0323c', disney: '#19b5c5', prime: '#1f9bff', hbomax: '#8f7bff', paramount: '#2a5cff', appletv: '#98989d', now: '#0e9a86', discovery: '#6b7cff', tubi: '#8a1aff', free: '#2fb35a' };
   // the day a title you can't watch yet arrives: a new title, or the next episode of a show you've caught up with
   const waits = (t) => {
     if (t.soon) return t.soon; const nx = t.info?.nx, n = nextUp(t);   // a season's episodes are counted before they've all been shown
@@ -338,7 +338,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
   function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); warm(); } }); }
   function warm() { setTimeout(() => { if (navigator.connection?.saveData) return; [1, 2].forEach((i) => heroes.length > i && fetchPic(heroes[(hi + i) % heroes.length])); }, 1200); }
   const claim = (t) => { if (t.soon) return `${t.soon.endsWith('-12-25') ? 'Christmas Day' : when(t.soon)} on ${NAME[best(t)]}`; for (const k of mine.length ? order() : ['all', ...S.map((x) => x[0])]) { const i = (ch[k]?.[t.type] || []).findIndex((x) => x.k === t.k); if (i >= 0) return `No. ${i + 1} ${W[t.type]} ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`; } if (t.k === PIN.k) return `New on ${NAME[best(t)]}`; return mine.length ? `Trending on ${NAME[best(t)]}` : 'Trending in the UK'; };
-  const leads = () => today() >= PIN.from && today() <= PIN.lead && allowed(T.get(PIN.k)) ? T.get(PIN.k) : null;   // the title in the spotlight, whatever services and filters are chosen
+  const leads = () => today() >= PIN.from && today() <= PIN.lead && T.get(PIN.k)?.s.length && ok(T.get(PIN.k)) ? T.get(PIN.k) : null;   // the title in the spotlight: only with every service showing, or its own switched on
   function pickHeroes() {
     const pl = popular(), inn = new Set(pl.map((t) => t.k)), out = new Map();
     for (const k of feat) if (inn.has(k)) out.set(k, T.get(k));
@@ -683,7 +683,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       return `<main class="home" data-k="home">${h ? hero(h) : ''}<div class="page">${[
         mine.length || s.kind || s.genre ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${a}, Episode ${b}` }); }), { all: '#watchlist' }),
         ...(mine.length ? order().flatMap(chartShelf) : chartShelf('all')),
-        leads() ? shelf(`${T.get(PIN.k).title}, From the Start`, [PIN.k, ...PIN.with].map((k) => T.get(k)).filter(allowed).map((t) => cardOf(t, { sub: t.year }))) : '',
+        leads() ? shelf(`${T.get(PIN.k).title}, From the Start`, [PIN.k, ...PIN.with].map((k) => T.get(k)).filter((t) => t && ok(t)).map((t) => cardOf(t, { sub: t.year }))) : '',
         ...now.map((x) => shelf(x.name, x.l.map((t) => cardOf(t)), { id: `on-${x.id}`, all: x.id === 'christmas' ? '#christmas' : '' })),
         rise, shelf('Trending Worldwide', few(abroad()).map((t) => cardOf(t))), love,
         XMAS() && !now.length ? shelf('Christmas Favourites', pl.filter((t) => t.xm).sort((a, b) => b.pop - a.pop).slice(0, 18).map((t) => cardOf(t)), { all: '#christmas' }) : '',

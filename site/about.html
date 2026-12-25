@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.52.0">
+  <link rel="stylesheet" href="tenner.css?v=3.53.0">
 </head>
 <body data-page="about">
   <div class="app" id="app">
@@ -37,7 +37,7 @@
         <div class="cdb "><section class="c n10"><div class="fan" aria-hidden="true"></div><h2><b class="n">10</b> Shows. And ten films.</h2><p>The most popular on each service in the UK right now, side by side.</p></section></div>
         <div class="cdb w6"><section class="c n9"><div class="ntf" aria-hidden="true"><div><img src="icon-96.png" alt=""><span><b>A show you follow</b>New episode out today</span><time>9:00</time></div><div><img src="icon-96.png" alt=""><span><b>A film you saved</b>Leaving in three days</span><time>9:00</time></div></div><h2><b class="n">9</b> In the morning.</h2><p>When Tenner tells you a new episode is out, or that something on your Watchlist is about to leave.</p></section></div>
         <div class="cdb w6"><section class="c n8"><div class="big8" aria-hidden="true"></div><div class="dts" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><h2><b class="n">8</b> On the big screen.</h2><p>Trending titles take turns at the top of Home.</p></section></div>
-        <div class="cdb "><section class="c n7"><div class="seven"><img class="ico" src="svc/netflix.webp" alt="Netflix" title="Netflix"><img class="ico" src="svc/disney.webp" alt="Disney+" title="Disney+"><img class="ico" src="svc/prime.webp" alt="Prime Video" title="Prime Video"><img class="ico" src="svc/hbomax.webp" alt="HBO Max" title="HBO Max"><img class="ico" src="svc/paramount.webp" alt="Paramount+" title="Paramount+"><img class="ico" src="svc/appletv.webp" alt="Apple TV" title="Apple TV"><img class="ico" src="svc/now.webp" alt="NOW" title="NOW"><img class="ico" src="svc/crunchyroll.webp" alt="Crunchyroll" title="Crunchyroll"><img class="ico" src="svc/discovery.webp" alt="Discovery+" title="Discovery+"><img class="ico" src="svc/tubi.webp" alt="Tubi" title="Tubi"><img class="ico" src="svc/free.svg" alt="Free to Watch" title="Free to Watch"></div><h2><b class="n">7</b> Days a week.</h2><p>Eleven places to watch, kept up to date every day. Pick yours, and Tenner shows only those.</p></section></div>
+        <div class="cdb "><section class="c n7"><div class="seven"><img class="ico" src="svc/netflix.webp" alt="Netflix" title="Netflix"><img class="ico" src="svc/disney.webp" alt="Disney+" title="Disney+"><img class="ico" src="svc/prime.webp" alt="Prime Video" title="Prime Video"><img class="ico" src="svc/hbomax.webp" alt="HBO Max" title="HBO Max"><img class="ico" src="svc/paramount.webp" alt="Paramount+" title="Paramount+"><img class="ico" src="svc/appletv.webp" alt="Apple TV" title="Apple TV"><img class="ico" src="svc/now.webp" alt="NOW" title="NOW"><img class="ico" src="svc/discovery.webp" alt="Discovery+" title="Discovery+"><img class="ico" src="svc/tubi.webp" alt="Tubi" title="Tubi"><img class="ico" src="svc/free.svg" alt="Free to Watch" title="Free to Watch"></div><h2><b class="n">7</b> Days a week.</h2><p>Ten places to watch, kept up to date every day. Pick yours, and Tenner shows only those.</p></section></div>
         <div class="cdb w7"><section class="c n6"><nav class="six" aria-label="Tenner’s pages"></nav><h2><b class="n">6</b> Pages. That’s the lot.</h2><p>Everything Tenner does is one tap away.</p></section></div>
         <div class="cdb w5"><section class="c n5"><ul class="wd"><li>Netflix</li><li>Letterboxd</li><li>IMDb</li><li>Trakt</li><li>Tenner</li></ul><h2><b class="n">5</b> Ways to bring it all.</h2><p>Import what you’ve already watched, rated and saved.</p></section></div>
         <div class="cdb w5"><section class="c n4"><ul class="wd"><li>BBC iPlayer</li><li>ITVX</li><li>Channel 4</li><li>5</li></ul><h2><b class="n">4</b> Free players.</h2><p>Sharing one Top 10 between them.</p></section></div>
@@ -52,8 +52,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.52.0"></script>
-  <script src="frame.js?v=3.52.0"></script>
-  <script src="about.js?v=3.52.0"></script>
+  <script src="store.js?v=3.53.0"></script>
+  <script src="frame.js?v=3.53.0"></script>
+  <script src="about.js?v=3.53.0"></script>
 </body>
 </html>

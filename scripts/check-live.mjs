@@ -28,7 +28,7 @@ await Promise.all([
   part('charts', async () => {
     const d = await data('trending'); fresh('charts', d.generatedAt, 2); ok(!d.sample, 'charts are real, not sample data');
     ok(d.overall.tv.length >= 10 && d.overall.movie.length >= 10, `UK charts: ${d.overall.tv.length} shows, ${d.overall.movie.length} films`);
-    for (const s of d.services) ok((s.tv?.length ?? 0) >= 10 && (s.movie?.length ?? 0) >= 10, `${s.label}: ${s.tv?.length ?? 0} shows, ${s.movie?.length ?? 0} films`);
+    for (const s of d.services) ok((s.tv?.length ?? 0) >= 10 && ((s.movie?.length ?? 0) >= 10 || s.key === 'discovery'), `${s.label}: ${s.tv?.length ?? 0} shows, ${s.movie?.length ?? 0} films`);   // Discovery+ has hardly any films, so no film chart
     ok(d.services.length >= 6, `${d.services.length} services`);
     ok((await text(`${SITE}/t/t${d.overall.tv[0].id}/`)).includes('og:title'), 'share page for the No. 1 show');
   }),

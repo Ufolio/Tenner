@@ -114,7 +114,9 @@ for (const o of OCCASIONS) if (show || Object.values(on).flat().some((x) => x.id
 
 // what's turned up on a service since last time. Only a real arrival counts: not one that left and came back within a month (TMDB's lists
 // flicker), nor an old title that has just had its fifth rating; and a service that gains hundreds at once is a slip, not news
-const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), old.s[i]])), day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
+// the services each title was on yesterday, by name, so taking one out or adding one can't mix the rest up
+const moved = (s) => (old.sk || []).reduce((b, k, i) => { const to = SERVICES.findIndex((x) => x.key === k); return s & 1 << i && to >= 0 ? b | 1 << to : b; }, 0);
+const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), moved(old.s[i])])), day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
 const slip = SERVICES.map((_, bit) => came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length > 300), added = Object.fromEntries((picked?.added || []).filter(([, d]) => Date.now() - Date.parse(d) < 14 * 864e5));
 for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= day;
 for (const [k, d] of Object.entries(left)) if (today - d >= 30) delete left[k]; for (const [k, s] of before) if (s & ~(all.get(k)?.s || 0)) left[k] = today;
