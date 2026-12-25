@@ -252,10 +252,13 @@
   }
 
   // ---------- your account: signed in on tenner.stream, which hands this site a session of its own ----------
-  const SESS = 'tenner-tv-session', USER = 'tenner-tv-user'; let soon = 0, syncing = null, owed = false, changed = false;   // owed: something here hasn't reached the account; changed: it's happened since the last send
+  const SESS = 'tenner-tv-session', USER = 'tenner-tv-user', HELD = 'tenner-tv-held'; let soon = 0, syncing = null, owed = false, changed = false;   // owed: something here hasn't reached the account; changed: it's happened since the last send
   const acct = {
     token: () => store.get(SESS, null), user: () => store.get(USER, null),
-    async call(m, p, b, t = acct.token()) { const r = await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: b && JSON.stringify(b) }), d = await r.json().catch(() => ({})); if (r.status === 401 && t && t === acct.token()) acct.forget(); if (!r.ok) throw new Error(d.error || r.status); return d; },
+    async call(m, p, b, t = acct.token()) { const r = await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: b && JSON.stringify(b) }), d = await r.json().catch(() => ({})); if (r.status === 401 && t && t === acct.token()) acct.forget(); if (t && t === acct.token() && (r.ok || r.status === 423)) acct.lock(!r.ok); if (!r.ok) throw Object.assign(new Error(d.error || r.status), { status: r.status }); return d; },
+    // locked in the Staff Portal: the page is covered until it's unlocked, from the moment it opens
+    lock(on) { store.set(HELD, on || null); acct.cover(); },
+    cover: () => window.tnFrame.held(!!acct.token() && !!store.get(HELD, null), () => acct.call('GET', '/me'), async () => { await acct.call('POST', '/auth/logout').catch(() => {}); acct.forget(); }),
     // The account's channels come first, then any stars changed here go on top of them, so two devices never undo each other. Anything changed
     // while an answer is on its way goes round again, rather than being written over by it
     sync: () => !acct.token() ? Promise.resolve() : syncing ||= (async () => {
@@ -270,7 +273,7 @@
       }
     })().catch(() => {}).finally(() => { syncing = null; }),
     soon() { if (!acct.token()) return; owed = changed = true; clearTimeout(soon); soon = setTimeout(acct.sync, 1200); },
-    forget() { [SESS, USER, 'tenner-tv-wl', REM, GONE, FAV, PAT, OPS].forEach((k) => store.set(k, null)); clearTimeout(soon); owed = false; draw(); },
+    forget() { acct.lock(false); [SESS, USER, 'tenner-tv-wl', REM, GONE, FAV, PAT, OPS].forEach((k) => store.set(k, null)); clearTimeout(soon); owed = false; draw(); },
   };
   const signIn = () => { try { sessionStorage.setItem('tenner-tv-asked', String(Date.now())); } catch { /* storage off */ } location.href = 'https://tenner.stream/account.html?to=tv'; };
   async function arrive() {   // only a session this tab asked for: a link from someone else can't sign you in as them
@@ -308,12 +311,13 @@
   document.addEventListener('load', (e) => { if (e.target.matches?.('.cd>img')) e.target.dataset.ok = ''; }, true);
   document.addEventListener('error', (e) => { const i = e.target; if (!i.matches?.('.cd>img')) return; const [n, ...r] = (i.dataset.next || '').split(' '); if (n) { i.dataset.next = r.join(' '); i.src = n; } else i.remove(); }, true);
   let w0 = wide(); addEventListener('resize', () => { if (ix && wide() !== w0) { w0 = wide(); draw(); } arrows(); });
-  addEventListener('storage', (e) => { if (e.key?.startsWith('tenner-tv') && !/-(last|fired|ops|pat)$/.test(e.key) && ix) draw(); });
+  addEventListener('storage', (e) => { if (e.key?.startsWith('tenner-tv') && !/-(last|fired|ops|pat)$/.test(e.key) && ix) draw(); if (e.key === HELD || e.key === SESS) acct.cover(); });
+  let asked = Date.now();   // a page left open asks every five minutes, as tenner.stream does
   function tick() {   // the bars and minutes move on; when a programme ends, the page moves to the next
-    check(); if (owed && !syncing && navigator.onLine) acct.sync(); if (document.hidden) return; const n = mins(); for (const i of document.querySelectorAll('[data-a0]')) i.style.transform = `scaleX(${done({ a: +i.dataset.a0, z: +i.dataset.z0 }).toFixed(4)})`; for (const s of document.querySelectorAll('[data-left]')) s.textContent = left({ z: +s.dataset.left });
+    check(); if ((owed || Date.now() - asked > 3e5) && !syncing && navigator.onLine) { asked = Date.now(); acct.sync(); } if (document.hidden) return; const n = mins(); for (const i of document.querySelectorAll('[data-a0]')) i.style.transform = `scaleX(${done({ a: +i.dataset.a0, z: +i.dataset.z0 }).toFixed(4)})`; for (const s of document.querySelectorAll('[data-left]')) s.textContent = left({ z: +s.dataset.left });
     if ([...document.querySelectorAll('[data-z0]')].some((i) => +i.dataset.z0 <= n) || (tick.at && tick.at <= n) || dayOf(n) !== tick.d) { tick.d = dayOf(n); tick.at = 0; draw(); } if (ix && Date.now() - ixAt > 6e5) index(1).then(draw, () => { ixAt = Date.now() - 48e4; });
   }
-  tick.d = dayOf(mins()); setInterval(tick, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); acct.sync(); } });
+  acct.cover(); tick.d = dayOf(mins()); setInterval(tick, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); acct.sync(); } });
   async function start() {
     failed = false; v = read(); draw(); if (!start.on) { start.on = 1; arrive(); } try { await index(); } catch { failed = true; draw(); return; }
     v = read(); draw(); check(); if (v.at) { load(v.key).then(() => { if (!wide()) info(v.key, v.at); }, () => {}); }

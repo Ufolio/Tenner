@@ -84,9 +84,24 @@
     try { await Promise.all([job, new Promise((r) => setTimeout(r, 3000))]); } finally { shut(); await gone; }
     return job;
   };
+  // a locked account: this covers whatever page you're on until it's unlocked, or you sign out. It can't be closed
+  let cover = null;
+  window.tnFrame.held = (on, again, out) => {
+    if (!on) { const d = cover; cover = null; d?.close(); return; } if (cover) return;
+    const d = cover = document.createElement('dialog'); d.className = 'barred'; d.setAttribute('aria-labelledby', 'heldH'); d.setAttribute('aria-describedby', 'heldP');
+    d.innerHTML = `<div>${svg('<rect x="4" y="8" width="10" height="7.500" rx="2"/><path d="M6 8V5.500a3 3 0 0 1 6 0V8"/>', 44)}<h1 id="heldH">Your Account Is Locked</h1><p class="dim" id="heldP">Tenner Support has locked your account. You’re still signed in, but you can’t use Tenner until it’s unlocked. Nothing in your account has been deleted.</p><p class="dim">If you think this is a mistake, reach out to support at <a class="link" href="mailto:support@tenner.stream">support@tenner.stream</a>.</p><div class="acts"><button type="button" class="btn" data-h="out">Sign Out</button><button type="button" class="btn pri" data-h="again">Check Again</button></div><p class="dim" role="status"></p><a class="link" href="https://tenner.stream/legal.html">Privacy and Terms</a></div>`;
+    d.addEventListener('cancel', (e) => e.preventDefault()); d.addEventListener('close', () => { if (cover === d) { d.showModal(); d.focus(); } else d.remove(); });
+    d.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-h]'); if (!b) return; if (b.dataset.h === 'out') return out();
+      const p = d.querySelector('[role=status]'); b.disabled = true; p.textContent = ''; const ok = await again().then(() => true, (x) => x.status === 423); b.disabled = false; if (cover === d) p.textContent = ok ? 'It’s still locked.' : 'No connection. Try again.';
+    });
+    document.querySelectorAll('dialog[open]').forEach((x) => x.close()); d.tabIndex = -1; document.querySelector('.app').append(d); d.showModal(); d.focus();
+  };
+  const lockedNow = () => { const a = window.tnStore?.account; if (a && document.body.dataset.page !== 'legal') window.tnFrame.held(a.locked(), () => a.call('GET', '/me'), () => a.leave()); };   // (Privacy and Terms can always be read)
+  addEventListener('tn:locked', lockedNow); addEventListener('pageshow', (e) => { if (e.persisted) lockedNow(); }); lockedNow();
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
-  const hello = () => { try { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
+  const hello = () => { try { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.locked()) return; if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');

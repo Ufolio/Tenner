@@ -685,3 +685,5 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .app .small-print .help{padding-bottom:20px}.app .help p{margin:4px 0 16px;text-wrap:balance}
 @media(max-width:1100px){.small-print{grid-template-columns:minmax(0,1fr);gap:16px}.small-print aside{display:contents}.small-print aside .box:first-child{order:-1}}
 @media(max-width:760px){.app .legal .you{margin-top:64px}.app .legal>.small-print{margin-top:32px}.app .small-print .box{padding:16px 16px 4px}.app .small-print .help{padding-bottom:16px}.app .legal .faq summary,.legal .faq .tx{font-size:16px}}
+/* a locked account: covers the whole page */
+.app .barred{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:24px;background:var(--win);color:var(--ink);overflow-y:auto}.barred[open]{display:grid;place-items:center}.barred>div{display:grid;justify-items:center;gap:12px;max-width:440px;text-align:center}.barred svg{color:var(--dim);margin-bottom:8px}.barred p{line-height:1.5}.barred p:empty{display:none}.app .barred p .link{display:inline;height:auto;padding:0}.barred .acts{justify-content:center;margin:12px 0}.barred:focus{outline:none}

@@ -88,7 +88,7 @@
   };
 
   // ---------- the account ----------
-  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', ALIVE = 'tenner-alive', HERE = 'tenner-here';
+  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here';
   const brief = () => get(KEEP) === '0' && !!get(SES);   // signed in without "stay signed in": ends soon after the last window closes
   let beat = 0;
   const alive = () => {
@@ -104,12 +104,15 @@
     token: () => get(SES), stale: false,
     user() { try { return get(SES) ? JSON.parse(get(ACC) || 'null') : null; } catch { return null; } },
     staff: () => !!get(SES) && get('tenner-staff') === '1',   // shows the Staff Portal button; what it opens is checked by the server
+    // locked by the Staff Portal: still signed in, but there's nothing you can use until it's unlocked (frame.js covers the page)
+    locked: () => !!get(SES) && get(HELD) === '1',
+    lock(on) { if (on === account.locked()) return; put(HELD, on ? '1' : null); say('tn:locked'); if (!on) { say('tn:saved'); soon(); } },
     // signed out, however it came about: your Watchlist and the rest leave with you (the account keeps them), and so do this device's alerts
-    forget() { [SES, ACC, KEEP, ALIVE, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); window.caches?.delete('tenner-api-v1').catch(() => {}); say('tn:account'); },
+    forget() { [SES, ACC, KEEP, ALIVE, HELD, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); window.caches?.delete('tenner-api-v1').catch(() => {}); say('tn:locked'); say('tn:account'); },
     // Sign Out: anything not in the account yet goes there first. If it can't, you choose. True once you're out
     leave() {
       return leaving ||= (async () => {
-        if (owed) {
+        if (owed && !account.locked()) {
           const done = (async () => { await busy; return account.sync(); })();
           if (!await Promise.race([done, new Promise((r) => setTimeout(r, 6000))]) && get(SES) && !confirm('Your latest changes haven’t reached your account. If you sign out now, they’ll be lost. Sign out anyway?')) return false;
         }
@@ -121,6 +124,7 @@
       const t = get(SES), r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
       const d = await r.json().catch(() => ({}));
       if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) account.forget();   // (a wrong password isn't the end of a session)
+      if (t && get(SES) === t) { if (r.status === 423) account.lock(true); else if (r.ok && path.startsWith('/me')) account.lock(false); }
       if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong'), { status: r.status, data: d });
       return d;
     },
@@ -166,16 +170,19 @@
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !here && navigator.onLine && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
       const headers = { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` }, body = JSON.stringify({ data: account.local() });
-      [SES, ACC, KEEP, ALIVE, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe();
+      [SES, ACC, KEEP, ALIVE, HELD, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe();
       addEventListener('load', () => alerts.disable());
       const send = (left) => fetch(`${API}/me/data`, { method: 'PUT', headers, body }).then((r) => r.ok || r.status === 401 || Promise.reject()).catch(() => left && new Promise((r) => setTimeout(r, 1500)).then(() => send(left - 1)));
       send(4).then(() => fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers })).catch(() => {});
     } }
   alive();
   if (get(SES)) setTimeout(account.sync, 600);
+  // an account locked or unlocked while a page is open: asked when you come back to it, and every five minutes while you're there
+  let asked = Date.now(); const check = () => { if (document.hidden || !get(SES) || Date.now() - asked < 6e4) return; asked = Date.now(); account.call('GET', '/me').catch(() => {}); };
+  document.addEventListener('visibilitychange', check); setInterval(check, 3e5);
   // another window changed something
   addEventListener('storage', (e) => {
-    const n = { 'tenner-watchlist': 'tn:saved', 'tenner-progress': 'tn:saved', 'tenner-stars': 'tn:saved', 'tenner-services': 'tn:mine', 'tenner-settings': 'tn:prefs', 'tenner-seen': 'tn:marks', 'tenner-hidden': 'tn:marks', 'tenner-notes': 'tn:marks', 'tenner-session': 'tn:account', 'tenner-account': 'tn:account' }[e.key];
+    const n = { 'tenner-watchlist': 'tn:saved', 'tenner-progress': 'tn:saved', 'tenner-stars': 'tn:saved', 'tenner-services': 'tn:mine', 'tenner-settings': 'tn:prefs', 'tenner-seen': 'tn:marks', 'tenner-hidden': 'tn:marks', 'tenner-notes': 'tn:marks', 'tenner-session': 'tn:account', 'tenner-held': 'tn:locked', 'tenner-account': 'tn:account' }[e.key];
     if (n) { owed = true; quiet = true; say(n); quiet = false; }   // signing out here sends that window's changes too
   });
 
