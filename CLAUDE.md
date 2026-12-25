@@ -128,6 +128,9 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   the chart it belongs to. The tab bar is frosted.
 - **Top 10 on computers** (`deskChart()`, `.ten-*`) keeps the same choice of service and Shows or Films: the ten down the left, and the picked one
   (`s.spot`) filling the page behind, with its facts, achievements, Watch and Watchlist. Click or arrow keys pick; clicking the picked one again opens it. The rows share the window's height, so all ten fit.
+- **Top 10's extras** (`listOf()`, `news()`, `tools()`, `trail()`, `dice()`, `chartCard()`): the last 30 days of every chart are in `data/ten.json` (written each hour with
+  `history.json`, asked for only on Top 10). From it come the day menu (`s.day`, with This Week worked out from daily places), each title's line and best place (`journey()`, back to the last gap in the
+  records), and what's changed. Hide Watched (`s.unseen`) keeps the real chart numbers. Small icons mark a title that's in more than one service's ten. Share draws a picture on the device; nothing is uploaded.
 - **Top 10 side by side** (`sideChart()`, `.sbs`, `.sc`): the switch by Shows or Films turns either page into a column for each service. Every service shows until you pick some
   (`s.cmp`); container queries on `.sc` give wide columns pictures and narrow ones a poster and a list, and `--p` sizes the No. 1 so all ten fit the window. A column's heading opens
   that service on its own. On phones you swipe between services. The layout and services are remembered on the device (`tenner-top-view`, `tenner-top-picks`).

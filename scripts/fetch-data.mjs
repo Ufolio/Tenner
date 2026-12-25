@@ -350,6 +350,9 @@ export function addMovement(data, prev, now = new Date()) {
   h.hours[hour] = snap; h.days[day] = snap;
   for (const k of Object.keys(h.hours)) if (age(k) > 30) delete h.hours[k];
   for (const k of Object.keys(h.days)) if (age(k) > 24 * 30) delete h.days[k];
+  // the name, year and poster of everything in those days, so an earlier chart can still be shown (ten.json)
+  h.names ||= {}; for (const list of Object.values(charts)) for (const it of list) h.names[keyOf(it)] = [it.title, it.year || null, it.poster ? `/${it.poster.split('/').pop()}` : null];
+  const kept = new Set(Object.values(h.days).flatMap((d) => Object.values(d).flat())); for (const k of Object.keys(h.names)) if (!kept.has(k)) delete h.names[k];
   trackLife(h, data, day, keyOf);
   // the reference: nearest to 24 hours ago, or the oldest at least 3 hours old
   const past = Object.keys(h.hours).filter((k) => age(k) >= 3).sort();
@@ -1051,6 +1054,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       try {
         const h = addMovement(data, await liveCopy('history.json'));
         await write('history.json', h);
+        await write('ten.json', { generatedAt: data.generatedAt, days: h.days, x: h.names });
         await write('week.json', buildWeek(data, h));
       }
       catch (err) { warn('Movement', `couldn't work out chart movement (${err.message})`); }

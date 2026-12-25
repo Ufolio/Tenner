@@ -45,6 +45,7 @@ await Promise.all([
     ok(l.filter((x) => x.aw).length >= 80 && l.filter((x) => x.w).length >= 40, `achievements: ${l.filter((x) => x.aw).length} titles with awards, ${l.filter((x) => x.w).length} with weeks in Netflix's Top 10`); }),
   part('prices', async () => { const d = await data('prices'), l = Object.values(d.items); fresh('rent and buy prices', d.generatedAt, 2); ok(l.length > 0, `prices for ${l.length} films`); fresh('the newest of them', new Date(Math.max(0, ...l.map((x) => x.at))).toISOString(), 96); }),
   part('search', async () => { const r = await fetch('https://tenner-api.danseacroft.workers.dev/search?q=bluey', { headers: { origin: SITE }, signal: AbortSignal.timeout(30000) }), d = await r.json(); ok(r.ok && d.results?.length > 0, `the search and accounts service answers (${r.status})`); }),
+  part('earlier charts', async () => { const d = await data('ten'), days = Object.keys(d.days); fresh('earlier charts', d.generatedAt, 2); ok(days.length > 1 && d.days[days.sort().at(-1)]['all:tv']?.length === 10, `earlier charts kept (${days.length} days)`); }),
   part('This Week', async () => fresh('This Week', (await data('week')).generatedAt, 2)),
   part('New', async () => { const d = await data('new'); fresh('New', d.generatedAt, 36); ok(d.items.length >= 10, `New has ${d.items.length} titles`); }),
   part('hero titles', async () => fresh('hero titles', (await data('featured')).generatedAt, 36)),
