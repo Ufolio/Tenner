@@ -1,0 +1,13 @@
+name: Count the catalogue
+on: { push: { branches: ['claude/count-catalogue'] } }
+permissions: { contents: read }
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node count.mjs
+        env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}' }
