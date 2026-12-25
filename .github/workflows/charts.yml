@@ -52,6 +52,7 @@ jobs:
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
           WATCHMODE_API_KEY: ${{ secrets.WATCHMODE_API_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
           SITE_URL: https://tenner.stream
         run: |
           # without the key the script would write made-up sample data, which must never go live
