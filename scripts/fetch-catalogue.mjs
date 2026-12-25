@@ -7,7 +7,7 @@
 // The file is in columns, most popular first, because it's half the size that way:
 //   t ids (a show's is negative)   n names   d dates as 20261225 (0: none)   r score x 10 (0: under 20 ratings)   v how many rated it
 //   i posters (no slash or .jpg)   g genres, a letter each from gi   s services, a bit each from sk   c age rating, from ck (0: none known)
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn } from './fetch-data.mjs';
 
 const OUT = new URL('../site/data/', import.meta.url), began = Date.now(), secs = () => (Date.now() - began) / 1000, today = Math.floor(Date.now() / 864e5);
@@ -70,6 +70,7 @@ console.log(`${l.length} titles, ${cut} left out, ${asked} of ${due.length} show
 if (l.length < 15000 || l.length < was * .7 || per.some(([, n]) => n < 100)) throw new Error(`only ${l.length} titles (${was} before)`);
 const gi = [...new Set(l.flatMap((x) => x.g))].sort((a, b) => a - b), ck = ['', ...new Set(l.map((x) => x.c).filter(Boolean))], ABC = '0123456789abcdefghijklmnopqrstuvwxyz';
 if (gi.length > ABC.length) throw new Error('more genres than letters');
+await mkdir(OUT, { recursive: true });
 await writeFile(new URL('all.json', OUT), JSON.stringify({ v: 1, generatedAt: new Date().toISOString(), gi, sk: SERVICES.map((s) => s.key), ck,
   t: l.map((x) => (x.k[0] === 't' ? -1 : 1) * x.k.slice(1)), n: l.map((x) => x.n), d: l.map((x) => x.d), r: l.map((x) => x.r), v: l.map((x) => x.v),
   i: l.map((x) => x.i.slice(1).replace(/\.jpg$/, '')), g: l.map((x) => x.g.slice(0, 4).map((g) => ABC[gi.indexOf(g)]).join('')), s: l.map((x) => x.s), c: l.map((x) => ck.indexOf(x.c)) }));
