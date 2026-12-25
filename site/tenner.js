@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.45.1';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.45.2';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -277,8 +277,8 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
   }
   const arm = () => { clearInterval(timer); timer = setInterval(turn, 7000); };
   function turn() {
-    if (s.view !== 'home' || s.sheet || s.still || calm() || held || document.hidden || heroes.length < 2 || body.scrollTop > 300) return;
-    for (let i = 1; i < heroes.length; i++) { const n = (hi + i) % heroes.length, p = fetchPic(heroes[n]); if (p.ok === 1) { s.hero = n; draw(); warm(); return; } if (!p.ok) return; }
+    if (s.view !== 'home' || s.sheet || s.still || calm() || held || swipe || document.hidden || heroes.length < 2 || body.scrollTop > 300) return;
+    for (let i = 1; i < heroes.length; i++) { const n = (hi + i) % heroes.length, p = fetchPic(heroes[n]); if (p.ok === 1) { s.hero = n; dragged = Date.now(); draw(); warm(); return; } if (!p.ok) return; }
   }
   function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); warm(); } }); }
   function warm() { setTimeout(() => { if (navigator.connection?.saveData) return; [1, 2].forEach((i) => heroes.length > i && fetchPic(heroes[(hi + i) % heroes.length])); }, 1200); }
@@ -1086,7 +1086,7 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
   }
   const slide = (e, d) => { const r = $('.row', e.closest('.shelf')); r.scrollBy({ left: d * r.clientWidth * .8, behavior: calm() ? 'auto' : 'smooth' }); };
   app.addEventListener('click', (e) => {
-    if (Date.now() - dragged < 250 && e.target.closest('.dc')) { e.preventDefault(); return; }   // the end of a throw, not a tap
+    if (Date.now() - dragged < 250 && e.target.closest('.dc,.hero')) { e.preventDefault(); return; }   // the end of a throw or a swipe, or the splash has just turned: not a tap on what's there now
     if (e.target.closest('.skip')) { e.preventDefault(); body.focus(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
@@ -1153,7 +1153,7 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
   addEventListener('pointerup', (e) => { const g = swipe; swipe = null; if (!g) return; const d = e.clientX - g.x; if (Math.abs(d) > 45 && Math.abs(d) > 1.5 * Math.abs(e.clientY - g.y)) { dragged = Date.now(); show((hi + (d < 0 ? 1 : -1) + heroes.length) % heroes.length); } });
   body.addEventListener('scroll', () => { const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('down', y > 24); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
   topEl.addEventListener('focusin', () => app.classList.remove('fold'));
-  addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  addEventListener('pointerup', drop); addEventListener('pointercancel', (e) => { swipe = null; drop(e); });
   app.addEventListener('dragstart', (e) => { if (e.target.closest('.dc')) e.preventDefault(); });
   app.append(peekEl); app.addEventListener('pointermove', peekMove, { passive: true }); app.addEventListener('scroll', (e) => { if (!peekEl.contains(e.target)) peekHide(); }, { capture: true, passive: true });
   app.addEventListener('pointerdown', (e) => { if (!e.target.closest('.peek')) peekHide(); }); document.documentElement.addEventListener('pointerleave', peekHide); addEventListener('keydown', peekHide); addEventListener('resize', peekHide);

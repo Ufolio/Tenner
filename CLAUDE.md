@@ -166,6 +166,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - Merge and push without asking. Always `git pull --rebase` first (the site is also edited from another device).
 - Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js site-worker/index.js`. The server only lets styles and scripts be kept if their version is its own.
 - After each update: a quick code check, and remove any code that's no longer used.
+- **A tap has to be meant.** One guard in `frame.js` covers every page: a touch opens nothing if the finger slid more than 10px, the page was moving, or what's under it changed. New gestures needn't check for themselves.
 - Test what you change (Playwright on phone and computer sizes, both themes); run the worker's auth tests after touching accounts.
 
 ## After every push: check it's live and running (the owner's standing rule)
