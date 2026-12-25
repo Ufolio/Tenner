@@ -21,7 +21,7 @@ jobs:
   charts:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - name: Is the live chart already fresh?
         id: gate
@@ -92,6 +92,13 @@ jobs:
           cp -r site/data/tv /tmp/tv-was 2>/dev/null || true
           timeout 300 node scripts/fetch-tv.mjs || {   # (stopped here before the step's own limit, which would stop Publish too)
           echo "::warning title=Tenner TV::The listings could not be made, so the last ones stay up"; rm -rf site/data/tv; [ -d /tmp/tv-was ] && mv /tmp/tv-was site/data/tv; exit 0; }
+
+      # Everything streaming in the UK, for Browse and search: once a day (the script stops at once if it isn't due). The last one stays if it fails
+      - name: Fetch the full catalogue
+        if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-catalogue.mjs') != ''
+        timeout-minutes: 7
+        env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}' }
+        run: timeout 390 node scripts/fetch-catalogue.mjs || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json 2>/dev/null || true; }
 
       # Saves only the data and the share pages. If the last commit was this job's own, it's replaced, so the repository
       # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
