@@ -8,7 +8,7 @@ on:
     # GitHub drops many scheduled runs when it's busy, so it's asked three times an hour; a try that finds the live
     # chart under 40 minutes old stops straight away
     - cron: '7,27,47 * * * *'
-    - cron: '35 9 * * *'   # the daily check
+    - cron: '35 9,14 * * *'   # the daily check, asked for twice in case GitHub drops one
   workflow_dispatch:
     inputs:
       full: { description: 'Rebuild the full catalogue now', type: boolean, default: false }
@@ -17,13 +17,12 @@ permissions:
   contents: write   # to save the new data to live-site
   actions: write    # only for the keepalive step below
 
-concurrency: { group: charts, cancel-in-progress: false }
-
 jobs:
   charts:
     if: github.ref == 'refs/heads/main'
+    concurrency: { group: charts, cancel-in-progress: false }   # one at a time (here, not on the whole file, so a new run can't push the daily check out of the queue)
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 40
     steps:
       - name: Is the live chart already fresh?
         id: gate
@@ -95,19 +94,14 @@ jobs:
           timeout 300 node scripts/fetch-tv.mjs || {   # (stopped here before the step's own limit, which would stop Publish too)
           echo "::warning title=Tenner TV::The listings could not be made, so the last ones stay up"; rm -rf site/data/tv; [ -d /tmp/tv-was ] && mv /tmp/tv-was site/data/tv; exit 0; }
 
-      # Everything streaming in the UK, for Browse and search: once a day (the script stops at once if it isn't due). The last one stays if it fails
-      - name: Fetch the full catalogue
-        if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-catalogue.mjs') != ''
-        timeout-minutes: 7
-        env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}', NOW: "${{ inputs.full && '--now' || '' }}" }
-        run: timeout 390 node scripts/fetch-catalogue.mjs $NOW || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json site/data/collections.json site/data/series.json site/data/picks.json site/data/count.json 2>/dev/null || true; }
-
       # Saves only the data and the share pages. If the last commit was this job's own, it's replaced, so the repository
       # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
       # this run fails instead, and the next one starts from that change.
-      - name: Publish
+      - name: Publish the charts
         if: steps.gate.outputs.go == 'yes'
         run: |
+          cat > "$RUNNER_TEMP/publish.sh" <<'END'
+          set -e
           bot='41898282+github-actions[bot]@users.noreply.github.com'
           git config user.name 'github-actions[bot]'; git config user.email "$bot"
           was=$(git rev-parse HEAD)
@@ -120,6 +114,20 @@ jobs:
             git commit -q -m "$msg"
           fi
           git push --force-with-lease="live-site:$was" origin HEAD:live-site
+          END
+          bash "$RUNNER_TEMP/publish.sh"
+
+      # Everything streaming in the UK, for Browse and search: once a day (the script stops at once if it isn't due), after the
+      # charts have gone out, so it can never hold them up. The last one stays if it fails
+      - name: Fetch the full catalogue
+        if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-catalogue.mjs') != ''
+        timeout-minutes: 11
+        env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}', NOW: "${{ inputs.full && '--now' || '' }}" }
+        run: timeout 600 node scripts/fetch-catalogue.mjs $NOW || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json site/data/collections.json site/data/series.json site/data/picks.json site/data/count.json 2>/dev/null || true; }
+
+      - name: Publish the catalogue
+        if: steps.gate.outputs.go == 'yes'
+        run: bash "$RUNNER_TEMP/publish.sh"
 
       # GitHub pauses scheduled workflows after 60 days without a commit; re-enabling it every run keeps it going
       - name: Keep the timetable alive
@@ -153,7 +161,7 @@ jobs:
 
   # Everything looked over once a day. A failed run makes GitHub email the owner.
   check:
-    if: github.ref == 'refs/heads/main' && (github.event.schedule == '35 9 * * *' || github.event_name == 'workflow_dispatch')
+    if: always() && github.ref == 'refs/heads/main' && (github.event.schedule == '35 9,14 * * *' || github.event_name == 'workflow_dispatch')
     needs: charts
     runs-on: ubuntu-latest
     timeout-minutes: 10
