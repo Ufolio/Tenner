@@ -12,7 +12,7 @@ const SITE = 'https://tenner.stream', API = 'https://tenner-api.danseacroft.work
 const enc = new TextEncoder();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sign = async (env, uid) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`digest|${uid}|${env.RESEND_API_KEY}`)))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
-const LABEL = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to watch' };
+const LABEL = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
 const MAX = 75;   // Resend's free plan sends 100 a day, and sign-ups and password resets need some
 
 export async function digestOff(req, env, url) {
@@ -46,22 +46,23 @@ export async function digestRun(env, force = false) {
   const { results = [] } = await env.DB.prepare(`SELECT u.id, u.name, d.data, COALESCE(v.email, CASE WHEN u.google_sub IS NOT NULL THEN u.email END) AS email
     FROM userdata d JOIN users u ON u.id = d.user_id LEFT JOIN passwords p ON p.user_id = u.id LEFT JOIN verified v ON v.email = p.email AND v.user_id = u.id
       LEFT JOIN digests g ON g.user_id = u.id
-    WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? ORDER BY COALESCE(g.day, ''), u.created LIMIT 400`).bind(day).all();   // whoever's waited longest goes first
-  let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0;
+    WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? AND (v.email IS NOT NULL OR (u.google_sub IS NOT NULL AND u.email IS NOT NULL)) ORDER BY COALESCE(g.day, ''), u.created LIMIT 400`).bind(day).all();   // whoever's waited longest goes first
+  let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0, later = false;
   const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) VALUES (?, ?, ?)').bind(u.id, day, s).run();
   const off = await heldIds(env);   // accounts staff have locked, suspended or banned
   for (const u of results) {
-    if (off.has(u.id)) continue;
+    if (off.has(u.id)) { await done(u, 0); continue; }
     if (sent >= MAX) break;
     if (failed >= 3) return;   // the mail service is down: the next hour carries on from here
     let d; try { d = JSON.parse(u.data); } catch { continue; }
     if (d.settings?.digest !== true || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.email || '')) continue;
     const mail = await build(env, u, d, fresh, week, day);
+    if (mail === undefined) { later = true; continue; }
     if (!mail) { await done(u, 0); continue; }
     if (await over(env, 'mail', 85, 864e5)) break;   // counted with the day's other post, leaving some for people's accounts
-    if (await sendMail(env, u.email, mail.subject, mail).catch(() => false)) { sent++; await done(u, 1); } else failed++;
+    if (await sendMail(env, u.email, mail.subject, { ...mail, idem: `digest/${day}/${u.id}` }).catch(() => false)) { sent++; await done(u, 1); } else failed++;
   }
-  if (failed) return;
+  if (failed || later || (results.length === 400 && sent < MAX)) return;
   await env.PUSH.put('meta:digest', day);
   console.log(`Sunday email: ${sent} sent`);
 }
@@ -70,9 +71,9 @@ async function build(env, u, d, fresh, week, day) {
   const wl = (d.watchlist || []).filter((x) => /^[mt]\d+$/.test(x?.k || '')), want = new Map(wl.map((x) => [x.k, x]));
   const key = (x) => `${x.type === 'movie' ? 'm' : 't'}${x.id}`, end = new Date(Date.parse(day) + 7 * 864e5).toISOString().slice(0, 10), since = new Date(Date.parse(day) - 7 * 864e5).toISOString().slice(0, 10);
   const when = (iso) => { const g = Math.round((Date.parse(iso) - Date.parse(day)) / 864e5); return g <= 0 ? 'today' : g === 1 ? 'tomorrow' : new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); };
-  const eps = [];
+  const eps = []; let missed = false;
   for (const x of wl.filter((x) => x.k[0] === 't').slice(0, 60)) {
-    const e = await nextEpisode(env, x.k.slice(1)).catch(() => null);
+    const e = await nextEpisode(env, x.k.slice(1)).catch(() => null); if (!e) missed = true;
     if (e?.nx && e.nx[0] >= day && e.nx[0] < end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${when(e.nx[0])}`, at: e.nx[0] });
   }
   eps.sort((a, b) => a.at.localeCompare(b.at));
@@ -84,7 +85,7 @@ async function build(env, u, d, fresh, week, day) {
   const c = (week?.climbers || []).find((x) => week.items?.[x.k] && mine.includes(x.c.split(':')[0]));
   const climb = c ? [{ k: c.k, line: `${week.items[c.k].title}, up ${c.by} to No. ${c.to} on ${week.labels?.[c.c.split(':')[0]] || LABEL[c.c.split(':')[0]] || 'the charts'}` }] : [];
   const parts = [['New episodes this week', eps.slice(0, 8)], ['Arrived from your Watchlist', arrived.slice(0, 6)], ['Leaving soon', leaving.slice(0, 6)], ['Biggest climber', climb]].filter(([, l]) => l.length);
-  if (!eps.length && !arrived.length && !leaving.length) return null;   // nothing of theirs this week: no email
+  if (!eps.length && !arrived.length && !leaving.length) return missed ? undefined : null;   // nothing of theirs this week: no email
   const off = `${API}/digest/off?u=${encodeURIComponent(u.id)}&s=${await sign(env, u.id)}`;
   const hi = u.name ? `Morning, ${u.name.split(' ')[0]}.` : 'Morning.';
   const subject = eps.length ? `This week: ${eps.length} new episode${eps.length > 1 ? 's' : ''} from your Watchlist` : leaving.length ? `${leaving.length} from your Watchlist leaving soon` : 'Your week on Tenner';

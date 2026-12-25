@@ -9,7 +9,7 @@
 //   POST /staff/account/:id/:action     reset, signout, lock, suspend, lift, ban, delete
 //   POST /staff/unban                   { email }: lifts a ban whose account has been deleted
 // The rest of this file is what the accounts service asks before it lets anyone in: gate(), held(), lockedIn() and barred().
-import { b64u, rand, sha, hashToken, sessionUser, over, dropAlerts, eraseUser, forgetPending, isVerified, post, resetMail } from './auth.js';
+import { b64u, rand, sha, hashToken, sessionUser, over, dropAlerts, eraseUser, forgetPending, isVerified, post, resetMail, capped } from './auth.js';
 
 const SITE = 'https://tenner.stream', HELP = 'support@tenner.stream', DAY = 864e5, KEEP = 365;   // days the log is kept
 const now = () => Date.now();
@@ -116,7 +116,7 @@ async function counts(env) {
 async function find(env, who, q) {
   q = q.trim().slice(0, 100); if (q.length < 2) return { people: [], more: false };
   if (await over(env, `sf:${who.id}`, 600, 36e5)) throw new Say('That’s a lot of searches. Wait a while, then try again', 429);
-  const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`, l = await all(env.DB.prepare(`${ROW} WHERE (u.name LIKE ?2 ESCAPE '\\' OR p.email LIKE ?2 ESCAPE '\\' OR u.email LIKE ?2 ESCAPE '\\') ORDER BY u.name COLLATE NOCASE, u.id LIMIT 11`).bind(now(), like));
+  const like = q.toLowerCase(), l = await all(env.DB.prepare(`${ROW} WHERE (instr(lower(u.name), ?2) OR instr(lower(p.email), ?2) OR instr(lower(u.email), ?2)) ORDER BY u.name COLLATE NOCASE, u.id LIMIT 11`).bind(now(), like));
   // an email that's banned though its account has gone: it can still be lifted
   const left = !l.length && /^\S+@\S+\.\S+$/.test(q) && await env.DB.prepare('SELECT 1 FROM bans WHERE id = ?').bind(await banId('email', q)).first();
   return { people: l.slice(0, 10).map(person), more: l.length > 10, ...(left ? { banned: q } : {}) };
@@ -178,7 +178,7 @@ export async function staffRoute(req, env, ctx, url, json, cors, origin) {
   try {
     if (!env.DB || (origin !== SITE && origin !== env.STAFF_ORIGIN) || !['GET', 'POST'].includes(m)) throw new Say('Not found', 404);   // from tenner.stream itself, and nowhere else (STAFF_ORIGIN is for a test copy)
     if (+req.headers.get('content-length') > 2e4) throw new Say('That’s too much to send', 413);
-    const who = await member(req, env), sent = m === 'POST' ? await req.json().catch(() => ({})) : {}, body = sent && typeof sent === 'object' ? sent : {};
+    const who = await member(req, env), sent = m === 'POST' ? await capped(req, 2e4) : {}, body = sent && typeof sent === 'object' ? sent : {};
     if (p === '/overview' && m === 'GET') return send(await overview(env));
     if (p === '/find' && m === 'GET') return send(await find(env, who, url.searchParams.get('q') || ''));
     if (p === '/held' && m === 'GET') {

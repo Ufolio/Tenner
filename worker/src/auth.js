@@ -161,7 +161,7 @@ export function merge(a = {}, b = {}) {
   const swipes = Object.fromEntries(Object.entries(sw).sort((x, y) => y[1][1] - x[1][1]).slice(0, 1500));
   const settings = { ...(newer('settings', 'pfat') || {}) }, da = a.dat || 0, db = b.dat || 0;
   if (da !== db) settings.digest = !!(da > db ? a : b).settings?.digest;
-  return { v: 1, watchlist, removed, progress, pat, stars, swipes, services: newer('services', 'sat') || [], sat: Math.max(a.sat || 0, b.sat || 0), settings, pfat: Math.max(a.pfat || 0, b.pfat || 0), dat: Math.max(da, db),
+  return { v: 1, watchlist, removed, progress, pat, stars, swipes, services: (!a.sat && !a.services?.length ? b.services : newer('services', 'sat')) || [], sat: Math.max(a.sat || 0, b.sat || 0), settings, pfat: Math.max(a.pfat || 0, b.pfat || 0), dat: Math.max(da, db),
     tv: mergeTv(a.tv, b.tv), seen: mergeMarks(a.seen, b.seen, 1000), hidden: mergeMarks(a.hidden, b.hidden, 1000), notes: mergeMarks(a.notes, b.notes, 1000) };
 }
 // what you've watched, what you're not interested in and your notes: { k: [on or note, when, title, year, poster] },
@@ -209,17 +209,18 @@ function cleanMarks(o, note) {
 // keep what a device sends to the shape and size we expect
 function clean(d) {
   const str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : null);
+  const back = new Map((Array.isArray(d?.watchlist) ? d.watchlist : []).map((x) => [x?.k, +x?.at || 0]));   // put back after it was removed
   return {
     watchlist: (Array.isArray(d?.watchlist) ? d.watchlist : []).filter((x) => /^[mt]\d{1,9}$/.test(x?.k)).sort(newest((x) => +x.at || 0)).slice(0, 600)
       .map((x) => ({ k: x.k, type: x.type === 'movie' ? 'movie' : 'tv', title: str(x.title, 200) || '', year: str(String(x.year ?? ''), 4) || null, poster: /^https:\/\/image\.tmdb\.org\//.test(x.poster || '') ? x.poster.slice(0, 200) : null, at: at(x.at) })),
-    removed: Object.fromEntries(Object.entries(d?.removed || {}).filter(([k, t]) => /^[mt]\d{1,9}$/.test(k) && +t).sort(newest((x) => +x[1])).slice(0, 1000).map(([k, t]) => [k, at(t)])),
+    removed: Object.fromEntries(Object.entries(d?.removed || {}).filter(([k, t]) => /^[mt]\d{1,9}$/.test(k) && +t && !(back.get(k) > +t)).sort(newest((x) => +x[1])).slice(0, 1000).map(([k, t]) => [k, at(t)])),
     progress: Object.fromEntries(Object.entries(d?.progress || {}).filter(([k]) => /^t\d{1,9}$/.test(k)).sort(newest((x) => +d.pat?.[x[0]] || 0)).slice(0, 1500).map(([k, v]) => [k, Array.isArray(v) ? v.slice(0, 2).map((n) => n | 0) : null])),
     pat: Object.fromEntries(Object.entries(d?.pat || {}).filter(([k, t]) => /^t\d{1,9}$/.test(k) && +t).sort(newest((x) => +x[1])).slice(0, 1500).map(([k, t]) => [k, at(t)])),
     stars: Object.fromEntries(Object.entries(d?.stars && typeof d.stars === 'object' ? d.stars : {})
       .filter(([k, v]) => /^[mt]\d{1,9}$/.test(k) && Array.isArray(v) && +v[1]).sort(newest((x) => +x[1][1])).slice(0, 2000).map(([k, v]) => [k, [v[0] ? 1 : 0, at(v[1])]])),
     swipes: Object.fromEntries(Object.entries(d?.swipes && typeof d.swipes === 'object' ? d.swipes : {})
       .filter(([k, v]) => /^[mt]\d{1,9}$/.test(k) && Array.isArray(v) && +v[1]).sort(newest((x) => +x[1][1])).slice(0, 2000).map(([k, v]) => [k, [v[0] ? 1 : 0, at(v[1])]])),
-    services: (Array.isArray(d?.services) ? d.services : []).filter((k) => /^[a-z+]{2,20}$/.test(k)).slice(0, 10), sat: at(d?.sat),
+    services: (Array.isArray(d?.services) ? d.services : []).filter((k) => /^[a-z+]{2,20}$/.test(k)).slice(0, 20), sat: at(d?.sat),
     settings: Object.fromEntries(Object.entries(d?.settings && typeof d.settings === 'object' ? d.settings : {}).filter(([k, v]) => /^[a-z0-9]{1,20}$/i.test(k) && ['string', 'boolean', 'number'].includes(typeof v)).slice(0, 40).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 200) : v])), pfat: at(d?.pfat), dat: at(d?.dat),
     tv: cleanTv(d?.tv),
     seen: cleanMarks(d?.seen), hidden: cleanMarks(d?.hidden), notes: cleanMarks(d?.notes, true),
@@ -251,8 +252,8 @@ const verifyGoogle = (token, env) => verifyIdToken(token, { keys: 'https://www.g
 // ---------- limits: how many times one connection, or one email address, can try something ----------
 // Counted in one step, so asking many times at once doesn't slip past. A connection's address is only ever kept
 // scrambled, with the date mixed in, and forgotten after a day.
-let triesReady = null;
-const triesTable = (env) => triesReady ||= env.DB.prepare('CREATE TABLE IF NOT EXISTS tries (id TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)').run().catch((e) => { triesReady = null; throw e; });
+const once = (q) => { let made = false; return async (env) => { if (!made) { await env.DB.prepare(q).run(); made = true; } }; };
+const triesTable = once('CREATE TABLE IF NOT EXISTS tries (id TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)');
 export async function over(env, id, max, ms) {
   await triesTable(env);
   const k = b64u(await sha(`tries|${new Date().toISOString().slice(0, 10)}|${id}`)).slice(0, 22), t = now();
@@ -262,9 +263,10 @@ export async function over(env, id, max, ms) {
 }
 // whose connection it is: one address, or for IPv6 the block a home or phone is given
 const clearTries = async (env, id) => env.DB.prepare('DELETE FROM tries WHERE id = ?').bind(b64u(await sha(`tries|${new Date().toISOString().slice(0, 10)}|${id}`)).slice(0, 22)).run();
-export const caller = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip; };
+export const caller = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? block(ip, 4) : ip; };
+function block(ip, n) { const [a, b] = ip.split('::').map((x) => (x ? x.split(':') : [])); return (b ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b] : a).slice(0, n).join(':'); }
 // an IPv6 network can hold thousands of those blocks, so whole networks are counted too, more loosely
-const network = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? `${ip.split(':').slice(0, 3).join(':')}::` : ip; };
+export const network = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? `${block(ip, 3)}::` : ip; };
 // passwords: a few tries at one account from one connection, then a quarter of an hour's wait; and only so many at any accounts.
 // When others are trying an account, a connection that has hardly tried it still gets a turn, so nobody can lock you out
 async function tooMany(env, req, email) {
@@ -280,6 +282,11 @@ export async function sweep(env) {
   await env.DB.batch(old.map(([table, col, before]) => env.DB.prepare(`DELETE FROM ${table} WHERE ${col} < ?`).bind(before)));
   await tidy(env);   // the staff page's own (staff.js)
 }
+export async function capped(req, max) {   // what was sent, never more than max of it: a request needn't say its size
+  const r = req.body?.getReader(), l = []; let n = 0; if (!r) return {};
+  for (;;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > max) { await r.cancel(); return {}; } l.push(value); }
+  try { return JSON.parse(await new Blob(l).text()); } catch { return {}; }
+}
 const DAY = 864e5, SLOW = 'That’s a lot of tries. Wait a while, then try again';
 
 // ---------- the routes ----------
@@ -287,7 +294,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
   if (!env.DB) return json({ error: 'Accounts aren’t set up yet' }, 503, cors);
   const p = url.pathname, m = req.method;
   if (+req.headers.get('content-length') > 2e6) return json({ error: 'That’s too much to send' }, 413, cors);
-  const sent = ['POST', 'PUT', 'PATCH'].includes(m) ? await req.json().catch(() => ({})) : {}, body = sent && typeof sent === 'object' ? sent : {};
+  const sent = ['POST', 'PUT', 'PATCH'].includes(m) ? await capped(req, 2e6) : {}, body = sent && typeof sent === 'object' ? sent : {};
   const ok = (o, status = 200) => json(o, status, cors);
   const fail = (msg, status = 400) => json({ error: msg }, status, cors);
   const rpId = rpFor(origin), rpHash = await sha(rpId);
@@ -307,7 +314,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const userId = me?.id || rand(16), id = rand(16), challenge = rand(32);
       const name = me ? me.name : String(body.name || '').trim().slice(0, 40);
       if (!me && !name) return fail('Add your name first');
-      if (await over(env, `pk:${caller(req)}`, 40, DAY)) return fail(SLOW, 429);
+      if (await over(env, `pk:${caller(req)}`, 40, DAY) || await over(env, `pn:${network(req)}`, 120, DAY)) return fail(SLOW, 429);
       await env.DB.prepare('INSERT INTO challenges (id, challenge, user_id, name, expires) VALUES (?, ?, ?, ?, ?)').bind(id, challenge, userId, name, now() + 5 * 60e3).run();
       const existing = me ? (await env.DB.prepare('SELECT id FROM passkeys WHERE user_id = ?').bind(me.id).all()).results.map((r) => ({ type: 'public-key', id: r.id })) : [];
       return ok({ id, options: { challenge, rp: { id: rpId, name: 'Tenner' }, user: { id: b64u(enc.encode(userId)), name: name || 'Tenner', displayName: name || 'Tenner' },
@@ -509,7 +516,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (old) ctx.waitUntil(caches.default.delete(new Request(`https://tenner-cache/photo/${old.id}`)));
       await env.DB.batch([
         env.DB.prepare('DELETE FROM photos WHERE user_id = ?').bind(me.id),
-        env.DB.prepare('INSERT INTO photos (id, user_id, type, data, created) VALUES (?, ?, ?, ?, ?)').bind(id, me.id, img.type, img.b64, now()),
+        env.DB.prepare('INSERT INTO photos (id, user_id, type, data, created) SELECT ?, id, ?, ?, ? FROM users WHERE id = ?').bind(id, img.type, img.b64, now(), me.id),
         env.DB.prepare('UPDATE users SET picture = ? WHERE id = ?').bind(pic, me.id)
       ]);
       return ok({ user: publicUser(await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(me.id).first()) });
@@ -529,7 +536,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const text = JSON.stringify(merged), t = Math.max(now(), (row?.updated || 0) + 1);
         if (enc.encode(text).length > 15e5) return fail('That’s too much to keep', 413);
         const w = row ? env.DB.prepare('UPDATE userdata SET data = ?, updated = ? WHERE user_id = ? AND updated = ?').bind(text, t, me.id, row.updated)
-          : env.DB.prepare('INSERT OR IGNORE INTO userdata (user_id, data, updated) VALUES (?, ?, ?)').bind(me.id, text, t);
+          : env.DB.prepare('INSERT OR IGNORE INTO userdata (user_id, data, updated) SELECT id, ?, ? FROM users WHERE id = ?').bind(text, t, me.id);
         done = !!(await w.run()).meta.changes;
       }
       if (!done) return fail('Busy. Try again in a moment', 409);
@@ -551,13 +558,13 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if ((mm = p.match(/^\/me\/passkeys\/([\w-]{8,400})$/)) && m === 'DELETE') {
       const others = await ways(env, me, 'passkeys');   // (checked as it's removed, so two at once can't take the last)
-      const gone = await env.DB.prepare('DELETE FROM passkeys WHERE id = ?1 AND user_id = ?2 AND (?3 > 0 OR (SELECT COUNT(*) FROM passkeys WHERE user_id = ?2) > 1)').bind(mm[1], me.id, others).run();
+      const gone = await env.DB.prepare('DELETE FROM passkeys WHERE id = ?1 AND user_id = ?2 AND ((?3 > 0 AND (EXISTS (SELECT 1 FROM users WHERE id = ?2 AND google_sub IS NOT NULL) OR EXISTS (SELECT 1 FROM passwords WHERE user_id = ?2))) OR (SELECT COUNT(*) FROM passkeys WHERE user_id = ?2) > 1)').bind(mm[1], me.id, others).run();
       if (!gone.meta.changes && await env.DB.prepare('SELECT 1 FROM passkeys WHERE id = ? AND user_id = ?').bind(mm[1], me.id).first()) return fail('This is your only way to sign in. Add another passkey, link Google or confirm a password first');
       return ok({ ok: true });
     }
     if (p === '/me/google' && m === 'DELETE') {
       if (await ways(env, me, 'google') < 1) return fail('Google is your only way to sign in. Add a passkey or a password first');
-      await env.DB.prepare('UPDATE users SET google_sub = NULL, email = NULL WHERE id = ?').bind(me.id).run();
+      await env.DB.prepare('UPDATE users SET google_sub = NULL, email = NULL WHERE id = ?1 AND (EXISTS (SELECT 1 FROM passkeys WHERE user_id = ?1) OR EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1))').bind(me.id).run();
       return ok({ ok: true });
     }
     if (p === '/me/password' && m === 'POST') {
@@ -585,7 +592,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if (p === '/me/password' && m === 'DELETE') {
       if (await ways(env, me, 'password') < 1) return fail('Your password is your only way to sign in. Add another way first');
-      await env.DB.batch(['DELETE FROM passwords WHERE user_id = ?', 'DELETE FROM verified WHERE user_id = ?', 'DELETE FROM resets WHERE user_id = ?'].map((q) => env.DB.prepare(q).bind(me.id)).concat(forgetPending(env, me.id)));
+      await env.DB.batch(['DELETE FROM passwords WHERE user_id = ?1 AND (EXISTS (SELECT 1 FROM passkeys WHERE user_id = ?1) OR EXISTS (SELECT 1 FROM users WHERE id = ?1 AND google_sub IS NOT NULL))', 'DELETE FROM verified WHERE user_id = ?1 AND NOT EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1)', 'DELETE FROM resets WHERE user_id = ?1'].map((q) => env.DB.prepare(q).bind(me.id)).concat(forgetPending(env, me.id)));
       return ok({ ok: true });
     }
     if ((mm = p.match(/^\/me\/sessions\/(\d{1,15})$/)) && m === 'DELETE') {   // sign out one device (never this one: that's the slide)
@@ -630,24 +637,15 @@ async function eraseUser(env, ctx, id) {
 }
 // The alerts of devices that are no longer signed in stop with them: all of an account's but one session's, or only one
 // session's. (Which session turned them on is kept beside them; ones from before that was kept count as another device's.)
-let alertsReady = null;
-const alertsTable = (env) => alertsReady ||= env.DB.prepare('CREATE TABLE IF NOT EXISTS pushses (sub_key TEXT PRIMARY KEY, token TEXT NOT NULL)').run().catch((e) => { alertsReady = null; throw e; });
+const alertsTable = once('CREATE TABLE IF NOT EXISTS pushses (sub_key TEXT PRIMARY KEY, token TEXT NOT NULL)');
 async function dropAlerts(env, id, keep = '', only = '') {
   if (!env.PUSH) return;
   await alertsTable(env);
   const l = (await env.DB.prepare('SELECT p.sub_key, s.token FROM pushsubs p LEFT JOIN pushses s ON s.sub_key = p.sub_key WHERE p.user_id = ?').bind(id).all()).results.filter((x) => only ? x.token === only : !keep || x.token !== keep);
   for (const { sub_key } of l) { await env.PUSH.delete(sub_key); await env.DB.batch([env.DB.prepare('DELETE FROM pushsubs WHERE sub_key = ?').bind(sub_key), env.DB.prepare('DELETE FROM pushses WHERE sub_key = ?').bind(sub_key)]); }
 }
-let goneReady = null;
-const goneTable = (env) => goneReady ||= env.DB.prepare('CREATE TABLE IF NOT EXISTS gone (token TEXT PRIMARY KEY, at INTEGER NOT NULL)').run().catch((e) => {
-  goneReady = null;
-  throw e;
-});
-let photosReady = null;
-const photosTable = (env) => photosReady ||= env.DB.prepare('CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL)').run().catch((e) => {
-  photosReady = null;
-  throw e;
-});
+const goneTable = once('CREATE TABLE IF NOT EXISTS gone (token TEXT PRIMARY KEY, at INTEGER NOT NULL)');
+const photosTable = once('CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL)');
 // a real JPEG, PNG or WebP by its first bytes, whatever it says it is
 function photoCheck(v) {
   const m = String(v || '').match(/^(?:data:image\/(?:jpeg|png|webp);base64,)?([A-Za-z0-9+/]+={0,2})$/);
@@ -720,8 +718,8 @@ const normEmail = (e) => { const x = String(e || '').trim().toLowerCase(); retur
 const validKey = (k) => /^[\w-]{43}$/.test(k);   // 32 bytes, base64url
 const pwHash = async (salt, key) => b64u(await sha(`${salt}|${key}`));
 // email through Resend (RESEND_API_KEY, a Worker secret), from Tenner's own address
-export async function sendMail(env, to, subject, { html, text, headers }) {
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+export async function sendMail(env, to, subject, { html, text, headers, idem }) {
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', ...(idem ? { 'idempotency-key': idem } : {}) },
     body: JSON.stringify({ from: 'Tenner <account@tenner.stream>', to: [to], subject, html, text, ...(headers ? { headers } : {}) }) });
   if (!r.ok) console.log('Resend', r.status, (await r.text()).slice(0, 200));
   return r.ok;
