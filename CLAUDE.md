@@ -212,6 +212,7 @@ before the update is called done. A new data file or automatic job gets a line i
   every request; `staff: true` with that account's data only shows its Staff Portal button in Settings (`tenner-staff`). Never put whose it is in the code.
   - Lock (until a password reset, or it's unlocked), Suspend (for a time, or until lifted), Ban (the same email or Google account can't sign up again) and Delete. A new way of
     signing in must go through `newSession()`, which asks `gate()`; anything that gives an account an email address must ask `barred()`. The Sunday email skips held accounts.
+  - Signing devices out (by staff, or from the Account page) also drops an email or password change still waiting to be confirmed. Signing in must never depend on the log's rules (`RULES` in `staff.js`), only the portal does.
   - It never shows Watchlists, notes, passwords or passkeys. Everything done, and every account opened, goes in `stafflog`, which the database won't let anyone change for a year. The Privacy Policy says all this: change them together.
 - **Alerts and the Sunday email** (the search/accounts Worker's hourly cron): Watchlist alerts for arrivals each hour; from
   9am UK time a morning pass for new episodes out today, titles leaving within three days, Watchlist titles on Freeview

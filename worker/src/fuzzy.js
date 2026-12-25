@@ -69,7 +69,5 @@ export async function smarter(body, q, ask, fetcher = fetch) {
   if (!found.length) return body;
   found.sort((a, b) => b[1] - a[1] || a[2] - b[2] || a[3] - b[3]);
   const best = found.map(([x]) => x), keep = best.concat(list.filter((x) => !seen.has(x.k))).slice(0, Math.max(20, list.length));
-  const cap = (t) => t.replace(/\S+/g, (w, at) => at && STOP.has(w.toLowerCase()) ? w : w[0].toUpperCase() + w.slice(1));
-  const fixed = wiki.fix && found.some(([, , n]) => fold(tries[n][0]) === fold(wiki.fix)) ? cap(wiki.fix) : name(best[0]);
-  return { ...body, results: keep, fixed };
+  return { ...body, results: keep };
 }

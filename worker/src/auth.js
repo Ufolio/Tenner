@@ -22,6 +22,8 @@
 //   DELETE /me/passkeys/:id, DELETE /me/google, DELETE /me (the account and everything in it)
 //   GET  /share/:id               a shared Watchlist: { name, picture, hue, list }
 // A session is a random token kept on the device (no cookies); only a hash of it is stored here.
+// An account staff have locked, suspended or banned can't be used: see staff.js (gate, held, barred, unlocked).
+import { gate, held, barred, unlocked, isStaff, tidy } from './staff.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64u = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -111,12 +113,13 @@ async function sessionUser(req, env) {
   if (!t || t.length < 20) return null;
   const h = await hashToken(t);
   const row = await env.DB.prepare('SELECT s.user_id, s.seen, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').bind(h).first();
-  if (!row) return null;
+  if (!row || await held(env, row.user_id)) return null;
   if (now() - row.seen > SESSION_IDLE) { await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return null; }   // unused for six months: signed out
   if (now() - row.seen > 864e5) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE token = ?').bind(now(), h).run();
   return { ...row, token: h };
 }
 async function newSession(env, userId, req, name = '') {
+  await gate(env, userId);   // every way in comes through here
   const t = rand(32), ua = req.headers.get('user-agent') || '';
   const label = name || (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Browser');
   await env.DB.prepare('INSERT INTO sessions (token, user_id, label, created, seen) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), userId, label, now(), now()).run();
@@ -131,7 +134,7 @@ const publicUser = (u) => ({ name: u.name, picture: u.picture || null, hue: u.hu
 // watchlist: [{ k, type, title, year, poster, at }], removed: { k: when }, progress: { k: [s, e] | null }, pat: { k: when },
 // services: [..] with sat (when), settings: {..} with pfat (when), stars: { k: [on (1 or 0), when] } (titles you've starred in
 // a title's sheet, for recommendations; a 0 is an unstar, kept a while so other devices hear of it), swipes: { k: [1 or 0, when] }
-// (Discover's right and left swipes, for For You), tips: { id: when } (one-time feature tips seen; once seen, always seen).
+// (Discover's right and left swipes, for For You).
 // The newest change wins, item by item.
 export function merge(a = {}, b = {}) {
   const removed = { ...(a.removed || {}) };
@@ -147,6 +150,7 @@ export function merge(a = {}, b = {}) {
     if (Array.isArray(v) && v.length === 2) progress[k] = v.map((n) => Math.max(0, Math.min(999, n | 0)));
     pat[k] = Math.max(ta, tb);
   }
+  // the Sunday email's own time (dat): turned off from the email, it stays off until it's turned back on in Settings, whatever else a device saves
   const newer = (f, t) => ((b[t] || 0) > (a[t] || 0) ? b[f] : a[f] ?? b[f]);
   const stars = { ...(a.stars || {}) };
   for (const [k, v] of Object.entries(b.stars || {})) if (!stars[k] || v[1] > stars[k][1]) stars[k] = v;
@@ -155,9 +159,10 @@ export function merge(a = {}, b = {}) {
   const sw = { ...(a.swipes || {}) };
   for (const [k, v] of Object.entries(b.swipes || {})) if (!sw[k] || v[1] > sw[k][1]) sw[k] = v;
   const swipes = Object.fromEntries(Object.entries(sw).sort((x, y) => y[1][1] - x[1][1]).slice(0, 1500));
-  return { v: 1, watchlist, removed, progress, pat, stars, swipes, services: newer('services', 'sat') || [], sat: Math.max(a.sat || 0, b.sat || 0), settings: newer('settings', 'pfat') || {}, pfat: Math.max(a.pfat || 0, b.pfat || 0),
-    tips: Object.fromEntries(Object.entries({ ...(b.tips || {}), ...(a.tips || {}) }).sort((x, y) => y[1] - x[1]).slice(0, 300)),
-    tv: mergeTv(a.tv, b.tv), seen: mergeMarks(a.seen, b.seen, 1000), hidden: mergeMarks(a.hidden, b.hidden, 1000), notes: mergeMarks(a.notes, b.notes, 400) };
+  const settings = { ...(newer('settings', 'pfat') || {}) }, da = a.dat || 0, db = b.dat || 0;
+  if (da !== db) settings.digest = !!(da > db ? a : b).settings?.digest;
+  return { v: 1, watchlist, removed, progress, pat, stars, swipes, services: newer('services', 'sat') || [], sat: Math.max(a.sat || 0, b.sat || 0), settings, pfat: Math.max(a.pfat || 0, b.pfat || 0), dat: Math.max(da, db),
+    tv: mergeTv(a.tv, b.tv), seen: mergeMarks(a.seen, b.seen, 1000), hidden: mergeMarks(a.hidden, b.hidden, 1000), notes: mergeMarks(a.notes, b.notes, 1000) };
 }
 // what you've watched, what you're not interested in and your notes: { k: [on or note, when, title, year, poster] },
 // the newest change wins title by title; removals are forgotten after 120 days
@@ -215,10 +220,9 @@ function clean(d) {
     swipes: Object.fromEntries(Object.entries(d?.swipes && typeof d.swipes === 'object' ? d.swipes : {})
       .filter(([k, v]) => /^[mt]\d{1,9}$/.test(k) && Array.isArray(v) && +v[1]).sort(newest((x) => +x[1][1])).slice(0, 2000).map(([k, v]) => [k, [v[0] ? 1 : 0, at(v[1])]])),
     services: (Array.isArray(d?.services) ? d.services : []).filter((k) => /^[a-z+]{2,20}$/.test(k)).slice(0, 10), sat: at(d?.sat),
-    settings: Object.fromEntries(Object.entries(d?.settings && typeof d.settings === 'object' ? d.settings : {}).filter(([k, v]) => /^[a-z0-9]{1,20}$/i.test(k) && ['string', 'boolean', 'number'].includes(typeof v)).slice(0, 40).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 200) : v])), pfat: at(d?.pfat),
+    settings: Object.fromEntries(Object.entries(d?.settings && typeof d.settings === 'object' ? d.settings : {}).filter(([k, v]) => /^[a-z0-9]{1,20}$/i.test(k) && ['string', 'boolean', 'number'].includes(typeof v)).slice(0, 40).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 200) : v])), pfat: at(d?.pfat), dat: at(d?.dat),
     tv: cleanTv(d?.tv),
     seen: cleanMarks(d?.seen), hidden: cleanMarks(d?.hidden), notes: cleanMarks(d?.notes, true),
-    tips: Object.fromEntries(Object.entries(d?.tips && typeof d.tips === 'object' ? d.tips : {}).filter(([k, t]) => /^[a-z0-9-]{1,40}$/.test(k) && +t).sort(newest((x) => +x[1])).slice(0, 300).map(([k, t]) => [k, at(t)])),
   };
 }
 
@@ -254,12 +258,28 @@ export async function over(env, id, max, ms) {
   const k = b64u(await sha(`tries|${new Date().toISOString().slice(0, 10)}|${id}`)).slice(0, 22), t = now();
   const row = await env.DB.prepare(`INSERT INTO tries (id, n, at) VALUES (?1, 1, ?2) ON CONFLICT(id) DO UPDATE SET
     n = CASE WHEN at < ?3 THEN 1 ELSE n + 1 END, at = CASE WHEN at < ?3 THEN ?2 ELSE at END RETURNING n`).bind(k, t, t - ms).first();
-  if (row.n === 1) await env.DB.prepare('DELETE FROM tries WHERE at < ?').bind(t - 864e5).run();
   return row.n > max;
 }
 // whose connection it is: one address, or for IPv6 the block a home or phone is given
 const clearTries = async (env, id) => env.DB.prepare('DELETE FROM tries WHERE id = ?').bind(b64u(await sha(`tries|${new Date().toISOString().slice(0, 10)}|${id}`)).slice(0, 22)).run();
 export const caller = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip; };
+// an IPv6 network can hold thousands of those blocks, so whole networks are counted too, more loosely
+const network = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? `${ip.split(':').slice(0, 3).join(':')}::` : ip; };
+// passwords: a few tries at one account from one connection, then a quarter of an hour's wait; and only so many at any accounts.
+// When others are trying an account, a connection that has hardly tried it still gets a turn, so nobody can lock you out
+async function tooMany(env, req, email) {
+  const c = caller(req);
+  if (await over(env, `lc:${c}`, 60, 36e5) || await over(env, `ln:${network(req)}`, 300, 36e5) || await over(env, `li:${email}|${c}`, 8, 9e5)) return true;
+  return await over(env, `li:${email}`, 60, 9e5) && (await over(env, `lt:${email}|${c}`, 2, 9e5) || await over(env, `lx:${email}`, 300, 9e5));
+}
+// what's run out and will never be used: hourly, with the alerts
+export async function sweep(env) {
+  if (!env.DB) return;
+  await triesTable(env);
+  const t = now(), old = [['tries', 'at', t - 864e5], ['challenges', 'expires', t], ['resets', 'expires', t], ['verifies', 'expires', t], ['sessions', 'seen', t - SESSION_IDLE]];
+  await env.DB.batch(old.map(([table, col, before]) => env.DB.prepare(`DELETE FROM ${table} WHERE ${col} < ?`).bind(before)));
+  await tidy(env);   // the staff page's own (staff.js)
+}
 const DAY = 864e5, SLOW = 'That’s a lot of tries. Wait a while, then try again';
 
 // ---------- the routes ----------
@@ -275,8 +295,8 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     // a shared Watchlist: anyone with the link
     let mm = p.match(/^\/share\/([\w-]{8,24})$/);
     if (mm && m === 'GET') {
-      const u = await env.DB.prepare('SELECT u.name, u.picture, u.hue, d.data FROM users u LEFT JOIN userdata d ON d.user_id = u.id WHERE u.share_id = ?').bind(mm[1]).first();
-      if (!u) return fail('This list isn’t shared any more', 404);
+      const u = await env.DB.prepare('SELECT u.id, u.name, u.picture, u.hue, d.data FROM users u LEFT JOIN userdata d ON d.user_id = u.id WHERE u.share_id = ?').bind(mm[1]).first();
+      if (!u || await held(env, u.id)) return fail('This list isn’t shared any more', 404);
       const d = JSON.parse(u.data || '{}');
       return ok({ name: u.name, picture: u.picture, hue: u.hue, list: (d.watchlist || []).map(({ k, type, title, year, poster }) => ({ k, type, title, year, poster })) });
     }
@@ -335,6 +355,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (!env.GOOGLE_CLIENT_ID) return fail('Google sign-in isn’t set up yet', 503);
       const g = await verifyGoogle(body.credential, env), me = await sessionUser(req, env);
       const owner = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?').bind(g.sub).first();
+      if (owner) await gate(env, owner.id); else await barred(env, { email: g.email, google: g.sub }, me?.id);
       if (me) {   // linking Google to the account you're signed in to
         if (owner && owner.id !== me.id) {
           if (!body.replace) {   // say whose it is, so the page can ask before that account is replaced
@@ -362,7 +383,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     if (mm && m === 'POST') {
       const email = normEmail(body.email), key = String(body.key || '');
       // emails cost money and patience: a few a day for one connection, and for one address one a minute and three an hour
-      const mayMail = async () => !!env.RESEND_API_KEY && !await over(env, `ml:${caller(req)}`, 12, DAY);
+      const mayMail = async () => !!env.RESEND_API_KEY && !await over(env, `ml:${caller(req)}`, 12, DAY) && !await over(env, `mn:${network(req)}`, 30, DAY);
       if (mm[1] === 'forgot') {
         const row = email && await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ?').bind(email).first();
         if (email && await mayMail() && !await over(env, `m1:${email}`, 1, 60e3) && !await over(env, `m3:${email}`, 3, 36e5) && row) {
@@ -379,15 +400,17 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         if (!v || v.expires < now()) return fail('That link has expired. Sign in to have a new one sent');
         const pw = await env.DB.prepare('SELECT * FROM passwords WHERE user_id = ?').bind(v.user_id).first(), wait = await waiting(env, v.user_id), next = wait?.email === v.email ? wait : pw?.email === v.email ? pw : null;
         if (!next) return fail('That link has expired. Sign in to have a new one sent');
+        await gate(env, v.user_id);   // (before anything changes)
         const here = await sessionUser(req, env);
         let mine = here?.id === v.user_id || (!!body.ticket && !!await env.DB.prepare('SELECT 1 FROM challenges WHERE id = ? AND user_id = ? AND expires > ?').bind(`t:${await hashToken(String(body.ticket))}`, v.user_id, now()).first());
         if (!mine) {
           if (!validKey(key)) return json({ error: 'Enter your password to confirm this email', needKey: v.email }, 403, cors);
-          if (await over(env, `li:${v.email}|${caller(req)}`, 8, 9e5) || await over(env, `li:${v.email}`, 60, 9e5)) return fail(SLOW, 429);
+          if (await tooMany(env, req, v.email)) return fail(SLOW, 429);
           mine = await pwHash(next.salt, key) === next.hash;
           if (!mine) return json({ error: 'That password doesn’t match', needKey: v.email }, 403, cors);
         }
         await claim(env, ctx, v.user_id, v.email, next.salt, next.hash);
+        if (next === wait) { await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').bind(v.user_id, here?.id === v.user_id ? here.token : '').run(); await dropAlerts(env, v.user_id, here?.id === v.user_id ? here.token : ''); }   // a new password: other devices sign in again
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(v.user_id).first();
         if (!u) return fail('That account has been deleted', 404);
         return ok({ token: await newSession(env, v.user_id, req), user: publicUser(u), verified: v.email });
@@ -401,6 +424,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const r = await env.DB.prepare('SELECT r.user_id, r.expires, p.email FROM resets r JOIN passwords p ON p.user_id = r.user_id WHERE r.token = ?').bind(await hashToken(String(body.token || ''))).first();
         if (!r || r.expires < now()) return fail('That reset link has expired. Ask for a new one');
         if (!validKey(key)) return fail('Something went wrong');
+        await barred(env, { email: r.email }, r.user_id);
         let uid = r.user_id;
         // An address that was never confirmed may have been typed into someone else's account. Proving it's yours gives
         // you an account of your own, never theirs
@@ -416,9 +440,10 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
           }
         }
         const salt = rand(16), hash = await pwHash(salt, key);
-        await env.DB.batch([env.DB.prepare('UPDATE passwords SET salt = ?, hash = ?, fails = 0 WHERE user_id = ? AND email = ?').bind(salt, hash, uid, r.email),
-          env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(uid), env.DB.prepare('DELETE FROM verifies WHERE user_id = ?').bind(uid), env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
+        await env.DB.batch([env.DB.prepare('UPDATE passwords SET salt = ?, hash = ? WHERE user_id = ? AND email = ?').bind(salt, hash, uid, r.email),
+          env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(uid), ...forgetPending(env, uid), env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
           env.DB.prepare('INSERT OR REPLACE INTO verified (email, user_id, at) SELECT email, user_id, ? FROM passwords WHERE user_id = ? AND email = ?').bind(now(), uid, r.email)]);   // the reset link proved the address
+        await unlocked(env, uid);
         await dropAlerts(env, uid);
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         if (!u) return fail('That account has been deleted', 404);
@@ -429,7 +454,8 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (mm[1] === 'signup') {
         const name = String(body.name || '').trim().slice(0, 40);
         if (!name) return fail('Add your name first');
-        if (await over(env, `su:${caller(req)}`, 12, DAY)) return fail(SLOW, 429);
+        if (await over(env, `su:${caller(req)}`, 12, DAY) || await over(env, `sn:${network(req)}`, 40, DAY)) return fail(SLOW, 429);
+        await barred(env, { email });
         if (await env.DB.prepare('SELECT 1 FROM passwords WHERE email = ?').bind(email).first()) return fail('There’s already an account with that email. Sign in instead', 409);
         const uid = rand(16), salt = rand(16);
         await env.DB.batch([env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(uid, name, startHue(), now()),
@@ -438,8 +464,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         return ok({ token: await newSession(env, uid, req), user: publicUser(u) });
       }
-      // login: a few tries from one connection, and it has to wait a quarter of an hour (nobody else can lock you out)
-      if (await over(env, `li:${email}|${caller(req)}`, 8, 9e5) || await over(env, `li:${email}`, 60, 9e5)) return fail('Too many tries. Wait a few minutes, or reset your password', 429);
+      if (await tooMany(env, req, email)) return fail('Too many tries. Wait a few minutes, or reset your password', 429);
       const row = await env.DB.prepare('SELECT * FROM passwords WHERE email = ?').bind(email).first();
       if (!row || await pwHash(row.salt, key) !== row.hash) return fail('That email and password don’t match', 401);
       await clearTries(env, `li:${email}|${caller(req)}`);
@@ -458,14 +483,14 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     if (p === '/auth/logout' && m === 'POST') { await dropAlerts(env, me.id, '', me.token); await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(me.token).run(); return ok({ ok: true }); }
     if (p === '/me' && m === 'GET') {
       const [d, pks, ss] = await Promise.all([
-        env.DB.prepare('SELECT data, updated FROM userdata WHERE user_id = ?').bind(me.id).first(),
+        env.DB.prepare('SELECT data FROM userdata WHERE user_id = ?').bind(me.id).first(),
         env.DB.prepare('SELECT id, label, created, used FROM passkeys WHERE user_id = ? ORDER BY created').bind(me.id).all(),
         env.DB.prepare('SELECT rowid AS id, label, created, seen, token FROM sessions WHERE user_id = ? ORDER BY seen DESC LIMIT 20').bind(me.id).all()]);
-      return ok({ user: publicUser(me), data: d ? JSON.parse(d.data) : null, updated: d?.updated || 0,
+      return ok({ user: publicUser(me), data: d ? JSON.parse(d.data) : null,
         passkeys: pks.results.map((x) => ({ id: x.id, label: x.label, created: x.created, used: x.used })),
         sessions: ss.results.map((x) => ({ id: x.id, label: x.label, created: x.created, seen: x.seen, here: x.token === me.token })),
         ...await (async () => { const pw = (await env.DB.prepare('SELECT email FROM passwords WHERE user_id = ?').bind(me.id).first())?.email || null;
-          return { password: pw, password_ok: !pw || !env.RESEND_API_KEY || await isVerified(env, pw, me.id), waiting: (await waiting(env, me.id))?.email || null }; })(), mail: !!env.RESEND_API_KEY });
+          return { password: pw, password_ok: !pw || !env.RESEND_API_KEY || await isVerified(env, pw, me.id), waiting: (await waiting(env, me.id))?.email || null }; })() });
     }
     if (p === '/me' && m === 'PATCH') {
       const name = typeof body.name === 'string' ? body.name.trim().slice(0, 40) : null, hue = typeof body.hue === 'number' && Number.isFinite(body.hue) ? ((Math.round(body.hue) % 360) + 360) % 360 : null;
@@ -493,6 +518,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       return ok({ user: publicUser(await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(me.id).first()) });
     }
     if (p === '/me/data' && m === 'PUT') {
+      if (await over(env, `pd:${me.id}`, 900, 36e5)) return fail(SLOW, 429);
       const theirs = clean(body.data); let merged, done = false;
       for (let i = 0; i < 8 && !done; i++) {   // two devices saving at once: the second sees what the first wrote
         const row = await env.DB.prepare('SELECT data, updated FROM userdata WHERE user_id = ?').bind(me.id).first();
@@ -505,12 +531,14 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       }
       if (!done) return fail('Busy. Try again in a moment', 409);
       ctx.waitUntil(syncAlerts(env, me.id, merged.watchlist.map((x) => x.k), alertPrefs(merged.settings)));   // alerts on all your devices watch the same list
-      return ok({ data: merged, user: publicUser(me) });
+      return ok({ data: merged, user: publicUser(me), ...(await isStaff(env, me.id) ? { staff: true } : {}) });
     }
     // Tenner TV (another site, so its own storage): tenner.stream, signed in, asks for a session of its own to hand over
     // in the address it sends you to (tv.tenner.stream only). It shows in your devices as Tenner TV, signed out separately
     if (p === '/me/handoff' && m === 'POST') {
+      if (await over(env, `ho:${me.id}`, 30, DAY)) return fail(SLOW, 429);
       const t = await newSession(env, me.id, req, 'Tenner TV');
+      await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1 AND label = 'Tenner TV' AND token NOT IN (SELECT token FROM sessions WHERE user_id = ?1 AND label = 'Tenner TV' ORDER BY seen DESC, rowid DESC LIMIT 8)").bind(me.id).run();
       return ok({ token: t, to: `https://tv.tenner.stream/#signin=${t}` });
     }
     if (p === '/me/share' && m === 'POST') {
@@ -533,6 +561,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const email = normEmail(body.email), key = String(body.key || '');
       if (!email) return fail('Enter your email address');
       if (!validKey(key)) return fail('Something went wrong');
+      if (await over(env, `pc:${me.id}`, 20, DAY)) return fail(SLOW, 429);
       const taken = await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ?').bind(email).first();
       if (taken && taken.user_id !== me.id && (!env.RESEND_API_KEY || await isVerified(env, email, taken.user_id))) return fail('That email is already used by another Tenner account', 409);
       const salt = rand(16), hash = await pwHash(salt, key);
@@ -553,16 +582,16 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if (p === '/me/password' && m === 'DELETE') {
       if (await ways(env, me, 'password') < 1) return fail('Your password is your only way to sign in. Add another way first');
-      await env.DB.batch(['DELETE FROM passwords WHERE user_id = ?', 'DELETE FROM verified WHERE user_id = ?', 'DELETE FROM resets WHERE user_id = ?', 'DELETE FROM verifies WHERE user_id = ?'].map((q) => env.DB.prepare(q).bind(me.id)));
+      await env.DB.batch(['DELETE FROM passwords WHERE user_id = ?', 'DELETE FROM verified WHERE user_id = ?', 'DELETE FROM resets WHERE user_id = ?'].map((q) => env.DB.prepare(q).bind(me.id)).concat(forgetPending(env, me.id)));
       return ok({ ok: true });
     }
     if ((mm = p.match(/^\/me\/sessions\/(\d{1,15})$/)) && m === 'DELETE') {   // sign out one device (never this one: that's the slide)
       const was = await env.DB.prepare('DELETE FROM sessions WHERE rowid = ? AND user_id = ? AND token != ? RETURNING token').bind(+mm[1], me.id, me.token).first();
-      if (was) await dropAlerts(env, me.id, '', was.token);
+      if (was) { await env.DB.batch(forgetPending(env, me.id)); await dropAlerts(env, me.id, '', was.token); }
       return ok({ ok: true });
     }
     if (p === '/me/sessions' && m === 'DELETE') {   // sign out everywhere else
-      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').bind(me.id, me.token).run();
+      await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').bind(me.id, me.token), ...forgetPending(env, me.id)]);
       await dropAlerts(env, me.id, me.token);
       return ok({ ok: true });
     }
@@ -593,6 +622,7 @@ async function eraseUser(env, ctx, id) {
   ])).catch(() => {
   });
   await env.DB.batch(['DELETE FROM passkeys WHERE user_id = ?', 'DELETE FROM passwords WHERE user_id = ?', 'DELETE FROM resets WHERE user_id = ?', 'DELETE FROM verified WHERE user_id = ?', 'DELETE FROM verifies WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM userdata WHERE user_id = ?', 'DELETE FROM pushsubs WHERE user_id = ?', 'DELETE FROM photos WHERE user_id = ?', 'DELETE FROM challenges WHERE user_id = ?', 'DELETE FROM users WHERE id = ?'].map((q) => env.DB.prepare(q).bind(id)));
+  await env.DB.prepare('DELETE FROM digests WHERE user_id = ?').bind(id).run().catch(() => {});   // (made by the first Sunday email)
   if (env.PUSH) for (const s of subs) await env.PUSH.delete(s.sub_key);
 }
 // The alerts of devices that are no longer signed in stop with them: all of an account's but one session's, or only one
@@ -668,14 +698,17 @@ async function ticket(env, id) {
   const t = rand(32); await env.DB.prepare('INSERT INTO challenges (id, challenge, user_id, expires) VALUES (?, ?, ?, ?)').bind(`t:${await hashToken(t)}`, '', id, now() + DAY).run(); return t;
 }
 // the address is proved: it, with this password, is this account's. Any half-made account someone began with it goes
+// an email and password waiting to be confirmed, and the links for them: they go when devices are signed out, as one of those may have asked
+const forgetPending = (env, id) => ['DELETE FROM challenges WHERE user_id = ?', 'DELETE FROM verifies WHERE user_id = ?'].map((q) => env.DB.prepare(q).bind(id));
 async function claim(env, ctx, id, email, salt, hash) {
+  await barred(env, { email }, id);
   const other = await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ? AND user_id != ?').bind(email, id).first();
   if (other) {
     if (await isVerified(env, email, other.user_id)) throw new Error('That email is already used by another Tenner account');
     await env.DB.prepare('DELETE FROM passwords WHERE user_id = ? AND email = ?').bind(other.user_id, email).run();
     if (!await env.DB.prepare('SELECT 1 FROM passkeys WHERE user_id = ?1 UNION ALL SELECT 1 FROM sessions WHERE user_id = ?1 UNION ALL SELECT 1 FROM users WHERE id = ?1 AND google_sub IS NOT NULL LIMIT 1').bind(other.user_id).first()) await eraseUser(env, ctx, other.user_id);
   }
-  await env.DB.batch([env.DB.prepare('INSERT INTO passwords (user_id, email, salt, hash, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, salt = excluded.salt, hash = excluded.hash, fails = 0, created = excluded.created').bind(id, email, salt, hash, now()),
+  await env.DB.batch([env.DB.prepare('INSERT INTO passwords (user_id, email, salt, hash, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, salt = excluded.salt, hash = excluded.hash, created = excluded.created').bind(id, email, salt, hash, now()),
     env.DB.prepare('DELETE FROM verified WHERE user_id = ?').bind(id), env.DB.prepare('INSERT OR REPLACE INTO verified (email, user_id, at) VALUES (?, ?, ?)').bind(email, id, now()),
     env.DB.prepare('DELETE FROM verifies WHERE user_id = ?').bind(id), env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(id), env.DB.prepare('DELETE FROM challenges WHERE user_id = ?').bind(id)]);
 }
@@ -691,7 +724,7 @@ export async function sendMail(env, to, subject, { html, text, headers }) {
   return r.ok;
 }
 // the mail service sends 100 a day: stop short of it, whoever's asking
-const post = async (env, to, subject, m) => !await over(env, 'mail', 95, DAY) && sendMail(env, to, subject, m);
+export const post = async (env, to, subject, m) => !await over(env, 'mail', 95, DAY) && sendMail(env, to, subject, m);
 // Send Feedback on Tenner TV: what was typed, and the page it was typed on, emailed to us. Nothing about who sent it, and nothing's kept.
 // Five a day from one connection, and forty in all, so there's always post left for people's accounts
 export async function feedback(req, env, json, cors) {
@@ -707,6 +740,7 @@ const isVerified = async (env, email, userId) => !!(await env.DB.prepare('SELECT
 // the welcome email with its "Confirm your email" link (a day to use it; at most one a minute and five a day for an account)
 async function sendVerify(env, userId, email) {
   if (await over(env, `v1:${email}|${userId}`, 1, 60e3) || await over(env, `v5:${email}|${userId}`, 5, DAY) || await over(env, `v9:${email}`, 15, DAY)) return;
+  if (await over(env, 'mail-v', 65, DAY)) return;   // password resets always have some of the day's post left
   const t = rand(32);
   await env.DB.prepare('INSERT INTO verifies (token, user_id, email, created, expires) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), userId, email, now(), now() + 864e5).run();
   await post(env, email, 'Confirm your email for Tenner', verifyMail(`${SITE}/account.html#verify=${t}`));
@@ -757,9 +791,11 @@ async function syncAlerts(env, userId, watch, al) {
     const v = await env.PUSH.get(sub_key, 'json');
     if (!v) { await env.DB.prepare('DELETE FROM pushsubs WHERE sub_key = ?').bind(sub_key).run(); continue; }
     if (v.watch?.length === watch.length && v.watch.every((k, i) => k === watch[i]) && JSON.stringify(v.al || null) === JSON.stringify(al)) continue;
-    await env.PUSH.put(sub_key, JSON.stringify({ ...v, watch, al, user: userId }));
+    await env.PUSH.put(sub_key, JSON.stringify({ ...v, watch, al }));
   }
 }
+// a device turning its alerts off
+export const unlinkAlerts = (env, subKey) => alertsTable(env).then(() => env.DB.batch(['pushsubs', 'pushses'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE sub_key = ?`).bind(subKey))));
 // a device turning alerts on while signed in: remember whose it is
 export async function linkAlerts(req, env, subKey) {
   if (!env.DB) return null;
@@ -772,3 +808,5 @@ export async function linkAlerts(req, env, subKey) {
   const data = JSON.parse(d.data);
   return { watch: (data.watchlist || []).map((x) => x.k), al: alertPrefs(data.settings) };
 }
+// used by the staff page (staff.js)
+export { b64u, rand, sha, hashToken, sessionUser, dropAlerts, eraseUser, forgetPending, isVerified, resetMail };
