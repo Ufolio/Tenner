@@ -10,6 +10,7 @@
 //   m minutes long (0: not known, or over 200)
 //   i posters (no slash or .jpg)   g genres, a letter each from gi   s services, a bit each from sk   c age rating, from ck (0: none known)
 import { mkdir, writeFile } from 'node:fs/promises';
+import { OCCASIONS, occasionsOn } from './occasions.mjs';
 import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn } from './fetch-data.mjs';
 
 const OUT = new URL('../site/data/', import.meta.url), began = Date.now(), secs = () => (Date.now() - began) / 1000, today = Math.floor(Date.now() / 864e5);
@@ -86,8 +87,14 @@ await writeFile(new URL('all.json', OUT), JSON.stringify(pack(l)));
 // today's picks: 14 for each service from the best 150 that qualify, shuffled by the date, taking turns so every service has some near the front
 const mix = (x) => Math.imul(+x.k.slice(1) ^ today * 7919, 2654435761) >>> 0, score = (x) => (x.r * x.v + 63 * 300) / (x.v + 300), ymd = (days) => +new Date(Date.now() - days * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
 const film = (x) => x.k[0] === 'm', dull = new Set([99, 10402, 10763, 10764, 10767, 10770]), known = new Set(l.slice(0, 1200));   // dull: documentaries, concerts, news, reality, chat and TV films, which score high with few votes
-const choose = (fits, order = (a, b) => score(b) - score(a)) => {
-  const best = l.filter((x) => fits(x) && !x.g.some((g) => dull.has(g))).sort(order), turns = SERVICES.map((_, bit) => best.filter((x) => x.s & 1 << bit).slice(0, 150).sort((a, b) => mix(a) - mix(b)).slice(0, 14)), out = new Set();
+// everything TMDB files under these words
+const filed = async (words) => {
+  const nums = (await Promise.all(words.map(async (w) => { const f = (await tmdb('/search/keyword', { query: w })).results?.find((x) => x.name.toLowerCase() === w); if (!f) console.log(`  no keyword "${w}"`); return f?.id; }))).filter(Boolean), out = new Set();
+  if (nums.length) for (const type of ['tv', 'movie']) for (const r of await whole(type, { with_watch_providers: every, with_keywords: nums.join('|') })) out.add(type[0] + r.id); return out;
+};
+const festive = await filed(['christmas']);
+const choose = (fits, xmas = false) => {
+  const order = (a, b) => score(b) - score(a), best = l.filter((x) => festive.has(x.k) === xmas && fits(x) && !x.g.some((g) => dull.has(g))).sort(order), turns = SERVICES.map((_, bit) => best.filter((x) => x.s & 1 << bit).slice(0, 150).sort((a, b) => mix(a) - mix(b)).slice(0, 14)), out = new Set();
   for (let i = 0; i < 14; i++) for (const t of turns) if (t[i]) out.add(t[i]); return [...out];
 };
 const rows = {
@@ -96,6 +103,14 @@ const rows = {
   classics: choose((x) => film(x) && x.d && x.d < 19900000 && x.r >= 73 && x.v >= 800),
   recent: l.filter((x) => x.d >= ymd(45) && x.d <= ymd(0) && !x.g.some((g) => g === 10763 || g === 10767)).slice(0, 60),
 };
+// Home's rows for the time of year: today's and the next two days', in case this doesn't run. --occasions prints every one, to see how they'd look
+const uk = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }), show = process.argv.includes('--occasions'), on = Object.fromEntries([0, 1, 2].map((n) => [uk(n), occasionsOn(uk(n))]));
+for (const o of OCCASIONS) if (show || Object.values(on).flat().some((x) => x.id === o.id)) try {
+  const about = o.words && (o.id === 'christmas' ? festive : await filed(o.words));
+  rows[o.id] = choose((x) => (!about || about.has(x.k)) && o.fits(x), o.id === 'christmas');
+  if (show) console.log(`${o.id} (${rows[o.id].length}): ${rows[o.id].slice(0, 14).map((x) => x.n).join(' | ')}`);
+} catch (e) { warn('Catalogue', `no ${o.id} row (${e.message})`); }
+
 // what's turned up on a service since last time. Only a real arrival counts: not one that left and came back within a month (TMDB's lists
 // flicker), nor an old title that has just had its fifth rating; and a service that gains hundreds at once is a slip, not news
 const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), old.s[i]])), day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
@@ -103,7 +118,7 @@ const slip = SERVICES.map((_, bit) => came.filter((x) => x.s & ~(before.get(x.k)
 for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= day;
 for (const [k, d] of Object.entries(left)) if (today - d >= 30) delete left[k]; for (const [k, s] of before) if (s & ~(all.get(k)?.s || 0)) left[k] = today;
 const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filter(([k]) => byKey.has(k)), some = [...new Set([...Object.values(rows).flat(), ...news.map(([k]) => byKey.get(k))])];
-await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), added: news }));
+await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), on, added: news }));
 console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${came.length} arrived`);
 await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length }));   // for the About page
 await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, left }));

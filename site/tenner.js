@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.49.1';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.50.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -109,10 +109,10 @@
     for (const t of l) T.set(t.k, t); far = l; full = 2; draw();
   }
   // the day's picks from it, for Home and New: a small file, so those pages needn't wait for the big one
-  let chosen = {}, added = [];
+  let chosen = {}, added = [], today3 = {};   // today3: which rows suit the time of year, for today and the next two days
   function readPicks() {
     const c = columns(data.picks); if (!c) return; for (let i = 0; i < c.n; i++) { const t = c.read(i); if (t) T.set(t.k, t); }
-    chosen = data.picks.rows || {}; added = each(data.picks.added, ([k, date]) => ({ k, date })); delete data.picks;
+    chosen = data.picks.rows || {}; today3 = data.picks.on || {}; added = each(data.picks.added, ([k, date]) => ({ k, date })); delete data.picks;
   }
   const pickOf = (id, had) => { const l = few(each((chosen[id] || []).filter((k) => typeof k === 'string' && !had.has(k)), (k) => T.get(k)).filter((t) => ok(t) && !t.soon && !savedSet.has(t.k) && !seen(t.k)).slice(0, 18)); l.forEach((t) => had.add(t.k)); return l; };   // had: what the page has shown, so nothing's in two rows
   // extras asked for as they're needed, from the search service; each answer redraws the page it belongs to
@@ -655,13 +655,14 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       if (!data.trending && !data.browse) return lost.has('trending') && lost.has('browse') ? `<main class="page">${none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again'))}</main>` : `<main class="home" data-k="wait"><section class="hero gh"></section>${ghost}</main>`;
       const pl = popular(); if (!pl.length) return locked && !settledData ? `<main class="home" data-k="wait"><section class="hero gh"></section>${ghost}</main>` : noMatch();   // (the ratings come with the second lot of data)
       const up = Object.keys(prog).map((k) => T.get(k)).filter((t) => t && t.img && fits(t) && !seen(t.k) && nextUp(t) && !waits(t)).slice(0, 14);
-      const [rise, love, more, you] = picked(pl), had = new Set(), gems = pickOf('gems', had), short = pickOf('short', had);
+      const [rise, love, more, you] = picked(pl), had = new Set(), now = each(today3[today()], (x) => (x.id !== 'christmas' || XMAS()) && { ...x, l: pickOf(x.id, had) }).filter((x) => x.l.length), gems = pickOf('gems', had), short = pickOf('short', had);
       return `<main class="home" data-k="home">${h ? hero(h) : ''}<div class="page">${[
         mine.length || s.kind || s.genre ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${a}, Episode ${b}` }); }), { all: '#watchlist' }),
         ...(mine.length ? order().flatMap(chartShelf) : chartShelf('all')),
         leads() ? shelf(`${T.get(PIN.k).title}, From the Start`, [PIN.k, ...PIN.with].map((k) => T.get(k)).filter(allowed).map((t) => cardOf(t, { sub: t.year }))) : '',
+        ...now.map((x) => shelf(x.name, x.l.map((t) => cardOf(t)), { id: `on-${x.id}`, all: x.id === 'christmas' ? '#christmas' : '' })),
         rise, shelf('Trending Worldwide', few(abroad()).map((t) => cardOf(t))), love,
-        XMAS() ? shelf('Christmas Favourites', pl.filter((t) => t.xm).sort((a, b) => b.pop - a.pop).slice(0, 18).map((t) => cardOf(t)), { all: '#christmas' }) : '',
+        XMAS() && !now.length ? shelf('Christmas Favourites', pl.filter((t) => t.xm).sort((a, b) => b.pop - a.pop).slice(0, 18).map((t) => cardOf(t)), { all: '#christmas' }) : '',
         shelf('New This Week', arrived().filter((x) => !small.matches || x.t.bd).slice(0, 18).map((x) => small.matches ? landed(x) : cardOf(x.t)), { all: '#new' }),
         more,
         shelf('Hidden Gems', gems.map((t) => cardOf(t))),

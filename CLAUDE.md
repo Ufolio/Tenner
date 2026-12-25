@@ -191,7 +191,9 @@ before the update is called done. A new data file or automatic job gets a line i
   popular 1,200 or so. Shows' age ratings come one at a time, so they're kept in `data/ratings.json` and asked for again every 60 days.
   With Hide 18s on, a far title with no known rating is hidden too. Tonight and Discover use it too: a far title has to be well liked (`liked()`).
   `data/picks.json` is a few hundred chosen from it each day, for Home (Hidden Gems, Under 90 Minutes, Classic Films) and New (Also Just
-  Added, Recently Released), so those pages never need the big file. The number on About's first box is `data/count.json`, rounded down to a thousand.
+  Added, Recently Released), so those pages never need the big file.
+  Home's row for the time of year (Halloween, Valentine's, Sunday afternoons…) is in `scripts/occasions.mjs`: dates, headings and what
+  belongs in each. `node scripts/fetch-catalogue.mjs --now --occasions` prints them all. The number on About's first box is `data/count.json`, rounded down to a thousand.
 - **Trakt** (`buildTrakt`, `data/trakt.json`): Trending Worldwide on Home and Most Anticipated on New. Its people are all over the world, so
   never call either a UK chart. Keep only the order of the titles shown, never its numbers or a copy of its catalogue, and keep "Tenner uses
   Trakt but is not endorsed or certified by Trakt" on About and in Credits. Without the `TRAKT_CLIENT_ID` secret the file says `off` and both rows stay away.
