@@ -51,6 +51,7 @@ await Promise.all([
   part('New', async () => { const d = await data('new'); fresh('New', d.generatedAt, 36); ok(d.items.length >= 10, `New has ${d.items.length} titles`); }),
   part('hero titles', async () => fresh('hero titles', (await data('featured')).generatedAt, 36)),
   part('cinema', async () => fresh('cinema', (await data('cinema')).generatedAt, 36)),
+  part('Trakt', async () => { const d = await data('trakt'); if (d.off) return console.log('   -   Trakt is off until its key (TRAKT_CLIENT_ID) is saved'); fresh('Trakt lists', d.generatedAt, 3); ok(d.world.length >= 10 && d.want.length >= 10, `Trakt: ${d.world.length} trending here, ${d.want.length} anticipated`); }),
   part('Netflix', async () => { const d = await data('netflix-status'); ok(d.ok, `Netflix's own Top 10 read (week to ${d.week})`); fresh('Netflix Top 10', d.fetchedAt, 36); }),
   part('Tenner TV', async () => {
     const TV = 'https://tv.tenner.stream', get = (n) => json(`${TV}/data/tv/${n}.json`), now = Date.now() / 6e4, on = (l) => l.some((p) => p.a <= now && p.z > now), [x, one, films, air, page] = await Promise.all([get('index'), get('bbcone'), get('films'), get('onair'), text(`${TV}/`)]);

@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.45.2">
+  <link rel="stylesheet" href="tenner.css?v=3.46.0">
 </head>
 <body data-page="about">
   <div class="app" id="app">
@@ -45,14 +45,14 @@
         <div class="cdb "><section class="c n1"><svg class="dial" viewBox="0 0 400 400" aria-hidden="true"></svg><h2><b class="n">1</b> Hour. Then it’s all new.</h2><p>Every chart is rebuilt every hour, day and night.</p></section></div>
         </div>
         <section class="zero"><div class="rg" aria-hidden="true"><b><i><u></u></i></b><b><i><u></u></i></b></div><div><h2>Nothing.</h2><p>To pay. To unlock. No adverts, no tracking, not one cookie.</p><a class="btn pri" href="./">Home</a></div></section>
-        <div class="form"><section><div class="hd"><h3>Questions</h3></div><div class="box faq"><details><summary>How is the top 10 worked out?</summary><p>We use popularity from TMDB, which reflects what people are watching, searching for, rating and adding to their lists, and keep only the titles streaming on each service in the UK. It’s a strong guide to what’s popular, though not official viewing figures.</p></details><details><summary>Do I need an account?</summary><p>Only for your Watchlist, alerts and backups. The charts, Browse and everything else work without one. Sign in with a passkey, Google or an email and password, and your Watchlist is locked to you and in step on every phone and computer you use.</p></details><details><summary>Is Tenner part of Netflix or the other services?</summary><p>No. Tenner is independently run, with no big company behind it. The services’ names and logos belong to them. Popularity, artwork and where-to-watch details come from TMDB and JustWatch, and new releases from Watchmode.</p></details><details><summary>Can I suggest a feature?</summary><p>Please do. We read everything, and plenty of Tenner started as someone’s idea. <a href="mailto:support@tenner.stream">Email us</a>.</p></details></div></section><p class="dim foot-note"><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a></p></div>
+        <div class="form"><section><div class="hd"><h3>Questions</h3></div><div class="box faq"><details><summary>How is the top 10 worked out?</summary><p>We use popularity from TMDB, which reflects what people are watching, searching for, rating and adding to their lists, and keep only the titles streaming on each service in the UK. It’s a strong guide to what’s popular, though not official viewing figures.</p></details><details><summary>Do I need an account?</summary><p>Only for your Watchlist, alerts and backups. The charts, Browse and everything else work without one. Sign in with a passkey, Google or an email and password, and your Watchlist is locked to you and in step on every phone and computer you use.</p></details><details><summary>Is Tenner part of Netflix or the other services?</summary><p>No. Tenner is independently run, with no big company behind it. The services’ names and logos belong to them. Popularity, artwork and where-to-watch details come from TMDB and JustWatch, and new releases from Watchmode. Tenner uses Trakt but is not endorsed or certified by Trakt.</p></details><details><summary>Can I suggest a feature?</summary><p>Please do. We read everything, and plenty of Tenner started as someone’s idea. <a href="mailto:support@tenner.stream">Email us</a>.</p></details></div></section><p class="dim foot-note"><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a></p></div>
       </main></div>
       <nav class="tabs" aria-label="Pages"></nav>
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.45.2"></script>
-  <script src="frame.js?v=3.45.2"></script>
-  <script src="about.js?v=3.45.2"></script>
+  <script src="store.js?v=3.46.0"></script>
+  <script src="frame.js?v=3.46.0"></script>
+  <script src="about.js?v=3.46.0"></script>
 </body>
 </html>

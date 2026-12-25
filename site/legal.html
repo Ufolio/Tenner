@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.45.2">
+  <link rel="stylesheet" href="tenner.css?v=3.46.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -95,7 +95,7 @@
               <li><strong>Resend</strong> sends our emails (the link to confirm your email address when you sign up with a password, the link to reset your password, and the Sunday email if you turn it on): it receives your email address and that email. See <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend’s Privacy Policy</a>.</li>
               <li><strong>YouTube</strong> plays trailers. On a computer, a title’s trailer starts by itself (with the sound off) a moment after you open it; on phones, and if you turn off “Start trailers by themselves” in Settings, only when you press Trailer. Tenner uses YouTube’s privacy-enhanced mode (youtube-nocookie.com), and nothing loads from YouTube until a trailer plays. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>.</li>
             </ul>
-            <p>The charts and where-to-watch details are gathered by our own automated process from TMDB (with where-to-watch data from JustWatch), Netflix’s published Top 10, Watchmode and Wikidata. Your browser doesn’t contact JustWatch, Netflix, Watchmode or Wikidata while you use Tenner. Watchmode also supplies the Coming soon and Leaving soon dates and the rent and buy prices. If you follow a link to Netflix, TMDB or another site, that site’s own policies apply.</p>
+            <p>The charts and where-to-watch details are gathered by our own automated process from TMDB (with where-to-watch data from JustWatch), Netflix’s published Top 10, Watchmode, Trakt and Wikidata. Your browser doesn’t contact JustWatch, Netflix, Watchmode, Trakt or Wikidata while you use Tenner. Watchmode also supplies the Coming soon and Leaving soon dates and the rent and buy prices. If you follow a link to Netflix, TMDB or another site, that site’s own policies apply.</p>
           </div></details>
           <details><summary>Cookies</summary><div class="tx">
             <p>Tenner doesn’t set any cookies. The full details are on <a href="#cookies">Cookies</a>.</p>
@@ -194,8 +194,9 @@
           </div></details>
         </section>
         <section class="box faq" id="credits"><div class="hd"><h2>Credits</h2></div>
-          <details><summary>TMDB</summary><div class="tx">
+          <details><summary>TMDB and Trakt</summary><div class="tx">
             <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+            <p>Tenner uses Trakt but is not endorsed or certified by Trakt.</p>
           </div></details>
           <details><summary>Where the Information Comes From</summary><div class="tx">
             <ul>
@@ -203,6 +204,7 @@
               <li><a href="https://www.justwatch.com/" target="_blank" rel="noopener">JustWatch</a>, through TMDB: which UK services each title is on.</li>
               <li><a href="https://top10.netflix.com/" target="_blank" rel="noopener">Netflix Top 10</a>: Netflix’s UK chart.</li>
               <li><a href="https://www.watchmode.com/" target="_blank" rel="noopener">Watchmode</a>: new arrivals, coming soon and leaving soon dates, and rent and buy prices.</li>
+              <li><a href="https://trakt.tv/" target="_blank" rel="noopener">Trakt</a>: the Trending Worldwide and Most Anticipated lists.</li>
               <li><a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> (CC0): links that open a title on the service itself.</li>
               <li><a href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube</a>: trailers.</li>
             </ul>
@@ -251,8 +253,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.45.2"></script>
-  <script src="frame.js?v=3.45.2"></script>
-  <script src="legal.js?v=3.45.2"></script>
+  <script src="store.js?v=3.46.0"></script>
+  <script src="frame.js?v=3.46.0"></script>
+  <script src="legal.js?v=3.46.0"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
 //
 // Env:
 //   TMDB_TOKEN          TMDB "API Read Access Token" (v4). Or TMDB_API_KEY (v3 key) instead.
+//   TRAKT_CLIENT_ID     optional. The worldwide lists (site/data/trakt.json). Without it that file says it's off, and the site shows neither.
 //   WATCHMODE_API_KEY   optional. Used for "New this week" (about 1 credit per day).
 //   SITE_URL            optional. Your live Pages URL. Used to reuse the day's new.json (saving credits) and, if a
 //                       partner API has a bad hour, to keep serving the last good data instead of failing.
@@ -889,6 +890,49 @@ export async function buildCinema() {
   return { v: CINEMA_V, generatedAt: new Date().toISOString(), now: nowItems, soon: soonItems };
 }
 
+// ---------- Trakt: what the world is watching, and what it's waiting for ----------
+// Trakt gives only the order; everything shown about a title is TMDB's. Its rules (developer.trakt.tv/docs/api-use-policy): keep
+// just the lists we show, say whose they are, and never hold a copy of its catalogue, so its own numbers aren't saved. Its people
+// are all over the world, so neither list may be called a UK chart.
+const TRAKT_V = 1;
+export async function buildTrakt(catalogue, prev) {
+  const key = (process.env.TRAKT_CLIENT_ID || '').trim(), stamp = new Date().toISOString();
+  if (!key) { console.log(process.env.GITHUB_ACTIONS ? '::notice title=Trakt is off::No TRAKT_CLIENT_ID secret, so its lists are left out' : 'Trakt: no key'); return { v: TRAKT_V, generatedAt: stamp, off: true, world: [], want: [] }; }
+  const old = prev?.v === TRAKT_V && !prev.off ? prev : null, today = stamp.slice(0, 10);
+  const list = async (what, by) => {   // shows and films together, in Trakt's order
+    const both = await Promise.all(['tv', 'movie'].map(async (type) => (await getJSON(`https://api.trakt.tv/${type === 'tv' ? 'shows' : 'movies'}/${what}?limit=40`,
+      { 'content-type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': key, 'user-agent': 'Tenner/1.0' }, 3))
+      .map((x) => ({ type, id: (type === 'tv' ? x.show : x.movie)?.ids?.tmdb, n: x[by] || 0 })).filter((x) => Number.isInteger(x.id))));
+    if (both.some((l) => l.length < 10)) throw new Error(`hardly anything ${what} came back`);
+    return both.flat().sort((a, b) => b.n - a.n);
+  };
+  const look = (x, extra) => tmdb(`/${x.type}/${x.id}`, { language: 'en-GB', append_to_response: extra }).catch(() => null);
+  const shape = (d, type) => { const { url, popularity, ...it } = toItem(d, type); return it; };
+
+  // trending: only what streams here. The catalogue already knows most of them; the rest are looked up
+  const known = new Set((catalogue?.items || []).map((x) => `${x.t[0]}${x.i}`));
+  let looks = 0;
+  const world = (await pool((await list('trending', 'watchers')).map((x) => async () => {
+    if (known.has(`${x.type[0]}${x.id}`)) return { type: x.type, id: x.id };
+    if (looks++ >= 30) return null;
+    const d = await look(x, 'watch/providers'), gb = d?.['watch/providers']?.results?.[REGION]; if (!d?.poster_path || !gb) return null;
+    const s = [...new Set([...(gb.flatrate || []), ...(gb.free || []), ...(gb.ads || [])].map((p) => serviceFor(p.provider_name, p.provider_id)?.key).filter(Boolean))];
+    return s.length ? { ...shape(d, x.type), s } : null;
+  }))).filter(Boolean).slice(0, 30);
+
+  // anticipated: what isn't out yet, twice a day. A film's date is its UK one where there is one
+  let want = old?.want, wantAt = old?.wantAt;
+  if (!want?.length || hoursOld({ generatedAt: wantAt }) > 12) {
+    want = (await pool((await list('anticipated', 'list_count')).map((x) => async () => {
+      const d = await look(x, x.type === 'movie' ? 'release_dates' : 'content_ratings'); if (!d?.poster_path || d.adult) return null;
+      const gb = d.release_dates?.results?.find((r) => r.iso_3166_1 === REGION)?.release_dates?.filter((r) => r.type > 1).map((r) => r.release_date.slice(0, 10)).sort()[0];
+      const date = gb || (x.type === 'movie' ? d.release_date : d.first_air_date) || '';
+      return (date && date <= today) || /^(Released|Ended|Canceled|Returning Series)$/.test(d.status) && !date ? null : { ...shape(d, x.type), date };
+    }))).filter(Boolean).slice(0, 30); wantAt = stamp;
+  }
+  return { v: TRAKT_V, generatedAt: stamp, wantAt, world, want };
+}
+
 // ---------- A page for each title, for link previews ----------
 // t/m123/index.html for every title Tenner has details for: its name, artwork and where it streams in the tags that
 // Messages, WhatsApp, Slack and the rest read when a link is shared, and straight on to the title's sheet for people.
@@ -974,6 +1018,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await write('new.json', fresh);
     const sd = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), sf = (i, n) => ({ id: 9000 + i, title: `Sample Film ${i + 1}`, year: Number(sd(n).slice(0, 4)),
       date: sd(n), cert: ['PG', '12A', '15', 'U'][i % 4], overview: 'Fictional sample film.', rating: null, popularity: 100 - i, poster: null, backdrop: null });
+    await write('trakt.json', { v: TRAKT_V, generatedAt: new Date().toISOString(), sample: true, off: true, world: [], want: [] });
     await write('cinema.json', { v: 1, generatedAt: new Date().toISOString(), sample: true, now: Array.from({ length: 8 }, (_, i) => sf(i, -3 * i - 1)), soon: Array.from({ length: 8 }, (_, i) => sf(i + 8, 4 * i + 2)) });
     // sample title details: a few made-up services and runtimes, so the title sheet can be tried without keys
     const sp = { 8: ['Netflix', ''], 337: ['Disney Plus', ''], 9: ['Amazon Prime Video', ''], 2: ['Apple TV', ''], 130: ['Sky Store', ''], 1899: ['HBO Max', ''] };
@@ -1112,6 +1157,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       await write('cinema.json', prev && hoursOld(prev) < 72 ? prev : { generatedAt: prev?.generatedAt, now: [], soon: [] });
     }
 
+    // 3a2. The worldwide lists. The last ones carry on for up to three days, then go
+    let trakt = null;
+    {
+      const prev = await liveCopy('trakt.json');
+      try { trakt = await buildTrakt(catalogue, prev); if (!trakt.off) console.log(`Trakt: ${trakt.world.length} trending here, ${trakt.want.length} anticipated`); }
+      catch (err) { const keep = prev && !prev.off && hoursOld(prev) < 72; warn('Trakt', `not read (${err.message})${keep ? ', keeping the last lists' : ''}`); trakt = keep ? prev : { v: TRAKT_V, generatedAt: prev?.generatedAt, world: [], want: [] }; }
+      await write('trakt.json', trakt);
+    }
+
     // 3b. Rent and buy prices for new films to buy or rent (Watchmode); the live copy carries on if it fails.
     if (built) {
       const prevP = await liveCopy('prices.json');
@@ -1126,7 +1180,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       for (const sv of data.services) for (const t of ['tv', 'movie']) for (const it of sv[t] || []) { const k = key(t, it.id); if (k) chartKeys.add(k); }
       for (const t of ['tv', 'movie']) for (const it of data.overall?.[t] || []) { const k = key(t, it.id); if (k) chartKeys.add(k); }
       for (const it of newList?.items || []) { const k = it.id && key(it.type, it.id); if (k) chartKeys.add(k); }
-      const catalogueKeys = new Set((catalogue?.items || []).map((x) => `${x.t[0]}${x.i}`));
+      const catalogueKeys = new Set([...(catalogue?.items || []).map((x) => `${x.t[0]}${x.i}`), ...[...trakt.world, ...trakt.want].map((x) => key(x.type, x.id))]);
       const prevTitles = await liveCopy('titles.json');
       const newKeys = new Set([...(newList?.items || []), ...(newList?.leaving || [])].map((it) => it.id && key(it.type, it.id)).filter(Boolean));
       const titles = await buildTitles(chartKeys, catalogueKeys, prevTitles, newKeys);

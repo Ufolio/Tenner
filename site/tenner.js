@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.45.2';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.46.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -25,7 +25,7 @@
 
   // ---------- the data ----------
   const T = new Map(), ch = {};   // every title by key (m603, t1399); the charts: ch[service].tv / .movie
-  let built = '', genres = {}, prov = {}, prices = {}, feat = [], fresh = [], leaving = [], cinema = { now: [], soon: [] }, made = 0, settledData = false, loadedAt = 0;
+  let built = '', genres = {}, prov = {}, prices = {}, feat = [], fresh = [], leaving = [], cinema = { now: [], soon: [] }, world = [], wished = [], made = 0, settledData = false, loadedAt = 0;
   const data = {};
   // a title that's always one of the eight on the splash, until its last day. The rest are what's trending
   const PIN = { k: 't224377', from: '2026-12-25', lead: '2026-12-31', until: '2027-01-31',   // lead: the last day it leads every page
@@ -66,6 +66,10 @@
       leaving = each(data.new.leaving, (x) => { const t = x.date >= day && chartItem(x); return t && { k: t.k, date: x.date }; });
     }
     if (data.cinema) for (const w of ['now', 'soon']) cinema[w] = each(data.cinema[w], (x) => { const t = chartItem({ ...x, type: 'movie' }); if (t) { put(t.k, { c: x.cert, date: x.date }); t.cin = x.date; } return t?.k; });
+    if (data.trakt) {   // Trakt's worldwide lists: the order is theirs, the rest is TMDB's
+      world = each(data.trakt.world, (x) => { const t = chartItem(x); (x.s || []).forEach((v) => t && on(t, v)); return t?.k; });
+      wished = each(data.trakt.want, (x) => { const t = chartItem(x); return t && { k: t.k, date: /^\d{4}-\d\d-\d\d$/.test(x.date) ? x.date : '' }; });
+    }
     if (titles) { prov = { ...prov, ...titles.providers }; each(Object.entries(titles.items || {}), ([k, d]) => { if (T.has(k)) detail(k, d); }); }
     // not out yet: only what nobody streams here so far. A new season of a show you can already watch is something else
     built = today(); for (const t of T.values()) if (t.soon) t.soon = '';
@@ -80,7 +84,7 @@
   async function loadAll() {
     loadedAt = Date.now();
     await Promise.all(['trending', 'featured', 'browse'].map(load)); build(); draw();
-    await Promise.all(['titles', 'new', 'browse-more', 'prices', 'cinema', 'honours'].map(load)); settledData = true; build(); pics.clear(); draw(); warm();
+    await Promise.all(['titles', 'new', 'browse-more', 'prices', 'cinema', 'honours', 'trakt'].map(load)); settledData = true; build(); pics.clear(); draw(); warm();
   }
   // extras asked for as they're needed, from the search service; each answer redraws the page it belongs to
   const asked = new Map();
@@ -549,6 +553,9 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   }
   const arrived = () => fresh.filter((x) => x.date <= today()).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).sort((a, b) => a.date < b.date ? 1 : -1);
   const coming = () => fresh.filter((x) => x.date > today()).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).sort((a, b) => a.date < b.date ? -1 : 1);
+  // worldwide, from Trakt: never to be shown as a UK chart
+  const abroad = () => world.map((k) => T.get(k)).filter((t) => ok(t) && !t.soon).slice(0, 18), few = (l) => l.length > 3 ? l : [];
+  const awaited = () => mine.length || s.genre ? [] : wished.filter((x) => !x.date || x.date > today()).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t) && !x.t.here && (!s.kind || x.t.type === s.kind));
   // Home's rows by genre: [Dramas We Think You'll Love, Love Drama? Try These]
   const CALL = { Drama: ['Dramas', 'Drama'], Comedy: ['Comedies', 'Comedy'], 'Action and Adventure': ['Adventures', 'Action'], 'Sci-Fi and Fantasy': ['Sci-Fi', 'Sci-Fi'], Crime: ['Crime Stories', 'Crime'], 'Mystery and Thriller': ['Suspense', 'Suspense'], Animation: ['Animation', 'Animation'], 'Family and Kids': ['Family Picks', 'Family Films'], Romance: ['Romances', 'Romance'], Horror: ['Horror', 'Horror'], Documentary: ['Documentaries', 'Documentaries'], 'Reality and Talk': ['Reality Shows', 'Reality'], 'History and War': ['History', 'History'], Music: ['Music', 'Music'], Soaps: ['Soaps', 'Soaps'], Western: ['Westerns', 'Westerns'] };
   const mainly = (t, g) => inGenre({ g: t.g.slice(0, 2) }, g);   // a title's first two genres are the ones that describe it
@@ -604,7 +611,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         mine.length || s.kind || s.genre ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${a}, Episode ${b}` }); }), { all: '#watchlist' }),
         ...(mine.length ? order().flatMap(chartShelf) : chartShelf('all')),
         leads() ? shelf(`${T.get(PIN.k).title}, From the Start`, [PIN.k, ...PIN.with].map((k) => T.get(k)).filter(allowed).map((t) => cardOf(t, { sub: t.year }))) : '',
-        rise, love,
+        rise, shelf('Trending Worldwide', few(abroad()).map((t) => cardOf(t))), love,
         XMAS() ? shelf('Christmas Favourites', pl.filter((t) => t.xm).sort((a, b) => b.pop - a.pop).slice(0, 18).map((t) => cardOf(t)), { all: '#christmas' }) : '',
         shelf('New This Week', arrived().filter((x) => !small.matches || x.t.bd).slice(0, 18).map((x) => small.matches ? landed(x) : cardOf(x.t)), { all: '#new' }),
         more,
@@ -612,7 +619,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         you,
         shelf('Leaving Soon', leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).map((x) => cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
         shelf('Coming Soon', coming().slice(0, 18).map((x) => small.matches ? dated(x) : cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
-      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB and JustWatch. <a href="about.html">About Tenner</a></p></div></main>`;
+      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB and JustWatch${few(abroad()).length ? ', worldwide trends from Trakt' : ''}. <a href="about.html">About Tenner</a></p></div></main>`;
     },
     new() {
       if (!data.new) return wait('New', 'new');
@@ -621,8 +628,9 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       const cin = s.genre || mine.length || s.kind === 'tv' ? [] : ['now', 'soon'].map((k) => cinema[k].map((x) => T.get(x)).filter((t) => t && t.img && allowed(t)));
       const gone = leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t));
       const films = cin[0] ? shelf('In Cinemas Now', cin[0].map((t) => cardOf(t, { sub: t.c ? `Rated ${t.c}` : 'In cinemas' }))) + shelf('Coming to Cinemas', cin[1].map((t) => cardOf(t, { sub: t.cin ? when(t.cin) : '' }))) : '';
-      if (premiere()) return bigNew(opens('leaving', 'Leaving Soon', gone, dated) + films);
-      const out = [g('Just Added', arrived()), g('This Week', c.filter((x) => x.date <= sun), 1), g('Next Week', c.filter((x) => x.date > sun && x.date <= nx), 1), g('Later', c.filter((x) => x.date > nx), 1), g('Leaving Soon', gone, 1), films].join('');
+      const next = opens('wanted', 'Most Anticipated', few(awaited()), (x) => cardOf(x.t, { sub: x.date ? when(x.date) : 'Date to be announced' })), said = next ? '<p class="dim foot-note">Most Anticipated is from Trakt’s members around the world.</p>' : '';
+      if (premiere()) return bigNew(next + opens('leaving', 'Leaving Soon', gone, dated) + films + said);
+      const out = [g('Just Added', arrived()), g('This Week', c.filter((x) => x.date <= sun), 1), g('Next Week', c.filter((x) => x.date > sun && x.date <= nx), 1), g('Later', c.filter((x) => x.date > nx), 1), next, g('Leaving Soon', gone, 1), films, said].join('');
       return out ? `<main class="page" data-k="new"><div class="hd"><h1>New</h1></div>${out}</main>` : noMatch();
     },
     top10() {

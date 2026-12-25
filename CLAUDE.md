@@ -185,6 +185,9 @@ before the update is called done. A new data file or automatic job gets a line i
   They're built afresh each run, so a title that's gone leaves no page behind; the site worker sends its old link to `/?t=<key>`.
   All the asking in one run stops after eight minutes and the last good copies carry on. A service that comes back empty keeps
   its last chart and titles. Watchmode's list is America's, so a show already streaming here on another service is left out of New.
+- **Trakt** (`buildTrakt`, `data/trakt.json`): Trending Worldwide on Home and Most Anticipated on New. Its people are all over the world, so
+  never call either a UK chart. Keep only the order of the titles shown, never its numbers or a copy of its catalogue, and keep "Tenner uses
+  Trakt but is not endorsed or certified by Trakt" on About and in Credits. Without the `TRAKT_CLIENT_ID` secret the file says `off` and both rows stay away.
 - **A title is "not out yet" (`t.soon`) only when nobody streams it here so far.** A new season of a show you can already watch
   stays watchable; New says which season is coming.
 - **Pictures in the service worker are asked for with `mode: 'cors'`** so an error is never kept as a picture. Keep its second try
