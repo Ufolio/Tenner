@@ -74,4 +74,5 @@ await mkdir(OUT, { recursive: true });
 await writeFile(new URL('all.json', OUT), JSON.stringify({ v: 1, generatedAt: new Date().toISOString(), gi, sk: SERVICES.map((s) => s.key), ck,
   t: l.map((x) => (x.k[0] === 't' ? -1 : 1) * x.k.slice(1)), n: l.map((x) => x.n), d: l.map((x) => x.d), r: l.map((x) => x.r), v: l.map((x) => x.v),
   i: l.map((x) => x.i.slice(1).replace(/\.jpg$/, '')), g: l.map((x) => x.g.slice(0, 4).map((g) => ABC[gi.indexOf(g)]).join('')), s: l.map((x) => x.s), c: l.map((x) => ck.indexOf(x.c)) }));
+await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length }));   // for the About page
 await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had }));

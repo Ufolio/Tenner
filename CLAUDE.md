@@ -189,7 +189,7 @@ before the update is called done. A new data file or automatic job gets a line i
   rated, about 30,000 titles, in columns to keep it small. `loadFull()` fetches it only when Browse or search opens and marks what the hourly
   files don't know as `far`; only `everything()` (Browse, search, Surprise Me) shows those, so Home stays quick. `browse.json` is still the
   popular 1,200 or so. Shows' age ratings come one at a time, so they're kept in `data/ratings.json` and asked for again every 60 days.
-  With Hide 18s on, a far title with no known rating is hidden too.
+  With Hide 18s on, a far title with no known rating is hidden too. The number on About's first box is `data/count.json`, rounded down to a thousand.
 - **Trakt** (`buildTrakt`, `data/trakt.json`): Trending Worldwide on Home and Most Anticipated on New. Its people are all over the world, so
   never call either a UK chart. Keep only the order of the titles shown, never its numbers or a copy of its catalogue, and keep "Tenner uses
   Trakt but is not endorsed or certified by Trakt" on About and in Credits. Without the `TRAKT_CLIENT_ID` secret the file says `off` and both rows stay away.

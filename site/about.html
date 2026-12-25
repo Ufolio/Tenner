@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.47.0">
+  <link rel="stylesheet" href="tenner.css?v=3.48.0">
 </head>
 <body data-page="about">
   <div class="app" id="app">
@@ -33,6 +33,7 @@
       <div class="body" id="main" tabindex="-1"><main class="page ab">
         <section class="cine"><div class="haze" aria-hidden="true"></div><div class="scr"><h1>The whole UK’s watching.<br>Here’s what.</h1></div><div class="beam"></div><svg class="seats" viewBox="0 0 1200 250" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg><p class="acts"><a class="btn pri" href="./#top10">Top 10</a><a class="btn" href="./#tonight">Tonight</a></p></section>
         <div class="cd"><div class="haze floor" aria-hidden="true"></div>
+        <div class="cdb "><section class="c nall"><h2><b class="n">32,000</b> Shows and films. One search.</h2><p>Everything worth finding on Netflix, Disney+, Prime Video and the rest, checked every day.</p><p class="acts"><a class="btn pri" href="./#browse">Browse</a></p></section></div>
         <div class="cdb "><section class="c n10"><div class="fan" aria-hidden="true"></div><h2><b class="n">10</b> Shows. And ten films.</h2><p>The most popular on each service in the UK right now, side by side.</p></section></div>
         <div class="cdb w6"><section class="c n9"><div class="ntf" aria-hidden="true"><div><img src="icon-96.png" alt=""><span><b>A show you follow</b>New episode out today</span><time>9:00</time></div><div><img src="icon-96.png" alt=""><span><b>A film you saved</b>Leaving in three days</span><time>9:00</time></div></div><h2><b class="n">9</b> In the morning.</h2><p>When Tenner tells you a new episode is out, or that something on your Watchlist is about to leave.</p></section></div>
         <div class="cdb w6"><section class="c n8"><div class="big8" aria-hidden="true"></div><div class="dts" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><h2><b class="n">8</b> On the big screen.</h2><p>Trending titles take turns at the top of Home.</p></section></div>
@@ -51,8 +52,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.47.0"></script>
-  <script src="frame.js?v=3.47.0"></script>
-  <script src="about.js?v=3.47.0"></script>
+  <script src="store.js?v=3.48.0"></script>
+  <script src="frame.js?v=3.48.0"></script>
+  <script src="about.js?v=3.48.0"></script>
 </body>
 </html>

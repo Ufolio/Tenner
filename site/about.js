@@ -62,10 +62,14 @@
     g.putImageData(px, 0, 0); return c;
   }
   // a picture is shown once it's ready to draw, so nothing stops to unpack it part way through
+  // how many titles there are to browse, to the nearest thousand below: counted once a day with the catalogue
+  const lot = $('.nall .n'); let titles = 32000; const count = (n) => { lot.textContent = n.toLocaleString('en-GB'); };
+  fetch('data/count.json').then((r) => r.json()).then((d) => { if (d.n >= 1000) { titles = Math.floor(d.n / 1000) * 1000; if (!going.has(lot)) count(titles); } }).catch(() => {});
   const ready = new WeakSet(), unpack = (i) => Promise.race([i.decode().then(() => ready.add(i)), new Promise((_, no) => setTimeout(no, 6000))]).catch(() => {});
   fetch('data/trending.json').then((r) => r.json()).then((d) => {
     made = Date.parse(d.generatedAt) || 0; dial();
     const p = aboutPics(d);
+    $('.nall').insertAdjacentHTML('afterbegin', window.tnFrame.wall(p.many));   // more posters, drifting behind the biggest number
     const cards = p.posters.map((u) => pic(u)); Promise.all(cards.map(unpack)).then(() => { $('.fan').append(...cards); order(); });   // dealt together, or not yet
     if (!p.reel.length) return order();
     const first = pic(p.reel[0], 'on'); $('.big8').append(first); unpack(first);
@@ -88,9 +92,11 @@
   const near = new IntersectionObserver((l) => { for (const e of l) e.target.classList.toggle('near', e.isIntersecting); }, { root, rootMargin: '80% 0px' });
   [...boxes, $('.zero')].forEach((x) => near.observe(x));
 
-  // then each does its thing the first time you reach it, and stays as it finished. The CSS runs most of them; these three are counted here
+  // then each does its thing the first time you reach it, and stays as it finished. The CSS runs most of them; these four are counted here
   page.classList.add('moves');
   const acts = {
+    // the catalogue counts itself
+    nall: { el: lot, ms: 1800, step(t) { count(Math.round(titles * (1 - (1 - t / 1800) ** 3) / 10) * 10); }, end() { count(titles); } },
     // the clock ticks all the way round, the charts are new, and it settles on their real age
     n1: { el: $('.dial'), ms: 4300, step(t) {
       busy = t < 4300; if (!busy) return dial();
