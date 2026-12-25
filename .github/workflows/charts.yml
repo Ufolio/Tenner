@@ -98,7 +98,7 @@ jobs:
         if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-catalogue.mjs') != ''
         timeout-minutes: 7
         env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}' }
-        run: timeout 390 node scripts/fetch-catalogue.mjs || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json 2>/dev/null || true; }
+        run: timeout 390 node scripts/fetch-catalogue.mjs || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json site/data/picks.json site/data/count.json 2>/dev/null || true; }
 
       # Saves only the data and the share pages. If the last commit was this job's own, it's replaced, so the repository
       # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
