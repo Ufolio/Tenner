@@ -1,0 +1,74 @@
+// Run after every push: node scripts/check-live.mjs
+// Checks that tenner.stream is serving this version and that everything automatic behind it is running: the hourly chart job,
+// and the age and contents of every data file it makes. Exits 1 if anything is wrong.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+const SITE = 'https://tenner.stream', RUNS = 'https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml';
+const bad = [], ok = (good, what) => { console.log(`${good ? '  ok ' : 'FAIL '} ${what}`); if (!good) bad.push(what); };
+const text = async (u) => { const r = await fetch(`${u}${u.includes('?') ? '&' : '?'}x=${Date.now()}`, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`${u} answered ${r.status}`); return r.text(); };
+const json = async (u) => JSON.parse(await text(u)), data = (n) => json(`${SITE}/data/${n}.json`), hours = (t) => (Date.now() - Date.parse(t)) / 36e5, age = (h) => h < 1 ? `${Math.round(h * 60)} min` : `${h.toFixed(1)} h`;
+const part = async (name, f) => { try { await f(); } catch (e) { ok(false, `${name}: ${e.message}`); } };
+const fresh = (name, t, max) => { const h = hours(t); ok(h < max, `${name} made ${age(h)} ago (at most ${max} h)`); };
+
+await Promise.all([
+  part('version', async () => {
+    const want = readFileSync(new URL('../site/tenner.js', import.meta.url), 'utf8').match(/VER = '([\d.]+)'/)[1];
+    let got = ''; for (let i = 0; i < 12 && got !== want; i++) { if (i) await new Promise((r) => setTimeout(r, 5000)); got = (await text(`${SITE}/`)).match(/tenner\.js\?v=([\d.]+)/)?.[1]; }
+    ok(got === want, `site is serving ${got} (this version is ${want})`);
+  }),
+  part('nothing added', async () => {   // Cloudflare adds its analytics and a cookie-setting bot check to pages not marked no-transform
+    for (const p of ['/', '/about', '/legal.html', '/account']) {
+      const r = await fetch(`${SITE}${p}?x=${Date.now()}`, { headers: { 'user-agent': 'Mozilla/5.0 Chrome/140', accept: 'text/html' }, signal: AbortSignal.timeout(30000) }), t = await r.text();
+      ok(/no-transform/.test(r.headers.get('cache-control')) && !/cloudflareinsights|challenge-platform/.test(t) && !r.headers.get('set-cookie'), `${p} goes out with no tracking and no cookies added`);
+      const rules = r.headers.get('content-security-policy') || '', want = [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+      ok(/frame-ancestors 'none'/.test(rules) && !/script-src[^;]*unsafe/.test(rules) && want.every((x) => rules.includes(x)) && r.headers.get('x-content-type-options') === 'nosniff', `${p} is locked down, and its own scripts are allowed`);
+    }
+  }),
+  part('charts', async () => {
+    const d = await data('trending'); fresh('charts', d.generatedAt, 2); ok(!d.sample, 'charts are real, not sample data');
+    ok(d.overall.tv.length >= 10 && d.overall.movie.length >= 10, `UK charts: ${d.overall.tv.length} shows, ${d.overall.movie.length} films`);
+    for (const s of d.services) ok((s.tv?.length ?? 0) >= 10 && (s.movie?.length ?? 0) >= 10, `${s.label}: ${s.tv?.length ?? 0} shows, ${s.movie?.length ?? 0} films`);
+    ok(d.services.length >= 6, `${d.services.length} services`);
+    ok((await text(`${SITE}/t/t${d.overall.tv[0].id}/`)).includes('og:title'), 'share page for the No. 1 show');
+  }),
+  part('Browse', async () => { const d = await data('browse'); fresh('Browse', d.generatedAt, 2); ok(d.items.length >= 100, `Browse has ${d.items.length} titles`); 
+    const m = Object.values((await data('browse-more')).items); ok(m.filter((x) => x[1]).length >= m.length * .9, `wide pictures for ${m.filter((x) => x[1]).length} of ${m.length} Browse titles`); }),
+  part('title details', async () => { const d = await data('titles'); fresh('title details', d.generatedAt, 2); ok(d.refreshed > 0, `${d.refreshed} title details asked for again`); ok(Object.keys(d.items).length >= 300, `details for ${Object.keys(d.items).length} titles`); const l = Object.values(d.items), rt = l.filter((x) => x.rt).length; ok(rt >= l.length * .9, `running times for ${rt} of ${l.length} (the Watchlist's hours)`); if (d.links?.checked) fresh('links to each service', d.links.checked, 48); }),
+  part('versions', async () => {
+    const css = (await (await fetch(`${SITE}/`)).text()).match(/tenner\.css\?v=[\d.]+/)?.[0] || 'tenner.css', kept = async (u) => !/no-store/.test((await fetch(`${SITE}/${u}`)).headers.get('cache-control') || '');
+    ok(css.includes('?v=') && await kept(css), 'the page and the server are on the same version'); ok(!await kept('tenner.css?v=0.0.0'), 'styles from another version are never kept');
+  }),
+  part('old share links', async () => { const r = await fetch(`${SITE}/t/m999999999/`, { redirect: 'manual' }); ok(r.status === 302 && r.headers.get('location') === `${SITE}/?t=m999999999`, 'a share link whose page has gone still opens Tenner'); }),
+  part('trailer pictures', async () => { const r = await fetch(`${SITE}/still/KPLWWIOCOOQ.jpg`); ok(r.ok && r.headers.get('content-type') === 'image/jpeg', 'trailer pictures come through'); }),
+  part('achievements', async () => { const d = await data('honours'), l = Object.values(d.items); fresh('achievements', d.generatedAt, 2); fresh('Netflix chart history', new Date(d.nfAt).toISOString(), 72);
+    ok(l.filter((x) => x.aw).length >= 80 && l.filter((x) => x.w).length >= 40, `achievements: ${l.filter((x) => x.aw).length} titles with awards, ${l.filter((x) => x.w).length} with weeks in Netflix's Top 10`); }),
+  part('prices', async () => { const d = await data('prices'), l = Object.values(d.items); fresh('rent and buy prices', d.generatedAt, 2); ok(l.length > 0, `prices for ${l.length} films`); fresh('the newest of them', new Date(Math.max(0, ...l.map((x) => x.at))).toISOString(), 96); }),
+  part('search', async () => { const r = await fetch('https://tenner-api.danseacroft.workers.dev/search?q=bluey', { headers: { origin: SITE }, signal: AbortSignal.timeout(30000) }), d = await r.json(); ok(r.ok && d.results?.length > 0, `the search and accounts service answers (${r.status})`); }),
+  part('Staff Portal', async () => { const r = await fetch('https://tenner-api.danseacroft.workers.dev/staff/overview', { headers: { origin: SITE } }); ok(r.status === 401 || r.status === 404, `the Staff Portal turns strangers away (${r.status})`); }),
+  part('earlier charts', async () => { const d = await data('ten'), days = Object.keys(d.days); fresh('earlier charts', d.generatedAt, 2); ok(days.length > 1 && d.days[days.sort().at(-1)]['all:tv']?.length === 10, `earlier charts kept (${days.length} days)`); }),
+  part('This Week', async () => fresh('This Week', (await data('week')).generatedAt, 2)),
+  part('New', async () => { const d = await data('new'); fresh('New', d.generatedAt, 36); ok(d.items.length >= 10, `New has ${d.items.length} titles`); }),
+  part('hero titles', async () => fresh('hero titles', (await data('featured')).generatedAt, 36)),
+  part('cinema', async () => fresh('cinema', (await data('cinema')).generatedAt, 36)),
+  part('full catalogue', async () => { const d = await data('all'); fresh('full catalogue', d.generatedAt, 50); ok(d.t.length >= 15000 && ['n', 'd', 'r', 'v', 'i', 'g', 's', 'c'].every((f) => d[f].length === d.t.length), `the full catalogue has ${d.t.length} titles, ${d.c.filter(Boolean).length} with an age rating`);
+    const few = d.sk.filter((_, i) => d.s.filter((b) => b & 1 << i).length < 100); ok(!few.length, `every service is in it${few.length ? `, except ${few}` : ''}`); 
+    const c = await data('collections'); fresh('the collections', c.generatedAt, 50); ok(c.groups.length === 5 && c.groups.every((g) => g.items.length > 5), `collections: ${c.groups.map((g) => `${g.name} ${g.items.length}`).join(', ')}`);
+    const p = await data('picks'); fresh('the day\'s picks', p.generatedAt, 50); ok(Object.values(p.rows).every((r) => r.length > 20) && d.m.filter(Boolean).length > 10000, `picks: ${Object.entries(p.rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${p.added.length} arrivals; ${d.m.filter(Boolean).length} running times`);
+    const o = p.on?.[new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' })] || []; ok(o.length && o.every((x) => p.rows[x.id]?.length >= 8), `today on Home: ${o.map((x) => `${x.name} (${p.rows[x.id]?.length || 0})`).join(', ')}`); }),
+  part('Trakt', async () => { const d = await data('trakt'); if (d.off) return console.log('   -   Trakt is off until its key (TRAKT_CLIENT_ID) is saved'); fresh('Trakt lists', d.generatedAt, 3); ok(d.world.length >= 10 && d.want.length >= 10, `Trakt: ${d.world.length} trending here, ${d.want.length} anticipated`); }),
+  part('Netflix', async () => { const d = await data('netflix-status'); ok(d.ok, `Netflix's own Top 10 read (week to ${d.week})`); fresh('Netflix Top 10', d.fetchedAt, 36); }),
+  part('Tenner TV', async () => {
+    const TV = 'https://tv.tenner.stream', get = (n) => json(`${TV}/data/tv/${n}.json`), now = Date.now() / 6e4, on = (l) => l.some((p) => p.a <= now && p.z > now), [x, one, films, air, page] = await Promise.all([get('index'), get('bbcone'), get('films'), get('onair'), text(`${TV}/`)]);
+    ok(page.includes('/tv.js?v=') && /active development/.test(page) && (await text(`${TV}/tv.js`)).length > 2e4, 'Tenner TV is up, with its beta notice'); fresh('TV listings', x.generatedAt, 3); fresh('what’s on, for alerts', air.generatedAt, 3);
+    ok(x.ch.length >= 90, `${x.ch.length} channels`); ok(on(one), 'BBC One has something on now'); ok((one.at(-1).z - now) / 1440 >= 4, `listings run ${((one.at(-1).z - now) / 1440).toFixed(1)} days ahead`); ok(films.length > 100 && films.filter((f) => f.k).length > films.length * .6, `${films.length} films, ${films.filter((f) => f.k).length} matched to Tenner`);
+    const up = await Promise.all(x.ch.filter((c) => c.lg).map((c) => fetch(`${TV}/ch/${c.lg}.webp`, { method: 'HEAD' }).then((r) => r.ok))); ok(up.every(Boolean), `${up.length} channel logos`);
+  }),
+  part('hourly job', async () => {   // a failure or two is let through (a late chart fails by itself above): a run gives way when an update is pushed at the same moment, and the next puts it right
+    const h = process.env.GITHUB_TOKEN ? { headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {}, get = async (u) => { const r = await fetch(u, h); if (r.status === 401 || r.status === 403) return JSON.parse(execFileSync('gh', ['api', u.replace('https://api.github.com/', '')], { encoding: 'utf8' })); /* refused here: GitHub's own tool may still get through */ if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
+    const [w, r] = await Promise.all([get(RUNS), get(`${RUNS}/runs?per_page=5&status=completed`)]);
+    ok(w.state === 'active', `hourly job is ${w.state}`); fresh('its last run', r.workflow_runs[0].created_at, 3); ok(r.workflow_runs.slice(0, 3).some((x) => x.conclusion === 'success'), `its last run: ${r.workflow_runs.map((x) => x.conclusion).join(', ')}`);
+  }),
+]);
+console.log(bad.length ? `\n${bad.length} PROBLEM${bad.length > 1 ? 'S' : ''}` : '\nEverything is live, fresh and running');
+process.exit(bad.length ? 1 : 0);
