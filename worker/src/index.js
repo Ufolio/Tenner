@@ -16,12 +16,14 @@
 //   /digest/off       the Sunday email's unsubscribe link (digest.js)
 //   GET /seen/m123?p=…&w=…  which of its cast (p) are in things you've watched (w)
 //   GET /photo/…      a profile photo (auth.js)
+//   /staff/…          the staff page, for one account only (staff.js)
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
 import { pushRoute, pushRun, pushSend, pushMorning } from './push.js';
 import { feedback, authRoute, photoGet, caller } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
+import { staffRoute } from './staff.js';
 
 const TMDB = 'https://api.themoviedb.org/3', IMG = 'https://image.tmdb.org/t/p', REGION = 'GB';
 
@@ -57,6 +59,7 @@ async function answer(req, env, ctx) {
   if (!ok) return json({ error: 'Not allowed from this site' }, 403, cors);
   if (url.pathname.startsWith('/push/')) return pushRoute(req, env, ctx, url, json, cors);
   if (/^\/(auth|me|share)(\/|$)/.test(url.pathname)) return authRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);
+  if (url.pathname.startsWith('/staff/')) return staffRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);   // the staff page (staff.js)
   if (url.pathname === '/feedback' && req.method === 'POST') return feedback(req, env, json, cors);   // Tenner TV's Send Feedback (auth.js)
   if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
   if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);

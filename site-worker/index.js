@@ -47,6 +47,7 @@ export default {
       text = html && got.body && request.method === 'GET' ? await got.text() : null, page = new Response(text ?? got.body, got), h = page.headers;
     for (const [k, v] of Object.entries(EVERY)) h.set(k, v);
     if (html) for (const [k, v] of Object.entries(PAGE)) h.set(k, v);
+    if (url.pathname === '/staff') h.set('x-robots-tag', 'noindex, nofollow');
     if (text !== null) h.set('content-security-policy', await rules(text, url.pathname === '/account', url.pathname === '/tv'));
     // Tenner promises no tracking and no cookies. no-transform stops Cloudflare adding its visitor analytics, and the bot
     // check that sets a cookie, to the pages on their way out. A 304 has no type, and must carry it too

@@ -22,6 +22,8 @@
 //   DELETE /me/passkeys/:id, DELETE /me/google, DELETE /me (the account and everything in it)
 //   GET  /share/:id               a shared Watchlist: { name, picture, hue, list }
 // A session is a random token kept on the device (no cookies); only a hash of it is stored here.
+// An account staff have locked, suspended or banned can't be used: see staff.js (gate, held, barred, unlocked).
+import { gate, held, barred, unlocked, isStaff } from './staff.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64u = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -111,12 +113,13 @@ async function sessionUser(req, env) {
   if (!t || t.length < 20) return null;
   const h = await hashToken(t);
   const row = await env.DB.prepare('SELECT s.user_id, s.seen, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').bind(h).first();
-  if (!row) return null;
+  if (!row || await held(env, row.user_id)) return null;
   if (now() - row.seen > SESSION_IDLE) { await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return null; }   // unused for six months: signed out
   if (now() - row.seen > 864e5) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE token = ?').bind(now(), h).run();
   return { ...row, token: h };
 }
 async function newSession(env, userId, req, name = '') {
+  await gate(env, userId);   // every way in comes through here
   const t = rand(32), ua = req.headers.get('user-agent') || '';
   const label = name || (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Browser');
   await env.DB.prepare('INSERT INTO sessions (token, user_id, label, created, seen) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), userId, label, now(), now()).run();
@@ -275,8 +278,8 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     // a shared Watchlist: anyone with the link
     let mm = p.match(/^\/share\/([\w-]{8,24})$/);
     if (mm && m === 'GET') {
-      const u = await env.DB.prepare('SELECT u.name, u.picture, u.hue, d.data FROM users u LEFT JOIN userdata d ON d.user_id = u.id WHERE u.share_id = ?').bind(mm[1]).first();
-      if (!u) return fail('This list isn’t shared any more', 404);
+      const u = await env.DB.prepare('SELECT u.id, u.name, u.picture, u.hue, d.data FROM users u LEFT JOIN userdata d ON d.user_id = u.id WHERE u.share_id = ?').bind(mm[1]).first();
+      if (!u || await held(env, u.id)) return fail('This list isn’t shared any more', 404);
       const d = JSON.parse(u.data || '{}');
       return ok({ name: u.name, picture: u.picture, hue: u.hue, list: (d.watchlist || []).map(({ k, type, title, year, poster }) => ({ k, type, title, year, poster })) });
     }
@@ -335,6 +338,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (!env.GOOGLE_CLIENT_ID) return fail('Google sign-in isn’t set up yet', 503);
       const g = await verifyGoogle(body.credential, env), me = await sessionUser(req, env);
       const owner = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?').bind(g.sub).first();
+      if (owner) await gate(env, owner.id); else await barred(env, { email: g.email, google: g.sub }, me?.id);
       if (me) {   // linking Google to the account you're signed in to
         if (owner && owner.id !== me.id) {
           if (!body.replace) {   // say whose it is, so the page can ask before that account is replaced
@@ -401,6 +405,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const r = await env.DB.prepare('SELECT r.user_id, r.expires, p.email FROM resets r JOIN passwords p ON p.user_id = r.user_id WHERE r.token = ?').bind(await hashToken(String(body.token || ''))).first();
         if (!r || r.expires < now()) return fail('That reset link has expired. Ask for a new one');
         if (!validKey(key)) return fail('Something went wrong');
+        await barred(env, { email: r.email }, r.user_id);
         let uid = r.user_id;
         // An address that was never confirmed may have been typed into someone else's account. Proving it's yours gives
         // you an account of your own, never theirs
@@ -419,6 +424,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         await env.DB.batch([env.DB.prepare('UPDATE passwords SET salt = ?, hash = ?, fails = 0 WHERE user_id = ? AND email = ?').bind(salt, hash, uid, r.email),
           env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(uid), env.DB.prepare('DELETE FROM verifies WHERE user_id = ?').bind(uid), env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
           env.DB.prepare('INSERT OR REPLACE INTO verified (email, user_id, at) SELECT email, user_id, ? FROM passwords WHERE user_id = ? AND email = ?').bind(now(), uid, r.email)]);   // the reset link proved the address
+        await unlocked(env, uid);
         await dropAlerts(env, uid);
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         if (!u) return fail('That account has been deleted', 404);
@@ -430,6 +436,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const name = String(body.name || '').trim().slice(0, 40);
         if (!name) return fail('Add your name first');
         if (await over(env, `su:${caller(req)}`, 12, DAY)) return fail(SLOW, 429);
+        await barred(env, { email });
         if (await env.DB.prepare('SELECT 1 FROM passwords WHERE email = ?').bind(email).first()) return fail('There’s already an account with that email. Sign in instead', 409);
         const uid = rand(16), salt = rand(16);
         await env.DB.batch([env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(uid, name, startHue(), now()),
@@ -505,7 +512,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       }
       if (!done) return fail('Busy. Try again in a moment', 409);
       ctx.waitUntil(syncAlerts(env, me.id, merged.watchlist.map((x) => x.k), alertPrefs(merged.settings)));   // alerts on all your devices watch the same list
-      return ok({ data: merged, user: publicUser(me) });
+      return ok({ data: merged, user: publicUser(me), ...(await isStaff(env, me.id) ? { staff: true } : {}) });
     }
     // Tenner TV (another site, so its own storage): tenner.stream, signed in, asks for a session of its own to hand over
     // in the address it sends you to (tv.tenner.stream only). It shows in your devices as Tenner TV, signed out separately
@@ -669,6 +676,7 @@ async function ticket(env, id) {
 }
 // the address is proved: it, with this password, is this account's. Any half-made account someone began with it goes
 async function claim(env, ctx, id, email, salt, hash) {
+  await barred(env, { email }, id);
   const other = await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ? AND user_id != ?').bind(email, id).first();
   if (other) {
     if (await isVerified(env, email, other.user_id)) throw new Error('That email is already used by another Tenner account');
@@ -772,3 +780,5 @@ export async function linkAlerts(req, env, subKey) {
   const data = JSON.parse(d.data);
   return { watch: (data.watchlist || []).map((x) => x.k), al: alertPrefs(data.settings) };
 }
+// used by the staff page (staff.js)
+export { b64u, rand, sha, hashToken, sessionUser, dropAlerts, eraseUser, isVerified, post, resetMail };

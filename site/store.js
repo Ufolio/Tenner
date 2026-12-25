@@ -103,8 +103,9 @@
   const account = {
     token: () => get(SES), stale: false,
     user() { try { return get(SES) ? JSON.parse(get(ACC) || 'null') : null; } catch { return null; } },
+    staff: () => !!get(SES) && get('tenner-staff') === '1',   // shows the Staff Portal button; what it opens is checked by the server
     // signed out, however it came about: your Watchlist and the rest leave with you (the account keeps them), and so do this device's alerts
-    forget() { [SES, ACC, KEEP, ALIVE, 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); window.caches?.delete('tenner-api-v1').catch(() => {}); say('tn:account'); },
+    forget() { [SES, ACC, KEEP, ALIVE, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); window.caches?.delete('tenner-api-v1').catch(() => {}); say('tn:account'); },
     // Sign Out: anything not in the account yet goes there first. If it can't, you choose. True once you're out
     leave() {
       return leaving ||= (async () => {
@@ -136,8 +137,9 @@
     sync() {
       const t = get(SES); if (!t) return Promise.resolve(null); if (busy) return busy;
       const was = JSON.stringify(account.local()); let again = false;
-      busy = account.call('PUT', '/me/data', { data: JSON.parse(was) }).then(({ data, user }) => {
+      busy = account.call('PUT', '/me/data', { data: JSON.parse(was) }).then(({ data, user, staff }) => {
         if (get(SES) !== t) return null;
+        if (!!staff !== account.staff()) { put('tenner-staff', staff ? '1' : null); say('tn:account'); }
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
         account.stale = false;
         if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; }
@@ -164,7 +166,7 @@
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !here && navigator.onLine && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
       const headers = { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` }, body = JSON.stringify({ data: account.local() });
-      [SES, ACC, KEEP, ALIVE].forEach((k) => put(k, null)); account.wipe();
+      [SES, ACC, KEEP, ALIVE, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe();
       addEventListener('load', () => alerts.disable());
       const send = (left) => fetch(`${API}/me/data`, { method: 'PUT', headers, body }).then((r) => r.ok || r.status === 401 || Promise.reject()).catch(() => left && new Promise((r) => setTimeout(r, 1500)).then(() => send(left - 1)));
       send(4).then(() => fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers })).catch(() => {});

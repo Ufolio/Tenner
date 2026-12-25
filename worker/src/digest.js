@@ -6,6 +6,7 @@
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
 import { sendMail } from './auth.js';
 import { DATA, nextEpisode, ukNow } from './push.js';
+import { heldIds } from './staff.js';
 
 const SITE = 'https://tenner.stream', API = 'https://tenner-api.danseacroft.workers.dev';
 const enc = new TextEncoder();
@@ -47,7 +48,9 @@ export async function digestRun(env, force = false) {
     WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? ORDER BY COALESCE(g.day, ''), u.created LIMIT 400`).bind(day).all();   // whoever's waited longest goes first
   let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0;
   const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) VALUES (?, ?, ?)').bind(u.id, day, s).run();
+  const off = await heldIds(env);   // accounts staff have locked, suspended or banned
   for (const u of results) {
+    if (off.has(u.id)) continue;
     if (sent >= MAX) break;
     if (failed >= 3) return;   // the mail service is down: the next hour carries on from here
     let d; try { d = JSON.parse(u.data); } catch { continue; }
