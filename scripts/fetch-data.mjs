@@ -69,7 +69,7 @@ async function getJSON(url, headers = {}, tries = 4) {
   }
 }
 const redact = (u) => String(u).replace(/(api_key|apiKey)=[^&]+/g, '$1=***');
-const warn = (title, msg) => console.warn(process.env.GITHUB_ACTIONS ? `::warning title=${title}::${msg}` : `${title}: ${msg}`);
+export const warn = (title, msg) => console.warn(process.env.GITHUB_ACTIONS ? `::warning title=${title}::${msg}` : `${title}: ${msg}`);
 
 // The last good copy of a data file: the one live on the site, or the one saved in the repo if that's newer or the site
 // can't be read (null if there's neither, or it's sample data). Nothing starts again, and no Watchmode credits are spent
@@ -84,7 +84,7 @@ async function liveCopy(name) {
   const saved = await savedCopy(name);
   return made(saved) > made(live) ? saved : live || saved;
 }
-async function savedCopy(name) {
+export async function savedCopy(name) {
   try { const json = JSON.parse(await readFile(join(OUT, name), 'utf8')); return json.sample ? null : json; } catch { return null; }
 }
 const hoursOld = (json) => (Date.now() - Date.parse(json?.generatedAt)) / 3600e3;
@@ -102,7 +102,7 @@ const tmdbShort = /^[0-9a-f]{32}$/i.test(tmdbSecret);
 const TMDB = 'https://api.themoviedb.org/3';
 const IMG = 'https://image.tmdb.org/t/p';
 
-function tmdb(path, params = {}) {
+export function tmdb(path, params = {}) {
   const url = new URL(TMDB + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const headers = {};
@@ -756,7 +756,7 @@ async function markSeason(season, ids, byId, more, base) {
 }
 const catalogueItem = (r, type) => ({ i: r.id, t: type, n: type === 'movie' ? r.title : r.name, d: (type === 'movie' ? r.release_date : r.first_air_date) || '',
   r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) / 10 : 0, v: r.vote_count, p: Math.round(r.popularity), img: r.poster_path, g: r.genre_ids || [], s: [] });
-async function pool(tasks, limit = 8) {
+export async function pool(tasks, limit = 8) {
   const out = []; let next = 0;
   await Promise.all(Array.from({ length: limit }, async () => { while (next < tasks.length) { const i = next++; out[i] = await tasks[i](); } }));
   return out;

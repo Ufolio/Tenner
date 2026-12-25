@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.46.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.47.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -38,7 +38,7 @@
     for (const [f, v] of Object.entries(x)) if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && (!t[f] || f === 'soon' || f === 'info' || (Array.isArray(t[f]) && !t[f].length))) t[f] = f === 'g' ? v.map((g) => g.replace(' & ', ' and ')) : v;
     return t;
   }
-  const on = (t, s, due) => { if (!s || !NAME[s]) return; if (!due) t.here = true; if (!t.s.includes(s)) t.s = [...t.s, s]; };   // due: only the list of what's coming says so
+  const on = (t, s, due) => { if (!s || !NAME[s]) return; if (!due) { t.here = true; t.far = false; } if (!t.s.includes(s)) t.s = [...t.s, s]; };   // due: only the list of what's coming says so
   const chartItem = (x) => { const k = key(x); if (!k) return null; const t = put(k, { title: clean(x.title), year: +x.year || null, ov: x.overview, r: +x.rating || 0, pop: +x.popularity || 0, img: file(x.poster), bd: file(x.backdrop) }); return t; };
   // outside data as it arrives: a list of things never holds a gap, so one bad entry can't take a page with it
   const tidy = (v) => { if (Array.isArray(v)) return (v.some((x) => x && typeof x === 'object') ? v.filter((x) => x && typeof x === 'object') : v).map(tidy); if (v && typeof v === 'object') for (const k in v) v[k] = tidy(v[k]); return v; };
@@ -47,7 +47,7 @@
     const { trending, browse, featured, titles } = data, more = data['browse-more'];
     if (browse) {
       genres = browse.genres || {};
-      each(browse.items, (x) => { const t = put(`${x.t[0]}${x.i}`, { title: clean(x.n), year: +(x.d || '').slice(0, 4) || null, date: x.d, r: x.r, pop: x.p, img: file(x.img), g: (x.g || []).map((g) => genres[g]).filter(Boolean), xm: x.xm }); (x.s || []).forEach((s) => on(t, s)); });
+      each(browse.items, (x) => { const t = put(`${x.t[0]}${x.i}`, { title: clean(x.n), year: +(x.d || '').slice(0, 4) || null, date: x.d, r: x.r, pop: x.p, img: file(x.img), g: (x.g || []).map((g) => genres[g]).filter(Boolean), xm: x.xm, v: x.v }); (x.s || []).forEach((s) => on(t, s)); });
     }
     if (trending) {
       made = Date.parse(trending.generatedAt) || 0;
@@ -85,6 +85,24 @@
     loadedAt = Date.now();
     await Promise.all(['trending', 'featured', 'browse'].map(load)); build(); draw();
     await Promise.all(['titles', 'new', 'browse-more', 'prices', 'cinema', 'honours', 'trakt'].map(load)); settledData = true; build(); pics.clear(); draw(); warm();
+  }
+  // Everything streaming here (about 30,000 titles, data/all.json): asked for when Browse or search first opens. The ones the hourly
+  // files don't know are marked far, and only Browse and search show them, so Home stays quick and its rows stay well chosen
+  let far = [], full = 0;   // full: 1 on its way, 2 here
+  async function loadFull() {
+    if (full || !data.browse) return; full = 1; await load('all'); const d = data.all, n = d?.t?.length; delete data.all; lost.delete('all');
+    if (!n || !['n', 'd', 'r', 'v', 'i', 'g', 's', 'c'].every((f) => d[f]?.length === n)) { setTimeout(() => { full = 0; }, 6e4); return; }
+    const sets = new Map(), gs = (c) => { let l = sets.get(c); if (!l) sets.set(c, l = [...c].map((x) => genres[d.gi[parseInt(x, 36)]]?.replace(' & ', ' and ')).filter(Boolean)); return l; }, some = [];
+    const sv = new Map(), on = (b) => { let l = sv.get(b); if (!l) sv.set(b, l = d.sk.filter((x, i) => b & 1 << i && NAME[x])); return l; }, l = [];
+    for (let i = 0; i < n; i++) {
+      if (i % 2500 === 2499) await new Promise((r) => setTimeout(r));   // a little at a time, so the page never sticks
+      const id = d.t[i], k = (id < 0 ? 't' : 'm') + Math.abs(id), at = on(d.s[i]), day = String(d.d[i] || ''), t = T.get(k), old = t && t.s.length, title = clean(d.n[i]); if (!at.length || !title) continue;
+      const x = { title, year: +day.slice(0, 4) || null, date: day && `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, r: d.r[i] / 10, v: +d.v[i] || 0, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}`, g: gs(String(d.g[i])), c: d.ck[d.c[i]] || '' };
+      foldName(title);
+      if (old) { put(k, x); t.s = [...new Set([...t.s, ...at])]; if (!t.soon) t.here = true; continue; }
+      const f = t ? put(k, x) : { k, type: k[0] === 'm' ? 'movie' : 'tv', ov: '', bd: '', pop: 1 - i / n, ...x }; f.s = at; f.here = true; f.far = true; l.push(f);
+    }
+    for (const t of l) T.set(t.k, t); far = l; full = 2; draw();
   }
   // extras asked for as they're needed, from the search service; each answer redraws the page it belongs to
   const asked = new Map();
@@ -162,7 +180,7 @@
   // the lock at the top of Home: only titles rated U or PG, anywhere on Tenner. One without a UK rating stays hidden. Kept on this device
   let locked = st.get('tenner-lock') === '1';
   const fits = (t) => !locked || t.c === 'U' || t.c === 'PG';
-  const allowed = (t) => t && t.img && !hiddenMap[t.k]?.[0] && !(P.no18 && t.c === '18') && fits(t);
+  const allowed = (t) => t && t.img && !hiddenMap[t.k]?.[0] && !(P.no18 && (t.c === '18' || t.c === 'R18' || (t.far && !t.c))) && fits(t);   // (18s hidden: a far title nobody has rated might be one)
   const okAny = (t) => allowed(t) && (!s.kind || t.type === s.kind) && inGenre(t);
   const ok = (t) => okAny(t) && (!mine.length || t.s.some((x) => mine.includes(x)));
   const chart = (k, kind) => (ch[k]?.[kind] || []).map((x, i) => ({ t: T.get(x.k), n: i + 1, mv: x.mv })).filter((x) => ok(x.t));
@@ -178,8 +196,18 @@
   function ranked() {
     const rank = new Map(), from = mine.length ? mine : ['all', ...S.map((x) => x[0])];
     for (const c of from) for (const w of ['tv', 'movie']) (ch[c]?.[w] || []).forEach((x, i) => { const v = i + (c === 'all' || mine.length ? 0 : 10); if (!(rank.get(x.k) <= v)) rank.set(x.k, v); });
-    return [...T.values()].filter((t) => ok(t) && !t.soon && t.s.length).sort((a, b) => (rank.get(a.k) ?? 99) - (rank.get(b.k) ?? 99) || b.pop - a.pop);
+    return [...T.values()].filter((t) => !t.far && ok(t) && !t.soon && t.s.length).sort((a, b) => (rank.get(a.k) ?? 99) - (rank.get(b.k) ?? 99) || b.pop - a.pop);
   }
+  // Browse's list: those, then everything else that streams here
+  let allKey = '', allList = [], cutKey = '', cutList = [];
+  function everything() { const id = popId(s.genre) + full; if (id !== allKey) { allKey = id; allList = full < 2 ? popular() : [...popular(), ...far.filter((t) => t.far && ok(t))]; } return allList; }
+  const fair = (t) => t.r ? (t.r * (t.v ?? 300) + 6.3 * 300) / ((t.v ?? 300) + 300) : 0;   // a score that needs plenty of people behind it before it can lead Top Rated
+  const names = new Intl.Collator('en-GB', { ignorePunctuation: true, numeric: true });
+  function sorted(l) {   // kept until the list, the score or the order changes: it's thousands long, and drawn often
+    const id = [allKey, s.min, s.sort].join('|'); if (id === cutKey) return cutList; cutKey = id;
+    if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min && (t.v ?? 300) >= 50); return cutList = s.sort === 'pop' ? l : bySort(l);
+  }
+  const bySort = (l) => l.slice().sort({ top: (a, b) => fair(b) - fair(a), new: (a, b) => { const x = a.date || String(a.year || ''), y = b.date || String(b.year || ''); return x < y ? 1 : x > y ? -1 : 0; }, az: (a, b) => names.compare(a.title, b.title) }[s.sort]);
   function nextUp(t) {
     const p = prog[t.k]; if (!p) return null; const sz = t.sz || [];
     if (sz[p[0] - 1] && p[1] < sz[p[0] - 1]) return [p[0], p[1] + 1];
@@ -354,8 +382,8 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // ---------- Browse on computers: a wall of genres, each with a page of its own ----------
   let hallsFor = '', hallsOf = [];
   function wall() {   // every genre with something in it: the most first, each with its most watched title's picture
-    const id = popId('') + settledData; if (id === hallsFor) return hallsOf;
-    const g = s.genre; s.genre = ''; const l = ranked(); s.genre = g; hallsFor = id;
+    const id = popId('') + settledData + full; if (id === hallsFor) return hallsOf;
+    const g = s.genre; s.genre = ''; const l = ranked(); if (full > 1) l.push(...far.filter((t) => t.far && ok(t))); s.genre = g; hallsFor = id;
     hallsOf = Object.keys(HALLS).map((name) => { const in_ = l.filter((t) => inGenre(t, name)); return { name, n: in_.length, in_ }; }).filter((x) => x.n > 2).sort((a, b) => b.n - a.n);
     const used = new Set(), free = (t) => t.bd && !used.has(t.k);
     if (settledData) for (const x of hallsOf.slice().reverse()) {   // the smallest choose first; a title really about it before one that only touches on it
@@ -656,19 +684,19 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
     },
     browse() {
       if (!data.browse) return wait('Browse', 'browse');
-      const q = fold(s.q); let l = popular(), people = [], busy = false;
+      loadFull(); const q = fold(s.q); let l = everything(), people = [], busy = false;
       if (q) {
         const hit = (t) => { const n = foldName(t.title); return n === q ? 4 : n.startsWith(q) ? 3 : ` ${n}`.includes(` ${q}`) ? 2 : n.includes(q) ? 1 : 0; };
-        const near = [...T.values()].filter((t) => okAny(t) && hit(t)).sort((a, b) => hit(b) - hit(a) || (b.pop || 0) - (a.pop || 0));
+        const near = [], got = [[], [], [], []]; for (const t of T.values()) { const h = hit(t); if (h && okAny(t)) got[h - 1].push(t); }
+        for (const g of got.reverse()) near.push(...g.sort((a, b) => (b.pop || 0) - (a.pop || 0)));
         if (q.length > 1 && settled === s.q) {
           const r = ask(`/search?q=${encodeURIComponent(s.q.trim())}`), p = ask(`/people?q=${encodeURIComponent(s.q.trim())}`); busy = r === undefined;
           const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = [...new Set([...near.filter((t) => hit(t) > 2), ...more, ...near])];
           people = (p?.results || []).filter((x) => x.photo && x.pop > 1).slice(0, 8);
         } else { l = near; busy = q.length > 1; }
-        const g = popular().filter((t) => t.g.some((x) => fold(x) === q)); if (g.length) l = [...new Set([...l, ...g])];
+        const g = everything().filter((t) => t.g.some((x) => foldName(x) === q)); if (g.length) l = [...new Set([...l, ...g])];
       }
-      l = l.filter((t) => (t.r || 0) >= +s.min);
-      if (s.sort !== 'pop') l = l.slice().sort({ top: (a, b) => (b.r || 0) - (a.r || 0), new: (a, b) => (b.date || String(b.year || '')).localeCompare(a.date || String(a.year || '')), az: (a, b) => a.title.localeCompare(b.title, 'en-GB') }[s.sort]);
+      if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
       const cut = l.slice(0, s.max), desk = !small.matches && !s.q, pic = hallPic();
       const lucky = btn('lucky', 'Surprise Me'), tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
       const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : none('No Matches', 'Check the spelling, or clear the filters.', btn('clear', 'Clear Filters'));
@@ -1052,7 +1080,7 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); draw(); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
-    lucky() { const l = popular().filter((t) => !seen(t.k) && (t.r || 0) >= Math.max(6, +s.min)), t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); },
+    lucky() { const l = everything().filter((t) => !seen(t.k) && (t.v ?? 300) >= 100 && (t.r || 0) >= Math.max(6, +s.min)), t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); },
     menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + 200 > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); }, more() { s.more = !s.more; draw(); }, full(id) { s.full = s.full.includes(id) ? s.full.replace(id, '') : s.full + id; draw(); }, fold(n) { const b = $(`[data-k="s${n}"] [aria-expanded]`, body); s.season = b?.getAttribute('aria-expanded') === 'true' ? 0 : +n; draw(); },
     seen(k) { const t = T.get(k), y = !seen(k); st.seen.set(asSaved(t), y ? 1 : 0); if (y && P.seenoff !== false && savedSet.has(k)) st.saved.toggle(asSaved(t)); s.menu = ''; say(y ? 'Marked as watched' : 'Marked as not watched'); },
     star(k) { const y = st.stars.toggle(k); s.menu = ''; say(y ? 'We’ll suggest more like this' : 'Removed'); },

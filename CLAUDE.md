@@ -185,6 +185,11 @@ before the update is called done. A new data file or automatic job gets a line i
   They're built afresh each run, so a title that's gone leaves no page behind; the site worker sends its old link to `/?t=<key>`.
   All the asking in one run stops after eight minutes and the last good copies carry on. A service that comes back empty keeps
   its last chart and titles. Watchmode's list is America's, so a show already streaming here on another service is left out of New.
+- **The full catalogue** (`scripts/fetch-catalogue.mjs`, `data/all.json`, once a day): everything on Tenner's services that five people have
+  rated, about 30,000 titles, in columns to keep it small. `loadFull()` fetches it only when Browse or search opens and marks what the hourly
+  files don't know as `far`; only `everything()` (Browse, search, Surprise Me) shows those, so Home stays quick. `browse.json` is still the
+  popular 1,200 or so. Shows' age ratings come one at a time, so they're kept in `data/ratings.json` and asked for again every 60 days.
+  With Hide 18s on, a far title with no known rating is hidden too.
 - **Trakt** (`buildTrakt`, `data/trakt.json`): Trending Worldwide on Home and Most Anticipated on New. Its people are all over the world, so
   never call either a UK chart. Keep only the order of the titles shown, never its numbers or a copy of its catalogue, and keep "Tenner uses
   Trakt but is not endorsed or certified by Trakt" on About and in Credits. Without the `TRAKT_CLIENT_ID` secret the file says `off` and both rows stay away.
