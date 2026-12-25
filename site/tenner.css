@@ -669,3 +669,9 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .card-out{width:min(440px,92vw)}.card-out img{display:block;width:100%;max-height:calc(100dvh - 140px);object-fit:contain;border-radius:12px}.card-out>div{display:flex;justify-content:center;gap:8px}.app .card-out .btn.pri{background:var(--fill)}
 @media(max-width:1560px){.news button:nth-child(3){display:none}}@media(max-width:1100px) and (min-width:761px){.news button:nth-child(2){display:none}.ten-b{gap:12px}}
 @media(max-width:760px){.tens,.news{margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}.tens::-webkit-scrollbar,.news::-webkit-scrollbar{display:none}.tens .btn{flex:none}.news:not(:has(>*)){display:none}.app .news button{flex:none;max-width:250px;height:56px;padding:0 12px 0 8px;background:var(--grp)}.one .rt .also{margin:0}.one .cols .li .sb+.sb{margin-top:2px;font-size:12px}}
+
+/* the lock at the top of Home: at the end of the toolbar, or just under it where there isn't room */
+.app .lock{position:relative;flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:8px;font-size:13px;white-space:nowrap;background:var(--ctl)}.lock svg{width:18px;height:18px;flex:none;fill:none;stroke:#98989d;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.lock[aria-pressed=true] svg{stroke:currentColor}.lock[aria-pressed=true] rect{fill:currentColor}
+.app:not(.down) .over .lock{background:color-mix(in srgb,var(--win) 58%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}[data-theme=light] .app:not(.down) .over .lock{background:color-mix(in srgb,var(--win) 80%,transparent)}
+@media(max-width:1320px){.app .lock{position:absolute;right:var(--m);top:100%}.down .lock{visibility:hidden}}@media(max-width:760px){.app .lock{height:44px;right:16px}}
+@media(prefers-reduced-transparency:reduce){.app .over .lock{background:var(--win)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}

@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.41.1">
+  <link rel="stylesheet" href="tenner.css?v=3.42.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -65,7 +65,7 @@
             <h3>3. Information stored on your device</h3>
             <p>To make the site work better, your browser keeps a few things on your own device:</p>
             <ul>
-              <li><strong>Your theme:</strong> if you pick Auto or Light instead of Dark, and whether you’ve turned animations off.</li>
+              <li><strong>Your theme:</strong> if you pick Auto or Light instead of Dark, and whether you’ve turned animations off or locked Tenner to U and PG titles.</li>
               <li><strong>Shows, Films or Both:</strong> which charts you last chose to see.</li>
               <li><strong>An offline copy:</strong> the site’s pages, its latest charts and some recent posters, so Tenner opens quickly and still works without a connection (especially if you add it to your Home Screen).</li>
               <li><strong>Your Watchlist:</strong> the titles you save, with their names and posters. You need an account to keep one. It’s stored in your account, with a copy on this device while you’re signed in, and it’s only shown while you are.</li>
@@ -197,7 +197,7 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.41.1"></script>
-  <script src="frame.js?v=3.41.1"></script>
+  <script src="store.js?v=3.42.0"></script>
+  <script src="frame.js?v=3.42.0"></script>
 </body>
 </html>
