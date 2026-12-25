@@ -207,6 +207,12 @@ before the update is called done. A new data file or automatic job gets a line i
   - Signing in goes through tenner.stream (`account.html?to=tv`, `/me/handoff`) and comes back with `#signin=`, taken only if this tab asked. Stars
     and reminders are kept in the account's data as `tv` (merged in `auth.js`). Stars changed on a device wait in `tenner-tv-ops` and go on top of the account's list.
   - Send Feedback posts to `/feedback` on the accounts Worker, which emails tv@tenner.stream; if it can't, the box offers email instead.
+- **The Staff Portal** (`staff.html`, `staff.js`, `staff.css`; `worker/src/staff.js`): looking after accounts. One account can use it, by being
+  signed in: the only row the `staff` table can hold, put in by hand in Cloudflare's D1 console and never written by any code. The server checks it on
+  every request; `staff: true` with that account's data only shows its Staff Portal button in Settings (`tenner-staff`). Never put whose it is in the code.
+  - Lock (until a password reset, or it's unlocked), Suspend (for a time, or until lifted), Ban (the same email or Google account can't sign up again) and Delete. A new way of
+    signing in must go through `newSession()`, which asks `gate()`; anything that gives an account an email address must ask `barred()`. The Sunday email skips held accounts.
+  - It never shows Watchlists, notes, passwords or passkeys. Everything done, and every account opened, goes in `stafflog`, which the database won't let anyone change for a year. The Privacy Policy says all this: change them together.
 - **Alerts and the Sunday email** (the search/accounts Worker's hourly cron): Watchlist alerts for arrivals each hour; from
   9am UK time a morning pass for new episodes out today, titles leaving within three days, Watchlist titles on Freeview
   later that day and ones that got cheaper to rent or buy (`push.js`); on Sunday mornings

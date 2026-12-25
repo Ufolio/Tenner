@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.43.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.44.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -701,7 +701,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       const p = parts(), wall = chartWall(), open = st.account.token();
       const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`;
       return `<main class="page set" data-k="set">${wallOf(wall)}
-<section class="you">${p.face}<h1>${p.name}</h1><p>${p.why}</p>${p.go}</section>
+<section class="you">${p.face}<h1>${p.name}</h1><p>${p.why}</p>${p.staff ? `<div class="acts">${p.go}<a class="btn" href="staff.html">Staff Portal</a></div>` : p.go}</section>
 <div class="glance${open ? '' : ' out'}">${open ? `<section class="box mine"><h2>My Tenner</h2>${p.tally}</section><section class="box have"><h2>My Services</h2><p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}</section>` : ''}
 <div class="cards"><div>${card('Appearance', p.look)}${open ? card('Notifications', p.alerts) : ''}</div><div>${card('Titles', p.titles)}${p.data ? card('Your Data', p.data) : ''}</div></div>
 <aside><h2>Preview</h2>${mini()}</aside></div>${p.foot}</main>`;
@@ -886,6 +886,7 @@ ${all}</div>`;
       name: u ? esc(u.name || 'Your Account') : 'Settings',
       why: u ? 'Your Watchlist is on every device you sign in on.' : 'Sign in to keep your Watchlist on every device. Free.',
       go: `<a class="btn ${u ? '' : 'pri'}" href="account.html${u ? '' : '?in'}">${u ? 'Manage' : 'Sign In'}</a>`,
+      staff: st.account.staff(),   // the Staff Portal (staff.html), for one account only
       tally: tally(),
       svcs: `<div class="apps">${S.map(([k, n]) => `<button type="button" role="switch" aria-checked="${!mine.length || mine.includes(k)}" ${act('mine', k)}><span>${im(ico(k), 'ico')}<i>${I.tick}</i></span>${n}</button>`).join('')}</div>`,
       look: `<div class="looks" role="group" aria-label="Appearance">${[['light', 'Day'], ['dark', 'Night'], ['auto', 'Auto']].map(([v, n]) => `<button type="button" ${act('theme', v)} aria-pressed="${now === v}"><span class="${v}" aria-hidden="true"><b></b><i></i><i></i><i></i></span>${n}</button>`).join('')}</div>${sw('motion', '', 'Animations', st.get('tenner-motion') !== '0')}${sw('pref', 'moves', 'Chart movement', P.moves, 'Arrows for how far each title has moved')}${sw('pref', 'ratings', 'Star ratings', P.ratings)}`,
@@ -907,7 +908,7 @@ ${all}</div>`;
     const p = parts(), open = st.account.token(), own = TABS.filter(([k]) => open ? k !== 'data' || p.data : ['you', 'look', 'titles'].includes(k)), t = own.some(([k]) => k === s.tab) ? s.tab : 'you';   // signed out, only Look and Titles are there to change
     return `<div class="sh-t"><h2>Settings</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div>
 <div class="sh-n" role="group" aria-label="Settings">${own.map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
-<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>My Tenner</h2>${p.tally}` : ''}<div class="box"><a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
+<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>My Tenner</h2>${p.tally}` : ''}<div class="box">${p.staff ? `<a class="li" href="staff.html"><span class="cp">Staff Portal</span>${I.next}</a>` : ''}<a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
   }
   const person = (p) => `<a class="card per" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (p.known || [])[0] || '')}</span></a>`;
   const lockOf = (on) => `<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3.5" y="8" width="11" height="7.5" rx="2"/><path d="M6 8V5.2a3 3 0 0 1 ${on ? '6 0V8' : '5.8-1'}"/></svg>`;

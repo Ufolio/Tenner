@@ -1,7 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
 const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
-const VERSION = '3.43.0';   // the same as the pages' own (?v=)
+const VERSION = '3.44.0';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -47,6 +47,7 @@ export default {
       text = html && got.body && request.method === 'GET' ? await got.text() : null, page = new Response(text ?? got.body, got), h = page.headers;
     for (const [k, v] of Object.entries(EVERY)) h.set(k, v);
     if (html) for (const [k, v] of Object.entries(PAGE)) h.set(k, v);
+    if (url.pathname === '/staff') h.set('x-robots-tag', 'noindex, nofollow');
     if (text !== null) h.set('content-security-policy', await rules(text, url.pathname === '/account', url.pathname === '/tv'));
     // Tenner promises no tracking and no cookies. no-transform stops Cloudflare adding its visitor analytics, and the bot
     // check that sets a cookie, to the pages on their way out. A 304 has no type, and must carry it too
