@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.48.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.49.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -84,26 +84,37 @@
   async function loadAll() {
     loadedAt = Date.now();
     await Promise.all(['trending', 'featured', 'browse'].map(load)); build(); draw();
-    await Promise.all(['titles', 'new', 'browse-more', 'prices', 'cinema', 'honours', 'trakt'].map(load)); settledData = true; build(); pics.clear(); draw(); warm();
+    await Promise.all(['titles', 'new', 'browse-more', 'prices', 'cinema', 'honours', 'trakt', 'picks'].map(load)); settledData = true; build(); readPicks(); pics.clear(); draw(); warm();
   }
   // Everything streaming here (about 30,000 titles, data/all.json): asked for when Browse or search first opens. The ones the hourly
   // files don't know are marked far, and only Browse and search show them, so Home stays quick and its rows stay well chosen
   let far = [], full = 0;   // full: 1 on its way, 2 here
-  async function loadFull() {
-    if (full || !data.browse) return; full = 1; await load('all'); const d = data.all, n = d?.t?.length; delete data.all; lost.delete('all');
-    if (!n || !['n', 'd', 'r', 'v', 'i', 'g', 's', 'c'].every((f) => d[f]?.length === n)) { setTimeout(() => { full = 0; }, 6e4); return; }
-    const sets = new Map(), gs = (c) => { let l = sets.get(c); if (!l) sets.set(c, l = [...c].map((x) => genres[d.gi[parseInt(x, 36)]]?.replace(' & ', ' and ')).filter(Boolean)); return l; }, some = [];
-    const sv = new Map(), on = (b) => { let l = sv.get(b); if (!l) sv.set(b, l = d.sk.filter((x, i) => b & 1 << i && NAME[x])); return l; }, l = [];
-    for (let i = 0; i < n; i++) {
-      if (i % 2500 === 2499) await new Promise((r) => setTimeout(r));   // a little at a time, so the page never sticks
-      const id = d.t[i], k = (id < 0 ? 't' : 'm') + Math.abs(id), at = on(d.s[i]), day = String(d.d[i] || ''), t = T.get(k), old = t && t.s.length, title = clean(d.n[i]); if (!at.length || !title) continue;
-      const x = { title, year: +day.slice(0, 4) || null, date: day && `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, r: d.r[i] / 10, v: +d.v[i] || 0, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}`, g: gs(String(d.g[i])), c: d.ck[d.c[i]] || '' };
+  // a file in columns (see scripts/fetch-catalogue.mjs), read one title at a time: a title nobody else knows comes back marked far
+  function columns(d) {
+    const n = d?.t?.length; if (!n || !['n', 'd', 'r', 'v', 'i', 'g', 's', 'c'].every((f) => d[f]?.length === n)) return null;
+    const sets = new Map(), gs = (c) => { let l = sets.get(c); if (!l) sets.set(c, l = [...c].map((x) => genres[d.gi[parseInt(x, 36)]]?.replace(' & ', ' and ')).filter(Boolean)); return l; };
+    const sv = new Map(), on = (b) => { let l = sv.get(b); if (!l) sv.set(b, l = d.sk.filter((x, i) => b & 1 << i && NAME[x])); return l; };
+    return { n, read(i) {
+      const id = d.t[i], k = (id < 0 ? 't' : 'm') + Math.abs(id), at = on(d.s[i]), day = String(d.d[i] || ''), t = T.get(k), title = clean(d.n[i]); if (!at.length || !title) return null;
+      const x = { title, year: +day.slice(0, 4) || null, date: day && `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, r: d.r[i] / 10, v: +d.v[i] || 0, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}`, g: gs(String(d.g[i])), c: d.ck[d.c[i]] || '', rt: t?.rt || +d.m?.[i] || 0 };
       foldName(title);
-      if (old) { put(k, x); t.s = [...new Set([...t.s, ...at])]; if (!t.soon) t.here = true; continue; }
-      const f = t ? put(k, x) : { k, type: k[0] === 'm' ? 'movie' : 'tv', ov: '', bd: '', pop: 1 - i / n, ...x }; f.s = at; f.here = true; f.far = true; l.push(f);
-    }
+      if (t && t.s.length && !t.far) { put(k, x); t.s = [...new Set([...t.s, ...at])]; if (!t.soon) t.here = true; return t; }
+      const f = t ? put(k, x) : { k, type: k[0] === 'm' ? 'movie' : 'tv', ov: '', bd: '', ...x }; f.pop = 1 - i / n; f.s = at; f.here = true; f.far = true; return f;
+    } };
+  }
+  async function loadFull() {
+    if (full || !data.browse) return; full = 1; await load('all'); const c = columns(data.all), l = []; delete data.all; lost.delete('all');
+    if (!c) { setTimeout(() => { full = 0; }, 6e4); return; }
+    for (let i = 0; i < c.n; i++) { if (i % 2500 === 2499) await new Promise((r) => setTimeout(r)); const t = c.read(i); if (t?.far) l.push(t); }   // a little at a time, so the page never sticks
     for (const t of l) T.set(t.k, t); far = l; full = 2; draw();
   }
+  // the day's picks from it, for Home and New: a small file, so those pages needn't wait for the big one
+  let chosen = {}, added = [];
+  function readPicks() {
+    const c = columns(data.picks); if (!c) return; for (let i = 0; i < c.n; i++) { const t = c.read(i); if (t) T.set(t.k, t); }
+    chosen = data.picks.rows || {}; added = each(data.picks.added, ([k, date]) => ({ k, date })); delete data.picks;
+  }
+  const pickOf = (id, had) => { const l = few(each((chosen[id] || []).filter((k) => typeof k === 'string' && !had.has(k)), (k) => T.get(k)).filter((t) => ok(t) && !t.soon && !savedSet.has(t.k) && !seen(t.k)).slice(0, 18)); l.forEach((t) => had.add(t.k)); return l; };   // had: what the page has shown, so nothing's in two rows
   // extras asked for as they're needed, from the search service; each answer redraws the page it belongs to
   const asked = new Map();
   function ask(path) {
@@ -428,22 +439,32 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // ---------- the pages ----------
   const fitsTime = (t) => t.rt && t.rt <= s.time && (s.who === 'me' || (s.who === 'two' ? t.r >= 7.5 : ['U', 'PG'].includes(t.c)));
   // ---------- Tonight: a reel of what fits that spins and lands on one, and a deck of cards to throw left or right ----------
-  const tonights = () => popular().filter((t) => fitsTime(t) && !seen(t.k));
-  const deckOf = () => { const sk = st.swipes.live(); return popular().filter((x) => x.ov && !savedSet.has(x.k) && !seen(x.k) && !sk[x.k]).slice(0, 3); };
+  // everything that streams here can turn up, but one of the far ones has to be well liked by plenty of people
+  let tonKey = '', tonList = [];
+  const liked = (t, r, v) => !t.far || (t.r >= r && t.v >= v);
+  const tonights = () => { const l = everything(), id = [allKey, s.time, s.who].join('|'); if (id !== tonKey) { tonKey = id; tonList = l.filter((t) => fitsTime(t) && liked(t, 6.3, 100)); } return tonList.filter((t) => !seen(t.k)); };
+  let mixed = false;   // every third card comes from the full catalogue, from the first throw after it's here, so the top card never changes by itself
+  function deckOf() {
+    const sk = st.swipes.live(), n = Object.keys(sk).length, go = (x) => !savedSet.has(x.k) && !seen(x.k) && !sk[x.k], out = [], from = (l, want) => { const got = []; for (const t of l) if (go(t) && want(t) && got.push(t) === 3) break; return got; };
+    const near = from(popular(), (t) => t.ov), wide = full > 1 && (mixed || !near.length) ? from(everything(), (t) => t.far && liked(t, 7, 300)) : [];
+    for (let i = 0; i < 3; i++) { const t = ((n + i) % 3 === 2 && wide.length) || !near.length ? wide.shift() : near.shift(); if (t) out.push(t); }
+    out.forEach((t) => { if (!t.ov) ask(`/title/${t.k}`); }); return out;
+  }
   const N = 14;   // the reel repeats every 14 posters, four times over, so it can drift and spin without an end showing
-  let reel = [], reelFor = '';
+  let reel = [], reelFor = '', reelAll = 0;
   function reelOf(f) {
     const key = [s.time, s.who, s.kind, s.genre, mine, f.length].join('|');
+    if (s.pick && reelAll !== full) reelFor = key;   // the full catalogue has just arrived: what it landed on stays
     if (key !== reelFor && !s.spin) {
       reelFor = key; s.pick = ''; s.at = 0;
       const mix = (k) => (+k.slice(1) * 2654435761) % 4294967296, top = f.slice(0, 60).sort((a, b) => mix(a.k) - mix(b.k)).slice(0, N);
       reel = top.length ? Array.from({ length: N }, (_, i) => top[i % top.length].k) : [];
     }
-    return [...reel, ...reel, ...reel, ...reel];
+    if (!s.spin) reelAll = full; return [...reel, ...reel, ...reel, ...reel];
   }
   function spin() {
     if (s.spin) return; const f = tonights(), strip = $('.strip', body); if (!f.length || !strip) return;
-    const good = f.slice(0, 250).filter((t) => t.r >= 6.5), l = (good.length > 5 ? good : f).filter((t, i, z) => t.k !== s.pick || z.length < 2), t = l[Math.floor(Math.random() * l.length)];
+    const good = f.slice(0, 2000).filter((t) => t.r >= 6.5), l = (good.length > 5 ? good : f).filter((t, i, z) => t.k !== s.pick || z.length < 2), t = l[Math.floor(Math.random() * l.length)];
     const p = strip.firstElementChild, w = p.offsetWidth, step = p.nextElementSibling ? p.nextElementSibling.offsetLeft - p.offsetLeft : w;
     let cur = s.at || (-new DOMMatrixReadOnly(getComputedStyle(strip).transform).m41 - w / 2) / step; cur = N / 2 + ((cur - N / 2) % N + N) % N;
     const to = Math.round(cur) + N + 5 + Math.floor(Math.random() * 5); reel[to % N] = t.k; if (t.bd) new Image().src = `${IMG}w300${t.bd}`;
@@ -465,7 +486,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   const RING = ['#ff453a', '#ff7a1a', '#ffd60a', '#30d158', '#22cfc3', '#2f9bff', '#7d7aff', '#d05cf5'];
   let throwing = false;
   function toss(k, yes, from = '') {
-    if (throwing) return; const c = $('.dc.c0', body), done = () => { throwing = false; if (c) c.style.cssText = ''; st.swipes.set(k, yes); if (yes && !savedSet.has(k)) save(k); draw(); };
+    if (throwing) return; const c = $('.dc.c0', body), done = () => { throwing = false; if (c) c.style.cssText = ''; st.swipes.set(k, yes); mixed = full > 1; if (yes && !savedSet.has(k)) save(k); draw(); };
     if (!c || c.dataset.k !== k || calm()) { done(); return; }
     throwing = true; c.style.transition = 'none'; c.style.setProperty(yes ? '--y' : '--n', 1); const d = yes ? 1 : -1; if (yes) party(c);
     c.animate([{ transform: from || 'none', opacity: 1 }, { transform: `translate(${d * Math.min(innerWidth, 900) * .8}px,40px) rotate(${d * 24}deg)`, opacity: 0 }], { duration: 330, easing: 'cubic-bezier(.4,0,.7,.6)', fill: 'forwards' }).finished.then(done, done);
@@ -634,7 +655,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       if (!data.trending && !data.browse) return lost.has('trending') && lost.has('browse') ? `<main class="page">${none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again'))}</main>` : `<main class="home" data-k="wait"><section class="hero gh"></section>${ghost}</main>`;
       const pl = popular(); if (!pl.length) return locked && !settledData ? `<main class="home" data-k="wait"><section class="hero gh"></section>${ghost}</main>` : noMatch();   // (the ratings come with the second lot of data)
       const up = Object.keys(prog).map((k) => T.get(k)).filter((t) => t && t.img && fits(t) && !seen(t.k) && nextUp(t) && !waits(t)).slice(0, 14);
-      const [rise, love, more, you] = picked(pl);
+      const [rise, love, more, you] = picked(pl), had = new Set(), gems = pickOf('gems', had), short = pickOf('short', had);
       return `<main class="home" data-k="home">${h ? hero(h) : ''}<div class="page">${[
         mine.length || s.kind || s.genre ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${a}, Episode ${b}` }); }), { all: '#watchlist' }),
         ...(mine.length ? order().flatMap(chartShelf) : chartShelf('all')),
@@ -643,8 +664,10 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         XMAS() ? shelf('Christmas Favourites', pl.filter((t) => t.xm).sort((a, b) => b.pop - a.pop).slice(0, 18).map((t) => cardOf(t)), { all: '#christmas' }) : '',
         shelf('New This Week', arrived().filter((x) => !small.matches || x.t.bd).slice(0, 18).map((x) => small.matches ? landed(x) : cardOf(x.t)), { all: '#new' }),
         more,
-        shelf('Under 2 hr', pl.filter((t) => t.rt && t.rt <= 120 && t.type === 'movie').slice(0, 18).map((t) => cardOf(t)), { all: '#tonight' }),
+        shelf('Hidden Gems', gems.map((t) => cardOf(t))),
+        shelf('Under 90 Minutes', short.map((t) => cardOf(t, { sub: mins(t.rt) })), { all: '#tonight' }),
         you,
+        shelf('Classic Films', pickOf('classics', had).map((t) => cardOf(t, { sub: t.year }))),
         shelf('Leaving Soon', leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).map((x) => cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
         shelf('Coming Soon', coming().slice(0, 18).map((x) => small.matches ? dated(x) : cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
       ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB and JustWatch${few(abroad()).length ? ', worldwide trends from Trakt' : ''}. <a href="about.html">About Tenner</a></p></div></main>`;
@@ -656,9 +679,11 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       const cin = s.genre || mine.length || s.kind === 'tv' ? [] : ['now', 'soon'].map((k) => cinema[k].map((x) => T.get(x)).filter((t) => t && t.img && allowed(t)));
       const gone = leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t));
       const films = cin[0] ? shelf('In Cinemas Now', cin[0].map((t) => cardOf(t, { sub: t.c ? `Rated ${t.c}` : 'In cinemas' }))) + shelf('Coming to Cinemas', cin[1].map((t) => cardOf(t, { sub: t.cin ? when(t.cin) : '' }))) : '';
+      const just = new Set(arrived().map((x) => x.k)), also = few(added.filter((x) => !just.has(x.k)).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t) && !x.t.soon).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.t.pop - a.t.pop)); also.forEach((x) => just.add(x.k));
+      const more = opens('came', 'Also Just Added', also, (x) => cardOf(x.t, { sub: [W[x.t.type], x.t.year].filter(Boolean).join(', ') })) + opens('recent', 'Recently Released', pickOf('recent', just), (t) => cardOf(t, { sub: when(t.date) }));
       const next = opens('wanted', 'Most Anticipated', few(awaited()), (x) => cardOf(x.t, { sub: x.date ? when(x.date) : 'Date to be announced' })), said = next ? '<p class="dim foot-note">Most Anticipated is from Trakt’s members around the world.</p>' : '';
-      if (premiere()) return bigNew(next + opens('leaving', 'Leaving Soon', gone, dated) + films + said);
-      const out = [g('Just Added', arrived()), g('This Week', c.filter((x) => x.date <= sun), 1), g('Next Week', c.filter((x) => x.date > sun && x.date <= nx), 1), g('Later', c.filter((x) => x.date > nx), 1), next, g('Leaving Soon', gone, 1), films, said].join('');
+      if (premiere()) return bigNew(more + next + opens('leaving', 'Leaving Soon', gone, dated) + films + said);
+      const out = [g('Just Added', arrived()), more, g('This Week', c.filter((x) => x.date <= sun), 1), g('Next Week', c.filter((x) => x.date > sun && x.date <= nx), 1), g('Later', c.filter((x) => x.date > nx), 1), next, g('Leaving Soon', gone, 1), films, said].join('');
       return out ? `<main class="page" data-k="new"><div class="hd"><h1>New</h1></div>${out}</main>` : noMatch();
     },
     top10() {
@@ -666,16 +691,16 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       return s.side ? sideChart() : small.matches ? oneChart() : deskChart();
     },
     tonight() {
-      if (!data.titles) return wait('Tonight', 'titles');
+      if (!data.titles) return wait('Tonight', 'titles'); loadFull();
       const head = `<div class="hd"><h1>Tonight</h1><div class="r">${seg('mode', s.mode, [['time', 'By Time'], ['deck', 'Discover']], 'How to choose')}</div></div>`;
       if (s.mode === 'time') {
-        const f = tonights(), rl = reelOf(f), won = s.pick && !s.spin ? T.get(s.pick) : null, w = won && watch(won), glow = won || f.find((t) => t.bd), at = s.spin || s.at;
+        const f = tonights(), rl = reelOf(f), won = s.pick && !s.spin ? T.get(s.pick) : null, w = won && watch(won), glow = won || f.find((t) => t.bd), at = s.spin || s.at; if (won && !won.bd) ask(`/title/${won.k}`);
         return `<main class="page" data-k="ton">${head}<section class="ton${won ? ' won' : ''}${s.spin ? ' go' : ''}">${glow?.bd ? `<div class="aura" data-k="au-${glow.k}" style="background-image:url(${IMG}w300${glow.bd})"></div>` : ''}
 <div class="time" data-k="time"><p class="big">I’ve got <b>${mins(s.time)}</b></p><input class="rng" type="range" min="20" max="200" step="10" value="${s.time}" data-i="time" aria-label="How long have you got?" aria-valuetext="${mins(s.time)}" style="--v:${(s.time - 20) / 1.8}%">${seg('who', s.who, [['me', 'Just Me'], ['two', 'Two of Us'], ['fam', 'Family']], 'Who is watching')}</div>
 ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="strip${at ? ' on' : ''}" style="--i:${at || 0}">${rl.map((k, i) => `<span class="rp${won && i === at ? ' win' : ''}" data-k="r${i}"><img src="${IMG}w342${T.get(k).img}" alt="" draggable="false"></span>`).join('')}</div></div>
 <div class="res" data-k="res" role="status">${won ? `<h2 data-k="w-${won.k}">${esc(won.title)}</h2><p class="sb" data-k="s-${won.k}">${badge(won)}${esc([mins(won.rt) + (won.type === 'tv' ? ' an episode' : ''), won.g[0], won.r ? `★ ${won.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="dim">Start now and finish at ${new Date(Date.now() + won.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>` : `<h2 data-k="ask">${s.spin ? 'Here We Go…' : 'Can’t Decide?'}</h2><p class="dim">${s.spin ? 'Finding tonight’s pick' : `${many(f.length, 'title')} ${{ me: 'fit', two: 'fit, all scoring 7.5 or higher', fam: 'fit, all rated U or PG' }[s.who]}. Let Tenner choose.`}</p>`}</div>
 <div class="acts" data-k="acts">${won && w?.href ? `<a class="btn pri" data-k="watch" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a><a class="btn" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : won ? `<a class="btn pri" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : ''}<button type="button" class="btn${won ? '' : ' pri'}" data-k="spin" ${act('spin')} aria-disabled="${!!s.spin}">${won ? 'Spin Again' : 'Pick for Me'}</button></div></section>
-${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></div><div class="grid">${f.slice(0, 48).map((t) => cardOf(t, { sub: `${mins(t.rt)}${t.type === 'tv' ? ' an episode' : ''}` })).join('')}</div></section>` : `${none('Nothing Fits', 'Try a little longer, or change who’s watching.')}</section>${band()}`}</main>`;
+${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></div><div class="grid">${f.slice(0, s.max).map((t) => cardOf(t, { sub: `${mins(t.rt)}${t.type === 'tv' ? ' an episode' : ''}` })).join('')}</div>${f.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : ''}</section>` : `${none('Nothing Fits', 'Try a little longer, or change who’s watching.')}</section>${band()}`}</main>`;
       }
       const l = deckOf(), t = l[0];
       return `<main class="page" data-k="deck">${head}<section class="ton">${t ? `${t.bd ? `<div class="aura" data-k="au-${t.k}" style="background-image:url(${IMG}w300${t.bd})"></div>` : ''}<div class="deck" data-k="cards">${l.map((x, i) => `<a class="dc c${i}" data-k="${x.k}" href="?t=${x.k}" ${act('go', '?t=' + x.k)} draggable="false"${i ? ' tabindex="-1" aria-hidden="true"' : ` aria-label="${esc(x.title)}"`}><img src="${IMG}w500${x.img}" alt="" draggable="false"><i class="yes" aria-hidden="true">Watchlist</i><i class="no" aria-hidden="true">Skip</i></a>`).reverse().join('')}</div>

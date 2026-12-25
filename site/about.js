@@ -1,7 +1,7 @@
 // The About page's moving parts: what's on the cinema screen, today's posters, the dial, the boxes (on phones they
-// slide in as you scroll, from the left, then the right), and what each box does as you reach it. The words are all in about.html, so the page reads without this.
+// slide in as you scroll, from the left, then the right), and what some of them do as you reach them. The words are all in about.html, so the page reads without this.
 (() => {
-  const $ = (s) => document.querySelector(s), page = $('.ab'), { still, lite, aboutPics } = window.tnFrame, quiet = still();
+  const $ = (s) => document.querySelector(s), page = $('.ab'), { still, aboutPics } = window.tnFrame, quiet = still();
   const going = new Map(), stop = (el) => { cancelAnimationFrame(going.get(el)); going.delete(el); }, ease = (x) => x < .5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2;   // what's running, by its element
   const pic = (src, cls = '') => { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.className = cls; i.src = src; return i; };
 
@@ -65,23 +65,18 @@
   // how many titles there are to browse, to the nearest thousand below: counted once a day with the catalogue
   const lot = $('.nall .n'); let titles = 32000; const count = (n) => { lot.textContent = n.toLocaleString('en-GB'); };
   fetch('data/count.json').then((r) => r.json()).then((d) => { if (d.n >= 1000) { titles = Math.floor(d.n / 1000) * 1000; if (!going.has(lot)) count(titles); } }).catch(() => {});
-  const ready = new WeakSet(), unpack = (i) => Promise.race([i.decode().then(() => ready.add(i)), new Promise((_, no) => setTimeout(no, 6000))]).catch(() => {});
+  const unpack = (i) => Promise.race([i.decode(), new Promise((_, no) => setTimeout(no, 6000))]).catch(() => {});
   fetch('data/trending.json').then((r) => r.json()).then((d) => {
     made = Date.parse(d.generatedAt) || 0; dial();
     const p = aboutPics(d);
     $('.nall').insertAdjacentHTML('afterbegin', window.tnFrame.wall(p.many));   // more posters, drifting behind the biggest number
-    const cards = p.posters.map((u) => pic(u)); Promise.all(cards.map(unpack)).then(() => { $('.fan').append(...cards); order(); });   // dealt together, or not yet
-    if (!p.reel.length) return order();
-    const first = pic(p.reel[0], 'on'); $('.big8').append(first); unpack(first);
-    if (!quiet && !lite()) first.onload = first.onerror = () => { first.onload = first.onerror = null; $('.big8').append(...p.reel.slice(1).map((u) => { const i = pic(u); unpack(i); return i; })); };   // the rest are in before you scroll down to them
-    order();
+    const cards = p.posters.map((u) => pic(u)); Promise.all(cards.map(unpack)).then(() => { $('.fan').append(...cards); });   // all together, or not yet
+    if (!p.big) return;
+    $('.big8').append(pic(p.big, 'on'));
   }).catch(() => {});   // no connection and nothing kept: the page stands without its pictures
 
-  // each thing in a box has its turn, counted from 0
-  function order() { for (const l of document.querySelectorAll('.fan,.ntf,.seven,.six,.wd,.folk')) [...l.children].forEach((x, i) => x.style.setProperty('--i', i)); }
-
   if (quiet || !('IntersectionObserver' in window)) return;
-  order();
+  [...$('.n5 .wd').children].forEach((x, i) => x.style.setProperty('--i', i));   // the five ways in arrive in turn
   const root = $('.body'), boxes = document.querySelectorAll('.ab .cdb');
   // phones: each box waits off the side until its place scrolls into view
   page.classList.add('slides');
@@ -90,9 +85,9 @@
 
   // a box a screen away gets its parts ready to move, so starting costs nothing
   const near = new IntersectionObserver((l) => { for (const e of l) e.target.classList.toggle('near', e.isIntersecting); }, { root, rootMargin: '80% 0px' });
-  [...boxes, $('.zero')].forEach((x) => near.observe(x));
+  boxes.forEach((x) => near.observe(x));
 
-  // then each does its thing the first time you reach it, and stays as it finished. The CSS runs most of them; these four are counted here
+  // then four of them (the catalogue, 5, 2 and 1) do their thing the first time you reach them, and stay as they finished. The CSS runs 5; the rest are counted here
   page.classList.add('moves');
   const acts = {
     // the catalogue counts itself
@@ -106,13 +101,7 @@
     }, end() { busy = false; $('.dial').classList.remove('new'); dial(); } },
     // the slider runs up through the evening and back to two hours
     n2: { el: rng, ms: 2900, step(t) { time(t < 1500 ? 20 + 180 * ease(t / 1500) : 200 - 80 * ease((t - 1500) / 1400)); }, end() {} },
-    // the big screen goes through its eight titles
-    n8: { el: $('.big8'), ms: 5000, step(t) { frame(Math.min(7, Math.floor(t / 625))); }, end() { frame(0); } },
   };
-  function frame(i) {
-    const l = $('.big8').children, p = l[i]; if (!ready.has(p)) return;   // one that hasn't arrived is passed over
-    [...l].forEach((x, j) => x.classList.toggle('on', j === i)); document.querySelectorAll('.dts i').forEach((x, j) => x.classList.toggle('on', j === i));
-  }
   function run(a) {
     const t0 = performance.now();
     const go = (now) => { const t = Math.min(a.ms, Math.max(0, now - t0)); a.step(t); if (t < a.ms) going.set(a.el, requestAnimationFrame(go)); else { going.delete(a.el); a.end(); } };
@@ -125,5 +114,5 @@
       near.unobserve(x); x.classList.add('near'); setTimeout(() => x.classList.remove('near'), 6000);   // it won't move again
     }
   }, { root, threshold: [0, .1, .2, .3, .35, .5] });
-  [...boxes, $('.zero')].forEach((x) => play.observe(x));
+  boxes.forEach((x) => play.observe(x));
 })();

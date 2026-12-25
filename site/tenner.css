@@ -439,19 +439,12 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(max-width:760px){.app:has(.ab){--sw:118%}.cine{height:calc(100svh - var(--hd) - var(--tb));min-height:440px}.scr{aspect-ratio:1.25;top:max(24px,50svh - 324px)}.app .scr h1{font-size:9.1cqw}.seats{width:240%;left:-70%}.app .cine .acts{margin-bottom:28px}
 /* the boxes slide in as you reach them, from the left, then the right */
 .slides .cdb .c{transform:translateX(calc(-100% - 24px));transition:transform .7s cubic-bezier(.22,.9,.24,1)}.slides .cdb:nth-child(odd) .c{transform:translateX(calc(100% + 24px))}.slides .cdb.here .c,.slides .cdb:focus-within .c{transform:none}}
-/* what each box does the first time you reach it: .moves is on when motion is, .play from then on. --i is the turn */
-.moves .cdb:not(.play) :is(.fan img,.ntf div,.seven .ico,.six a,.wd li,.folk i),.moves .zero:not(.play) .rg{opacity:0}
-.play .fan img{animation:deal .7s cubic-bezier(.2,.9,.3,1) calc(var(--i)*90ms) backwards}@keyframes deal{from{opacity:0;translate:340px -30px;rotate:14deg}}
-.play .ntf div{animation:drop .6s cubic-bezier(.3,1.5,.5,1) calc(.25s + var(--i)*.55s) backwards}@keyframes drop{from{opacity:0;translate:0 -56px;scale:.92}}
-.play .seven .ico{animation:hop .75s cubic-bezier(.3,1.4,.5,1) calc(var(--i)*90ms) backwards}@keyframes hop{from{opacity:0;translate:0 70px;scale:.4}55%{opacity:1;translate:0 -16px}}
-.play .six a{animation:flip .6s cubic-bezier(.3,1.2,.5,1) calc(var(--i)*100ms) backwards}@keyframes flip{from{opacity:0;transform:perspective(500px) rotateX(-90deg)}}
+/* what a few boxes do the first time you reach them: .moves is on when motion is, .play from then on. --i is the turn */
+.moves .cdb:not(.play) .n5 li{opacity:0}
 .play .n5 li{animation:post .6s cubic-bezier(.2,.9,.3,1) calc(var(--i)*.14s) backwards}@keyframes post{from{opacity:0;translate:120px 0}}
-.play .n4 li{animation:tune .55s steps(1) calc(var(--i)*.3s) backwards}@keyframes tune{0%,30%,60%{opacity:0}15%{opacity:.7;translate:-10px 0}45%{opacity:.5;translate:6px 0}75%{opacity:1;translate:0 0}}
-.play .folk span:nth-child(1){--d:0s}.play .folk span:nth-child(2){--d:.45s}.play .folk span:nth-child(3){--d:1.05s}.play .folk i{animation:join .6s cubic-bezier(.3,1.5,.5,1) var(--d) backwards}.play .folk i:nth-child(2){animation-delay:calc(var(--d) + .15s)}.play .folk i:nth-child(3){animation-delay:calc(var(--d) + .3s)}@keyframes join{from{opacity:0;translate:90px 0;scale:.3}}
 .dial.new{animation:beat .6s ease}@keyframes beat{40%{scale:1.06}}
-.play .rg :is(i,u){animation:round .8s cubic-bezier(.4,0,.7,.55) backwards}.play .rg b+b :is(i,u){animation:round 1s .8s cubic-bezier(.24,.45,.4,1) backwards}.play .rg u{--r:180deg}@keyframes round{from{transform:rotate(var(--r,-180deg))}}.play .rg:before{animation:fade .2s 1.8s backwards}
 /* what's about to move is drawn beforehand (.near), so it only has to be moved */
-.near :is(.fan img,.ntf div,.seven .ico,.six a,.wd li,.folk i,.big8 img,.rg i,.rg u){will-change:transform,opacity}@media(max-width:760px){.slides .near .c{will-change:transform}}
+.near .n5 li{will-change:transform,opacity}@media(max-width:760px){.slides .near .c{will-change:transform}}
 /* ---------- A title and a person on computers: the picture melts into the page, with everything at a glance below ---------- */
 @media(min-width:761px){
 .app .deep .hero{height:auto;min-height:clamp(480px,72vh,760px);display:flex;align-items:flex-end;padding:88px var(--m) 148px}
