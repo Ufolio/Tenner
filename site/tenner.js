@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.49.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.49.1';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -125,7 +125,7 @@
   }
   function got(path, d) {
     const [, what, k] = path.split('/');
-    if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { const t = detail(k, x); for (const id of [...(x.f || []), ...(x.fr || [])]) { const b = brand(prov[id]?.[0]), s = S.find((v) => v[1] === b); on(t, s ? s[0] : FREE.has(b) ? 'free' : ''); } } }
+    if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { const t = detail(k, x), far = t.far; for (const id of [...(x.f || []), ...(x.fr || [])]) { const b = brand(prov[id]?.[0]), s = S.find((v) => v[1] === b); on(t, s ? s[0] : FREE.has(b) ? 'free' : ''); } t.far = far; } }
     if (path.startsWith('/search')) for (const x of d.results || []) if (x.k) put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.backdrop), ov: x.overview });
     if (what === 'more') for (const x of d.like || []) card(x);
     if (what === 'person') for (const x of [...(d.known || []), ...(d.acting || []), ...(d.crew || [])]) card(x);
