@@ -11,7 +11,7 @@
 //   POST /push/unsubscribe  { endpoint }
 // The hourly run works through subscribers in batches of ten.
 
-import { linkAlerts, unlinkAlerts, over, caller } from './auth.js';
+import { linkAlerts, unlinkAlerts, over, caller, network, sessionUser, capped } from './auth.js';
 
 // the site's data, straight from its own Worker rather than round through the domain
 export const DATA = 'https://tenner-site.danseacroft.workers.dev';
@@ -33,7 +33,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
   if (url.pathname === '/push/key') return json({ key: publicKey(j) }, 200, { ...cors, 'cache-control': 'public, max-age=3600' });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405, cors);
   if (+req.headers.get('content-length') > 2e4) return json({ error: 'Bad request' }, 413, cors);
-  let body; try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400, cors); }
+  const body = await capped(req, 2e4);
   if (url.pathname === '/push/unsubscribe') {
     if (typeof body?.endpoint === 'string') { const id = `sub:${await sha(body.endpoint)}`; await env.PUSH.delete(id); if (env.DB) await unlinkAlerts(env, id); }
     return json({ ok: true }, 200, cors);
@@ -44,11 +44,12 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
     if (typeof ep !== 'string' || ep.length > 1000 || !/^https:\/\//.test(ep) || !PUSH_HOSTS.test(host) || !/^B[\w-]{86}=?$/.test(sub.keys?.p256dh) || !/^[\w-]{22}(==)?$/.test(sub.keys?.auth) || !await encrypt(sub.keys, enc.encode('x')).catch(() => null)) return json({ error: 'Not a push address' }, 400, cors);
     let watch = [...new Set((Array.isArray(body.watch) ? body.watch : []).filter((k) => /^[mt]\d{1,9}$/.test(k)))].slice(0, 500);
     if (env.DB && await over(env, `pa:${caller(req)}`, 300, 36e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
+    if (env.DB && req.headers.get('authorization') && !await sessionUser(req, env)) return json({ error: 'Signed out' }, 401, cors);
     const id = `sub:${await sha(ep)}`, old = await env.PUSH.get(id, 'json');
     if (!old && env.DB) {   // a new device: a few a day from one connection, and only an address its push service answers to
-      if (await over(env, `ps:${caller(req)}`, 20, 864e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
+      if (await over(env, `ps:${caller(req)}`, 20, 864e5) || await over(env, `pp:${network(req)}`, 60, 864e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
       const hello = await send(sub, { title: 'Alerts are on', body: 'Tenner will tell you when something on your Watchlist arrives, has a new episode or is about to leave.', url: '/#watchlist', tag: 'tenner-hello' }, env).catch(() => null);
-      if (hello && [400, 401, 403, 404, 410].includes(hello.status)) return json({ error: 'Not a push address' }, 400, cors);
+      if (!hello?.ok) return json({ error: 'Not a push address' }, 400, cors);
     }
     const acct = await linkAlerts(req, env, id).catch(() => null);   // signed in: this device's alerts follow the account's Watchlist
     if (acct) watch = acct.watch;
@@ -95,11 +96,11 @@ export async function pushMorning(env, force = false) {
   if (!force && (hour < 9 || (await env.PUSH.get('meta:morning')) === day)) return;
   const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }), fresh = r.ok ? await r.json() : {};   // no answer at all: the next hour tries again
   if (!r.ok && hour < 12) return;
-  await env.PUSH.put('meta:morning', day);
-  await priceDrops(env, day).catch(() => {});
+  if ((await env.PUSH.get('meta:drops', 'json').catch(() => null))?.day !== day) await priceDrops(env, day).catch(() => {});
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
   for (let i = 0; i < ids.length; i += 10) await morningBatch(env, ids.slice(i, i + 10), fresh);
+  await env.PUSH.put('meta:morning', day);
 }
 // Cheaper to rent or buy: the site's prices (data/prices.json: popular new films to buy or rent) against the
 // day before's. A drop of a tenth or more is kept for the day's batches (meta:drops); today's prices are remembered.
@@ -139,7 +140,7 @@ export async function nextEpisode(env, id) {
   const key = new Request(`https://tenner-cache/next2/${id}`), hit = await caches.default.match(key);
   if (hit) return hit.json();
   const r = await fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
-  if (!r.ok) return null;
+  if (!r.ok) return r.status === 404 ? { title: '', nx: null } : null;
   const d = await r.json(), n = d.next_episode_to_air;
   const lastSeason = n && n.season_number === Math.max(0, ...(d.seasons || []).map((x) => x.season_number));
   const ending = /Ended|Canceled/.test(d.status || '') || d.in_production === false || /\bfinal\b/i.test((d.seasons || []).find((x) => x.season_number === n?.season_number)?.name || '');
@@ -154,14 +155,14 @@ const dayName = (iso, today) => {
 };
 async function morningBatch(env, ids, fresh) {
   const { day } = ukNow(), last = new Date(Date.parse(day) + 3 * 864e5).toISOString().slice(0, 10);
-  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to watch' };
+  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
   const leaving = (fresh.leaving || []).filter((x) => x.id && x.date >= day && x.date <= last);
   // On Freeview today (Tenner TV's list, rebuilt every hour), and what's got cheaper (pushMorning)
   const air = await fetch('https://tenner.stream/data/tv/onair.json', { cf: { cacheTtl: 900 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const drops = await env.PUSH.get('meta:drops', 'json').then((d) => (d?.day === day ? d.drops : [])).catch(() => []);
   const money = (n) => `£${n.toFixed(2)}`;
   for (const id of ids) {
-    const s = await env.PUSH.get(id, 'json'); if (!s) continue;
+    const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []); let hits = [];
     for (const x of leaving) {
       const k = `${x.type === 'movie' ? 'm' : 't'}${x.id}`, tag = `l${k}:${x.date}`;
@@ -200,15 +201,15 @@ async function morningBatch(env, ids, fresh) {
       : { title: `${hits.length} things from your Watchlist today`, body: hits.slice(0, 4).map((h) => h.short).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-morning', badge: hits.filter((h) => h.ep).length }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id); continue; }
-    if (res?.ok) await told(env, id, hits.map((h) => h.tag));
+    if (res?.ok) await told(env, id, hits.map((h) => h.tag)).catch(() => {});
   }
 }
 async function sendBatch(env, ids, fresh) {
   const today = new Date().toISOString().slice(0, 10), since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
-  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', free: 'Free to watch' };
+  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
   const arrived = (fresh.items || []).filter((x) => x.id && x.date <= today && x.date >= since);
   for (const id of ids) {
-    const s = await env.PUSH.get(id, 'json'); if (!s || !wants(s, 'a')) continue;
+    const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s || !wants(s, 'a')) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []);
     const hits = arrived.filter((x) => want.has(`${x.type === 'movie' ? 'm' : 't'}${x.id}`) && !seen.has(`${x.type[0]}${x.id}:${x.season || 0}`));
     if (!hits.length) continue;
@@ -219,7 +220,7 @@ async function sendBatch(env, ids, fresh) {
       : { title: `${hits.length} from your Watchlist are on now`, body: hits.slice(0, 4).map((x) => `${what(x)} (${label[x.service] || 'streaming'})`).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-watchlist' }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id); continue; }   // that browser turned alerts off
-    if (res?.ok) await told(env, id, hits.map((x) => `${x.type[0]}${x.id}:${x.season || 0}`));
+    if (res?.ok) await told(env, id, hits.map((x) => `${x.type[0]}${x.id}:${x.season || 0}`)).catch(() => {});
   }
 }
 

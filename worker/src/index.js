@@ -15,8 +15,8 @@
 //   /staff/…          the staff page, for one account only (staff.js)
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
-import { pushRoute, pushRun, pushMorning } from './push.js';
-import { feedback, authRoute, photoGet, caller, sweep } from './auth.js';
+import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
+import { feedback, authRoute, photoGet, caller, sweep, post } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
 import { staffRoute } from './staff.js';
@@ -27,7 +27,7 @@ export default {
   // every hour: what's run out is cleared (auth.js); Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
   // Sunday morning, the Sunday email (digest.js)
   async scheduled(event, env, ctx) {   // (one after another: two at once would write over each other's notes of who's been told)
-    ctx.waitUntil((async () => { for (const f of [sweep, pushRun, pushMorning, digestRun]) await f(env).catch((e) => console.log(f.name, e.message)); })());
+    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, pushRun, pushMorning, digestRun]) await f(env).catch((e) => console.log(f.name, e.message)); })());
   },
   // whatever goes wrong, the page gets an answer it can read
   async fetch(req, env, ctx) {
@@ -37,6 +37,15 @@ export default {
     }
   },
 };
+// The charts are made by GitHub, which can't say so if it stops altogether. This runs somewhere else, so it can: an email a day while they're over six hours old
+async function chartsMoving(env) {
+  if (!env.PUSH || !env.RESEND_API_KEY) return;
+  const made = await fetch(`${DATA}/data/trending.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => r.json()).then((d) => Date.parse(d.generatedAt)).catch(() => 0), old = Math.floor((Date.now() - made) / 36e5);
+  if (old < 6) return;
+  const day = new Date().toISOString().slice(0, 10); if (await env.PUSH.get('meta:stuck') === day) return;
+  const text = made ? `Tenner’s charts are ${old} hours old. They should be made every hour by “Hourly charts”: https://github.com/Ufolio/Tenner/actions` : 'Tenner’s charts can’t be read from tenner.stream.';
+  if (await post(env, 'tv@tenner.stream', 'Tenner’s charts have stopped', { text, html: `<p style="font:16px/1.5 -apple-system,sans-serif">${text}</p>` })) await env.PUSH.put('meta:stuck', day);
+}
 const sites = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 // 900 requests a minute for one connection, more than bringing in a long list needs. Counted in memory, so it costs nothing
 const calls = new Map(); let since = 0;
