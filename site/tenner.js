@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.53.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.53.1';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -244,10 +244,12 @@
     const s0 = S.find((x) => x[1] === brand(name)), known = s0 && t.at?.[s0[0]];
     return url(window.tnLinks?.link(name, t.title, t.info?.ln, { netflix: t.at?.netflix || '', watch: known || `https://www.themoviedb.org/${t.type}/${t.k.slice(1)}/watch?locale=GB` }));
   }
+  // the free UK services a title's on. TMDB files BBC iPlayer under subscriptions as often as not, so they're known by name
+  const freeOn = (t) => [...new Set([...(t.info?.fr || []), ...(t.info?.f || [])])].map((id) => prov[id]).filter((p) => p && FREE.has(p[0]));
   function watch(t, on) {   // on: the service whose chart it's in
     const k = t.s.includes(on) ? on : best(t); if (!k || t.soon) return null;
     if (k !== 'free') return { label: `Watch on ${NAME[k]}`, face: `${im(ico(k), 'ico')}Watch`, href: link(t, NAME[k]) };
-    const n = (t.info?.fr || []).map((id) => brand(prov[id]?.[0])).find((x) => FREE.has(x)) || (t.info?.fr || []).map((id) => prov[id]?.[0]).find(Boolean);
+    const n = freeOn(t)[0]?.[0] || (t.info?.fr || []).map((id) => prov[id]?.[0]).find(Boolean);
     return n ? { label: `Watch Free on ${brand(n)}`, face: 'Watch Free', href: link(t, n) } : null;
   }
 
@@ -816,12 +818,14 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       if (!t?.title) return `<main class="page" data-k="t-${k}">${top}${none('This Title Didn’t Load', 'Check your connection, then try again.', btn('retry', 'Try Again'))}</main>`;
       if (!fits(t)) return !t.c && (d === undefined || !settledData) ? deskWait(`t-${k}`) : `<main class="page" data-k="t-${k}">${top}${none('This Title Is Locked', t.c ? `It’s rated ${esc(t.c)}, and Tenner is locked to titles rated U or PG.` : 'It has no UK age rating, and Tenner is locked to titles rated U or PG.', btn('lock', 'Unlock'))}</main>`;
       const i = t.info || {}, w = watch(t), names = (ids) => { const had = new Set(); return (ids || []).map((id) => prov[id]).filter(Boolean).filter(([n]) => !had.has(brand(n)) && had.add(brand(n))); };
-      const wh = ([n, logo], how) => { const b = brand(n), sv = S.find((v) => v[1] === b), h = link(t, n); return `<div class="li" data-k="${esc(b + how)}">${sv ? im(ico(sv[0]), 'ico') : file(logo) ? im(`${IMG}w92${file(logo)}`, 'ico') : ''}<span class="cp">${esc(b)}<span class="dim nt">${how}</span></span>${h ? `<a class="btn" href="${esc(h)}" target="_blank" rel="noopener" aria-label="Open ${esc(b)}">Open</a>` : ''}</div>`; };
+      const wh = ([n, logo], how, on) => { const b = brand(n), sv = S.find((v) => v[1] === b), h = link(t, n); return `<div class="li${on ? ' here' : ''}" data-k="${esc(b + how)}">${sv ? im(ico(sv[0]), 'ico') : file(logo) ? im(`${IMG}w92${file(logo)}`, 'ico') : ''}<span class="cp">${on ? `<b>${esc(b)}</b>` : esc(b)}<span class="dim nt">${on ? `<b>${how}</b>` : how}</span></span>${h ? `<a class="btn${on ? ' pri' : ''}" href="${esc(h)}" target="_blank" rel="noopener" aria-label="Open ${esc(b)}">Open</a>` : ''}</div>`; };
       const cost = (n, type) => { const b = { 'Prime Video Store': 'Amazon', 'Prime Video': 'Amazon', 'Apple TV': 'AppleTV' }[brand(n)] || brand(n); return Math.min(...(prices[k]?.o || []).filter((p) => p[0] === b && p[1] === type).map((p) => p[2])); };
-      const f = names(i.f), fr = names(i.fr).filter(([n]) => !f.some(([m]) => brand(m) === brand(n))), pay = names([...(i.re || []), ...(i.bu || [])]);
+      const free = [...new Map(freeOn(t).map((p) => [p[0], p])).values()], known = (l, [n]) => l.some(([m]) => brand(m) === brand(n)), lit = mine.includes('free') && !t.soon;   // lit: Free to Watch is switched on, so the free ones come first and stand out
+      const f = names(i.f).filter((p) => !known(free, p)), fr = names(i.fr).filter((p) => !known(f, p) && !known(free, p)), pay = names([...(i.re || []), ...(i.bu || [])]);
       const payL = pay.map((p) => { const r = cost(p[0], 'rent'), b = cost(p[0], 'buy'); return { p, v: Math.min(r, b), how: [Number.isFinite(r) ? `Rent from £${r.toFixed(2)}` : '', Number.isFinite(b) ? `${Number.isFinite(r) ? 'buy' : 'Buy'} from £${b.toFixed(2)}` : ''].filter(Boolean).join(', ') || 'Rent or buy' }; }).sort((a, b) => a.v - b.v || 0).slice(0, 5);
-      const plain = !f.length && !fr.length ? t.s.filter((v) => v !== 'free').map((v) => wh([NAME[v], ''], t.soon ? `From ${when(t.soon)}` : 'Subscription')) : [];
-      const wat = [...plain, ...f.map((p) => wh(p, t.soon ? `From ${when(t.soon)}` : 'Subscription')), ...fr.map((p) => wh(p, 'Free')), ...payL.map((p) => wh(p.p, p.how))].join('');
+      const plain = !f.length && !fr.length && !free.length ? t.s.filter((v) => v !== 'free').map((v) => wh([NAME[v], ''], t.soon ? `From ${when(t.soon)}` : 'Subscription')) : [];
+      const own = free.map((p) => wh(p, t.soon ? `Free, from ${when(t.soon)}` : 'Free', lit));
+      const wat = [...(lit ? own : []), ...plain, ...f.map((p) => wh(p, t.soon ? `From ${when(t.soon)}` : 'Subscription')), ...(lit ? [] : own), ...fr.map((p) => wh(p, 'Free')), ...payL.map((p) => wh(p.p, p.how))].join('');
       const chs = ['all', ...S.map((v) => v[0])].map((c) => { const n = (ch[c]?.[t.type] || []).findIndex((v) => v.k === k); return n < 0 ? '' : `<div class="li">${c === 'all' ? '<img class="ico" src="icon-96.png" alt="">' : im(ico(c), 'ico')}<span class="cp">${c === 'all' ? 'All UK services' : NAME[c]}</span><span class="rt">No. ${n + 1}</span></div>`; }).join('');
       const meta = [W[t.type], t.g.join(', '), t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `${t.r.toFixed(1)} on TMDB` : ''].filter(Boolean);
       const like = (x?.like || []).map((v) => T.get(v.k)).filter(allowed), more = like.length ? like : x === undefined ? [] : [...T.values()].filter((v) => allowed(v) && v.s.length && v.k !== k && v.type === t.type && v.g[0] && v.g[0] === t.g[0]).sort((a, b) => b.pop - a.pop).slice(0, 14);

@@ -693,3 +693,4 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* ten services in the header: a little smaller on a small window, and what doesn't fit scrolls */
 @media(min-width:761px) and (max-width:1560px) and (pointer:fine){.app .svcs{gap:7px}.app .svc{width:34px;height:34px}}
 @media(min-width:761px) and (max-width:1120px){.app .svcs{gap:6px;padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}}
+.app .li.here .cp>b{font-weight:700}.app .li.here .nt b{font-weight:700;color:var(--ink)}
