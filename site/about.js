@@ -34,7 +34,7 @@
   function top({ one, screen, haze }) {
     if (!screen) return;
     if (one) { const a = document.createElement('a'), p = $('.top1'); a.href = `./?t=t${+one.id}`; a.textContent = one.title; const l = document.createElement('span'), m = document.createElement('span'); l.append(a, ' is the No. 1 show today.'); m.textContent = 'Tomorrow, it could be anything.'; p.replaceChildren(l, m); }
-    const big = pic(screen); unpack(big).then(() => { if (!big.naturalWidth) return; const i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); for (const [k, v] of Object.entries({ href: screen, x: -82, width: 693, height: 1040 })) i.setAttribute(k, v); $('.one g').append(i); });
+    const big = pic(screen); unpack(big).then(() => { if (!big.naturalWidth) return; const i = document.createElementNS('http://www.w3.org/2000/svg', 'image'); for (const [k, v] of Object.entries({ href: screen, x: -82, width: 693, height: 1040 })) i.setAttribute(k, v); $('.no1 g').append(i); });
     const small = new Image(); small.crossOrigin = 'anonymous'; small.onload = () => { for (const g of document.querySelectorAll('.haze')) try { g.replaceChildren(blurred(small, g)); } catch { /* the room stays dark */ } }; small.src = haze;
   }
   // its light on the room: the picture blurred once into a few hundred dots and stretched, where a live blur this big is worked out again on every frame
