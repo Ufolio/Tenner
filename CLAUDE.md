@@ -185,8 +185,11 @@ before the update is called done. A new data file or automatic job gets a line i
   They're built afresh each run, so a title that's gone leaves no page behind; the site worker sends its old link to `/?t=<key>`.
   All the asking in one run stops after eight minutes and the last good copies carry on. A service that comes back empty keeps
   its last chart and titles. Watchmode's list is America's, so a show already streaming here on another service is left out of New.
+- **Services**: eleven, in `SERVICES` (`scripts/fetch-data.mjs`). To add one: a line at the end there, `S` and `TINT` in `tenner.js`, `NAME` in
+  `account.js`, `KEYS` in `transfer.js`, `links.js`, a 160px icon in `site/svc/` (and in `sw.js`), and About's box. The accounts service keeps ten
+  choices at most, so a twelfth needs that raised first, or someone who turns one off loses another.
 - **The full catalogue** (`scripts/fetch-catalogue.mjs`, `data/all.json`, once a day): everything on Tenner's services that five people have
-  rated, about 30,000 titles, in columns to keep it small. `loadFull()` fetches it only when Browse or search opens and marks what the hourly
+  rated, about 40,000 titles, in columns to keep it small. `loadFull()` fetches it only when Browse or search opens and marks what the hourly
   files don't know as `far`; only `everything()` (Browse, search, Surprise Me) shows those, so Home stays quick. `browse.json` is still the
   popular 1,200 or so. Shows' age ratings come one at a time, so they're kept in `data/ratings.json` and asked for again every 60 days.
   With Hide 18s on, a far title with no known rating is hidden too. Tonight and Discover use it too: a far title has to be well liked (`liked()`).

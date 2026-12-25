@@ -37,6 +37,11 @@ export const SERVICES = [
   { key: 'appletv',   label: 'Apple TV',    match: /^apple ?tv plus/, ids: [350] },
   // the free UK services together (Channel 4, BBC iPlayer, ITVX, 5), found by TMDB's numbers only
   { key: 'free',      label: 'Free to watch', match: /(?!)/, ids: [103, 38, 41, 333], logo: 'free.svg' },
+  // new ones go at the end. Eleven is the most there can be until the accounts service keeps more than ten choices (worker/src/auth.js)
+  { key: 'now',         label: 'NOW',         match: /^now( tv.*)?$/ },
+  { key: 'crunchyroll', label: 'Crunchyroll', match: /^crunchyroll/ },
+  { key: 'discovery',   label: 'Discovery+',  match: /^discovery ?plus/ },
+  { key: 'tubi',        label: 'Tubi',        match: /^tubi/ },
 ];
 const RESELLER = /\b(amazon|apple tv|roku premium|roku) channel\b/;
 
@@ -171,6 +176,7 @@ async function buildTrending() {
     const now = { movie: (m.results || []).slice(0, PER_LIST).map((r) => toItem(r, 'movie')), tv: (t.results || []).slice(0, PER_LIST).map((r) => toItem(r, 'tv')) }, was = last.find((x) => x.key === s.key);
     // a service that suddenly comes back empty keeps its last chart
     for (const k of ['tv', 'movie']) if (now[k].length < 5 && was?.[k]?.length >= 5) { warn('Chart', `${s.label}: only ${now[k].length} ${k}, so keeping its last chart`); now[k] = was[k]; }
+    for (const k of ['tv', 'movie']) if (now[k].length < 3) now[k] = [];   // one or two titles aren't a chart (Discovery+ has hardly any films)
     return { key: s.key, label: s.label, logo: logoOf(s), providerIds, ...now };
   }));
 
