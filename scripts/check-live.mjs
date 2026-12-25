@@ -57,10 +57,10 @@ await Promise.all([
     ok(x.ch.length >= 90, `${x.ch.length} channels`); ok(on(one), 'BBC One has something on now'); ok((one.at(-1).z - now) / 1440 >= 4, `listings run ${((one.at(-1).z - now) / 1440).toFixed(1)} days ahead`); ok(films.length > 100 && films.filter((f) => f.k).length > films.length * .6, `${films.length} films, ${films.filter((f) => f.k).length} matched to Tenner`);
     const up = await Promise.all(x.ch.filter((c) => c.lg).map((c) => fetch(`${TV}/ch/${c.lg}.webp`, { method: 'HEAD' }).then((r) => r.ok))); ok(up.every(Boolean), `${up.length} channel logos`);
   }),
-  part('hourly job', async () => {
+  part('hourly job', async () => {   // a failure or two is let through (a late chart fails by itself above): a run gives way when an update is pushed at the same moment, and the next puts it right
     const h = process.env.GITHUB_TOKEN ? { headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {}, get = async (u) => { const r = await fetch(u, h); if (r.status === 401 || r.status === 403) return JSON.parse(execFileSync('gh', ['api', u.replace('https://api.github.com/', '')], { encoding: 'utf8' })); /* refused here: GitHub's own tool may still get through */ if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
     const [w, r] = await Promise.all([get(RUNS), get(`${RUNS}/runs?per_page=5&status=completed`)]);
-    ok(w.state === 'active', `hourly job is ${w.state}`); fresh('its last run', r.workflow_runs[0].created_at, 3); ok(r.workflow_runs[0].conclusion === 'success', `its last run: ${r.workflow_runs.map((x) => x.conclusion).join(', ')}`);
+    ok(w.state === 'active', `hourly job is ${w.state}`); fresh('its last run', r.workflow_runs[0].created_at, 3); ok(r.workflow_runs.slice(0, 3).some((x) => x.conclusion === 'success'), `its last run: ${r.workflow_runs.map((x) => x.conclusion).join(', ')}`);
   }),
 ]);
 console.log(bad.length ? `\n${bad.length} PROBLEM${bad.length > 1 ? 'S' : ''}` : '\nEverything is live, fresh and running');

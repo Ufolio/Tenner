@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.41.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.41.1';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -700,7 +700,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       return `<main class="page set" data-k="set">${wallOf(wall)}
 <section class="you">${p.face}<h1>${p.name}</h1><p>${p.why}</p>${p.go}</section>
 <div class="glance${open ? '' : ' out'}">${open ? `<section class="box mine"><h2>My Tenner</h2>${p.tally}</section><section class="box have"><h2>My Services</h2><p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}</section>` : ''}
-<div class="cards"><div>${card('Appearance', p.look)}${open ? card('Notifications', p.alerts) : ''}</div><div>${card('Titles', p.titles)}${p.data ? card('Your Data', p.data) : ''}</div></div>${open ? '' : lockBox()}
+<div class="cards"><div>${card('Appearance', p.look)}${open ? card('Notifications', p.alerts) : ''}</div><div>${card('Titles', p.titles)}${p.data ? card('Your Data', p.data) : ''}</div></div>
 <aside><h2>Preview</h2>${mini()}</aside></div>${p.foot}</main>`;
     },
     title() {
@@ -873,9 +873,6 @@ ${all}</div>`;
   }
   const tally = () => tallyOf(myTenner(), (k) => `${im(ico(k), 'ico')}<span class="cp">${NAME[k]}</span>`);
   // ---------- Settings: a page on computers, a sheet on phones, both made of these ----------
-  // signed out, only Appearance and Titles can be changed: the rest needs an account
-  const LOCK = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="10" height="7.5" rx="2"/><path d="M6 8V5.5a3 3 0 0 1 6 0V8"/></svg>', IN = '<a class="btn pri" href="account.html?in">Sign In</a>';
-  const lockBox = () => `<section class="box have"><h2>Sign In to Change These</h2>${[['My Services', 'Only see what’s on the ones you have'], ['Notifications', 'When something you’ve saved arrives or is about to leave'], ['My Tenner', 'What you’ve watched, in numbers'], ['Your Data', 'Import, back up or move to another device']].map(([n, d]) => `<div class="li"><span class="cp">${n}<span class="dim nt">${d}</span></span><span class="lk">${LOCK}</span></div>`).join('')}</section>`;
   function parts() {
     const u = st.account.user(), a = s.alerts, hid = st.hidden.list().length, now = ({ light: 'light', auto: 'auto' })[st.get('tenner-theme')] || 'dark';
     const note = { on: 'On for this device', off: 'When something you’ve saved arrives, returns or is about to leave', out: 'Sign in to be told when something you’ve saved arrives or is about to leave', install: 'Add Tenner to your Home Screen (Share, then Add to Home Screen), then turn them on there', unsupported: 'This browser can’t show notifications from websites', blocked: 'Blocked in this browser’s settings' }[a === 'off' && !u ? 'out' : a] || '';
@@ -903,10 +900,10 @@ ${all}</div>`;
   }
   const TABS = [['you', 'Account', 'user'], ['svcs', 'Services', 'tv'], ['look', 'Look', 'sun'], ['titles', 'Titles', 'film'], ['alerts', 'Alerts', 'bell'], ['data', 'Data', 'data']];
   function sheetOf() {
-    const p = parts(), open = st.account.token(), t = s.tab === 'data' && !p.data ? 'you' : s.tab;   // Data is only there when you're signed in
+    const p = parts(), open = st.account.token(), own = TABS.filter(([k]) => open ? k !== 'data' || p.data : ['you', 'look', 'titles'].includes(k)), t = own.some(([k]) => k === s.tab) ? s.tab : 'you';   // signed out, only Look and Titles are there to change
     return `<div class="sh-t"><h2>Settings</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div>
-<div class="sh-n" role="group" aria-label="Settings">${TABS.filter(([k]) => k !== 'data' || p.data).map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
-<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>My Tenner</h2>${p.tally}` : ''}<div class="box"><a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a></div>${p.foot}` : !open && (t === 'svcs' || t === 'alerts') ? none(t === 'svcs' ? 'Your Services Are Locked' : 'Notifications Are Locked', 'Sign in to change them.', IN) : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
+<div class="sh-n" role="group" aria-label="Settings">${own.map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
+<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>My Tenner</h2>${p.tally}` : ''}<div class="box"><a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
   }
   const person = (p) => `<a class="card per" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (p.known || [])[0] || '')}</span></a>`;
   const noMatch = () => `<main class="page" data-k="none">${none('No Matches', 'Nothing fits those services and filters.', btn('clear', 'Clear Filters'))}</main>`;
