@@ -141,6 +141,8 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   }
   async function counted() {   // what you've watched, from the hourly data's running times: the same sums as Settings (myTenner in tenner.js)
     const [t, b] = await Promise.all(['titles', 'browse'].map(data)), T = t?.items || {}, B = new Map((b?.items || []).map((x) => [x.t[0] + x.i, x])), l = seen.list(), had = new Set(l.map((x) => x.k)), films = l.filter((x) => x.k[0] === 'm'), genres = {}, on = {}; let eps = 0, m = 0;
+    const far = Object.keys(progress.all()).filter((k) => !T[k]?.sz);   // the hourly data doesn't have every show
+    await Promise.all(Array.from({ length: 8 }, async () => { while (far.length) { const k = far.pop(); try { const d = await (await fetch(`${API}/title/${k}`)).json(); if (d.items?.[k]) T[k] = d.items[k]; } catch { /* counted as it was */ } } }));
     const like = (k, n) => { for (const g of new Set(T[k]?.g || (B.get(k)?.g || []).map((x) => b.genres[x]).filter(Boolean))) genres[g] = (genres[g] || 0) + n; for (const v of new Set(B.get(k)?.s || [])) if (NAME[v]) on[v] = (on[v] || 0) + n; };
     for (const [k, p] of Object.entries(progress.all())) { if (!Array.isArray(p)) continue; const n = (T[k]?.sz || []).slice(0, p[0] - 1).reduce((x, y) => x + y, 0) + p[1]; eps += n; m += n * (T[k]?.rt || 45); if (!had.has(k)) like(k, 3); }
     for (const x of films) m += T[x.k]?.rt || 110;
