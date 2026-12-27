@@ -4,7 +4,7 @@
 // services. Sent through Resend, only to an address that's been confirmed (a password account's checked email, or the
 // Google account's). Every email has a one-tap unsubscribe link (and the List-Unsubscribe header mail apps show).
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
-import { over, sendMail } from './auth.js';
+import { othersFull, over, sendMail } from './auth.js';
 import { DATA, nextEpisode, ukNow } from './push.js';
 import { heldIds } from './staff.js';
 
@@ -13,7 +13,7 @@ const enc = new TextEncoder();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sign = async (env, uid) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`digest|${uid}|${env.RESEND_API_KEY}`)))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
 const LABEL = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
-const MAX = 75;   // Resend's free plan sends 100 a day, and sign-ups and password resets need some
+const MAX = 50;   // Resend's free plan sends 100 a day, and sign-ups and password resets need some
 
 export async function digestOff(req, env, url) {
   // opening the link only asks: mail apps open links to check them, which shouldn't unsubscribe anyone
@@ -59,8 +59,10 @@ export async function digestRun(env, force = false) {
     const mail = await build(env, u, d, fresh, week, day);
     if (mail === undefined) { later = true; continue; }
     if (!mail) { await done(u, 0); continue; }
-    if (await over(env, 'mail', 85, 864e5)) break;   // counted with the day's other post, leaving some for people's accounts
-    if (await sendMail(env, u.email, mail.subject, { ...mail, idem: `digest/${day}/${u.id}` }).catch(() => false)) { sent++; await done(u, 1); } else failed++;
+    if (await othersFull(env) || await over(env, 'mail', 95, 864e5)) break;   // counted with the day's other post, leaving some for people's accounts
+    const s = await sendMail(env, u.email, mail.subject, { ...mail, idem: `digest/${day}/${u.id}` }).catch(() => false);
+    if (s) { sent++; await done(u, 1); } else if (s === null) await done(u, 0); else failed++;   // (an address that's refused doesn't hold up everybody else's)
+    await new Promise((r) => setTimeout(r, 300));   // gently: the mail service only takes a few a second
   }
   if (failed || later || (results.length === 400 && sent < MAX)) return;
   await env.PUSH.put('meta:digest', day);
@@ -77,7 +79,7 @@ async function build(env, u, d, fresh, week, day) {
     if (e?.nx && e.nx[0] >= day && e.nx[0] < end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${when(e.nx[0])}`, at: e.nx[0] });
   }
   eps.sort((a, b) => a.at.localeCompare(b.at));
-  const arrived = (fresh?.items || []).filter((x) => x.id && want.has(key(x)) && x.date > since && x.date <= day)
+  const arrived = (fresh?.items || []).filter((x) => x.id && want.has(key(x)) && x.date >= since && x.date < day)
     .map((x) => ({ k: key(x), line: `${x.title}${x.season > 1 ? ` season ${x.season}` : ''}, now on ${LABEL[x.service] || 'streaming'}` }));
   const leaving = (fresh?.leaving || []).filter((x) => x.id && want.has(key(x)) && x.date >= day && x.date < end)
     .map((x) => ({ k: key(x), line: `${x.title} leaves ${LABEL[x.service] || 'its service'} ${when(x.date)}` }));

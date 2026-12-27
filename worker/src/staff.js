@@ -154,6 +154,7 @@ async function act(env, ctx, who, id, action, body) {
   } else if (action === 'lock' || action === 'suspend' || action === 'ban') {
     if (action === 'lock' && u.kind) throw new Say(`This account is already ${u.kind === 'lock' ? 'locked' : u.kind === 'ban' ? 'banned' : 'suspended'}`);
     if (action !== 'ban' && u.kind === 'ban') throw new Say('Lift the ban first');
+    if (action === 'suspend' && u.kind === 'lock') throw new Say('Unlock it first: a suspension ends by itself, and the lock would go with it');
     const days = [0, 1, 7, 30].includes(body.days) ? body.days : null; if (action === 'suspend' && days === null) throw new Say('Choose how long first');
     const until = action === 'suspend' && days ? t + days * DAY : null;
     const bans = action !== 'ban' ? [] : await Promise.all([u.confirmed && ['email', u.password], typeof u.google === 'string' && ['email', u.google], u.google && ['google', (await db('SELECT google_sub AS g FROM users WHERE id = ?', id).first())?.g]].filter(Boolean).map(([k, v]) => banId(k, v)));
