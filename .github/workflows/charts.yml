@@ -96,7 +96,7 @@ jobs:
 
       # Saves only the data and the share pages. If the last commit was this job's own, it's replaced, so the repository
       # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
-      # this run fails instead, and the next one starts from that change.
+      # this run publishes nothing, and the next one starts from that change.
       - name: Publish the charts
         if: steps.gate.outputs.go == 'yes'
         run: |
@@ -113,7 +113,11 @@ jobs:
           else
             git commit -q -m "$msg"
           fi
-          git push --force-with-lease="live-site:$was" origin HEAD:live-site
+          git push --force-with-lease="live-site:$was" origin HEAD:live-site && exit 0
+          # refused: if somebody's change went up meanwhile, that's fine and the next run starts from it. Anything else is a fault
+          now=$(git ls-remote origin refs/heads/live-site | cut -f1)
+          [ -n "$now" ] && [ "$now" != "$was" ] || exit 1
+          echo "::warning title=Not published this time::The site was changed while this ran. The next run carries on from there"
           END
           bash "$RUNNER_TEMP/publish.sh"
 
