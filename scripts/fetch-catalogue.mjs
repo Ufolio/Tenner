@@ -16,7 +16,7 @@ import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn } from './fetch-data.
 
 const OUT = new URL('../site/data/', import.meta.url), began = Date.now(), secs = () => (Date.now() - began) / 1000, today = Math.floor(Date.now() / 864e5);
 const BUSY = 24, CERTS = ['U', 'PG', '12', '12A', '15', '18', 'R18'];
-const old = await savedCopy('all.json'), memo = await savedCopy('ratings.json'), had = memo?.items || {}, left = memo?.left || {}, picked = await savedCopy('picks.json');
+const old = await savedCopy('all.json'), memo = await savedCopy('ratings.json'), had = memo?.items || {}, left = memo?.left || {}, len = memo?.len || {}, picked = await savedCopy('picks.json');
 const age = (Date.now() - Date.parse(old?.generatedAt || 0)) / 36e5;
 if (age < 20 && !process.argv.includes('--now')) { console.log(`The full catalogue is ${age.toFixed(1)} hours old, so it isn't due`); process.exit(0); }
 
@@ -71,6 +71,14 @@ await pool(due.map((x) => async () => {
   try { const l = (await tmdb(`/tv/${x.k.slice(1)}/content_ratings`)).results || []; had[x.k] = [l.find((r) => r.iso_3166_1 === 'GB')?.rating || '', today]; asked++; } catch { /* next time */ }
 }), BUSY);
 for (const x of shows) x.c = had[x.k]?.[0] || '';
+// a film's own length: the search above also finds it by the longer cuts shown elsewhere. Asked for once, for the films Tonight can offer
+let timed = 0; const untimed = [...all.values()].filter((x) => x.k[0] === 'm' && x.r >= 63 && x.v >= 100 && !len[x.k]).sort((a, b) => b.p - a.p);
+await pool(untimed.map((x) => async () => {
+  if (secs() > 270) return;
+  try { const m = (await tmdb(`/movie/${x.k.slice(1)}`)).runtime; if (m) { len[x.k] = m; timed++; } } catch { /* next time */ }
+}), BUSY);
+console.log(`${timed} of ${untimed.length} film lengths asked for, ${secs().toFixed(0)}s`);
+for (const k of Object.keys(len)) if (all.has(k)) all.get(k).m = len[k]; else delete len[k];
 for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];
 
 const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p), was = old?.t?.length || 0;
@@ -125,7 +133,7 @@ const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filt
 await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), on, added: news }));
 console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${came.length} arrived`);
 await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length }));   // for the About page
-await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, left }));
+await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, left, len }));
 
 // last, so nothing here can hold up the rest: if it fails, or takes too long, yesterday's collections stay
 try { await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), Math.max(3e4, 48e4 - secs() * 1e3))), buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today })]); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }

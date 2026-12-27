@@ -61,7 +61,7 @@ async function getJSON(url, headers = {}, tries = 4) {
     try {
       // a request that hangs gives up after 20 seconds and is retried, so a slow partner can't stall the run
       const res = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(20000) });
-      if (res.ok) return await res.json();   // awaited here, so an answer cut off half-way is retried too
+      if (res.ok) return JSON.parse((await res.text()).replace(/&amp;/g, '&'));   // awaited here, so an answer cut off half-way is retried too
       if (res.status < 500 && res.status !== 429) {
         throw Object.assign(new Error(`${res.status} ${res.statusText} for ${redact(url)}`), { fatal: true });
       }

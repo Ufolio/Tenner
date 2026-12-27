@@ -209,11 +209,12 @@ export function pick(p, l, name = p.t) {
   return p.s > 4 && big.length === 1 && gb[0]?.vote_count < 20 ? big[0] : gb[0] || (big.length === 1 ? big[0] : !part && p.t.includes(': ') && same.length === 1 ? same[0] : null);   // (a spin-off's whole name, and only one has it. A long run, and a British show hardly anyone's heard of: the well-known one)
 }
 export function fits(p, d) {
-  const slot = p.z - p.a, rt = d?.runtime || 0; if (!rt || rt > slot + 6 || rt < slot * .6) return 0;
+  const slot = p.z - p.a, rt = d?.runtime || 0; if (!rt || rt < slot * .6) return 0;
   const said = [...(d.credits?.cast || []).slice(0, 12), ...(d.credits?.crew || []).filter((x) => x.job === 'Director')].filter((x) => p.d.includes(x.name)).length;
-  return said ? 3 + said : p.f || d.vote_count >= 300 ? 1 + rt / slot : 0;
+  if (rt > slot + (said ? 6 : 0)) return 0;
+  return said ? 3 + said : /\b[Ss]tarring [A-Z]/.test(p.d) ? 0 : p.f || d.vote_count >= 300 ? 1 + rt / slot : 0;
 }
-const MATCH = 2;   // raise it when pick() or fits() changes, so everything is asked about again
+const MATCH = 3;   // raise it when pick() or fits() changes, so everything is asked about again
 async function match(chans, now) {
   const file = `${OUT}match.json`, had = await readFile(file, 'utf8').then(JSON.parse).catch(() => ({})), want = new Map(), keep = {};
   for (const c of chans) if (!['shop', 'news', 'music'].includes(c.g)) for (const p of c.l) if (!want.has(idOf(p))) want.set(idOf(p), p);
