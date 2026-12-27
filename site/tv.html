@@ -22,7 +22,7 @@
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
   <link rel="preload" href="/data/tv/index.json" as="fetch" crossorigin>
-  <link rel="stylesheet" href="/tenner.css?v=3.65.3"><link rel="stylesheet" href="/tv.css?v=3.65.3">
+  <link rel="stylesheet" href="/tenner.css?v=3.65.4"><link rel="stylesheet" href="/tv.css?v=3.65.4">
 </head>
 <body>
   <div class="app tv" id="app">
@@ -32,12 +32,12 @@
     <div class="pane">
       <div class="beta"><p><b>Beta</b><span>Tenner TV is in active development. This is a beta.</span></p><button type="button" class="btn fb" data-a="fb">Send Feedback</button></div>
       <div class="tt"></div>
-      <div class="body" id="main" tabindex="-1"><noscript><p class="page">Tenner TV needs JavaScript to show the listings.</p></noscript></div>
+      <div class="body" id="main" role="main" tabindex="-1"><noscript><p class="page">Tenner TV needs JavaScript to show the listings.</p></noscript></div>
       <nav class="tabs" aria-label="Pages"></nav>
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="/frame.js?v=3.65.3"></script>
-  <script src="/tv.js?v=3.65.3"></script>
+  <script src="/frame.js?v=3.65.4"></script>
+  <script src="/tv.js?v=3.65.4"></script>
 </body>
 </html>

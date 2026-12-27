@@ -216,8 +216,8 @@ export function fits(p, d) {
   return said ? 3 + said : /\b[Ss]tarring [A-Z]/.test(p.d) ? 0 : p.f || d.vote_count >= 300 ? 1 + rt / slot : 0;
 }
 // names TMDB only knows as something else: never these
-const WRONG = { 'harry potter wizards of baking': 224377, 'paranormal caught on camera': 106590, mammals: 212512, 'lost world': 896, 'titanic a dead reckoning': 39016 };
-const MATCH = 5;   // raise it when pick() or fits() changes, so everything is asked about again
+const WRONG = { 'harry potter wizards of baking': 224377, 'paranormal caught on camera': 106590, mammals: 212512, 'lost world': 896, 'titanic a dead reckoning': 39016, clangers: 265, teletubbies: 1682 };
+const MATCH = 6;   // raise it when pick() or fits() changes, so everything is asked about again
 async function match(chans, now) {
   const file = `${OUT}match.json`, had = await readFile(file, 'utf8').then(JSON.parse).catch(() => ({})), want = new Map(), keep = {};
   for (const c of chans) if (!['shop', 'news', 'music'].includes(c.g)) for (const p of c.l) if (!want.has(idOf(p))) want.set(idOf(p), p);

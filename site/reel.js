@@ -23,7 +23,7 @@ window.tnReel = (x) => {
   const slide = (t) => `<section class="rl-s" aria-label="${esc(t.title)}"><div class="rl-f"><img src="${wide(t, 'w1280')}" alt="" loading="lazy" decoding="async"><button type="button" class="rl-p" data-r="play" aria-label="Play trailer">${I.play}</button><p class="rl-m"></p></div><div class="rl-t">${words(t)}</div></section>`;
   const cur = () => reel.children[i];
   function dressAll() {
-    put($('.rl-g'), seg('reelOf', x.kind(), [['hot', 'Trending'], ['soon', 'Coming Soon']], 'Which trailers'));
+    const on = $('.rl-g').contains(document.activeElement); put($('.rl-g'), seg('reelOf', x.kind(), [['hot', 'Trending'], ['soon', 'Coming Soon']], 'Which trailers')); if (on) $('.rl-g [aria-pressed=true]')?.focus();
     put(strip, list.map((t, n) => `<button type="button" data-r="to" data-n="${n}" aria-label="${esc(t.title)}">${im(wide(t, 'w300'))}</button>`).join(''));
     mark(i);
     const off = muted || hushed, b = $('[data-r=sound]'); put(b, off ? QUIET : LOUD); b.setAttribute('aria-label', off ? 'Turn sound on' : 'Turn sound off'); b.title = off ? 'Turn Sound On' : 'Turn Sound Off';
@@ -43,7 +43,7 @@ window.tnReel = (x) => {
   const tell = (m) => { const p = cur() && $('.rl-m', cur()); if (p) p.textContent = m; };
   const drop = () => { still(); frame?.remove(); frame = null; talking = played = false; state = -9; };
   function play() {
-    const t = list[i]; if (!t || !open) return; still(); played = false; tell(''); cover(true, 'load');
+    const t = list[i]; if (!t || !open) return; if (reel.contains(document.activeElement)) el.focus({ preventScroll: true }); still(); played = false; tell(''); cover(true, 'load');
     if (frame && talking) { cmd('loadVideoById', [t.tr]); if (hushed || muted) cmd('mute'); } else {
       drop(); frame = document.createElement('iframe'); frame.title = `Trailer: ${t.title}`; frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; frame.allowFullscreen = true;
       frame.src = `${YT}/embed/${t.tr}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&mute=${muted ? 1 : 0}&origin=${encodeURIComponent(location.origin)}`;
@@ -74,7 +74,7 @@ window.tnReel = (x) => {
   let near = -1;
   function settle(n) {   // stopped at one: the player moves over its picture
     going = -1; if (n === i && settled) { if (resting) { resting = false; if (state === 2) cmd('playVideo'); } return; }
-    settled = true; resting = false; i = n; const t = list[i]; if (!t) return; cover(true, quietly() ? 'ask' : 'load'); [...reel.children].forEach((c, m) => { c.inert = m !== i; });
+    settled = true; resting = false; i = n; const t = list[i], held = reel.contains(document.activeElement); if (!t) return; cover(true, quietly() ? 'ask' : 'load'); [...reel.children].forEach((c, m) => { c.inert = m !== i; }); if (held) el.focus({ preventScroll: true });
     seat(); pass(i); light(t); x.at(t.k); $('.rl-say').textContent = `${t.title}, ${i + 1} of ${list.length}`; if (quietly()) { if (frame) drop(); } else play();
   }
   let settled = false, resting = false;
