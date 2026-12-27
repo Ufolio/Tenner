@@ -38,13 +38,23 @@ export default {
   },
 };
 // The charts are made by GitHub, which can't say so if it stops altogether. This runs somewhere else, so it can: an email a day while they're over six hours old
+const chartsMade = () => fetch(`${DATA}/data/trending.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => r.json()).then((d) => Date.parse(d.generatedAt) || 0).catch(() => 0);
 async function chartsMoving(env) {
-  if (!env.PUSH || !env.RESEND_API_KEY) return;
-  const made = await fetch(`${DATA}/data/trending.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => r.json()).then((d) => Date.parse(d.generatedAt)).catch(() => 0), old = Math.floor((Date.now() - made) / 36e5);
-  if (old < 6) return;
+  if (!env.PUSH) return;
+  await env.PUSH.put('meta:ran', new Date().toISOString());
+  const made = await chartsMade(), old = Math.floor((Date.now() - made) / 36e5), missed = made ? 0 : (+await env.PUSH.get('meta:missed') || 0) + 1;
+  if (missed || await env.PUSH.get('meta:missed')) await (missed ? env.PUSH.put('meta:missed', String(missed)) : env.PUSH.delete('meta:missed'));
+  if (old < 6 || missed === 1 || !env.RESEND_API_KEY) return;   // one missed look can be a passing fault: two in a row can't
   const day = new Date().toISOString().slice(0, 10); if (await env.PUSH.get('meta:stuck') === day) return;
-  const text = made ? `Tenner’s charts are ${old} hours old. They should be made every hour by “Hourly charts”: https://github.com/Ufolio/Tenner/actions` : 'Tenner’s charts can’t be read from tenner.stream.';
-  if (await post(env, 'tv@tenner.stream', 'Tenner’s charts have stopped', { text, html: `<p style="font:16px/1.5 -apple-system,sans-serif">${text}</p>` })) await env.PUSH.put('meta:stuck', day);
+  const [head, text] = made ? ['Tenner’s charts have stopped', `Tenner’s charts are ${old} hours old. They should be made every hour by “Hourly charts”: https://github.com/Ufolio/Tenner/actions`]
+    : ['Tenner’s charts can’t be read', `The accounts service has tried ${missed} times, an hour apart, and can’t read the charts from tenner.stream. Open Tenner to see whether it’s working.`];
+  if (await post(env, 'tv@tenner.stream', head, { text, html: `<p style="font:16px/1.5 -apple-system,sans-serif">${text}</p>` })) await env.PUSH.put('meta:stuck', day);
+}
+// for check-live.mjs: when the hourly run last went, and how new the charts are as this service sees them
+let looked = [0, null];
+async function status(env) {
+  if (Date.now() - looked[0] > 6e4) looked = [Date.now(), { ran: await env.PUSH?.get('meta:ran') || null, charts: new Date(await chartsMade()).toISOString() }];
+  return looked[1];
 }
 const sites = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 // 900 requests a minute for one connection, more than bringing in a long list needs. Counted in memory, so it costs nothing
@@ -67,6 +77,7 @@ async function answer(req, env, ctx) {
   if (url.pathname.startsWith('/staff/')) return staffRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);   // the staff page (staff.js)
   if (url.pathname === '/feedback' && req.method === 'POST') return feedback(req, env, json, cors);   // Tenner TV's Send Feedback (auth.js)
   if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
+  if (url.pathname === '/status') return json(await status(env), 200, cors);
   if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);
   let path, params, shape, ttl, links = false, fix = null;
   if (url.pathname === '/search') {
