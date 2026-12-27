@@ -150,7 +150,7 @@ jobs:
             [ $i = 1 ] || sleep 60
             curl -fsS -m 20 "https://tenner.stream/data/trending.json?v=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{JSON.parse(s)})' 2>/dev/null && exit 0
           done
-          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count || echo 0)
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count) || told=0
           [ "${told:-0}" = 0 ] || { echo "::warning title=tenner.stream is still down::Already said in the last six hours"; exit 0; }
           echo "::error title=tenner.stream is down::The site, or its chart, can't be read"; exit 1
 
@@ -159,7 +159,7 @@ jobs:
         if: github.event_name == 'schedule' && steps.gate.outputs.go == 'yes'
         env: { GH_TOKEN: '${{ github.token }}', LIVE: '${{ steps.gate.outputs.mins }}', SAVED: '${{ steps.last.outputs.mins }}' }
         run: |
-          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count || echo 0)
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count) || told=0
           TOLD="${told:-0}" node -e '
             const stop = () => { if (process.env.TOLD !== "0") { console.log("Already said in the last six hours"); process.exit(0); } process.exit(1); };
             const due = (mins) => mins >= 180 && [3, 4].includes(Math.floor(mins / 60) % 12);   // two hours wide, as GitHub skips some runs
@@ -188,7 +188,7 @@ jobs:
             [ $i = 1 ] || sleep 90
             node scripts/check-live.mjs && exit 0
           done
-          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count || echo 0)
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count) || told=0
           [ "${told:-0}" = 0 ] || { echo "::warning title=Tenner still needs a look::Already said in the last six hours: see the lines marked FAIL"; exit 0; }
           echo "::error title=Tenner needs a look::The daily check found a problem: see the lines marked FAIL"; exit 1
       - name: Is the address paid for?
