@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.60.0';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.60.1';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -146,7 +146,7 @@
   const brand = (n) => window.tnLinks?.brand(n || '') || n || '';
 
   // ---------- where you are ----------
-  const STEP = 60;   // titles added at a time on a long page, well before you reach the end
+  let scrolledAt = 0; const STEP = 60;   // titles added at a time on a long page, well before you reach the end
   const s = { view: 'home', id: null, set: '', q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: STEP, wl: 'todo', season: null, long: false, full: '', alerts: '', sheet: false, filt: false, face: '', tab: 'you', svc: 'all', show: '', day: '', unseen: st.get('tenner-top-unseen') === '1', side: st.get('tenner-top-view') === 'side', whole: '', hall: false, cmp: (st.get('tenner-top-picks') || '').split(' ').filter((k) => NAME[k]) };
   const small = matchMedia('(max-width: 760px)');   // a phone: Settings is a sheet over the page you're on
   let under = '', shown = null;   // shown: the address of the page itself. A person opens over it, and it stays just as it was
@@ -1131,7 +1131,13 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
     if (glN !== id) { glN = id; const n = {}; for (const t of T.values()) for (const g of hallsIn(t.g)) n[g] = (n[g] || 0) + 1; gl = Object.keys(n).filter((g) => n[g] > 3).sort(); }
     return s.genre && !gl.includes(s.genre) ? [...gl, s.genre].sort() : gl;
   }
-  const seenEnd = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seenEnd.disconnect(); s.max += STEP; draw(); } }, { root: body, rootMargin: '1600px' });
+  // more titles go on while the page is still, so a flick never waits for them; mid-scroll only if you're about to run out
+  const seenEnd = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { root: body, rootMargin: '5200px' });
+  let moreT = 0; function more() {
+    clearTimeout(moreT); const m = $('.end-mark', body); if (!m) return;
+    if (performance.now() - scrolledAt < 180 && m.getBoundingClientRect().top - body.clientHeight > 1200) { moreT = setTimeout(more, 120); return; }
+    seenEnd.disconnect(); s.max += STEP; draw();
+  }
 
   // ---------- doing things ----------
   let tt = 0;
@@ -1283,7 +1289,7 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
     app.classList.toggle('down', tx ? cut > tx.offsetHeight : y > 24);
     if (tx) for (const [el, at] of [...tx.children].map((c) => [c, Math.round(cut - c.offsetTop)])) if (at > -28 && y > 24) el.style.setProperty('--cut', `${at}px`); else if (el.style.length) el.style.removeProperty('--cut');
   }
-  body.addEventListener('scroll', () => { const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('moved', y > 24); clear(y); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
+  body.addEventListener('scroll', () => { scrolledAt = performance.now(); const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('moved', y > 24); clear(y); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
   topEl.addEventListener('focusin', () => app.classList.remove('fold'));
   addEventListener('pointerup', drop); addEventListener('pointercancel', (e) => { swipe = null; drop(e); });
   app.addEventListener('dragstart', (e) => { if (e.target.closest('.dc')) e.preventDefault(); });
