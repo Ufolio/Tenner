@@ -718,23 +718,26 @@ const normEmail = (e) => { const x = String(e || '').trim().toLowerCase(); retur
 const validKey = (k) => /^[\w-]{43}$/.test(k);   // 32 bytes, base64url
 const pwHash = async (salt, key) => b64u(await sha(`${salt}|${key}`));
 // email through Resend (RESEND_API_KEY, a Worker secret), from Tenner's own address
-export async function sendMail(env, to, subject, { html, text, headers, idem }) {
+export async function sendMail(env, to, subject, { html, text, headers, idem, reply }) {
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', ...(idem ? { 'idempotency-key': idem } : {}) },
-    body: JSON.stringify({ from: 'Tenner <account@tenner.stream>', to: [to], subject, html, text, ...(headers ? { headers } : {}) }) });
+    body: JSON.stringify({ from: 'Tenner <account@tenner.stream>', to: [to], subject, html, text, ...(reply ? { reply_to: reply } : {}), ...(headers ? { headers } : {}) }) });
   if (!r.ok) console.log('Resend', r.status, (await r.text()).slice(0, 200));
   return r.ok;
 }
 // the mail service sends 100 a day: stop short of it, whoever's asking
 export const post = async (env, to, subject, m) => !await over(env, 'mail', 95, DAY) && sendMail(env, to, subject, m);
 // Send Feedback on Tenner TV: what was typed, and the page it was typed on, emailed to us. Nothing about who sent it, and nothing's kept.
+// The Contact page's form comes here too, and goes to support, with Reply going to whoever wrote it.
 // Five a day from one connection, and forty in all, so there's always post left for people's accounts
 export async function feedback(req, env, json, cors) {
   const b = await req.text().then((t) => t.length < 8000 ? JSON.parse(t) : null).catch(() => null), text = typeof b?.text === 'string' ? b.text.trim().slice(0, 1000) : '';
   if (!text) return json({ error: 'Write something first' }, 400, cors);
   if (await over(env, `fb|${caller(req)}`, 5, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
   if (await over(env, 'fb', 40, DAY)) return json({ error: 'Try again tomorrow' }, 503, cors);
-  const page = typeof b.page === 'string' && /^\/[\w-]{0,30}$/.test(b.page) ? b.page : '/', e = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), from = `Sent from tv.tenner.stream${page}`;
-  const sent = await post(env, 'tv@tenner.stream', 'Tenner TV feedback', { text: `${text}\n\n${from}`, html: `<p style="font:16px/1.5 -apple-system,sans-serif;white-space:pre-wrap">${e(text)}</p><p style="font:13px -apple-system,sans-serif;color:#6e6e73">${e(from)}</p>` });
+  const page = typeof b.page === 'string' && /^\/[\w-]{0,30}$/.test(b.page) ? b.page : '/', e = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const c = page === '/contact', w = c && b.contact && typeof b.contact === 'object' ? b.contact : {}, line = (v, n) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').trim().slice(0, n) : '';
+  const name = line(w.name, 50), at = line(w.email, 200), reply = normEmail(at), body = (typeof w.text === 'string' && w.text.trim().slice(0, 1000)) || text, from = c ? `Sent from tenner.stream/contact${name || at ? ` by ${[name, at].filter(Boolean).join(', ')}` : ''}` : `Sent from tv.tenner.stream${page}`;
+  const sent = await post(env, c ? 'support@tenner.stream' : 'tv@tenner.stream', c ? `Tenner contact form${name ? `: ${name}` : ''}` : 'Tenner TV feedback', { reply, text: `${body}\n\n${from}`, html: `<p style="font:16px/1.5 -apple-system,sans-serif;white-space:pre-wrap">${e(body)}</p><p style="font:13px -apple-system,sans-serif;color:#6e6e73">${e(from)}</p>` });
   return sent ? json({ ok: true }, 200, cors) : json({ error: 'That didn’t send. Try again later' }, 502, cors);
 }
 const isVerified = async (env, email, userId) => !!(await env.DB.prepare('SELECT 1 FROM verified WHERE email = ? AND user_id = ?').bind(email, userId).first());
