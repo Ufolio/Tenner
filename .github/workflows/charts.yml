@@ -129,6 +129,14 @@ jobs:
         env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}', NOW: "${{ inputs.full && '--now' || '' }}" }
         run: timeout 600 node scripts/fetch-catalogue.mjs $NOW || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json site/data/collections.json site/data/series.json site/data/picks.json site/data/count.json 2>/dev/null || true; }
 
+      # Once a week, from Monday morning: an email to say Tenner is healthy, or what isn't (the script stops at once if it isn't due)
+      - name: Send the weekly health email
+        if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/health.mjs') != ''
+        timeout-minutes: 6
+        continue-on-error: true
+        env: { RESEND_API_KEY: '${{ secrets.RESEND_API_KEY }}', WATCHMODE_API_KEY: '${{ secrets.WATCHMODE_API_KEY }}', GITHUB_TOKEN: '${{ github.token }}', GH_TOKEN: '${{ github.token }}' }
+        run: node scripts/health.mjs
+
       - name: Publish the catalogue
         if: steps.gate.outputs.go == 'yes'
         run: bash "$RUNNER_TEMP/publish.sh"
