@@ -13,8 +13,8 @@
 
 import { linkAlerts, unlinkAlerts, over, caller, network, sessionUser, capped } from './auth.js';
 
-// the site's data, straight from its own Worker rather than round through the domain
-export const DATA = 'https://tenner-site.danseacroft.workers.dev';
+// the site's data, by its domain: Cloudflare won't let one Worker fetch another's workers.dev address in the same account
+export const DATA = 'https://tenner.stream';
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
