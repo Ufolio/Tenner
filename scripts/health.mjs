@@ -9,6 +9,7 @@ const SITE = 'https://tenner.stream', DATA = new URL('../site/data/', import.met
 const read = (n) => { try { return JSON.parse(readFileSync(new URL(`${n}.json`, DATA), 'utf8')); } catch { return {}; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const get = async (u, headers = {}) => { const r = await fetch(u, { headers, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`${r.status}`); return r.json(); };
+const keep = async (f, n = 4) => { try { return await f(); } catch (e) { if (n < 2) throw e; await new Promise((r) => setTimeout(r, 10000)); return keep(f, n - 1); } };   // the registry often turns the first try away
 const num = (n) => Number(n).toLocaleString('en-GB'), many = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
 const ago = (t, now) => { const h = (now - t) / H; return h < 1 ? 'In the last hour' : h < 36 ? `${many(Math.round(h), 'hour')} ago` : `${many(Math.round(h / 24), 'day')} ago`; };
 const day = (iso) => new Date(`${iso}T12:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -61,7 +62,7 @@ async function gather(now) {
   const gh = { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }, since = new Date(now - 7 * 864e5).toISOString().slice(0, 19), runs = (q) => get(`https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml/runs?event=schedule&per_page=1&created=%3E%3D${since}Z${q}`, gh).then((d) => d.total_count);
   const [credits, days, ran, accounts] = await Promise.all([
     get('https://api.watchmode.com/v1/status/', { 'X-API-Key': process.env.WATCHMODE_API_KEY || '' }).then((d) => (d.quota > 0 ? [d.quotaUsed, d.quota] : null)).catch(() => null),
-    get('https://rdap.org/domain/tenner.stream', { accept: 'application/rdap+json' }).then((d) => Math.floor((Date.parse(d.events.find((x) => /expir/i.test(x.eventAction)).eventDate) - now) / 864e5)).catch(() => 0),
+    keep(() => get('https://rdap.org/domain/tenner.stream', { accept: 'application/rdap+json' })).then((d) => Math.floor((Date.parse(d.events.find((x) => /expir/i.test(x.eventAction)).eventDate) - now) / 864e5)).catch(() => 0),
     Promise.all([runs(''), runs('&status=failure')]).catch(() => null),
     get('https://tenner-api.danseacroft.workers.dev/status', { origin: SITE }).then((d) => d.ran).catch(() => ''),
   ]);

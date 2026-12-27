@@ -51,7 +51,10 @@ await Promise.all([
   part('accounts service hourly run', async () => { const r = await fetch('https://tenner-api.danseacroft.workers.dev/status', { headers: { origin: SITE }, signal: AbortSignal.timeout(30000) }), d = await r.json(); fresh('the charts, as the accounts service reads them', d.charts, 6); fresh('its hourly run (alerts, the Sunday email)', d.ran, 3); }),
   part('Staff Portal', async () => { const r = await fetch('https://tenner-api.danseacroft.workers.dev/staff/overview', { headers: { origin: SITE } }); ok(r.status === 401 || r.status === 404, `the Staff Portal turns strangers away (${r.status})`); }),
   part('earlier charts', async () => { const d = await data('ten'), days = Object.keys(d.days); fresh('earlier charts', d.generatedAt, 2); ok(days.length > 1 && d.days[days.sort().at(-1)]['all:tv']?.length === 10, `earlier charts kept (${days.length} days)`); }),
-  process.env.HEALTH ? 0 : part('health email', async () => fresh('the weekly health email', (await data('health')).generatedAt, 204)),
+  process.env.HEALTH ? 0 : part('health email', async () => {
+    const h = await data('health'); fresh('the weekly health email', h.generatedAt, 204);
+    const s = await (await fetch('https://tenner-api.danseacroft.workers.dev/status', { headers: { origin: SITE }, signal: AbortSignal.timeout(30000) })).json(); if (s.health !== undefined) ok(s.health === h.week || hours(h.generatedAt) < 4, `it was sent (the week of ${s.health})`);
+  }),
   part('This Week', async () => fresh('This Week', (await data('week')).generatedAt, 2)),
   part('New', async () => { const d = await data('new'); fresh('New', d.generatedAt, 36); ok(d.items.length >= 10, `New has ${d.items.length} titles`);
     const T = (await data('titles')).items, day = new Date().toISOString().slice(0, 10), odd = d.items.filter((x) => { const t = x.type === 'tv' && T[`t${x.id}`]; return t && t.la !== undefined && (x.date <= day ? !(t.la && t.la[1] >= (x.season || 1)) && t.nx?.[0] !== day : !(t.la && t.la[1] >= (x.season || 1)) && !t.nx); }); ok(!odd.length, odd.length ? `New has seasons that aren't out or dated: ${odd.map((x) => x.title).join(', ')}` : 'every season on New is out, or has a day'); if (d.leavingAt) fresh('Leaving Soon’s list', d.leavingAt, 24 * 7); }),
