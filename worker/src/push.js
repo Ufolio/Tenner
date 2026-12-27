@@ -99,8 +99,8 @@ export async function pushMorning(env, force = false) {
   if ((await env.PUSH.get('meta:drops', 'json').catch(() => null))?.day !== day) await priceDrops(env, day).catch(() => {});
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
-  for (let i = 0; i < ids.length; i += 10) await morningBatch(env, ids.slice(i, i + 10), fresh);
-  await env.PUSH.put('meta:morning', day);
+  let missed = false; for (let i = 0; i < ids.length; i += 10) missed = await morningBatch(env, ids.slice(i, i + 10), fresh) || missed;
+  if (!missed || hour >= 12) await env.PUSH.put('meta:morning', day);   // something that couldn't be looked up or sent is tried again each hour until noon (nobody's told twice)
 }
 // Cheaper to rent or buy: the site's prices (data/prices.json: popular new films to buy or rent) against the
 // day before's. A drop of a tenth or more is kept for the day's batches (meta:drops); today's prices are remembered.
@@ -160,7 +160,7 @@ async function morningBatch(env, ids, fresh) {
   // On Freeview today (Tenner TV's list, rebuilt every hour), and what's got cheaper (pushMorning)
   const air = await fetch('https://tenner.stream/data/tv/onair.json', { cf: { cacheTtl: 900 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const drops = await env.PUSH.get('meta:drops', 'json').then((d) => (d?.day === day ? d.drops : [])).catch(() => []);
-  const money = (n) => `£${n.toFixed(2)}`;
+  const money = (n) => `£${n.toFixed(2)}`; let missed = false;
   for (const id of ids) {
     const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []); let hits = [];
@@ -172,7 +172,7 @@ async function morningBatch(env, ids, fresh) {
     const names = {};
     for (const k of [...want].filter((k) => k[0] === 't').slice(0, 60)) {
       const e = await nextEpisode(env, k.slice(1)).catch(() => null);
-      if (e?.title) names[k] = e.title;
+      if (!e) missed = true; if (e?.title) names[k] = e.title;
       if (!e?.nx || e.nx[0] !== day) continue;
       const tag = `e${k}:${e.nx[1]}:${e.nx[2]}`;
       if (!seen.has(tag)) hits.push({ tag, k, ep: 1, short: `${e.title} S${e.nx[1]} E${e.nx[2]}${e.fin ? ' (the finale)' : ''}`,
@@ -201,8 +201,9 @@ async function morningBatch(env, ids, fresh) {
       : { title: `${hits.length} things from your Watchlist today`, body: hits.slice(0, 4).map((h) => h.short).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-morning', badge: hits.filter((h) => h.ep).length }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id); continue; }
-    if (res?.ok) await told(env, id, hits.map((h) => h.tag)).catch(() => {});
+    if (res?.ok) await told(env, id, hits.map((h) => h.tag)).catch(() => {}); else missed = true;
   }
+  return missed;
 }
 async function sendBatch(env, ids, fresh) {
   const today = new Date().toISOString().slice(0, 10), since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);

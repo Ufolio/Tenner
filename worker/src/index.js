@@ -16,7 +16,7 @@
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
 import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
-import { feedback, authRoute, photoGet, caller, sweep, post } from './auth.js';
+import { feedback, authRoute, photoGet, caller, over, sweep, post } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
 import { staffRoute } from './staff.js';
@@ -27,7 +27,7 @@ export default {
   // every hour: what's run out is cleared (auth.js); Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
   // Sunday morning, the Sunday email (digest.js)
   async scheduled(event, env, ctx) {   // (one after another: two at once would write over each other's notes of who's been told)
-    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, pushRun, pushMorning, digestRun]) await f(env).catch((e) => console.log(f.name, e.message)); })());
+    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, pushRun, pushMorning, digestRun]) await f(env, ctx).catch((e) => console.log(f.name, e.message)); })());
   },
   // whatever goes wrong, the page gets an answer it can read
   async fetch(req, env, ctx) {
@@ -41,11 +41,11 @@ export default {
 const chartsMade = () => fetch(`${DATA}/data/trending.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => r.json()).then((d) => Date.parse(d.generatedAt) || 0).catch(() => 0);
 async function chartsMoving(env) {
   if (!env.PUSH) return;
-  await env.PUSH.put('meta:ran', new Date().toISOString());
+  await env.PUSH.put('meta:ran', new Date().toISOString()).catch(() => {});   // (notes that can't be kept don't stop the look)
   const made = await chartsMade(), old = Math.floor((Date.now() - made) / 36e5), missed = made ? 0 : (+await env.PUSH.get('meta:missed') || 0) + 1;
-  if (missed || await env.PUSH.get('meta:missed')) await (missed ? env.PUSH.put('meta:missed', String(missed)) : env.PUSH.delete('meta:missed'));
+  if (missed || await env.PUSH.get('meta:missed')) await (missed ? env.PUSH.put('meta:missed', String(missed)) : env.PUSH.delete('meta:missed')).catch(() => {});
   if (old < 6 || missed === 1 || !env.RESEND_API_KEY) return;   // one missed look can be a passing fault: two in a row can't
-  const day = new Date().toISOString().slice(0, 10); if (await env.PUSH.get('meta:stuck') === day) return;
+  const day = new Date().toISOString().slice(0, 10); if (await env.PUSH.get('meta:stuck') === day || (env.DB && await over(env, 'alarm', 1, 864e5))) return;
   const [head, text] = made ? ['Tenner’s charts have stopped', `Tenner’s charts are ${old} hours old. They should be made every hour by “Hourly charts”: https://github.com/Ufolio/Tenner/actions`]
     : ['Tenner’s charts can’t be read', `The accounts service has tried ${missed} times, an hour apart, and can’t read the charts from tenner.stream. Open Tenner to see whether it’s working.`];
   if (await post(env, 'tv@tenner.stream', head, { text, html: `<p style="font:16px/1.5 -apple-system,sans-serif">${text}</p>` })) await env.PUSH.put('meta:stuck', day);
@@ -178,7 +178,6 @@ function titleShape(d, type, k) {
   };
 }
 
-// its best wordless wide pictures, up to eight
 // the title's own logo (the Apple TV app shows one over the artwork in place of the name): English or wordless, the
 // best liked; just its file name, as data/titles.json keeps it (shown from TMDB's w500 size)
 function logoOf(d) {
