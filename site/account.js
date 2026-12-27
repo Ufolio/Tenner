@@ -155,7 +155,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; put('tenner-account', JSON.stringify(d.user)); inside(); if (first) counted(); if (A.stale) A.sync().then(() => me && inside()); }
     catch (e) { if (e.status === 401) { f.note = 'You’ve been signed out on this device. Sign in again to carry on'; draw(); } else { A.stale = true; inside(); if (e.status === 423) return; if (!load.said) { load.said = 1; toast('Your account didn’t load. Check your connection'); } setTimeout(() => { if (A.token() === t && !me) load(); }, 15e3); } }
   }
-  const change = async (method, path, body, done) => { const d = await A.call(method, path, body); if (d.user && me) { me.user = d.user; put('tenner-account', JSON.stringify(d.user)); inside(); } else await load(); if (done) toast(done); };
+  const change = async (method, path, body, done) => { const d = await A.call(method, path, body); if (d.user && me) { me.user = d.user; put('tenner-account', JSON.stringify(d.user)); dispatchEvent(new Event('tn:account')); inside(); } else await load(); if (done) toast(done); };
   function photo() {
     const p = document.createElement('input'); p.type = 'file'; p.accept = 'image/*'; p.onchange = async () => {
       const x = p.files[0]; if (!x) return; if (x.size > 4e7) { toast('That photo is too big. Try one under 40 MB'); return; }

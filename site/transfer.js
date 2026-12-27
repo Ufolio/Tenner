@@ -64,14 +64,15 @@ window.tnTransfer = (say) => {
 
   return {
     save() {
-      const o = { tenner: 1, exported: new Date().toISOString(), watchlist: saved.all(), progress: progress.all(), services: services.get(), settings: prefs.get() }, a = document.createElement('a');
+      const o = { tenner: 1, exported: new Date().toISOString(), watchlist: saved.all(), progress: progress.all(), services: services.get(), settings: prefs.get(), ...Object.fromEntries(['seen', 'notes', 'hidden', 'stars'].map((n) => [n, window.tnStore[n].map()])) }, a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })); a.download = `tenner-${new Date().toLocaleDateString('en-CA')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Backup saved');
     },
     async file(f) {
       const t = await f.text().catch(() => ''); let o = null; try { o = JSON.parse(t); } catch {}
       if (o?.tenner === 1) { const [n, full] = add((Array.isArray(o.watchlist) ? o.watchlist : []).filter((x) => good(x?.k)).map((x) => item(x.k, x.title, x.year, x.poster))), shows = rest(o.progress, o.services), now = prefs.get(); let set = 0;
         for (const [k, v] of Object.entries(o.settings && typeof o.settings === 'object' ? o.settings : {})) if (k in now && k !== 'digest' && k !== 'again' && typeof v === typeof now[k] && String(v).length < 20 && v !== now[k]) { prefs.set(k, v); set = 1; }
-        const p = [n && `${many(n, 'title')} added`, full && `${full} didn’t fit (${saved.MAX} is the most)`, shows && `your place in ${many(shows, 'show')}`, set && 'your settings'].filter(Boolean).join(', '); say(p ? `From your backup: ${p}` : 'Everything in that backup was already here'); return; }
+        let kept = 0; for (const n of ['seen', 'notes', 'hidden', 'stars']) for (const [k, v] of Object.entries(o[n] && typeof o[n] === 'object' ? o[n] : {}).filter(([k, v]) => good(k) && Array.isArray(v) && v[0]).sort((a, b) => a[1][1] - b[1][1]).slice(-3000)) { const m = window.tnStore[n]; if (m.has(k)) continue; if (n === 'stars') m.toggle(k); else m.set(item(k, v[2], v[3], v[4]), n === 'notes' ? String(v[0]).slice(0, 280) : 1); kept++; }
+        const p = [n && `${many(n, 'title')} added`, kept && `your marks on ${many(kept, 'title')}`, full && `${full} didn’t fit (${saved.MAX} is the most)`, shows && `your place in ${many(shows, 'show')}`, set && 'your settings'].filter(Boolean).join(', '); say(p ? `From your backup: ${p}` : 'Everything in that backup was already here'); return; }
       let l = null; try { l = other(t, f.name); } catch {}
       if (!l) say('Tenner can’t read that file. Try a Tenner, Letterboxd, IMDb, Trakt or Netflix one'); else if (!l[1].length) say(`Nothing to bring in from that ${l[0]} file`); else await bring(...l);
     },

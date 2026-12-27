@@ -139,18 +139,18 @@ const text = (s) => one(one(s || '')).replace(/\s+/g, ' ').replace(/(\w)'(\w)/g,
 const mins = (s) => { const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)\d\d\s*([+-])(\d\d)(\d\d)$/.exec(s); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) / 6e4 - (m[6] === '+' ? 1 : -1) * (m[7] * 60 + +m[8]) : NaN; };
 export const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
 
-const NOT = /^(FYI Daily|Entertainment News on 5|5 News Update|.*programmes start|Close(down)?|Off Air|No Programme|To Be Announced|Good News on GREAT|This Week Back Then)\b/i;
+const NOT = /^(FYI Daily|Entertainment News on 5|5 News Update|.*programmes start|Close(down)?|Off Air|No Programme|To Be Announced|Good News on GREAT|No Schedule Information|This Week Back Then)\b/i;
 // one programme, tidied: a title cut short with dots goes on in its description; "New:", "FILM:" and "6/8." are taken off
 function tidy(t, d) {
-  const film = /^FILM:/i.test(t); t = t.replace(/^\*\*[^*]*\*\*\s*/, '').replace(/^(New|FILM|Live):\s*/i, '').replace(/^(New|Live):\s*/i, '');
-  if (/\.\.\.$/.test(t)) { const m = /^\.\.\.\s*([^:.?!(]{2,70}[?!]?)[:.\s]\s*/.exec(d); t = t.slice(0, -3).trim(); if (m) { t += ` ${m[1].trim()}`; d = d.slice(m[0].length); } else d = d.replace(/^\.\.\.\s*/, ''); }
+  const film = /^FILM:/i.test(t), yr = / \(((?:19|20)\d\d)\)$/.exec(t); if (yr) t = t.slice(0, yr.index); t = t.replace(/^\*\*[^*]*\*\*\s*/, '').replace(/^(New|FILM|Live):\s*/i, '').replace(/^(New|Live):\s*/i, '');
+  if (/\.\.$/.test(t)) { const m = /^\.\.\.\s*([^:.?!(]{2,70}[?!]?)[:.\s]\s*/.exec(d); t = t.replace(/[:\s]*\.+$/, ''); if (m) { t += ` ${m[1].trim()}`; d = d.slice(m[0].length); } else d = d.replace(/^\.\.\.\s*/, ''); }
   d = d.replace(/^(\d+\/\d+\.\s*)?((Brand )?New(?: series)?[.:]\s*)?(\d+\/\d+\.\s*)?/i, '').trim();
-  return { t: t.replace(/ - /g, ' – ').replace(/\.$/, '').trim(), d: d.length > 340 ? `${d.slice(0, 330).replace(/\s+\S*$/, '')}…` : d, film };
+  return { t: t.replace(/ - /g, ' – ').replace(/\.$/, '').trim(), y: yr ? +yr[1] : undefined, d: d.length > 340 ? `${d.slice(0, 330).replace(/\s+\S*$/, '')}…` : d, film };
 }
 const YEAR = /^\((19[2-9]\d|20[0-3]\d)\)|(?<!\b(?:in|to|since|until|january|february|march|april|may|june|july|august|september|october|november|december) )\b(19[2-9]\d|20[0-3]\d)(?=[.,)]|$| (?:film|movie|drama|comedy|thriller|western|romance|adventure|musical|horror))/i;   // not a year in the story ("In 1925, a country house…")
 const FILMY = /\b(films?|movies?|western|thriller|starring|stars?|biopic|rom-?com|romcom|sci-fi|musical|remake|sequel)\b/i;
 const SPORT = /\b(match of the day|football|premier league|fa cup|carabao|champions league|europa|efl|wsl|women.s super league|cricket|the ashes|test match|rugby|six nations|super league|snooker|darts|tennis|wimbledon|golf|ryder cup|boxing|fight night|ufc|wwe|wrestling|nfl|nba|cycling|tour de france|athletics|swimming championships|racing|formula 1|f1|grand prix|motogp|btcc|touring cars|rally|speedway|gymnastics|figure skating|ice hockey|ski sunday|bowls|horse of the year|olympics?|paralympics?|commonwealth games|world cup|euros?|sport(s|scene)?|marathon|triathlon|rowing|badminton|netball|hockey|boat race|show ?jumping)\b/i;
-const NOSPORT = /\b(film|drama|comedy|sitcom|movie|sports day|bargain|antiques|quiz|murder|detective|cars?|garage|engineer|auction|racing pigeons)\b/i;
+const NOSPORT = /\b(film|drama|comedy|sitcom|movie|sports day|bargain|antiques|quiz|murder|detective|top gear|cars?|garage|engineer|auction|racing pigeons)\b/i;
 
 const PAGES = ['index', 'films', 'sport', 'kids', 'find', 'onair', 'match'];   // files that aren't a channel's
 export function build(xml, now = Date.now()) {
@@ -162,8 +162,8 @@ export function build(xml, now = Date.now()) {
     const { film, ...x } = tidy(t0, tag('desc')); if (NOT.test(x.t) || NOT.test(t0.replace(/^\.+/, ''))) continue;
     const ep = /<episode-num system="onscreen">\s*(?:S(\d+))?\s*(?:E(\d+))?/i.exec(b), i = /pd-image\/([0-9a-f-]{36})\//.exec(b)?.[1];
     const p = { a: s, z: e, ...x, s: +ep?.[1] || undefined, e: +ep?.[2] || undefined, i };
-    const y = /\[((?:19|20)\d\d)\]/.exec(p.d) || YEAR.exec(p.d), long = e - s >= 65; if (y) p.y = +(y[1] || y[2]);   // (the BBC ends with [2022])
-    if (film || (!p.s && !p.e && long && (/^\((19|20)\d\d\)|\[(19|20)\d\d\]/.test(p.d) || (p.y && FILMY.test(p.d)) || /\b(film|movie)\b/i.test(p.d.slice(0, 90))))) p.f = 1;
+    const y = /\[((?:19|20)\d\d)\]/.exec(p.d) || (!p.y && YEAR.exec(p.d)), long = e - s >= 65; if (y) p.y = +(y[1] || y[2]);   // (the BBC ends with [2022])
+    if (film || (!p.s && !p.e && long && (x.y || /^\((19|20)\d\d\)|\[(19|20)\d\d\]/.test(p.d) || (p.y && FILMY.test(p.d)) || /\b(film|movie)\b/i.test(p.d.slice(0, 90))))) p.f = 1;
     else { delete p.y; if (!p.s && !p.e && e - s >= 75 && !SPORT.test(p.t)) p.q = 1; }   // it might be: match() asks TMDB
     if (!raw.has(id)) raw.set(id, []); raw.get(id).push(p);
   }
@@ -201,9 +201,10 @@ const idOf = (p) => p.f || p.q ? `m|${fold(p.t)}|${p.y || ''}` : `t|${fold(p.t)}
 // right or nothing. A film needs its year (within one) when the listing gives it. When it doesn't, it has to fit the time it's given, and one
 // that only might be a film needs a name from its cast in the listing too, or to be well known. A show has to be British, or the only one of its name that anyone knows
 // `name` is what was looked for: the whole title, or only what's before its colon (then "Prisoner" isn't "The Prisoner")
+const ones = (s) => s.replace(/\bpart one$/, 'part 1').replace(/\bpart two$/, 'part 2');
 export function pick(p, l, name = p.t) {
-  const film = p.f || p.q, w = fold(name), part = name !== p.t, same = (l || []).filter((x) => [x.title, x.name, x.original_title, x.original_name].some((n) => fold(n) === w) && !(part && /^the /i.test(x.name) && !/^the /i.test(name))).sort((a, b) => b.vote_count - a.vote_count);
-  if (film) { const y = (x) => Math.abs((x.release_date || '').slice(0, 4) - p.y); return p.y ? same.filter((x) => y(x) <= 1).sort((a, b) => y(a) - y(b))[0] : same.filter((x) => x.vote_count >= 20).slice(0, 4); }
+  const film = p.f || p.q, w = fold(name), part = name !== p.t, same = (l || []).filter((x) => [x.title, x.name, x.original_title, x.original_name].some((n) => ones(fold(n)) === ones(w)) && !(part && /^the /i.test(x.name) && !/^the /i.test(name))).sort((a, b) => b.vote_count - a.vote_count);
+  if (film) { const y = (x) => Math.abs((x.release_date || '').slice(0, 4) - p.y); const near = same.filter((x) => y(x) <= 1).sort((a, b) => y(a) - y(b))[0]; return p.y ? near || same.filter((x) => x.vote_count >= 1000).slice(0, 3) : same.filter((x) => x.vote_count >= 20).slice(0, 4); }
   const gb = same.filter((x) => x.origin_country?.includes('GB')), big = same.filter((x) => x.vote_count >= 60);
   if (gb[1]?.vote_count >= gb[0]?.vote_count / 3) return null;   // two British shows of one name, and no telling which
   return p.s > 4 && big.length === 1 && gb[0]?.vote_count < 20 ? big[0] : gb[0] || (big.length === 1 ? big[0] : !part && p.t.includes(': ') && same.length === 1 ? same[0] : null);   // (a spin-off's whole name, and only one has it. A long run, and a British show hardly anyone's heard of: the well-known one)
@@ -211,12 +212,12 @@ export function pick(p, l, name = p.t) {
 export function fits(p, d) {
   const slot = p.z - p.a, rt = d?.runtime || 0; if (!rt || rt < slot * .6) return 0;
   const said = [...(d.credits?.cast || []).slice(0, 12), ...(d.credits?.crew || []).filter((x) => x.job === 'Director')].filter((x) => p.d.includes(x.name)).length;
-  if (rt > slot + (said ? 6 : 0)) return 0;
+  if (rt > slot + (said ? 6 : 0) || (p.y && !said)) return 0;   // (the listing's year is wrong now and then: then somebody in it has to be named)
   return said ? 3 + said : /\b[Ss]tarring [A-Z]/.test(p.d) ? 0 : p.f || d.vote_count >= 300 ? 1 + rt / slot : 0;
 }
 // names TMDB only knows as something else: never these
 const WRONG = { 'harry potter wizards of baking': 224377, 'paranormal caught on camera': 106590, mammals: 212512, 'lost world': 896, 'titanic a dead reckoning': 39016 };
-const MATCH = 4;   // raise it when pick() or fits() changes, so everything is asked about again
+const MATCH = 5;   // raise it when pick() or fits() changes, so everything is asked about again
 async function match(chans, now) {
   const file = `${OUT}match.json`, had = await readFile(file, 'utf8').then(JSON.parse).catch(() => ({})), want = new Map(), keep = {};
   for (const c of chans) if (!['shop', 'news', 'music'].includes(c.g)) for (const p of c.l) if (!want.has(idOf(p))) want.set(idOf(p), p);
@@ -229,6 +230,7 @@ async function match(chans, now) {
         try {
           const film = p.f || p.q, head = p.t.split(': ')[0], look = async (n) => pick(p, (await ask(`/search/${film ? 'movie' : 'tv'}?query=${encodeURIComponent(n)}&include_adult=false&language=en-GB`))?.results?.filter((r) => WRONG[fold(p.t)] !== r.id), n);
           let x = await look(p.t); if (!x && !film && head !== p.t) x = await look(head);
+          if (film && !x?.id && !x?.length && / Part (One|Two)$/.test(p.t)) { const n = p.t.replace(/One$/, '1').replace(/Two$/, '2'); x = await look(n); if (!x?.id && !x?.length) x = await look(p.t.replace(/:? Part One$/, '')); }
           const more = (y) => ask(`/${film ? 'movie' : 'tv'}/${y.id}?append_to_response=images,${film ? 'release_dates,credits' : 'content_ratings'}&include_image_language=en,null`); let d = null;
           if (Array.isArray(x)) { let top = 0; for (const y of x) { const e = await more(y), n = fits(p, e); if (n > top) { top = n; d = e; } } x = d; } else if (x) d = await more(x);
           if (!x || !d) { keep[k] = { v: MATCH, at: now }; continue; }
@@ -267,20 +269,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const c of chans) {
     for (const p of c.l) {
       const x = m[idOf(p)]; if (x?.k) { p.k = x.k; p.b = x.bd; p.lg = x.lg; p.r = x.r; p.c = x.c; if (p.f || p.q) { p.f = 1; if (x.y) p.y = x.y; } }
-      delete p.q;
+      delete p.q; if (c.g === 'music' && !p.k) delete p.f;   // a programme of film music isn't a film
       if (p.z <= at) continue;
       const row = { h: c.k, ...p, d: p.d.length > 150 ? `${p.d.slice(0, 145).replace(/\s+\S*$/, '')}…` : p.d };
       if (p.f) films.push(row);
       if (!p.f && !['kids', 'shop', 'music', 'news', 'more'].includes(c.g) && SPORT.test(p.t) && !NOSPORT.test(p.t)) sport.push(row);
       if (c.g === 'kids' || (p.f && x?.kid && /^(U|PG)$/.test(x.c || ''))) kids.push(row);
-      const id = `${p.f ? 'f' : 's'}|${fold(p.t)}`; if (!find.has(id)) find.set(id, [p.t, p.f ? 1 : 0, []]); find.get(id)[2].push([c.k, p.a, p.z]);
-      const n = fold(p.t); if (c.at && !c.at.includes('e')) continue; if (!onair.has(n)) onair.set(n, []); onair.get(n).push([c.n, p.a * 6e4, p.f ? 1 : 0, p.z - p.a]);
+      const id = `${p.f ? 'f' : 's'}|${(p.f && p.k) || fold(p.t)}`; if (!find.has(id)) find.set(id, [p.t, p.f ? 1 : 0, [], (p.f && p.k) || undefined]);   // (two films of one name are two films)
+      find.get(id)[2].push([c.k, p.a, p.z]);
+      const n = fold(p.t); if (c.at && !c.at.includes('e')) continue; if (!onair.has(n)) onair.set(n, []); onair.get(n).push([c.n, p.a * 6e4, p.f ? 1 : 0, p.z - p.a, (p.f && p.k) || undefined]);
     }
     await write(c.k, c.l);
   }
   const soon = (a, b) => a.a - b.a; films.sort(soon); sport.sort(soon); kids.sort(soon);
   await write('films', films); await write('sport', sport); await write('kids', kids);
-  await write('find', [...find.values()].map(([t, f, l]) => [t, f, l.sort((a, b) => a[1] - b[1])]));
+  await write('find', [...find.values()].map(([t, f, l, k]) => [t, f, l.sort((a, b) => a[1] - b[1]), k]));
   await write('onair', { generatedAt: new Date(now).toISOString(), titles: Object.fromEntries([...onair].map(([k, l]) => [k, l.sort((a, b) => a[1] - b[1]).slice(0, 3)])) });
   const links = await watch(chans);
   await write('index', { generatedAt: new Date(now).toISOString(), groups: GROUPS, ch: chans.map((c) => ({ k: c.k, n: c.n, g: c.g, at: c.at || undefined, lg: logos.has(c.k.replace(/^(bbcone|bbctwo|itv1)[snw]$/, '$1')) ? c.k.replace(/^(bbcone|bbctwo|itv1)[snw]$/, '$1') : undefined, w: links.get(c.k), on: c.l.filter((p) => p.z > at && p.a < at + 720).map((p) => [p.a, p.z, p.t]) })) });
