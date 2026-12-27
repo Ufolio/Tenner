@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.62.0';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.62.1';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -153,7 +153,7 @@
   let under = '', shown = null;   // shown: the address of the page itself. A person opens over it, and it stays just as it was
   const urlOf = () => location.search + location.hash;
   // reads the address. True if only the popup changed, and the page beneath it is the one already there
-  function route() {
+  let routed = 0; function route() { routed = Date.now();
     const who = new URLSearchParams(location.search).get('p'), was = s.face; s.face = /^\d{1,9}$/.test(who || '') ? who : '';
     if (s.face) s.more = false; const at = s.face ? String(history.state?.on || '') : urlOf(); if (at === shown && (s.face || was)) { s.sheet = false; s.menu = ''; return true; }
     shown = at; const cut = at.indexOf('#'), t = new URLSearchParams(cut < 0 ? at : at.slice(0, cut)).get('t'); let h = cut < 0 ? '' : at.slice(cut + 1); try { h = decodeURIComponent(h); } catch { /* a stray % in a link: read it as it is */ }
@@ -173,12 +173,12 @@
     if (h === 'top10') s.svc = '';
     s.view = h === 'settings' || pages().some(([k]) => k === h) ? h : 'home';
   }
-  const place = () => { try { history.replaceState({ ...history.state, y: body.scrollTop, at: body.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null, max: s.max, ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
+  let goal = 0, kept = 0; const place = () => { clearTimeout(kept); try { history.replaceState({ ...history.state, y: goal || body.scrollTop, at: body.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null, max: s.max, ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
   // on a new page the keyboard and screen readers start at its top; going back, at the link they left by
   const land = (at) => { if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected && !body.contains(document.activeElement)) return; ((at && [...body.querySelectorAll('a[href]')].find((a) => a.getAttribute('href') === at)) || body).focus({ preventScroll: true }); };
   const base = () => location.pathname.replace(/[^/]*$/, '');
   function go(to, y = 0) {   // to: '#new', '?t=m603', ''
-    place(); const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet) under = location.href;
+    place(); goal = 0; const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet) under = location.href;
     if (!s.face) shown = on;   // what you've typed or picked since is part of the page
     if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', base() + to);
     const same = route(); if (!s.sheet && !same) { lastLayer = null; arm(); } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); }
@@ -190,7 +190,7 @@
     if (s.filt) { s.filt = false; plain(); draw(); return; }
     if (s.sheet && location.href === under) { s.sheet = false; draw(); return; }   // the page beneath hasn't moved
     const same = route(); if (s.sheet || same) { draw(); return; }
-    lastLayer = null; settled = s.q; s.max = history.state?.max || STEP; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
+    lastLayer = null; settled = s.q; s.max = history.state?.max || STEP; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
     land(history.state?.at);
     document.querySelectorAll('[data-i=q]').forEach((i) => { i.value = s.q; });
   });
@@ -717,7 +717,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
     home(h) {
       if (!data.trending && !data.browse) return lost.has('trending') && lost.has('browse') ? `<main class="page">${none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again'))}</main>` : `<main class="home" data-k="wait"><section class="hero gh"></section>${ghost}</main>`;
       const pl = popular(); if (!pl.length) return locked && !settledData ? `<main class="home" data-k="wait"><section class="hero gh"></section>${ghost}</main>` : noMatch();   // (the ratings come with the second lot of data)
-      const up = Object.keys(prog).map((k) => T.get(k)).filter((t) => t && t.img && fits(t) && !seen(t.k) && nextUp(t) && !waits(t)).slice(0, 14);
+      const pat = st.obj('tenner-sync').pat || {}, up = Object.keys(prog).sort((a, b) => (pat[b] || 0) - (pat[a] || 0)).filter((k) => !hiddenMap[k]?.[0]).map((k) => T.get(k)).filter((t) => t && t.img && fits(t) && !seen(t.k) && nextUp(t) && !waits(t)).slice(0, 14);
       const [rise, love, more, you] = picked(pl), had = new Set(), now = each(today3[today()], (x) => (x.id !== 'christmas' || XMAS()) && { ...x, l: pickOf(x.id, had) }).filter((x) => x.l.length), gems = pickOf('gems', had), short = pickOf('short', had);
       return `<main class="home" data-k="home">${h ? hero(h) : ''}<div class="page">${[
         mine.length || s.kind || s.genre ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${a}, Episode ${b}` }); }), { all: '#watchlist' }),
@@ -789,7 +789,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
     },
     browse() {
       if (!data.browse) return wait('Browse', 'browse');
-      loadFull(); const q = fold(s.q); let l = everything(), people = [], busy = false, failed = false;
+      loadFull(); const q = fold(s.q) || s.q.trim().toLowerCase(); let l = everything(), people = [], busy = false, failed = false;
       if (q) {
         const hit = (t) => { const n = foldName(t.title); return n === q ? 4 : n.startsWith(q) ? 3 : ` ${n}`.includes(` ${q}`) ? 2 : n.includes(q) ? 1 : 0; };
         const near = [], got = [[], [], [], []]; for (const t of T.values()) { const h = hit(t); if (h && okAny(t)) got[h - 1].push(t); }
@@ -807,7 +807,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : none('No Matches', 'Check the spelling, or clear the filters.', btn('clear', 'Clear Filters'));
       const n = busy && !l.length ? 'Searching…' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
       if (pic) return hallPage(pic, n, lucky + tools, got);
-      const find = `<label class="find wide-f">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" placeholder="Search Shows, Films and People" aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off"></label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
+      const find = `<label class="find wide-f">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" placeholder="Shows, Films and People" aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off"></label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
       const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => foldName(c.name).includes(q) && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
       // on phones the choices are in Filter, and the genres are a row of pictures to tap
       if (small.matches) return `<main class="page" data-k="br"><div class="hd"><h1>${q ? 'Results' : s.genre ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>${find}${q ? '' : genreRow()}${q ? '' : band()}${q || s.genre ? '' : setRow()}<p class="dim count-l" role="status">${n}</p>${folk}${named}${got}</main>`;
@@ -1089,7 +1089,12 @@ ${all}</div>`;
     while (x) { const n = x.nextSibling; x.remove(); x = n; }
   }
   const tpl = document.createElement('template');
-  function paint(el, html) { if (el._h === html) return; el._h = html; tpl.innerHTML = html; kids(el, tpl.content); el.querySelectorAll('img:not([data-ok])').forEach((i) => { if (i.complete && i.naturalWidth) i.dataset.ok = ''; }); }
+  function paint(el, html) {
+    if (el._h === html) return;
+    // Browse with more titles at its end: only the new ones are made
+    const E = '</div><div class="end-mark"', was = el._h || '', a = was.lastIndexOf(E), z = html.lastIndexOf(E);
+    if (a > 0 && z > a && was.slice(a) === html.slice(z) && html.startsWith(was.slice(0, a))) { el._h = html; $('.end-mark', el).previousElementSibling.insertAdjacentHTML('beforeend', html.slice(a, z)); return; }
+    el._h = html; tpl.innerHTML = html; kids(el, tpl.content); el.querySelectorAll('img:not([data-ok])').forEach((i) => { if (i.complete && i.naturalWidth) i.dataset.ok = ''; }); }
   const app = $('#app'), side = $('.side'), topEl = $('.top'), body = $('.body'), tabs = $('.tabs'), glows = $('.glows'), live = $('.live');
   let queued = 0, drawnFor = '';
   const draw = () => { if (!queued) { queued = 1; const run = () => { if (queued) { queued = 0; paintAll(); } }; if (document.hidden) setTimeout(run); else { requestAnimationFrame(run); } } };
@@ -1119,6 +1124,7 @@ ${all}</div>`;
     if (body.scrollTop > 24 || app.classList.contains('down')) clear();
     const on = s.sheet ? 'settings' : s.view; if (on === 'settings' && drawnFor !== on) st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });
     drawnFor = on;
+    if (goal) { body.scrollTop = goal; if (Math.abs(body.scrollTop - goal) < 2) goal = 0; }
   }
   // Settings on phones, and a person anywhere, open over the page: real dialogs, so what's beneath can't be reached.
   // Escape, a click outside, going Back or (on phones) pulling down by the top closes them. `box` is the part that moves
@@ -1145,10 +1151,10 @@ ${all}</div>`;
   const liveAt = live.parentNode, sheet = layer('sheet', () => s.sheet, () => ['Settings', sheetOf()]);
   const whos = layer('whos', () => !!s.face, () => [asked.get(`/person/${s.face}`)?.d?.name || 'Cast and Crew', `<div class="sh-t"><h2>Cast and Crew</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div><div class="sh-b" data-k="p-${s.face}">${sound(personOf, (x) => x)}</div>${castBar()}`], true);
   // ---------- Filter, on phones: what computers keep in the toolbar, and Browse's own choices too ----------
-  const filtered = () => !!(s.kind || s.genre || (s.view === 'browse' && (s.min !== '0' || s.sort !== 'pop')));
+  const filtered = () => !!(s.kind || s.genre || (/^(browse|collection)$/.test(s.view) && (s.min !== '0' || s.sort !== 'pop')));
   const filt = layer('sheet fil', () => s.filt, () => ['Filter', `<div class="sh-t"><h2>Filter</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div>
 <div class="sh-b">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}
-${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort by</span>${pop('sort', s.sort, SORTS(), 'Sort by')}</div><div class="li"><span class="cp">Score</span>${pop('min', s.min, SCORES, 'Score')}</div><div class="li"><span class="cp">View as</span>${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}</div></div>` : ''}
+${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span class="cp">Sort by</span>${pop('sort', s.sort, SORTS(), 'Sort by')}</div><div class="li"><span class="cp">Score</span>${pop('min', s.min, SCORES, 'Score')}</div><div class="li"><span class="cp">View as</span>${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}</div></div>` : ''}
 <h3>Genre</h3><div class="gens" role="group" aria-label="Genre">${allGenres().map((g) => `<button type="button" ${act('genre', g)} aria-pressed="${s.genre === g}">${esc(g)}</button>`).join('')}</div></div>
 <div class="sh-f">${btn('unfilter', 'Reset', { al: 'Reset the filters' })}${btn('back', 'Done', { c: 'pri' })}</div>`]);
   small.addEventListener('change', () => { if (s.filt) back(); });
@@ -1239,17 +1245,18 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
   function allDoors() { const d = Math.min(25, dayN()), o = st.obj(`tenner-advent-${today().slice(0, 4)}`).doors || {}; Array.from({ length: d }, (_, i) => i + 1).filter((n) => !o[n]).forEach((n, i) => setTimeout(() => door(n, true), calm() ? 0 : i * 110)); }
   function film(v) {
     if (!/^[\w-]{6,20}$/.test(v)) return; const d = document.createElement('dialog'); d.className = 'film'; d.setAttribute('aria-label', 'Trailer');
-    d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v}?autoplay=1&rel=0&playsinline=1" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><button type="button" class="btn">Done</button>`;
+    d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v}?autoplay=1&rel=0&playsinline=1" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><button type="button" class="btn" autofocus>Done</button>`;
     app.append(d); d.addEventListener('close', () => d.remove()); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) d.close(); }); d.showModal();
   }
   const slide = (e, d) => { const r = $('.row', e.closest('.shelf')); r.scrollBy({ left: d * r.clientWidth * .8, behavior: calm() ? 'auto' : 'smooth' }); };
   app.addEventListener('click', (e) => {
+    if (e.detail > 1 && Date.now() - routed < 450) { e.preventDefault(); return; }
     if (Date.now() - dragged < 250 && e.target.closest('.dc,.hero')) { e.preventDefault(); return; }   // the end of a throw or a swipe, or the splash has just turned: not a tap on what's there now
     if (e.target.closest('.skip')) { e.preventDefault(); body.focus(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
   });
-  app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'quiet') st.prefs.set('quiet', v); else { s[k] = v; if (k === 'genre') { if (s.view === 'browse' && !s.q && !small.matches) go(v ? `#browse/${slug(v)}` : '#browse'); else refilter(); return; } s.max = STEP; } draw(); });
+  app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'quiet') st.prefs.set('quiet', v); else { s[k] = v; if (k === 'genre') { if (s.view === 'browse' && !s.q && !small.matches) go(v ? `#browse/${slug(v)}` : '#browse'); else refilter(); return; } s.max = STEP; if (k === 'sort' || k === 'min') { now(); toTop(); return; } } draw(); });
   let settled = '', typing = 0, noting = 0, timing = 0;
   app.addEventListener('input', (e) => {
     const k = e.target.dataset?.i, v = e.target.value;
@@ -1313,9 +1320,10 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
   function clear(y = body.scrollTop) {
     const tx = topEl.classList.contains('over') && $('.hero .tx', body), cut = tx ? y + topEl.offsetHeight - (small.matches && app.classList.contains('fold') ? 44 : 0) - tx.offsetTop : 0;
     app.classList.toggle('down', tx ? cut > tx.offsetHeight : y > 24);
-    if (tx) for (const [el, at] of [...tx.children].map((c) => [c, Math.round(cut - c.offsetTop)])) if (at > -28 && y > 24) el.style.setProperty('--cut', `${at}px`); else if (el.style.length) el.style.removeProperty('--cut');
+    if (tx) for (const [el, at] of [...tx.children].map((c) => [c, Math.min(Math.round(cut - c.offsetTop), c.offsetHeight)])) if (at > -28 && y > 24) el.style.setProperty('--cut', `${at}px`); else if (el.style.length) el.style.removeProperty('--cut');
   }
-  body.addEventListener('scroll', () => { scrolledAt = performance.now(); const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('moved', y > 24); clear(y); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
+  for (const n of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(n, () => { goal = 0; }, { capture: true, passive: true });
+  body.addEventListener('scroll', () => { clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('moved', y > 24); clear(y); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
   topEl.addEventListener('focusin', () => app.classList.remove('fold'));
   addEventListener('pointerup', drop); addEventListener('pointercancel', (e) => { swipe = null; drop(e); });
   app.addEventListener('dragstart', (e) => { if (e.target.closest('.dc')) e.preventDefault(); });
@@ -1325,7 +1333,7 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
   document.documentElement.addEventListener('pointerleave', () => { held = false; });
   addEventListener('keydown', (e) => {
     const typed = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
-    if (e.key === 'Escape') { if (s.menu) { s.menu = ''; draw(); } else if (!typed && !$('dialog[open]') && s.view === 'title') back(); return; }
+    if (e.key === 'Escape') { if (s.menu) { s.menu = ''; toMenu(); draw(); } else if (!typed && !$('dialog[open]') && s.view === 'title') back(); return; }
     const rung = e.target.closest?.('.ten-l button'); if (rung && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const n = rung[e.key === 'ArrowUp' ? 'previousElementSibling' : 'nextElementSibling']; if (n?.matches('button')) { n.focus(); A.pickOut(n.dataset.v); } return; }
     if (!typed && !$('dialog[open]') && s.view === 'tonight' && s.mode === 'deck' && !e.metaKey && !e.altKey && !e.target.closest('.seg') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const t = deckOf()[0]; if (t) { e.preventDefault(); toss(t.k, e.key === 'ArrowRight'); } return; }
     if (!$('dialog[open]') && ((e.key === '/' && !typed && !e.metaKey && !e.ctrlKey) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); if ($('.find', side)?.offsetWidth) focusFind(); else A.find(); }
@@ -1354,5 +1362,5 @@ ${s.view === 'browse' ? `<div class="box"><div class="li"><span class="cp">Sort 
   setInterval(() => { if ((s.view === 'christmas' || s.view === 'new') && !document.hidden) draw(); }, 2e4);   // the countdowns
   // just signed in on the account page, and back here
   addEventListener('pageshow', (e) => { if (e.persisted) draw(); });
-  route(); settled = s.q; now(); arm(); shared(); loadAll();
+  route(); settled = s.q; s.max = history.state?.max || STEP; goal = history.state?.y || 0; now(); arm(); shared(); loadAll();
 })();

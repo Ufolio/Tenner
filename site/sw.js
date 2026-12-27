@@ -3,7 +3,7 @@
 // last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
 // 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.62.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.62.1', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
@@ -24,7 +24,7 @@ self.addEventListener('activate', (e) => {
 // the hourly data, each file on its own (one that's missing never stops the rest), kept under its plain address
 async function freshData() {
   const c = await caches.open(SHELL);
-  await Promise.allSettled(DATA.map((u) => fetch(`${u}?v=${Date.now()}`).then((r) => { if (r.ok) return c.put(new URL(u, self.location.href).href, r); })));
+  await Promise.allSettled(DATA.map((u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (r.ok) return c.put(new URL(u, self.location.href).href, r); })));
 }
 
 self.addEventListener('fetch', (e) => {

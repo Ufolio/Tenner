@@ -163,6 +163,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Before shipping anything visual:** screenshot it on phone and computer, light and dark, and look at it critically.
 
 ## How we work
+- **One release a week, and a big one** (the owner's choice, 27 December 2026): new features and design changes are saved up on a branch and go live together. Only something broken, unsafe or stuck goes out in between.
+- **Tenner comes first.** Tenner TV is a separate project, in beta: bug fixing sessions cover it, new features don't unless the owner asks for one.
 - Merge and push without asking. Always `git pull --rebase` first (the site is also edited from another device).
 - Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js site-worker/index.js`. The server only lets styles and scripts be kept if their version is its own.
 - After each update: a quick code check, and remove any code that's no longer used.
