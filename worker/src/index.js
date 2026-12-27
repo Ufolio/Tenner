@@ -15,6 +15,7 @@
 //   /staff/…          the staff page, for one account only (staff.js)
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
+import { ukNext } from '../../scripts/uk-day.mjs';
 import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
 import { feedback, authRoute, photoGet, caller, over, sweep, post } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
@@ -114,7 +115,7 @@ async function answer(req, env, ctx) {
   }
 
   // the edge cache, keyed on the request without its origin
-  const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v7' : 'v6'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
+  const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v9' : 'v8'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
   let hit = await cache.match(key);
   if (!hit) {
     const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
@@ -161,10 +162,11 @@ function titleShape(d, type, k) {
   const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type));
   const trailer = (vids.find((v) => v.type === 'Trailer' && v.official) || vids.find((v) => v.type === 'Trailer') || vids[0])?.key;
   const runtime = type === 'movie' ? d.runtime : (d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || null);
-  const nx = d.next_episode_to_air;
+  const nx = type === 'tv' ? ukNext(d, new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' })) : {};   // the UK's day, not America's
   const item = Object.fromEntries(Object.entries({
-    nx: type === 'tv' && nx?.air_date ? [nx.air_date, nx.season_number, nx.episode_number] : undefined,
+    nx: nx.nx, us: nx.us, dl: type === 'tv' ? nx.dl || 0 : undefined,
     sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
+    sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,
     en: type === 'tv' && /Ended|Canceled/.test(d.status || '') ? 1 : undefined,
     at: Date.now(), rt: runtime || undefined, se: type === 'tv' ? d.number_of_seasons || undefined : undefined, c: cert || undefined,
     g: (d.genres || []).map((g) => g.name).slice(0, 3), tl: d.tagline || undefined,

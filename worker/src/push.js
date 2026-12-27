@@ -11,6 +11,7 @@
 //   POST /push/unsubscribe  { endpoint }
 // The hourly run works through subscribers in batches of ten.
 
+import { ukNext } from '../../scripts/uk-day.mjs';
 import { linkAlerts, unlinkAlerts, over, caller, network, sessionUser, capped } from './auth.js';
 
 // the site's data, by its domain: Cloudflare won't let one Worker fetch another's workers.dev address in the same account
@@ -139,14 +140,14 @@ const ukTime = (t) => {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
 };
 export async function nextEpisode(env, id) {
-  const key = new Request(`https://tenner-cache/next2/${id}`), hit = await caches.default.match(key);
+  const { day } = ukNow(), key = new Request(`https://tenner-cache/next3/${day}/${id}`), hit = await caches.default.match(key);
   if (hit) return hit.json();
   const r = await fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
   if (!r.ok) return r.status === 404 ? { title: '', nx: null } : null;
-  const d = await r.json(), n = d.next_episode_to_air;
+  const d = await r.json(), { nx, us, e: n } = ukNext(d, day);   // the UK's day, not America's
   const lastSeason = n && n.season_number === Math.max(0, ...(d.seasons || []).map((x) => x.season_number));
   const ending = /Ended|Canceled/.test(d.status || '') || d.in_production === false || /\bfinal\b/i.test((d.seasons || []).find((x) => x.season_number === n?.season_number)?.name || '');
-  const out = { title: d.name || '', nx: n?.air_date ? [n.air_date, n.season_number, n.episode_number] : null, fin: !!(n?.episode_type === 'finale' && lastSeason && ending) };   // fin: the very last episode
+  const out = { title: d.name || '', nx: nx || null, us, fin: !!(n?.episode_type === 'finale' && lastSeason && ending) };   // fin: the very last episode
   await caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'cache-control': 'public, max-age=43200' } }));
   return out;
 }
@@ -178,13 +179,13 @@ async function morningBatch(env, ids, fresh) {
       if (!e?.nx || e.nx[0] !== day) continue;
       const tag = `e${k}:${e.nx[1]}:${e.nx[2]}`;
       if (!seen.has(tag)) hits.push({ tag, k, ep: 1, short: `${e.title} S${e.nx[1]} E${e.nx[2]}${e.fin ? ' (the finale)' : ''}`,
-        title: e.fin ? `The series finale of ${e.title} is out today` : `New episode of ${e.title} today`, body: e.fin ? `Season ${e.nx[1]}, episode ${e.nx[2]}: the very last one.` : `Season ${e.nx[1]}, episode ${e.nx[2]} is out today.` });
+        title: e.us ? `New episode of ${e.title} in the US` : e.fin ? `The series finale of ${e.title} is out today` : `New episode of ${e.title} today`, body: e.us ? `Season ${e.nx[1]}, episode ${e.nx[2]}${e.fin ? ', the very last one,' : ''} has just been shown there. It may take longer to reach the UK.` : e.fin ? `Season ${e.nx[1]}, episode ${e.nx[2]}: the very last one.` : `Season ${e.nx[1]}, episode ${e.nx[2]} is out today.` });
     }
     if (air?.titles) {
       for (const k of [...want].filter((k) => k[0] === 'm').slice(0, 60)) names[k] = await filmName(env, k.slice(1)).catch(() => '');
       const later = Date.now();
       for (const [k, name] of Object.entries(names)) {
-        const x = (air.titles[fold(name)] || []).find((s) => s[2] === (k[0] === 'm' ? 1 : 0) && s[1] > later && ukDayOf(s[1]) === day);
+        const x = (air.titles[fold(name)] || []).find((s) => s[2] === (k[0] === 'm' ? 1 : 0) && (!s[4] || s[4] === k) && s[1] > later && ukDayOf(s[1]) === day);
         const tag = `v${k}:${day}`;
         if (x && !seen.has(tag)) hits.push({ tag, k, short: `${name} (${x[0]}, ${ukTime(x[1])})`,
           title: `${name} is on ${x[0]} at ${ukTime(x[1])}`, body: 'From your Watchlist, on Freeview today.' });
@@ -210,7 +211,7 @@ async function morningBatch(env, ids, fresh) {
 async function sendBatch(env, ids, fresh) {
   const today = new Date().toISOString().slice(0, 10), since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
   const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
-  const arrived = (fresh.items || []).filter((x) => x.id && x.date <= today && x.date >= since);
+  const arrived = (fresh.items || []).filter((x) => x.id && !x.un && x.date <= today && x.date >= since);
   for (const id of ids) {
     const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s || !wants(s, 'a')) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []);
