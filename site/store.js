@@ -227,6 +227,8 @@
   let later = 0;
   addEventListener('tn:saved', () => { clearTimeout(later); later = setTimeout(async () => { keep(); const s = await sub(); if (s) watch(s).catch(() => {}); }, 1800); });
   if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(keep).catch(() => {}));
+  // the morning's alert puts a number on the app's icon (sw.js): once you've opened Tenner, it goes
+  const read = () => { if (!document.hidden) navigator.clearAppBadge?.().catch(() => {}); }; read(); document.addEventListener('visibilitychange', read);
   if (installed()) navigator.serviceWorker?.ready.then(async (r) => { if (r.periodicSync && (await navigator.permissions?.query({ name: 'periodic-background-sync' }).catch(() => null))?.state === 'granted') await r.periodicSync.register('tenner-charts', { minInterval: 36e5 }); }).catch(() => {});
 
   window.tnStore = { API, get, put, obj, saved, seen, hidden, notes, stars, swipes, progress, services, prefs, account, alerts };

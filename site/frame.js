@@ -124,7 +124,7 @@
   const hello = () => { try { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.locked()) return; if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   if (!('page' in document.body.dataset)) return;
-  const app = document.querySelector('.app');
+  const app = document.querySelector('.app'); app.classList.toggle('still', still());   // Settings → Animations, here too
   const page = { account: 'account', about: 'about', contact: 'contact' }[document.body.dataset.page] || 'settings';
   // the same frosted sidebar as the main site, over the picture it last used
   const g = document.createElement('div'), pic = (() => { try { return localStorage.getItem('tenner-behind') || ''; } catch { return ''; } })(); g.className = 'glows on own'; g.setAttribute('aria-hidden', 'true');

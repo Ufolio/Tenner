@@ -3,12 +3,12 @@
 // last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
 // 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.64.3', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.64.4', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
 const DATA = ['trending', 'featured', 'titles', 'new', 'prices', 'cinema', 'honours', 'trakt', 'picks', 'collections', 'browse', 'browse-more'].map((n) => `data/${n}.json`);
-const CORE = ['./', 'index.html', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'tenner.js', 'transfer.js', 'qrcode.js', 'account.html', 'account.js', 'about.html', 'about.js', 'legal.html', 'legal.js', 'contact.html', 'contact.js', 'one.svg',
+const CORE = ['./', 'index.html', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'tenner.js', 'transfer.js', 'qrcode.js', 'account.html', 'account.js', 'about.html', 'about.js', 'legal.html', 'legal.js', 'contact.html', 'contact.js', 'list.html', 'list.js', 'one.svg',
   'manifest.webmanifest', 'icon-96.png', 'icon-192.png', 'favicon.svg', 'favicon.ico', ...['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'tubi'].map((s) => `svc/${s}.webp`), 'svc/free.svg'];
 
 self.addEventListener('install', (e) => {
@@ -119,7 +119,7 @@ async function cacheFirst(e, name) {
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data?.json() || {}; } catch { d = { title: 'Tenner', body: e.data?.text() || '' }; }
   // the morning's alert carries how many Watchlist shows have a new episode today: the Home Screen icon shows it too
-  if (Number.isInteger(d.badge) && self.navigator.setAppBadge) (d.badge ? self.navigator.setAppBadge(d.badge) : Promise.resolve()).catch(() => {});
+  if (Number.isInteger(d.badge) && self.navigator.setAppBadge) self.navigator.setAppBadge(d.badge).catch(() => {});
   e.waitUntil(self.registration.showNotification(d.title || 'Tenner', { body: d.body || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || 'tenner', data: { url: d.url || '/' } }));
 });
 self.addEventListener('notificationclick', (e) => {

@@ -84,7 +84,7 @@
   addEventListener('popstate', () => { shut(1); keepAt(); const was = v.page + v.key; v = read(); draw(); inner().scrollTop = scrolls.get(shown) || 0; arrived(was); });
   // only what changed is drawn again, and the focus stays where it was
   const put = (el, html) => {   // (the bars and the minutes left are moved on by tick)
-    const same = html.replace(/scaleX\([\d.]+\)/g, '').replace(/(data-left="\d+">)[^<]*/g, '$1'); if (el._h === same) return false; const f = el.contains(document.activeElement) ? document.activeElement : null, key = f && (f.id ? `#${f.id}` : f.dataset.a ? `[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v || '')}"]` : f.getAttribute('href') ? `a[href="${CSS.escape(f.getAttribute('href'))}"]` : '');
+    const same = html.replace(/scaleX\([\d.]+\)/g, '').replace(/(data-left="\d+">)[^<]*/g, '$1'); if (el._h === same) return false; const f = el.contains(document.activeElement) ? document.activeElement : null, key = f && (f.id ? `#${f.id}` : f.dataset.a ? `[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v || '')}"]` : f.dataset.i ? `[data-i="${f.dataset.i}"]` : f.getAttribute('href') ? `a[href="${CSS.escape(f.getAttribute('href'))}"]` : '');
     el._h = same; el.innerHTML = html; if (key) $(key, el)?.focus({ preventScroll: true }); return true;
   };
 

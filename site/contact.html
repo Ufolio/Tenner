@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.64.3">
+  <link rel="stylesheet" href="tenner.css?v=3.64.4">
 </head>
 <body data-page="contact">
   <div class="app" id="app">
@@ -37,7 +37,7 @@
           <section class="box" id="write"><h2>Send a Message</h2>
             <form id="ctc">
               <label><span>Name</span><input class="in" id="cName" autocomplete="name" maxlength="50" required></label>
-              <label><span>Email</span><input class="in" id="cMail" type="email" autocomplete="email" maxlength="100" required></label>
+              <label><span>Email</span><input class="in" id="cMail" type="email" autocomplete="email" maxlength="100" pattern=".+@.+\..+" title="An address like name@example.com" required></label>
               <label><span>Message</span><textarea class="note" id="cText" maxlength="750" placeholder="Up to 750 characters" required></textarea></label>
               <div class="acts"><p class="dim" role="status">We only use your details to reply.</p><button class="btn pri">Send</button></div>
             </form>
@@ -53,9 +53,9 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.64.3"></script>
-  <script src="frame.js?v=3.64.3"></script>
-  <script src="legal.js?v=3.64.3"></script>
-  <script src="contact.js?v=3.64.3"></script>
+  <script src="store.js?v=3.64.4"></script>
+  <script src="frame.js?v=3.64.4"></script>
+  <script src="legal.js?v=3.64.4"></script>
+  <script src="contact.js?v=3.64.4"></script>
 </body>
 </html>

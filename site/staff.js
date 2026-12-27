@@ -44,12 +44,14 @@
 
   // ---------- the page: a list on the left, and an account (or the overview) beside it ----------
   function draw() {
-    const v = VIEWS[s.view], had = document.activeElement?.id === 'find';
+    const v = VIEWS[s.view], had = document.activeElement?.id === 'find', at = spot(body);
     if (s.view === 'log') body.innerHTML = `<main class="page logs"><div class="hd"><h1>Activity Log</h1><div class="r seg" role="group" aria-label="Show"><button type="button" data-do="kind" data-v="" aria-pressed="${!s.views}">Changes</button><button type="button" data-do="kind" data-v="view" aria-pressed="${!!s.views}">Opened</button></div></div><p class="dim">${s.views ? 'Every account you’ve opened.' : 'Every change made here.'} It’s kept for a year, and can’t be edited.</p><div id="log">${logs()}</div></main>`;
     else body.innerHTML = `<div class="duo ${s.id ? 'open' : ''}"><section class="lst" aria-label="${v.n}"><div class="t"><h1>${v.n}</h1>${s.view ? '' : `<label class="find">${I.find}<input type="search" id="find" value="${esc(s.q)}" placeholder="Name or email" aria-label="Find an account by name or email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`}</div><div id="list">${list()}</div></section><main class="det" id="det">${detail()}</main></div>`;
-    if (had) $('#find')?.focus();
+    if (had) $('#find')?.focus(); else if (at) $(at, body)?.focus({ preventScroll: true });
   }
-  const put = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+  // drawn again, the keyboard stays on the row or button it was on
+  const spot = (el) => { const f = el?.contains(document.activeElement) ? document.activeElement : null, h = f?.getAttribute('href'); return h ? `[href="${h}"]` : f?.dataset.act ? `[data-act="${f.dataset.act}"]` : ''; };
+  const put = (id, html) => { const el = $(id); if (!el) return; const at = spot(el); el.innerHTML = html; if (at) $(at, el)?.focus({ preventScroll: true }); };
   function list() {
     const d = s.data[s.view]; if (d?.err) return oops(d.err, true); if (!d) return skeleton;
     if (s.view) return d.people.length ? d.people.map((p) => row(p, p.kind === 'suspend' ? left(p) : `Since ${lower(p.held_at)}`)).join('') : `<p class="dim empty">${VIEWS[s.view].none}</p>`;

@@ -30,6 +30,8 @@
     const d = await A.call('POST', '/auth/passkey/finish', { id, credential: { id: c.id, type: c.type, response: { clientDataJSON: enc(c.response.clientDataJSON), attestationObject: enc(c.response.attestationObject) } } });
     if (d.token) await enter(d);
   }
+  // nothing's asked of the server until this browser can keep the sign-in: otherwise it makes an account nobody can use
+  const room = () => { if (!put('tenner-try', '1')) throw new Error('Tenner needs this browser’s storage to sign you in. Turn it on, or make some room, then try again'); put('tenner-try', null); };
   let gsi = null;
   function google(el, done, bad) {
     gsi ||= new Promise((y, n) => { const e = document.createElement('script'); e.src = 'https://accounts.google.com/gsi/client'; e.async = true; e.onload = y; e.onerror = () => { gsi = null; e.remove(); n(); }; document.head.append(e); });
@@ -37,7 +39,7 @@
       if (!window.google?.accounts?.id || !el.isConnected) return;
       window.google.accounts.id.initialize({ client_id: GOOGLE, ux_mode: 'popup', callback: async ({ credential }) => {
         const go = async (replace) => { const d = await A.call('POST', '/auth/google', { credential, ...(replace ? { replace: true } : {}) }); if (d.token) await enter(d); else done(); };
-        try { await go(false); } catch (e) {
+        try { room(); await go(false); } catch (e) {
           const o = e.data?.other; if (!o) { bad(e); return; }
           if (confirm(`That Google account is linked to ${o.name ? `“${o.name}”` : 'another Tenner account'}, made ${day(o.created)}${+o.titles ? `, with ${many(+o.titles, 'title')} on its Watchlist` : ''}. Delete that account and link Google to this one instead? This can’t be undone.`)) go(true).catch(bad);
         }
@@ -63,7 +65,7 @@
   const putIn = (name, html) => {   // drawn again after every change: where you were, and a new password half typed, stay put
     const e = hold.contains(document.activeElement) ? document.activeElement : null, at = e?.id ? '#' + e.id : e?.dataset.a ? `[data-a="${e.dataset.a}"]${e.dataset.v ? `[data-v="${CSS.escape(e.dataset.v)}"]` : ''}` : '', typed = shown === name ? ['wEm', 'wPw'].map((id) => [id, $('#' + id)?.value]) : [];
     hold.classList.toggle('same', shown === name); const same = shown === name; shown = name; hold.innerHTML = html;
-    for (const [id, v] of typed) if (v && $('#' + id)) $('#' + id).value = v; if (same && at) hold.querySelector(at)?.focus({ preventScroll: true });
+    for (const [id, v] of typed) if (v && $('#' + id)) $('#' + id).value = v; if (same && at) (hold.querySelector(at) || main).focus({ preventScroll: true });
   };
   const data = (n) => fetch(`data/${n}.json`).then((r) => r.ok ? r.json() : null).catch(() => null);
   data('trending').then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20); if (l.length) $('.wall').outerHTML = wall(l); });
@@ -96,7 +98,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
       const e = $('#wEm').value.trim(), p = $('#wPw').value; if (p.length < 8) { toast('Use 8 or more characters for your password'); return; }
       try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); load(); } catch (x) { toast(says(x)); } return;
     }
-    if (!put('tenner-try', '1')) { msg('Tenner needs this browser’s storage to sign you in. Turn it on, or make some room, then try again'); return; } put('tenner-try', null);
+    try { room(); } catch (x) { msg(x.message); return; }
     if (nm && !nm.value.trim()) { nm.focus(); msg('Add your name first'); return; } if (!em.value.trim()) { em.focus(); msg('Enter your email address'); return; }
     if (f.mode !== 'in' && f.mode !== 'confirm' && pw.value.length < 8) { pw.focus(); msg('Use 8 or more characters for your password'); return; } if (!pw.value) { pw.focus(); return; }
     b.disabled = true; msg(f.mode === 'up' ? 'Making your account…' : f.mode === 'reset' ? 'Saving…' : f.mode === 'confirm' ? 'Confirming…' : 'Signing you in…');
@@ -168,7 +170,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; put('tenner-keep', remember ? null : '0'); b.setAttribute('aria-checked', remember); },
     async forgot() { const e = $('#em').value.trim(); if (!e) { $('#em').focus(); msg('Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },
-    async passkey() { if (f.mode === 'up') { const n = $('#nm').value.trim(); if (!n) { $('#nm').focus(); msg('Add your name first'); return; } await passkeyNew(n); } else await passkeyIn().catch((e) => { throw e.status === 404 ? new Error('That passkey isn’t linked to an account. Create one instead') : e; }); },
+    async passkey() { room(); if (f.mode === 'up') { const n = $('#nm').value.trim(); if (!n) { $('#nm').focus(); msg('Add your name first'); return; } await passkeyNew(n); } else await passkeyIn().catch((e) => { throw e.status === 404 ? new Error('That passkey isn’t linked to an account. Create one instead') : e; }); },
     hue: (v) => change('PATCH', '/me', { hue: +v }), photo, photoOff: () => change('DELETE', '/me/photo', undefined, 'Photo removed'),
     async share(_, b) {
       const on = b.getAttribute('aria-checked') !== 'true', job = A.call('POST', '/me/share', { on }), { share_id: id } = await (on ? wait(I.watchlist, 'Please wait, activating your Watchlist link', job) : job);
