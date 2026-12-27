@@ -76,10 +76,10 @@ async function build(env, u, d, fresh, week, day) {
   const eps = []; let missed = false;
   for (const x of wl.filter((x) => x.k[0] === 't').slice(0, 60)) {
     const e = await nextEpisode(env, x.k.slice(1)).catch(() => null); if (!e) missed = true;
-    if (e?.nx && e.nx[0] >= day && e.nx[0] < end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${when(e.nx[0])}`, at: e.nx[0] });
+    if (e?.nx && e.nx[0] >= day && e.nx[0] < end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${when(e.nx[0])}${e.us ? ' (US date, the UK may be later)' : ''}`, at: e.nx[0] });
   }
   eps.sort((a, b) => a.at.localeCompare(b.at));
-  const arrived = (fresh?.items || []).filter((x) => x.id && want.has(key(x)) && x.date >= since && x.date < day)
+  const arrived = (fresh?.items || []).filter((x) => x.id && !x.un && want.has(key(x)) && x.date >= since && x.date < day)
     .map((x) => ({ k: key(x), line: `${x.title}${x.season > 1 ? ` season ${x.season}` : ''}, now on ${LABEL[x.service] || 'streaming'}` }));
   const leaving = (fresh?.leaving || []).filter((x) => x.id && want.has(key(x)) && x.date >= day && x.date < end)
     .map((x) => ({ k: key(x), line: `${x.title} leaves ${LABEL[x.service] || 'its service'} ${when(x.date)}` }));
