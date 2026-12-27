@@ -21,7 +21,7 @@ export async function digestOff(req, env, url) {
   if (ok) {
     for (let i = 0, done = false; i < 8 && !done; i++) {   // (a device may be saving at the same moment)
       const row = await env.DB.prepare('SELECT data, updated FROM userdata WHERE user_id = ?').bind(uid).first(); if (!row) break;
-      const d = JSON.parse(row.data); d.settings = { ...(d.settings || {}), digest: false }; d.pfat = d.dat = Math.max(Date.now(), (d.pfat || 0) + 1, (d.dat || 0) + 1);
+      const d = JSON.parse(row.data); d.settings = { ...(d.settings || {}), digest: false }; d.pfat = d.dat = Math.max(Date.now(), (d.pfat || 0) + 1, (d.dat || 0) + 1); if (d.pt) d.pt.digest = d.dat;
       done = !!(await env.DB.prepare('UPDATE userdata SET data = ?, updated = ? WHERE user_id = ? AND updated = ?').bind(JSON.stringify(d), Math.max(Date.now(), row.updated + 1), uid, row.updated).run()).meta.changes;
     }
   }
