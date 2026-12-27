@@ -500,7 +500,7 @@ export function addMovement(data, prev, now = new Date()) {
   const hour = now.toISOString().slice(0, 13), day = now.toISOString().slice(0, 10), age = (k) => (now - Date.parse(k.length === 13 ? `${k}:00:00Z` : `${k}T12:00:00Z`)) / 3600e3;
   // the day the charts last changed how they're ordered (raise the number when the weights change, and with no UK figures for days it's the
   // world's order): places before it were on another scale, so they're not compared
-  const how = `2${data.order === 'world' ? ' world' : ''}`; if (String(h.ukv) !== how) { h.ukv = how; h.uk = day; h.hours = {}; }
+  const how = `3${data.order === 'world' ? ' world' : ''}`; if (String(h.ukv) !== how) { for (const e of Object.values(h.life || {})) delete e.w?.all; h.ukv = how; h.uk = day; h.hours = {}; }
   h.hours[hour] = snap; h.days[day] = snap;
   for (const k of Object.keys(h.hours)) if (age(k) > 30) delete h.hours[k];
   for (const k of Object.keys(h.days)) if (age(k) > 24 * 30) delete h.days[k];
@@ -705,14 +705,15 @@ const TITLE_V = 1;
 // The day something on New really starts, or '' if it shouldn't be there. Watchmode sometimes gives a day to a season nobody
 // has dated (Dune: Prophecy's second, "out" on Christmas Day), or lists an old one again, so TMDB's own episode dates have to agree
 export function really(it, x, here) {   // here: the service has it already. it.us: the date as Watchmode gave it, which is America's
-  if (!x || x.la === undefined) return it.date;   // TMDB hasn't been asked yet
+  if (!x || x.la === undefined) { it.un = 1; return it.date; }   // TMDB couldn't be asked: nothing shows it until it has been
+  delete it.un;
   const from = it.us ||= it.date, date = it.service === 'appletv' ? from : plus(from, x.dl);
   const gap = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5, soon = (d) => (gap(d, new Date().toISOString().slice(0, 10)) > 31 ? '' : d);
-  if (it.type === 'movie') return !x.la ? '' : x.la > date ? soon(x.la) : here && it.original && gap(date, x.la) > 60 ? '' : date;
+  if (it.type === 'movie') return !x.la ? '' : x.la > date ? soon(x.la) : here && it.original && gap(date, x.la) > 60 || (!here && gap(new Date().toISOString().slice(0, 10), date) > 3) ? '' : date;
   const next = x.nx && (!it.season || x.nx[1] === it.season) ? x.nx : null;
   if (next) return next[2] === 1 ? soon(next[0] > from ? next[0] : date) : x.la && x.la[1] === next[1] && gap(date, x.la[0]) > 6 ? '' : date;   // back after a break isn't a new season
   if (!x.la || x.la[1] < (it.season || 1)) return '';   // no episode of it is out, and none has a day
-  return here && gap(date, x.la[0]) > 30 ? '' : date;
+  return gap(date, x.la[0]) > (here ? 30 : 60) || (!here && gap(new Date().toISOString().slice(0, 10), date) > 3) ? '' : date;   // out for days, and nobody else says it's here
 }
 const hoursAgo = (t) => (Date.now() - t) / 3600e3;
 export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new Set()) {
@@ -825,7 +826,7 @@ export async function buildNew() {
 // are mostly American, so the page says so. A missing or changed answer just means no Leaving soon section.
 let leavingAt;   // when Watchmode last gave a list: check-live.mjs says so if it stops
 async function buildLeaving(key, last = []) {
-  const still = () => last.filter((x) => x.date >= new Date().toISOString().slice(0, 10));   // what it said before that hasn't gone yet
+  const still = () => last.filter((x) => x.gb && x.date >= new Date().toISOString().slice(0, 10));   // what it said before that hasn't gone yet
   try {
     const head = { 'X-API-Key': key };
     const json = await getJSON('https://api.watchmode.com/v1/title-leaving-dates/', head, 2), list = json.leaving_dates || [];
@@ -835,7 +836,7 @@ async function buildLeaving(key, last = []) {
     const names = Object.fromEntries((await getJSON('https://api.watchmode.com/v1/sources/', head, 2)).map((x) => [x.id, x.name]));
     const today = new Date().toISOString().slice(0, 10), seen = new Set();
     const rows = list.map((r) => ({ r, s: serviceFor(names[r.provider_id] || ''), date: String(r.leaving_date || '').slice(0, 10) }))
-      .filter(({ r, s, date }) => s && r.title && date >= today && (r.region === REGION || r.region === 'US'))
+      .filter(({ r, s, date }) => s && r.title && date >= today && r.region === REGION)   // America's dates aren't ours
       .filter(({ r, s }) => { const k = `${r.id}:${s.key}:${r.season || 0}`; return !seen.has(k) && seen.add(k); });
     console.log(`Leaving soon: ${rows.length} of ${list.length} listed are on Tenner's services`);
     const out = await pool(rows.slice(0, 40).map(({ r, s, date }) => async () => {
@@ -845,10 +846,10 @@ async function buildLeaving(key, last = []) {
       if (!hit) try { const d = await getJSON(`https://api.watchmode.com/v1/title/${r.id}/details/`, head, 2); if (same(d.title, r.title) && d.tmdb_id && d.tmdb_type === type) hit = await tmdb(`/${type}/${d.tmdb_id}`, { language: 'en-GB' }); } catch { /* by name, then */ }
       if (!hit) try { hit = await matchTmdb(r.title, type, type === 'movie' ? r.year : undefined); } catch { /* the name alone will do */ }
       poster ||= hit?.poster_path ? `${IMG}/w342${hit.poster_path}` : null;
-      return { w: r.id, title: r.title, type, season: type === 'movie' ? null : r.season || null, date, service: s.key, poster, id: hit?.id || null,
+      return { w: r.id, title: r.title, type, season: type === 'movie' ? null : r.season || null, date, gb: 1, service: s.key, poster, id: hit?.id || null,
         url: hit ? `https://www.themoviedb.org/${type}/${hit.id}/watch?locale=${REGION}` : null };
     }));
-    return out.length ? out.sort((x, y) => x.date.localeCompare(y.date)) : still();
+    return out.sort((x, y) => x.date.localeCompare(y.date));
   } catch (err) { warn('Leaving soon', `not rebuilt (${err.message}), keeping the last list`); return still(); }
 }
 
@@ -1298,6 +1299,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // 3. New this week (Watchmode, once a day). If it fails, the live list carries on.
     try {
       const fresh = await buildNew();
+      for (const it of fresh?.items || []) it.un = 1;   // not to be shown until its date's been checked, below
       await write('new.json', fresh || { generatedAt: data.generatedAt, disabled: true, items: [] });
       newList = fresh;
     } catch (err) {
@@ -1351,15 +1353,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (newList) {   // Watchmode's list is America's: a show that already streams here, but not on the service it names, isn't coming to that service,
         // and nor is a season TMDB doesn't know of yet
         const home = (it) => { const x = it.id && titles.items[key(it.type, it.id)]; return new Set([...(x?.f || []), ...(x?.fr || [])].map((id) => serviceFor((titles.providers[id]?.[0] || '').replace(/ (Amazon|Apple TV) channel$/i, ''), id)?.key || 'other')); };
-        const was = JSON.stringify(newList.items), not = [];
+        const was = JSON.stringify(newList), not = [], charted = new Set(data.services.flatMap((v) => ['tv', 'movie'].flatMap((t) => (v[t] || []).map((i) => `${v.key} ${key(t, i.id)}`)))); newList.leaving = (newList.leaving || []).filter((v) => v.gb);
         newList.items = newList.items.filter((it) => {
           const x = it.id && titles.items[key(it.type, it.id)], s = home(it), se = it.type === 'tv' && x?.se;
-          if ((se && it.season > se) || (it.type === 'tv' && s.size && !s.has(it.service))) return false;
-          const d = really(it, x, it.original || s.has(it.service)); if (!d) { not.push(`${it.title}${it.season ? ` ${it.season}` : ''}`); return false; }
+          if ((se && it.season > se) || (s.size && !s.has(it.service))) return false;
+          const d = really(it, x, s.has(it.service) || charted.has(`${it.service} ${key(it.type, it.id)}`)); if (!d) { not.push(`${it.title}${it.season ? ` ${it.season}` : ''}`); return false; }
           if (d !== it.date) { not.push(`${it.title} moved to ${d}`); it.date = d; } return true;
         }).sort((a, b) => a.date.localeCompare(b.date));
         if (not.length) console.log(`New: dates put right: ${not.join(', ')}`);
-        if (JSON.stringify(newList.items) !== was) await write('new.json', newList);
+        if (JSON.stringify(newList) !== was) await write('new.json', newList);
       }
       try {   // each title's own link on each service (see buildLinks); kept from the last run if Wikidata is down
         const oldLn = Object.fromEntries(Object.entries(prevTitles?.items || {}).filter(([, x]) => x.ln).map(([k, x]) => [k, x.ln]));

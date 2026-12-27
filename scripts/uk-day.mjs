@@ -1,7 +1,7 @@
 // The day an episode reaches the UK. TMDB gives the day it's shown in America, and an evening there is the early hours of
 // the next day here. Used by the hourly job and by the accounts service (its alerts and Sunday email).
 //   HBO, and HBO Max's own dramas and comedies: 9pm in New York, so 2am the next day. Harry Potter's first two were at 8am on the day
-//   Apple TV: TMDB files these a day before the date Apple itself gives
+//   Apple TV: out on Wednesdays and Fridays. TMDB often files them the evening before
 //   Showtime: TMDB has the Sunday broadcast, but Paramount+ has them on the Friday before
 //   any other American channel (CBS, ABC, NBC...): the day after at the earliest, and often later, so `us` says it's America's date
 const STREAMS = /netflix|prime video|amazon|disney\+|hulu|apple|peacock|paramount\+|bet\+|hbo|^max$|youtube|crunchyroll|tubi|roku|discovery\+|max originals|shudder|amc\+|bbc|itv|channel [45]|^sky|dave|alibi|dropout|angel|fawesome/i;
@@ -10,7 +10,9 @@ export const plus = (d, n) => (!d || !n || ONTIME.has(d) ? d : new Date(Date.par
 export function ukLate(d) {   // d: TMDB's page for a show. dl: days to add, us: nobody's said when the UK gets it
   const nets = (d.networks || []).map((x) => x.name || ''), has = (r) => nets.some((n) => r.test(n)), real = (d.genres || []).some((g) => /Documentary|Reality|Talk|News/.test(g.name));
   if (has(/showtime/i)) return { dl: new Date(`${d.next_episode_to_air?.air_date || d.last_episode_to_air?.air_date || '2026-01-01'}T12:00Z`).getUTCDay() === 0 ? -2 : 0 };
-  if (has(/^hbo$/i) || has(/apple/i) || has(/^adult swim$/i) || (has(/^(hbo )?max$/i) && !real)) return { dl: 1 };
+  if (has(/apple/i)) return { dl: [2, 4].includes(new Date(`${d.next_episode_to_air?.air_date || d.last_episode_to_air?.air_date || '2026-01-01'}T12:00Z`).getUTCDay()) ? 1 : 0 };
+  if (has(/^(cbs|nbc|the cw)$/i)) return { dl: 1, us: 1 };   // (even when it's filed under somebody else's channel too)
+  if (has(/^hbo$/i) || has(/^adult swim$/i) || (has(/^(hbo )?max$/i) && !real)) return { dl: 1 };
   if (nets.length && (d.origin_country || []).includes('US') && !has(STREAMS)) return { dl: 1, us: 1 };
   return { dl: 0 };
 }
