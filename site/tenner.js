@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.7';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.8';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -189,7 +189,8 @@
     if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', base() + to);
     const same = route(); if (!s.sheet && !same) { lastLayer = null; arm(); } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); }
   }
-  const back = () => { if (history.state?.n || (history.length > 1 && (document.referrer.startsWith(`${location.origin}/list`) || document.referrer === 'https://tv.tenner.stream/'))) history.back(); else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : ''); };
+  const came = history.length > 1 && (document.referrer.startsWith(`${location.origin}/list`) || document.referrer === 'https://tv.tenner.stream/');   // worked out as the page opens: a new tab has nothing behind it
+  const back = () => { if (history.state?.n || came) history.back(); else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : ''); };
   const plain = () => { if (!s.hall && !s.filt && location.hash.startsWith('#browse/')) history.replaceState(history.state, '', base() + '#browse'); };   // a phone can change the genre a link came with
   addEventListener('popstate', () => {
     $('dialog.film')?.close();
@@ -580,7 +581,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   }
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.6 7.7A15.7 15.7 0 0 0 3 12s3.5 6 9 6a9.3 9.3 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>', MIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c2 0 3.3-1.600 4.4-3.5M13.600 9.500C14.600 8 15.800 7 17.500 7H21M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg>';
   const tools = (one = true) => `<div class="tens">${pop('day', s.day, [['', 'Today'], ['week', 'This Week'], ...dayList().filter((d) => d < today()).reverse().map((d) => [d, when(d)])], 'Which day’s chart')}<button type="button" class="btn" ${act('unseen')} aria-pressed="${!!s.unseen}">${EYE}Hide Watched</button>${one ? `${btn('dice', `${MIX}Pick for Me`)}${btn('chartCard', I.share, { c: 'sq', al: 'Share This Chart' })}` : ''}</div>`;
-  const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${when(s.day)}` : `Updated ${ago(made)}`;
+  const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${when(s.day).replace(/^Yes/, 'yes')}` : `Updated ${ago(made)}`;
   const bare = (w, on, l = rawOf(s.svc || 'all', w).map((x) => T.get(x.k)).filter((t) => t?.img)) => !l.length ? none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`) : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Family Mode is on, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Turn Off')) : '' : s.unseen && !s.day ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`);
   function dice() {
     const { k, w } = tenOf(), l = listOf(k, w), free = l.filter((x) => !seen(x.k) && x.k !== tenIs), x = free[Math.floor(Math.random() * free.length)]; if (!x) { say('Nothing left to pick from'); return; }
@@ -867,7 +868,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       const f = names(i.f).filter((p) => !known(free, p)), fr = names(i.fr).filter((p) => !known(f, p) && !known(free, p)), pay = names([...(i.re || []), ...(i.bu || [])]);
       const payL = pay.map((p) => { const r = cost(p[0], 'rent'), b = cost(p[0], 'buy'); return { p, v: Math.min(r, b), how: [Number.isFinite(r) ? `Rent from £${r.toFixed(2)}` : '', Number.isFinite(b) ? `${Number.isFinite(r) ? 'buy' : 'Buy'} from £${b.toFixed(2)}` : ''].filter(Boolean).join(', ') || 'Rent or buy' }; }).sort((a, b) => a.v - b.v || 0).slice(0, 5);
       const plain = !f.length && !fr.length && !free.length ? t.s.filter((v) => v !== 'free').map((v) => wh([NAME[v], ''], t.soon ? `From ${when(t.soon).replace(/^To/, 'to')}` : 'Subscription')) : [];
-      const own = free.map((p) => wh(p, t.soon ? `Free, from ${when(t.soon)}` : 'Free', lit));
+      const own = free.map((p) => wh(p, t.soon ? `Free, from ${when(t.soon).replace(/^To/, 'to')}` : 'Free', lit));
       const wat = [...(lit ? own : []), ...plain, ...f.map((p) => wh(p, t.soon ? `From ${when(t.soon).replace(/^To/, 'to')}` : 'Subscription')), ...(lit ? [] : own), ...fr.map((p) => wh(p, 'Free')), ...payL.map((p) => wh(p.p, p.how))].join('');
       const chs = ['all', ...S.map((v) => v[0])].map((c) => { const n = (ch[c]?.[t.type] || []).findIndex((v) => v.k === k); return n < 0 ? '' : `<div class="li">${c === 'all' ? '<img class="ico" src="icon-96.png" alt="">' : im(ico(c), 'ico')}<span class="cp">${c === 'all' ? 'All UK services' : NAME[c]}</span><span class="rt">No. ${n + 1}</span></div>`; }).join('');
       const meta = [W[t.type], t.g.join(', '), t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `${t.r.toFixed(1)} on TMDB` : ''].filter(Boolean);

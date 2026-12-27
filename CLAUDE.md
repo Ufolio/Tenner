@@ -125,6 +125,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   Everything follows the chosen services by itself, and `spans()` fills the wall with no gaps however many genres there are. Phones show the same genres as one row (`genreRow()`),
   and tapping one filters the page in place.
   Under the pointer a genre lifts and leans towards it (`lean()`): light follows the pointer, its picture glows behind it and the others dim. Reduce Motion gets a plain brightening.
+- **What's allowed on New** (`really()` in `scripts/fetch-data.mjs`): the release list invents dates, so nothing goes on New unless TMDB's episode dates agree: the season has started, or its first episode has a day (that day is used), and it isn't an old one listed again. `check-live.mjs` checks it. Never loosen this: the owner was embarrassed by Dune: Prophecy's second season showing as out.
 - **New** (`bigNew()`, `.prem`): the biggest title arriving in the next week fills the top like Home's splash, with a countdown to its day in the UK; then Out Now (wide
   pictures), Coming Up (posters with the date on them), Leaving Soon and cinemas. See All opens a row out in place. It picks everything by itself from `new.json`; with nothing to come it shows the newest.
 - **Top 10 on phones** (`oneChart()` in `tenner.js`) shows one service at a time: a row of named icons, Shows or Films, the No. 1 as a big

@@ -701,6 +701,17 @@ export async function buildHonours(items, named, life, prev) {
 // watch without sending people elsewhere. Charted titles refresh every hour; the rest of the Browse catalogue at most
 // once a day, a slice per run, reusing the live copy in between. Providers are stored once in a shared table.
 const TITLE_V = 1;
+// The day something on New really starts, or '' if it shouldn't be there. Watchmode sometimes gives a day to a season nobody
+// has dated (Dune: Prophecy's second, "out" on Christmas Day), or lists an old one again, so TMDB's own episode dates have to agree
+export function really(it, x, here) {   // here: the service has it already
+  if (!x || x.la === undefined) return it.date;   // TMDB hasn't been asked yet
+  const gap = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5, soon = (d) => (gap(d, new Date().toISOString().slice(0, 10)) > 31 ? '' : d);
+  if (it.type === 'movie') return !x.la ? '' : x.la > it.date ? soon(x.la) : here && it.original && gap(it.date, x.la) > 60 ? '' : it.date;
+  const next = x.nx && (!it.season || x.nx[1] === it.season) ? x.nx : null;
+  if (next) return next[2] === 1 && next[0] > it.date ? soon(next[0]) : it.date;
+  if (!x.la || x.la[1] < (it.season || 1)) return '';   // no episode of it is out, and none has a day
+  return here && gap(it.date, x.la[0]) > 30 ? '' : it.date;
+}
 const hoursAgo = (t) => (Date.now() - t) / 3600e3;
 export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new Set()) {
   const old = prev?.v === TITLE_V ? prev : null;
@@ -732,6 +743,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
     const logo = (d.images?.logos || []).filter((x) => x.file_path && (x.iso_639_1 === 'en' || !x.iso_639_1) && x.aspect_ratio >= 1)
       .sort((a, b) => (b.iso_639_1 === 'en') - (a.iso_639_1 === 'en') || b.vote_average - a.vote_average)[0]?.file_path?.replace(/\.svg$/, '.png');
     items[k] = Object.fromEntries(Object.entries({
+      la: newKeys.has(k) ? (type === 'movie' ? d.release_date || 0 : d.last_episode_to_air?.air_date ? [d.last_episode_to_air.air_date, d.last_episode_to_air.season_number] : 0) : undefined,   // the newest episode out, or a film's day (0: none): see really()
       nx: type === 'tv' && nx?.air_date ? [nx.air_date, nx.season_number, nx.episode_number] : undefined,
       sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
       sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,   // which seasons those are, when some are empty
@@ -1337,8 +1349,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (newList) {   // Watchmode's list is America's: a show that already streams here, but not on the service it names, isn't coming to that service,
         // and nor is a season TMDB doesn't know of yet
         const home = (it) => { const x = it.id && titles.items[key(it.type, it.id)]; return new Set([...(x?.f || []), ...(x?.fr || [])].map((id) => serviceFor((titles.providers[id]?.[0] || '').replace(/ (Amazon|Apple TV) channel$/i, ''), id)?.key || 'other')); };
-        const uk = newList.items.filter((it) => { if (it.type === 'movie') return true; const se = titles.items[key(it.type, it.id)]?.se; if (se && it.season > se) return false; const s = home(it); return !s.size || s.has(it.service); });
-        if (uk.length < newList.items.length) { console.log(`New: ${newList.items.length - uk.length} left out, on another service here`); newList.items = uk; await write('new.json', newList); }
+        const was = JSON.stringify(newList.items), not = [];
+        newList.items = newList.items.filter((it) => {
+          const x = it.id && titles.items[key(it.type, it.id)], s = home(it), se = it.type === 'tv' && x?.se;
+          if ((se && it.season > se) || (it.type === 'tv' && s.size && !s.has(it.service))) return false;
+          const d = really(it, x, it.original || s.has(it.service)); if (!d) { not.push(`${it.title}${it.season ? ` ${it.season}` : ''}`); return false; }
+          if (d !== it.date) { not.push(`${it.title} moved to ${d}`); it.date = d; } return true;
+        }).sort((a, b) => a.date.localeCompare(b.date));
+        if (not.length) console.log(`New: dates put right: ${not.join(', ')}`);
+        if (JSON.stringify(newList.items) !== was) await write('new.json', newList);
       }
       try {   // each title's own link on each service (see buildLinks); kept from the last run if Wikidata is down
         const oldLn = Object.fromEntries(Object.entries(prevTitles?.items || {}).filter(([, x]) => x.ln).map(([k, x]) => [k, x.ln]));
