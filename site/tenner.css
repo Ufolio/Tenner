@@ -603,7 +603,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .vids{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:8px -16px 0;padding:0 16px;scroll-snap-type:x proximity;scroll-padding:16px}.app .vids button{flex:none;width:200px;scroll-snap-align:start}.vp{display:grid;aspect-ratio:16/9;border-radius:8px;background:var(--ctl) center/cover;margin-bottom:8px}.vp i{margin:auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff}
 .fv{margin-left:auto;text-align:right;min-width:0;overflow-wrap:anywhere}
 }
-@media(max-width:350px){.deep .hero [data-a=save] svg{display:none}.fc b{font-size:22px}.app .hero h1{font-size:34px}}
+@media(max-width:350px){.home:not(.deep) .hero .lg{max-height:92px}.deep .hero [data-a=save] svg{display:none}.fc b{font-size:22px}.app .hero h1{font-size:34px}}
 /* ---------- the Watchlist on computers: hours to go, then a numbered list you put in order ---------- */
 .togo .big{display:flex;align-items:flex-end;gap:16px}.app .togo b{font:600 96px/.74 Playfair,Georgia,serif;font-variant-numeric:lining-nums;padding-bottom:3px}.togo .big>span{font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.012em}.togo .dim{display:block;font-size:14px;font-weight:450;letter-spacing:0}
 .split{display:flex;gap:3px;height:10px;margin-top:26px}.split i{flex:1 0 0;min-width:6px;border-radius:3px;transform-origin:0 50%;animation:grow .6s cubic-bezier(.2,.8,.2,1)}
