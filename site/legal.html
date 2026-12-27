@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.64.10">
+  <link rel="stylesheet" href="tenner.css?v=3.65.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -94,7 +94,7 @@
               <li><strong>Sky</strong> supplies some programme pictures on Tenner TV, which your browser loads directly from its image server.</li>
               <li><strong>Google</strong> provides Sign in with Google. Its button loads from Google only on the Account page, and only Google’s sign-in is involved: if you use it, Google tells us your account number, name, email address and picture. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>.</li>
               <li><strong>Resend</strong> sends our emails (the link to confirm your email address when you sign up with a password, the link to reset your password, a note when either is changed, and the Sunday email if you turn it on), and passes on what you write in Send Feedback or on the Contact page: it receives that email and the address it goes to or came from. See <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend’s Privacy Policy</a>.</li>
-              <li><strong>YouTube</strong> plays trailers, and only when you press Trailer. Tenner uses YouTube’s privacy-enhanced mode (youtube-nocookie.com), and nothing loads from YouTube before that. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>.</li>
+              <li><strong>YouTube</strong> plays trailers, and only when you press Trailer or open Trailer Reel, where they play one after another as you move through them. Tenner uses YouTube’s privacy-enhanced mode (youtube-nocookie.com), and nothing loads from YouTube before that. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>.</li>
             </ul>
             <p>The charts and where-to-watch details are gathered by our own automated process from TMDB (with where-to-watch data from JustWatch), Netflix’s published Top 10, Watchmode, Trakt, Wikidata and Wikipedia’s daily figures for its most viewed pages in the UK, which say nothing about any one reader. Your browser doesn’t contact JustWatch, Netflix, Watchmode, Trakt, Wikidata or Wikipedia while you use Tenner. Watchmode also supplies the Coming soon and Leaving soon dates and the rent and buy prices. If you follow a link to Netflix, TMDB or another site, that site’s own policies apply.</p>
           </div></details>
@@ -128,7 +128,7 @@
             <p>Google’s button only loads on the Account page. Google may use its own cookies, on its own site, to know whether you’re signed in to Google and to keep its sign-in secure. Those are Google’s, under <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>; Tenner can’t read them. If you sign in with a passkey or an email and password, Google isn’t involved.</p>
           </div></details>
           <details><summary>Trailers</summary><div class="tx">
-            <p>Trailers play in YouTube’s privacy-enhanced mode, which doesn’t set cookies until a trailer plays, and nothing loads from YouTube before then.</p>
+            <p>Trailers play in YouTube’s privacy-enhanced mode, which doesn’t set cookies until a trailer plays, and nothing loads from YouTube until you press Trailer or open Trailer Reel.</p>
           </div></details>
           <details><summary>Cloudflare</summary><div class="tx">
             <p>Cloudflare, which hosts Tenner, may set a strictly necessary security cookie of its own if it needs to check a visit is from a person rather than an automated program. It isn’t used for tracking or advertising.</p>
@@ -255,8 +255,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.64.10"></script>
-  <script src="frame.js?v=3.64.10"></script>
-  <script src="legal.js?v=3.64.10"></script>
+  <script src="store.js?v=3.65.0"></script>
+  <script src="frame.js?v=3.65.0"></script>
+  <script src="legal.js?v=3.65.0"></script>
 </body>
 </html>

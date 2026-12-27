@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.10';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.65.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -166,6 +166,8 @@
     if (s.face) s.more = false; const at = s.face ? String(history.state?.on || '') : urlOf(); if (at === shown && (s.face || was)) { s.sheet = false; s.menu = ''; return true; }
     shown = at; const cut = at.indexOf('#'), t = new URLSearchParams(cut < 0 ? at : at.slice(0, cut)).get('t'); let h = cut < 0 ? '' : at.slice(cut + 1); try { h = decodeURIComponent(h); } catch { /* a stray % in a link: read it as it is */ }
     if (h.startsWith('take=')) { history.replaceState(history.state, '', base() + '#settings'); route(); if (st.account.token()) transfer((x) => x.take(h.slice(5))); else signIn({ take: h.slice(5) }); return; }
+    s.cine = !t && P.trailers !== 'youtube' && /^trailers(\/soon)?$/.test(h) ? h : '';
+    if (s.cine) { s.sheet = false; s.menu = ''; if (s.view === 'title' || !drawnFor) { s.view = 'home'; under = ''; } return; }
     s.sheet = h === 'settings' && !t && small.matches;
     if (s.sheet) { if (s.view === 'settings') s.view = 'home'; s.menu = ''; return; }
     s.menu = ''; s.season = null; s.long = false; s.full = ''; s.id = null; s.max = STEP;
@@ -186,10 +188,10 @@
   const land = (at) => { if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected && !body.contains(document.activeElement)) return; ((at && [...body.querySelectorAll('a[href]')].find((a) => a.getAttribute('href') === at)) || body).focus({ preventScroll: true }); };
   const base = () => location.pathname.replace(/[^/]*$/, '');
   function go(to, y = 0) {   // to: '#new', '?t=m603', ''
-    place(); goal = 0; const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet) under = location.href;
+    place(); goal = 0; const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet && !s.cine) under = location.href;
     if (!s.face) shown = on;   // what you've typed or picked since is part of the page
     if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', base() + to);
-    const same = route(); if (!s.sheet && !same) { lastLayer = null; arm(); } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); }
+    const same = route() || !!s.cine; if (!s.sheet && !same) { lastLayer = null; arm(); } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); }
   }
   const came = history.length > 1 && (document.referrer.startsWith(`${location.origin}/list`) || document.referrer === 'https://tv.tenner.stream/');   // worked out as the page opens: a new tab has nothing behind it
   const back = () => { if (history.state?.n || came) history.back(); else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : ''); };
@@ -197,8 +199,8 @@
   addEventListener('popstate', () => {
     $('dialog.film')?.close();
     if (s.filt) { s.filt = false; plain(); place(); draw(); return; }
-    if (s.sheet && location.href === under) { s.sheet = false; draw(); return; }   // the page beneath hasn't moved
-    const same = route(); if (s.sheet || same) { draw(); return; }
+    if ((s.sheet || s.cine) && location.href === under) { s.sheet = false; s.cine = ''; draw(); return; }   // the page beneath hasn't moved
+    const same = route(); if (s.cine) under = ''; if (s.sheet || s.cine || same) { draw(); return; }
     lastLayer = null; settled = s.q; s.max = history.state?.max || STEP; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
     land(history.state?.at);
     document.querySelectorAll('[data-i=q]').forEach((i) => { i.value = s.q; });
@@ -731,6 +733,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       return `<main class="home" data-k="home">${h ? hero(h) : ''}<div class="page">${[
         mine.length || s.kind || s.genre ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${a}, Episode ${b}` }); }), { all: '#watchlist' }),
         ...(mine.length ? order().flatMap(chartShelf) : chartShelf('all')),
+        P.trailers !== 'youtube' && settledData ? shelf('Trailer Reel', few(reels('hot')).slice(0, 12).map(trailerOf), { c: 'out-now', all: '#trailers', see: 'Play All' }) : '',
         leads() ? shelf(`${T.get(PIN.k).title}, From the Start`, [PIN.k, ...PIN.with].map((k) => T.get(k)).filter((t) => t && ok(t)).map((t) => cardOf(t, { sub: t.year }))) : '',
         ...now.map((x) => shelf(x.name, x.l.map((t) => cardOf(t)), { id: `on-${x.id}`, all: x.id === 'christmas' ? '#christmas' : '' })),
         rise, shelf('Trending Worldwide', few(abroad()).map((t) => cardOf(t))), love,
@@ -1125,7 +1128,7 @@ ${all}</div>`;
     paint(tabs, tabsOf(tab));
     paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}</div>` : '');
     if (peekAt) { if (peekAt.a.isConnected && T.get(peekAt.k)) paint(peekEl, sound(() => peekOf(peekAt.k), () => '')); else peekHide(); }
-    sheet.paint(); whos.paint(); mateSeen(); filt.paint(); const t = s.sheet ? 'Settings' : s.face ? asked.get(`/person/${s.face}`)?.d?.name : s.view === 'title' ? T.get(s.id)?.title : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : s.hall && s.genre ? s.genre : s.view === 'collections' ? 'Collections' : s.view === 'collection' ? setOf.get(s.set)?.name : pages().find(([k]) => k === s.view)?.[1];
+    sheet.paint(); whos.paint(); mateSeen(); filt.paint(); if (s.cine) theReel().then((r) => { if (s.cine) r.show(); }, () => {}); else cine?.hide(); const t = s.cine ? 'Trailer Reel' : s.sheet ? 'Settings' : s.face ? asked.get(`/person/${s.face}`)?.d?.name : s.view === 'title' ? T.get(s.id)?.title : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : s.hall && s.genre ? s.genre : s.view === 'collections' ? 'Collections' : s.view === 'collection' ? setOf.get(s.set)?.name : pages().find(([k]) => k === s.view)?.[1];
     document.title = t ? `${t} · Tenner` : 'Tenner';
     const mark = $('.end-mark', body); if (mark) seenEnd.observe(mark);
     if (leans.size) leanSet();   // drawing clears it
@@ -1197,7 +1200,22 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   }
   const save = (k) => { const t = T.get(k); if (!t) return; if (!st.account.token()) { signIn({ save: asSaved(t) }); return; } say(keepOf(st.saved.toggle(asSaved(t)))); };
   const keepOf = (r) => r ? 'Added to Watchlist' : r === false ? 'Removed from Watchlist' : st.saved.all().length >= st.saved.MAX ? `Your Watchlist is full (${st.saved.MAX} titles). Take one off first` : 'That wasn’t saved. This browser’s storage is full or switched off';
+  // ---------- Trailer Reel (reel.js), at #trailers: over the page, like the phone's Settings ----------
+  let cine = null, reeling = null;
+  const reels = (kind) => {
+    const by = kind === 'soon' ? [...coming(), ...awaited()].map((x) => x.t) : [...Array(10).keys()].flatMap((n) => (mine.length ? order() : ['all']).flatMap((k) => kinds().map((w) => chart(k, w)[n]?.t))).concat(popular());
+    return [...new Set(by)].filter((t) => t && t.bd && /^[\w-]{6,20}$/.test(t.tr || '') && ok(t) && (kind === 'soon' || !t.soon)).slice(0, 40);
+  };
+  const theReel = () => reeling ||= new Promise((yes, no) => {
+    const e = document.createElement('script'); e.src = `reel.js?v=${VER}`; e.onerror = () => { reeling = null; e.remove(); say('That didn’t load. Check your connection'); if (s.cine) back(); no(); };
+    e.onload = () => yes(cine = window.tnReel({ app, s, T, IMG, I, esc, im, btn, act, seg, badge, claim, watch, live, back, list: reels, calm, kept: (k) => savedSet.has(k), get: st.get, put: st.put, home: () => liveAt.append(live),
+      kind: () => s.cine.endsWith('soon') ? 'soon' : 'hot', from: () => history.state?.reel || '', at: (k) => { if (s.cine) try { history.replaceState({ ...history.state, reel: k }, ''); } catch {} }, stamp: () => `${loadedAt}${settledData}${mine}${locked}`,
+      empty: () => settledData ? none('No Trailers Here', 'Nothing with a trailer fits those services and filters.', btn('reelOut', 'See Everything')) : '<div class="gh"></div>' }));
+    document.head.append(e);
+  });
+  const trailerOf = (t) => `<a class="lnd trl" data-k="${esc(t.k)}" href="#trailers" ${act('reel', t.k)} aria-label="Play the trailer for ${esc(t.title)}">${im(`${IMG}w780${t.bd}`)}<i class="pl">${I.play}</i><span class="cp"><b>${esc(t.title)}</b><span>${marks(t)}<span>${esc(claim(t))}</span></span></span></a>`;
   const A = {
+    reel(k) { go('#trailers'); history.replaceState({ ...history.state, reel: k }, ''); }, reelOf(v) { history.replaceState({ ...history.state, reel: '' }, '', `${base()}#trailers${v === 'soon' ? '/soon' : ''}`); route(); draw(); }, reelOut() { s.kind = s.genre = ''; mine = []; st.services.set([]); draw(); },
     go: (v) => go(v), back, mate(id) { if (id === s.face) return; history.replaceState({ ...history.state, py: 0 }, '', `${base()}?p=${id}`); route(); draw(); },   // in place, so closing still closes
     find: () => { if (s.view !== 'browse') go('#browse'); setTimeout(focusFind, 50); },
     spot(k) { if (tenIs === k) go(`?t=${k}`); else { s.spot = k; now(); } },
