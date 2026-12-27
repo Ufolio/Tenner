@@ -190,7 +190,7 @@ async function buildTrending() {
 
   return {
     data: { generatedAt: new Date().toISOString(), region: REGION, sample: false, services, overall: overall(services) }, cands,
-    buyRent: sm?.results?.slice(0, PER_LIST).map((r) => toItem(r, 'movie')) || null,
+    buyRent: sm?.results?.length ? sm.results.slice(0, PER_LIST).map((r) => toItem(r, 'movie')) : null,
     providers: Object.fromEntries(SERVICES.map((s) => [s.label, [...ids[s.key]].map((id) => `${id} ${seen[id]}`)])),
     ids,
   };
@@ -717,7 +717,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
     catch { return [k, null]; }
   }));
   for (const [k, d] of fetched) {
-    if (!d) { if (old?.items?.[k]) items[k] = old.items[k]; continue; }
+    if (!d?.id) { if (old?.items?.[k]) items[k] = old.items[k]; continue; }
     const type = k[0] === 'm' ? 'movie' : 'tv', gb = d['watch/providers']?.results?.[REGION] || {};
     const ids = (list) => (list || []).sort((a, b) => a.display_priority - b.display_priority).map((p) => {
       providers[p.provider_id] = [p.provider_name, p.logo_path || '']; return p.provider_id; });
@@ -763,7 +763,8 @@ export async function buildNew() {
 
   // Reuse the copy already live on the site if it's less than 20 hours old.
   const prev = await liveCopy('new.json');
-  if (realNew(prev) && prev.leaving && hoursOld(prev) < 20) {   // (an older copy without Coming soon or Leaving soon is fetched afresh)
+  const gone = prev?.leaving?.length && prev.leaving.every((x) => x.date < new Date().toISOString().slice(0, 10));   // everything that was leaving has left
+  if (realNew(prev) && prev.leaving && !gone && hoursOld(prev) < 20) {   // (an older copy without Coming soon or Leaving soon is fetched afresh)
     console.log('Reusing live new.json from', prev.generatedAt);
     return prev;
   }
@@ -801,17 +802,20 @@ export async function buildNew() {
 
   if (!items.length) throw new Error('Watchmode listed nothing new');   // never a real answer, so the last list carries on
   if (realNew(prev) && hoursOld(prev) < 72 && items.length < prev.items.length / 3) throw new Error(`only ${items.length} titles, where there were ${prev.items.length}`);
-  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving: await buildLeaving(key, prev?.leaving) };
+  leavingAt = prev?.leavingAt || new Date().toISOString(); const leaving = await buildLeaving(key, prev?.leaving);
+  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving, leavingAt };
 }
 
 // Leaving soon: Watchmode's calendar of titles about to leave a service (the free plan shows the next ten). The dates
 // are mostly American, so the page says so. A missing or changed answer just means no Leaving soon section.
+let leavingAt;   // when Watchmode last gave a list: check-live.mjs says so if it stops
 async function buildLeaving(key, last = []) {
   const still = () => last.filter((x) => x.date >= new Date().toISOString().slice(0, 10));   // what it said before that hasn't gone yet
   try {
     const head = { 'X-API-Key': key };
     const json = await getJSON('https://api.watchmode.com/v1/title-leaving-dates/', head, 2), list = json.leaving_dates || [];
     if (!list.length) { console.log('Leaving soon: none listed; fields:', Object.keys(json).join(', ')); return still(); }
+    leavingAt = new Date().toISOString();
     // each entry names its service by Watchmode's number only, so the names come from its list of services
     const names = Object.fromEntries((await getJSON('https://api.watchmode.com/v1/sources/', head, 2)).map((x) => [x.id, x.name]));
     const today = new Date().toISOString().slice(0, 10), seen = new Set();
@@ -1219,7 +1223,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         let off;
         if (fresh) { off = prevNf.official; Object.assign(nf, { tv: prevNf.tv, movie: prevNf.movie }); console.log('Reusing Netflix official Top 10 for', off.week); }
         else {
-          const o = await buildNetflixOfficial();
+          const o = await buildNetflixOfficial(); if (prevNf?.official?.week > o.week) throw new Error(`only the week of ${o.week} could be read`);
           Object.assign(nf, { tv: o.tv, movie: o.movie }); off = { source: 'netflix', v: NETFLIX_V, week: o.week, from: o.from, fetchedAt: new Date().toISOString() };
           console.log('Netflix official UK Top 10, week ending', o.week);
         }
@@ -1230,12 +1234,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           Object.assign(nf, { tv: prevNf.tv, movie: prevNf.movie, official: prevNf.official });
         }
         warn('Netflix Top 10', `couldn't read Netflix's chart (${err.message})${nf.official ? ', keeping the last one' : ', using TMDB for now'}`);
-        status = { ok: false, error: String(err.message).slice(0, 300), at: new Date().toISOString(), kept: !!nf.official };
+        status = { ok: false, error: String(err.message).slice(0, 300), at: new Date().toISOString(), kept: !!nf.official, week: nf.official?.week, fetchedAt: nf.official?.fetchedAt };
       }
       await write('netflix-status.json', status);
     }
     if (built) {   // TMDB's order is the world's, so it's kept as that; then the charts take the UK's
-      data.world = structuredClone(data.overall);
+      data.world = structuredClone(data.overall); for (const t of ['tv', 'movie']) for (const x of data.world[t] || []) { delete x.mv; delete x.top; }   // (a kept chart still has last hour's arrows)
       try { const hits = (await findHits(pull)).concat(gaps.map(({ g, type, d }) => ({ type, it: toItem(d, type), on: [g.s] }))); rankUK(data, built.cands, pull, hits); console.log(`UK order: ${hits.length} of ${Object.keys(pull).length} titles the UK is looking up stream here. ${['tv', 'movie'].map((t) => data.overall[t].map((x) => x.title).join(', ')).join(' | ')}`); }
       catch (err) { warn('UK interest', `charts not put in the UK's order (${err.message})`); }
     }
@@ -1257,11 +1261,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try {
       if (!built) throw new Error('the chart was not rebuilt this hour');
       const { cat, more } = await buildCatalogue(built.ids, gaps), wasCat = await liveCopy('browse.json');
-      for (const { key, label } of SERVICES) {   // a service that suddenly has nothing keeps the titles it had
-        if (cat.items.some((x) => x.s.includes(key)) || !Object.keys(data.services.find((x) => x.key === key)?.kept || {}).length) continue;   // (for as long as its chart is kept)
-        const lost = (wasCat?.items || []).filter((x) => x.s.includes(key)), wasMore = lost.length ? await liveCopy('browse-more.json') : null; if (!lost.length) continue;
-        warn('Browse', `nothing came back for ${label}, so keeping its last ${lost.length} titles`);
-        for (const x of lost) { const it = cat.items.find((y) => y.i === x.i && y.t === x.t); if (it) it.s.push(key); else { const k = `${x.t[0]}${x.i}`; cat.items.push({ ...x, s: [key] }); if (wasMore?.items?.[k]) more.items[k] = wasMore.items[k]; } }
+      for (const { key, label } of SERVICES) for (const type of ['tv', 'movie']) {   // a service whose shows or films suddenly don't come back keeps the ones it had, for as long as its chart is kept
+        if (!data.services.find((x) => x.key === key)?.kept?.[type] || cat.items.filter((x) => x.t === type && x.s.includes(key)).length >= 5) continue;
+        const lost = (wasCat?.items || []).filter((x) => x.t === type && x.s.includes(key)), wasMore = lost.length ? await liveCopy('browse-more.json') : null; if (!lost.length) continue;
+        warn('Browse', `no ${type === 'tv' ? 'shows' : 'films'} came back for ${label}, so keeping its last ${lost.length}`);
+        for (const x of lost) { const it = cat.items.find((y) => y.i === x.i && y.t === x.t); if (it) { if (!it.s.includes(key)) it.s.push(key); } else { const k = `${x.t[0]}${x.i}`; cat.items.push({ ...x, s: [key] }); if (wasMore?.items?.[k]) more.items[k] = wasMore.items[k]; } }
       }
       if (cat.items.length < 100) throw new Error(`only ${cat.items.length} titles came back`);
       await write('browse.json', cat);
@@ -1324,7 +1328,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const chartKeys = new Set();
       for (const sv of data.services) for (const t of ['tv', 'movie']) for (const it of sv[t] || []) { const k = key(t, it.id); if (k) chartKeys.add(k); }
       for (const t of ['tv', 'movie']) for (const it of [...(data.overall?.[t] || []), ...(data.world?.[t] || [])]) { const k = key(t, it.id); if (k) chartKeys.add(k); }
-      for (const it of newList?.items || []) { const k = it.id && key(it.type, it.id); if (k) chartKeys.add(k); }
+      for (const it of [...(newList?.items || []), ...(newList?.leaving || [])]) { const k = it.id && key(it.type, it.id); if (k) chartKeys.add(k); }
       const catalogueKeys = new Set([...(catalogue?.items || []).map((x) => `${x.t[0]}${x.i}`), ...[...trakt.world, ...trakt.want].map((x) => key(x.type, x.id))]);
       const prevTitles = await liveCopy('titles.json');
       const newKeys = new Set([...(newList?.items || []), ...(newList?.leaving || [])].map((it) => it.id && key(it.type, it.id)).filter(Boolean));

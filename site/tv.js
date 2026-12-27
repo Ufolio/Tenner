@@ -46,7 +46,7 @@
   const onNow = (c) => c.on.find((x) => x[0] <= mins() && x[1] > mins());
   async function index(force) {
     if (!force && ix && Date.now() - ixAt < 6e5) return;
-    const d = await load('index', force ? 0 : 10); if (!Array.isArray(d?.ch) || !d.ch.length) throw new Error('empty'); ix = d; ixAt = Date.now(); byKey = new Map(d.ch.map((c) => [c.k, c]));
+    const d = await load('index', force ? 0 : 10); if (!Array.isArray(d?.ch) || !d.ch.length) throw new Error('empty'); ix = d; ixAt = Date.now(); byKey = new Map(d.ch.map((c) => [c.k, c])); if (v.key && !byKey.has(v.key)) v = read();
   }
   const logo = (c, cls = '') => c.lg ? `<img src="/ch/${esc(c.lg)}.webp" alt="${esc(c.n)}"${cls}>` : `<b>${esc(c.n)}</b>`;
   const chip = (c) => `<span class="chip">${logo(c, ' loading="lazy"')}</span>`;
@@ -114,7 +114,7 @@
   const bell = (k, p) => { const on = rem.has(id(k, p.a)); return `<button type="button" class="btn sq" data-a="rem" data-v="${k}:${p.a}" aria-pressed="${on}" aria-label="${esc(`${on ? 'Remove the reminder for' : 'Remind me about'} ${p.t} at ${clock(p.a)}`)}">${BELL(on)}</button>`; };
   const actions = (k, p, more) => { const c = byKey.get(k), on = live(p), r = rem.has(id(k, p.a)); return `${on && c.w ? `<a class="btn pri" href="${esc(c.w[1])}" target="_blank" rel="noopener" title="Watch live on ${esc(c.w[0])}">${I.play}Watch</a>` : p.a > mins() ? `<button type="button" class="btn ${r ? '' : 'pri'}" data-a="rem" data-v="${k}:${p.a}" aria-pressed="${r}">${r ? 'Reminder Set' : 'Remind Me'}</button>` : ''}${more ? `<button type="button" class="btn" data-a="info" data-v="${k}:${p.a}">More Info</button>` : ''}`; };
   function guide() {
-    const c = byKey.get(v.key), l = have(v.key), p = cur(); if (!$('.gd', body)) { body.innerHTML = '<div class="gd"><div class="g-art" aria-hidden="true"></div><section class="g-tx" aria-label="Programme"></section><section class="g-sch" aria-label="Schedule"><div class="g-day"></div><div class="g-l" tabindex="-1"></div></section></div>'; body._h = null; $('.g-l').addEventListener('scroll', spy, { passive: true }); }
+    const c = byKey.get(v.key), l = have(v.key), p = cur(); if (!$('.gd', body)) { body.innerHTML = '<div class="gd"><div class="g-art" aria-hidden="true"></div><section class="g-tx" aria-label="Programme"></section><section class="g-sch" aria-label="Schedule"><div class="g-day"></div><div class="g-l" tabindex="-1"></div></section></div>'; body._h = null; $('.g-l').addEventListener('scroll', spy, { passive: true }); for (const e of ['wheel', 'pointerdown', 'keydown']) $('.g-l').addEventListener(e, () => { picked = ''; }, { passive: true }); }
     const tx = $('.g-tx'), sch = $('.g-l'), day = $('.g-day');
     if (!l) { put(tx, `<div class="chl">${logo(c)}</div>`); put(day, ''); put(sch, files.get(v.key)?.p ? '<div class="gh" style="height:320px"></div>' : ''); paint(null); load(v.key).then(() => draw(), () => { if (v.key === c.k) { put(sch, '<div class="none"><p>This channel’s listings didn’t load. Check your connection and try again.</p><button type="button" class="btn" data-a="again">Try Again</button></div>'); } }); return; }
     load(v.key).then((d) => { if (d !== l && v.key === c.k) draw(); }, () => {});
@@ -125,7 +125,7 @@
     paint(p);
     const from = l.filter((x) => x.z > mins()), days = [...new Set(from.map((x) => dayOf(x.a)))], today = dayOf(mins()); if (days[0] < today) days.shift();
     put(day, days.length ? `<select class="pop" data-i="day" aria-label="Day">${days.map((d) => `<option value="${d}">${esc(dayName(d))}</option>`).join('')}</select>` : '');
-    let d0 = days[0]; const was = sch._c === v.key ? sch.scrollTop : 0; sch._c = v.key;
+    let d0 = days[0]; if (sch._c !== v.key) picked = ''; const was = sch._c === v.key ? sch.scrollTop : 0; sch._c = v.key;
     put(sch, `<ol>${from.map((x) => { const d = dayOf(x.a), h = d > d0 ? (d0 = d, `<li class="nd"><h2 id="d${d}">${esc(dayName(d))}</h2></li>`) : '', on = live(x); return `${h}<li class="sl${on ? ' now' : ''}"><button type="button" class="pick" data-a="pick" data-v="${v.key}:${x.a}"${wide() && x === p ? ' aria-current="true"' : ''}>${time(x.a)}<span><b>${esc(x.t)}</b><em>${on ? `<span data-left="${x.z}">${left(x)}</span>` : esc(sub(x))}</em>${on ? bar(x) : ''}</span></button>${on ? '' : bell(v.key, x)}</li>`; }).join('')}</ol>`); sch.scrollTop = was; spy();
     clearTimeout(guide.t); guide.t = setTimeout(() => { if (lite() || document.hidden) return; const r = row(), i = r.findIndex((x) => x.k === c.k); [r[i + 1], r[i - 1]].forEach((x) => x && load(x.k).then((d) => { const n = d.find(live); if (n) { art(n); if (n.lg) measure(n.lg); } }, () => {})); }, 700);
   }
@@ -201,7 +201,8 @@
     d.showModal(); d.focus({ preventScroll: true }); lift(); if (!history.state?.sheet) history.pushState({ sheet: 1 }, ''); return d;   // (Back closes it, and leaves you on the page)
   }
   async function info(k, a) {
-    const c = byKey.get(k); let l = null; try { l = await load(k); } catch { toast('That didn’t load. Check your connection and try again.'); return; }
+    const was = v, c = byKey.get(k); let l = null; try { l = await load(k); } catch { if (v === was) toast('That didn’t load. Check your connection and try again.'); return; }
+    if (v !== was) return;   // you've moved on
     const p = l.find((x) => x.a === a); if (!p || !c) { toast('That programme isn’t in the listings any more.'); return; }
     const facts = [[p.r && p.r.toFixed(1), 'TMDB rating'], [p.c, 'Certificate'], [p.f && p.y, 'Year'], [length(p.z - p.a), 'Length']].filter((x) => x[0]);
     const d = open('', `<button type="button" class="btn sq" data-a="shut" aria-label="Close">${I.x}</button><div class="tvd-s"><div class="tvd-a"></div><div class="tvd-b"><h2 class="pf" id="pT">${esc(p.t)}</h2><div class="tvd-m">${chip(c)}<span>${live(p) ? `On now until ${clock(p.z)}` : `${esc(when(p.a))}, ${clock(p.a)} to ${clock(p.z)}`}</span>${ep(p) ? `<span class="dim">${ep(p)}</span>` : ''}</div>${words(p) ? `<p>${esc(words(p))}</p>` : ''}<div class="tvd-f">${facts.map(([b, t]) => `<div><b class="pf">${esc(b)}</b><span>${t}</span></div>`).join('')}</div><div class="acts pa"></div><div class="also"></div>${live(p) && c.w ? `<p class="fine">Watch opens ${esc(c.w[0])}. You need a TV Licence to watch live.</p>` : ''}</div></div>`, 'pT');
@@ -229,7 +230,7 @@
   const REM = 'tenner-tv-rem', GONE = 'tenner-tv-gone', FIRED = 'tenner-tv-fired';
   const rem = {
     all: () => list(store.get(REM, [])).filter((r) => r?.id && r.end > Date.now()), has: (x) => rem.all().some((r) => r.id === x),
-    add(k, p) { const r = { id: id(k, p.a), t: p.t, ch: byKey.get(k).n, ep: ep(p) || undefined, at: p.a * 6e4, end: p.z * 6e4, add: Date.now() }, g = store.get(GONE, {}) || {}; delete g[r.id]; store.set(GONE, g); store.set(REM, [...rem.all().filter((o) => o.id !== r.id), r].sort((a, b) => a.at - b.at)); acct.soon(); },
+    add(k, p) { const r = { id: id(k, p.a), t: p.t, ch: byKey.get(k).n, ep: which(p) || undefined, at: p.a * 6e4, end: p.z * 6e4, add: Date.now() }, g = store.get(GONE, {}) || {}; delete g[r.id]; store.set(GONE, g); store.set(REM, [...rem.all().filter((o) => o.id !== r.id), r].sort((a, b) => a.at - b.at)); acct.soon(); },
     drop(x) { const g = store.get(GONE, {}) || {}; g[x] = Date.now(); store.set(GONE, g); store.set(REM, rem.all().filter((r) => r.id !== x)); acct.soon(); },
   };
   async function remind(s) {
@@ -243,11 +244,13 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tenner//Tenner TV//EN', ...ev, 'END:VCALENDAR', ''].join('\r\n')], { type: 'text/calendar' })); a.download = 'Tenner TV.ics'; app.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   // a programme that's been moved takes its reminder with it: the same name on the same channel, within two hours of when it was
+  const which = (p) => ep(p) || words(p).slice(0, 160);
   function moved(k, l) {
-    for (const r of rem.all()) { const at = startOf(r); if (keyOf(r) !== k || at <= mins() || l.some((p) => p.a === at && p.t === r.t)) continue;
-      const p = l.filter((x) => x.t === r.t && x.a > mins() && Math.abs(x.a - at) <= 120 && (!r.ep || ep(x) === r.ep) && !rem.has(id(k, x.a))).sort((a, b) => Math.abs(a.a - at) - Math.abs(b.a - at))[0]; if (p) { rem.drop(r.id); rem.add(k, p); } }
+    const is = (r, p) => p.t === r.t && (!r.ep || which(p) === r.ep), off = rem.all().filter((r) => keyOf(r) === k && startOf(r) > mins() && !l.some((p) => p.a === startOf(r) && is(r, p))), to = [];
+    for (const r of off) { const at = startOf(r), p = l.filter((x) => is(r, x) && x.a > mins() && Math.abs(x.a - at) <= 120 && !to.some((t) => t[1] === x) && (off.some((o) => o.id === id(k, x.a)) || !rem.has(id(k, x.a)))).sort((a, b) => Math.abs(a.a - at) - Math.abs(b.a - at))[0]; if (p) to.push([r, p]); }
+    for (const [r] of to) rem.drop(r.id); for (const [, p] of to) rem.add(k, p); if (to.length) draw();
   }
-  const recheck = () => { for (const k of new Set(rem.all().map(keyOf))) if (byKey.has(k)) load(k, 30).then((l) => Array.isArray(l) && moved(k, l)).catch(() => {}); };
+  const recheck = () => { for (const k of new Set(rem.all().map(keyOf))) if (byKey.has(k)) load(k, 9).then((l) => Array.isArray(l) && moved(k, l)).catch(() => {}); };
   function check() {
     if (document.hidden && !('Notification' in window && Notification.permission === 'granted')) return;   // nobody would see it: it waits for the tab you're looking at
     const n = Date.now(), f = list(store.get(FIRED, [])), due = rem.all().filter((r) => !f.includes(r.id) && r.at - 3e5 <= n && n <= r.at + 6e5);

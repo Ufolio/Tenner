@@ -162,8 +162,8 @@ export function build(xml, now = Date.now()) {
     const { film, ...x } = tidy(t0, tag('desc')); if (NOT.test(x.t) || NOT.test(t0.replace(/^\.+/, ''))) continue;
     const ep = /<episode-num system="onscreen">\s*(?:S(\d+))?\s*(?:E(\d+))?/i.exec(b), i = /pd-image\/([0-9a-f-]{36})\//.exec(b)?.[1];
     const p = { a: s, z: e, ...x, s: +ep?.[1] || undefined, e: +ep?.[2] || undefined, i };
-    const y = YEAR.exec(p.d), long = e - s >= 65; if (y) p.y = +(y[1] || y[2]);
-    if (film || (!p.s && !p.e && long && (/^\((19|20)\d\d\)/.test(p.d) || (p.y && FILMY.test(p.d)) || /\b(film|movie)\b/i.test(p.d.slice(0, 90))))) p.f = 1;
+    const y = /\[((?:19|20)\d\d)\]/.exec(p.d) || YEAR.exec(p.d), long = e - s >= 65; if (y) p.y = +(y[1] || y[2]);   // (the BBC ends with [2022])
+    if (film || (!p.s && !p.e && long && (/^\((19|20)\d\d\)|\[(19|20)\d\d\]/.test(p.d) || (p.y && FILMY.test(p.d)) || /\b(film|movie)\b/i.test(p.d.slice(0, 90))))) p.f = 1;
     else { delete p.y; if (!p.s && !p.e && e - s >= 75 && !SPORT.test(p.t)) p.q = 1; }   // it might be: match() asks TMDB
     if (!raw.has(id)) raw.set(id, []); raw.get(id).push(p);
   }
@@ -179,13 +179,13 @@ export function build(xml, now = Date.now()) {
     for (const p of (raw.get(ids.get(c.id)) || []).sort((a, b) => a.a - b.a || a.z - b.z)) {
       const l = out.at(-1);
       if (l && p.a < l.z) { if (p.a === l.a) continue; l.z = p.a; }                                        // listed twice, or running over the next
-      if (l && l.t === p.t && l.d === p.d && l.s === p.s && l.e === p.e && p.a - l.z <= 15) { l.z = p.z; if (p.f || (l.f && l.y)) l.f = 1; continue; }   // a film either side of the news
+      if (l && l.t === p.t && l.d === p.d && l.s === p.s && l.e === p.e && p.a - l.z <= 15) { l.z = p.z; if (p.f || (l.f && l.y)) l.f = 1; else if (!l.f && !l.s && !l.e && l.z - l.a >= 75 && !SPORT.test(l.t)) l.q = 1; continue; }   // a film either side of the news
       // the regional news has a name of its own in every part of England
       if (c.k === 'bbcone') p.t = p.t.replace(/ including BBC London News$/, '').replace(/^BBC London News$/, 'BBC Regional News'); if (c.k === 'itv1') p.t = p.t.replace(/^ITV News London$/, 'ITV Regional News');
       out.push(p);
     }
     return { ...c, l: out.filter((p) => p.z > at - 60) };
-  }).filter((c) => c.l.length > 3 && c.l.some((p) => p.z > at));
+  }).filter((c) => (raw.get(ids.get(c.id)) || []).length > 3 && c.l.some((p) => p.z > at));   // (counted before they're joined: some channels show one thing all day)
 }
 
 // ---------- TMDB: a film or show's own picture, title logo and page on Tenner ----------
