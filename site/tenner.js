@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.65.4';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.65.5';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -225,7 +225,8 @@
   const seen = (k) => !!seenMap[k]?.[0];
   // the lock at the top of Home: only titles rated U or PG, anywhere on Tenner. One without a UK rating stays hidden. Kept on this device
   let locked = st.get('tenner-lock') === '1';
-  addEventListener('storage', (e) => { if (e.key === 'tenner-lock') { locked = e.newValue === '1'; pics.clear(); draw(); } });   // another window's lock
+  addEventListener('storage', (e) => { if (e.key === 'tenner-theme') { window.tnTheme?.(e.newValue || 'dark'); draw(); }   // and its Night or Day
+    if (e.key === 'tenner-lock') { locked = e.newValue === '1'; pics.clear(); draw(); } });   // another window's lock
   const fits = (t) => !locked || t.c === 'U' || t.c === 'PG';
   const allowed = (t) => t && t.img && !hiddenMap[t.k]?.[0] && !(P.no18 && (t.c === '18' || t.c === 'R18' || (t.far && !t.c))) && fits(t);   // (18s hidden: a far title nobody has rated might be one)
   const okAny = (t) => allowed(t) && (!s.kind || t.type === s.kind) && inGenre(t);
@@ -542,7 +543,8 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   const RING = ['#ff453a', '#ff7a1a', '#ffd60a', '#30d158', '#22cfc3', '#2f9bff', '#7d7aff', '#d05cf5'];
   let throwing = false;
   function toss(k, yes, from = '') {
-    if (throwing) return; const c = $('.dc.c0', body), done = () => { throwing = false; if (c) c.style.cssText = ''; st.swipes.set(k, yes); mixed = full > 1; if (yes && !savedSet.has(k)) save(k); draw(); };
+    if (throwing) return; const c = $('.dc.c0', body), done = () => { throwing = false; if (c) c.style.cssText = ''; if (yes && !savedSet.has(k) && !st.account.token()) { save(k); draw(); return; }   // asked to sign in first: it's still there if they'd rather not
+      st.swipes.set(k, yes); mixed = full > 1; if (yes && !savedSet.has(k)) save(k); draw(); };
     if (!c || c.dataset.k !== k || calm()) { done(); return; }
     throwing = true; c.style.transition = 'none'; c.style.setProperty(yes ? '--yes' : '--nope', 1); const d = yes ? 1 : -1; if (yes) party(c);
     c.animate([{ transform: from || 'none', opacity: 1 }, { transform: `translate(${d * Math.min(innerWidth, 900) * .8}px,40px) rotate(${d * 24}deg)`, opacity: 0 }], { duration: 330, easing: 'cubic-bezier(.4,0,.7,.6)', fill: 'forwards' }).finished.then(done, done);
@@ -572,7 +574,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     while (days.length && gap(days.at(-1), l[0][0]) <= 2) { const d = days.pop(); l.unshift([d, onDay(d, k, t.type).indexOf(t.k) + 1]); }
     const on = l.filter((x) => x[1]); return { l, days: on.length, best: Math.min(...on.map((x) => x[1])) };
   }
-  const best10 = (j) => `${many(j.days, 'day')} in the Top 10, best No. ${j.best}`;
+  const lately = (j) => j.days === j.l.length ? `Every day for ${many(j.days, 'day')}` : `${j.days} of the last ${many(j.l.length, 'day')}`, best10 = (j) => `In the Top 10 ${lately(j).replace('Every', 'every')}, best No. ${j.best}`;
   function trail(t, k) {
     const j = journey(t, k); if (!j.days || j.l.length < 2) return '';
     const span = gap(j.l[0][0], j.l.at(-1)[0]), at = j.l.map(([d, n]) => [gap(j.l[0][0], d) / span * 100, (n - 1) / 9 * 100, d, n]); let pen = false;
@@ -628,7 +630,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     }
     const changed = got.length;
     if (!s.day && data.ten) {
-      const run = flat.map((x) => ({ ...x, j: journey(x.t, x.c) })).filter((x) => x.j.days > 1).sort((a, b) => b.j.days - a.j.days || had.has(a.k) - had.has(b.k) || a.n - b.n); add('Longest in the Top 10', run[0], (x) => many(x.j.days, 'day'));
+      const run = flat.map((x) => ({ ...x, j: journey(x.t, x.c) })).filter((x) => x.j.days > 1).sort((a, b) => b.j.days - a.j.days || had.has(a.k) - had.has(b.k) || a.n - b.n); add('Most Days in the Top 10', run[0], (x) => lately(x.j));
       const top = flat.filter((x) => x.n === 1).map((x) => { const l = journey(x.t, x.c).l; let d = 0; while (d < l.length && l[l.length - 1 - d][1] === 1) d++; return { ...x, d }; }).filter((x) => x.d > 1).sort((a, b) => b.d - a.d || had.has(a.k) - had.has(b.k))[0]; add('Longest at No. 1', top, (x) => many(x.d, 'day'));
     }
     const on = new Map(); lists.slice(1).forEach(([k, l]) => l.forEach((x) => on.set(x.k, [...(on.get(x.k) || []), k]))); const most = [...on].filter(([, l]) => l.length > 1).sort((a, b) => b[1].length - a[1].length || had.has(a[0]) - had.has(b[0]))[0]; if (most) add('In the Most Top 10s', { t: T.get(most[0]), at: `On ${list(most[1].map((k) => k === 'free' ? 'for Free' : NAME[k]))}` }, () => many(most[1].length, 'service'));
@@ -653,7 +655,7 @@ ${got.length ? `<section class="ov-c" data-k="c"><h2>${changed ? 'What’s Chang
   // Top 10 on a phone: one service at a time, its No. 1 as a big picture and the rest as a list. What's picked at the top of Home doesn't change it
   function oneChart() {
     const k = s.svc, w = s.show || s.kind || 'tv', on = k === 'all' ? 'in the UK' : `on ${NAME[k]}`;
-    tenDays(); const past = (t) => { const j = data.ten && !s.day && journey(t, k); return j && j.days > 1 ? `${many(j.days, 'day')}, best No. ${j.best}` : ''; }, l = listOf(k, w), t = l[0]?.t.bd ? l[0].t : null, go = t && watch(t, k);
+    tenDays(); const past = (t) => { const j = data.ten && !s.day && journey(t, k); return j && j.days > 1 ? `${lately(j)}, best No. ${j.best}` : ''; }, l = listOf(k, w), t = l[0]?.t.bd ? l[0].t : null, go = t && watch(t, k);
     return `<main class="page one" data-k="one"><div class="hd"><h1>Top 10</h1>${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}</div>
 ${picks(k)}${tools()}${news(k, w)}
 <section data-k="${k}${w}" aria-label="Top ${W[w]}s ${on}">${t ? `<div class="topone"><a href="?t=${t.k}" ${act('go', '?t=' + t.k)}><img src="${IMG}w780${t.bd}" alt=""><b>${l[0].n}</b><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb"><span>${esc([t.g[0], t.year].filter(Boolean).join(', '))}</span></span>${past(t) ? `<span class="sb"><span>${past(t)}</span></span>` : ''}${alsoOn(t)}</span></a>${go?.href ? `<a class="btn pri" href="${esc(go.href)}" target="_blank" rel="noopener" aria-label="${esc(go.label)}">Watch</a>` : ''}</div>` : ''}${l.length ? `<div class="cols"><div>${l.slice(t ? 1 : 0).map((x) => row(x.t, { ...x, also: alsoOn(x.t), past: past(x.t) })).join('')}</div></div><p class="dim">${stamp()}</p>` : bare(w, on)}</section>${wide(k, w)}</main>`;
