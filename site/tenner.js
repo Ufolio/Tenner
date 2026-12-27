@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.8';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.9';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -84,7 +84,9 @@
     if (data.prices) prices = data.prices.items || {};
     if (today() <= PIN.until) { const t = put(PIN.k, PIN.x); on(t, 'hbomax'); t.soon = today() < PIN.from ? PIN.from : ''; }
   }
-  function detail(k, d) { const t = put(k, { g: d.g, rt: d.rt, c: d.c, sz: d.sz, tr: d.tr, lg: file(d.lg), bd: file(d.bd), tl: d.tl }); for (const f of ['sz', 'rt', 'c']) if (d[f]?.length || d[f] > 0) t[f] = d[f]; t.info = d; if (t.lg && logos.get(k)?.none) logos.delete(k); return t; }
+  // the day an episode gets to the UK: i.dl is how many days after America's date (scripts/uk-day.mjs)
+  const ukDay = (d, i) => !d || !i?.dl || d === '2026-12-25' ? d : new Date(Date.parse(`${d}T12:00Z`) + i.dl * 864e5).toISOString().slice(0, 10);
+  function detail(k, d) { const was = T.get(k)?.info; if (d.dl === undefined && was?.dl && d.nx) { d.dl = was.dl; d.us = was.us; d.nx = [ukDay(d.nx[0], d), ...d.nx.slice(1)]; } const t = put(k, { g: d.g, rt: d.rt, c: d.c, sz: d.sz, tr: d.tr, lg: file(d.lg), bd: file(d.bd), tl: d.tl }); for (const f of ['sz', 'rt', 'c']) if (d[f]?.length || d[f] > 0) t[f] = d[f]; t.info = d; if (t.lg && logos.get(k)?.none) logos.delete(k); return t; }
   const lost = new Set();   // files that wouldn't load: the pages that need them say so, and they're tried again
   const load = async (n) => { try { const r = await fetch(`data/${n}.json`), d = r.ok ? await r.json() : null; if (!d || typeof d !== 'object') throw new Error(n); data[n] = tidy(d); lost.delete(n); } catch { lost.add(n); } };
   async function loadAll() {
@@ -826,7 +828,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const all = s.wl === 'seen' ? st.seen.list() : st.saved.all().filter((x) => P.seenoff === false || !seen(x.k));
       const every = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: x.title, year: x.year, img: file(x.poster) }), x }), l = every.filter(({ t }) => fits(t) && (!s.kind || t.type === s.kind) && inGenre(t) && (!mine.length || (!t.info && !t.s.length) || t.s.some((k) => mine.includes(k))));
       (locked ? every : l).filter(({ t }) => !t.info && !t.s.length).slice(0, 24).forEach(({ t }) => ask(`/title/${t.k}`));   // not in the hourly lists: where it's streaming is looked up
-      const sub = (t) => { if (s.wl === 'seen') return 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${n[0]} E${n[1]}` : `Season ${n[0]}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `New ${when(nx[0]).replace(/^(\d+ \w{3})\w*/, '$1')}` : undefined; };
+      const sub = (t) => { if (s.wl === 'seen') return 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${n[0]} E${n[1]}` : `Season ${n[0]}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `New ${when(nx[0]).replace(/^(\d+ \w{3})\w*/, '$1')}${t.info.us ? ' (US)' : ''}` : undefined; };
       if (l.length && s.wl === 'todo' && !small.matches) return queue(l.map(({ t }) => t));
       return `<main class="page" data-k="wl">${listHead()}${l.length ? `<div class="grid">${l.map(({ t }) => cardOf(t, { sub: sub(t) })).join('')}</div>` : none(all.length ? 'No Matches' : 'No Titles', all.length ? 'Nothing here matches the services or filters above.' : s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', all.length ? btn('clear', 'Clear Filters') : `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
     },
@@ -875,7 +877,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       const like = (x?.like || []).map((v) => T.get(v.k)).filter(allowed), more = like.length ? like : x === undefined ? [] : [...T.values()].filter((v) => allowed(v) && v.s.length && v.k !== k && v.type === t.type && v.g[0] && v.g[0] === t.g[0]).sort((a, b) => b.pop - a.pop).slice(0, 14);
       const cast = castOf(cr);
       const inf = x?.info || {}, facts = [['Language', inf.lang], ['Made in', inf.countries?.join(', ')], ['Studio', [...new Set(inf.networks || inf.studios || [])].slice(0, 2).join(', ')], [inf.released > today() ? 'Out' : 'Released', inf.released && when(inf.released)], [inf.first > today() ? 'Starts' : 'First shown', inf.first && when(inf.first)], ['Series', x?.col?.name]].filter((v) => v[1]);
-      const on = (d) => when(d).replace(/^To/, 'to'), due = fresh.find((v) => v.k === k && v.season > 1 && v.date > today()), nx = t.soon ? '' : i.nx && i.nx[0] >= today() ? `New episode ${on(i.nx[0])}` : due ? `Season ${due.season} ${on(due.date)}` : '';
+      const on = (d) => when(d).replace(/^To/, 'to'), due = fresh.find((v) => v.k === k && v.season > 1 && v.date > today()), nx = t.soon ? '' : i.nx && i.nx[0] >= today() ? `New episode ${on(i.nx[0])}${i.us ? ' in the US' : ''}` : due ? `Season ${due.season} ${on(due.date)}` : '';
       return titlePage({ t, k, d, x, w, wat, chs, meta, more, cast, facts, nx, cr });
     },
   };
@@ -908,7 +910,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
     return `<section class="box" data-k="eps"><div class="hd"><h2>Episodes</h2>${len > 7 ? `<div class="r">${showAll('seasons', many(len, 'season'))}</div>` : ''}</div>${list.map(([sn, n]) => {
       const done = (e) => !!p && (sn < p[0] || (sn === p[0] && e <= p[1])), got = !p || sn > p[0] ? 0 : sn < p[0] ? n : Math.min(n, p[1]), on = sn === open, no = t.info?.sn?.[sn - 1] || sn, d = on ? ask(`/season/${t.k}/${no}`) : null;
       const eps = d?.eps?.length ? d.eps : Array.from({ length: n }, (_, i) => ({ n: i + 1 })), veil = (e) => P.spoil && p && !done(e) && !(nx && nx[0] === sn && nx[1] === e);
-      return `<div class="fold-s" data-k="s${sn}"><button type="button" class="li" ${act('fold', sn)} aria-expanded="${on}"><span class="tw">${I.next}</span><span class="cp">Season ${no}${((n) => n ? `<span class="dim">${esc([/^(Season|Series) \d+$/.test(n.name || '') ? '' : n.name, n.year].filter(Boolean).join(', '))}</span>` : '')(named?.find((v) => v.n === no))}</span><span class="dim">${got === n ? 'Watched' : got ? `${got} of ${n} watched` : many(n, 'episode')}</span></button>${on ? `<div class="eps-l">${eps.map((e) => { const later = e.date && e.date > day; return `<button type="button" class="li" data-k="e${sn}-${e.n}" ${act('ep', `${sn}-${e.n}`)} aria-pressed="${done(e.n)}" ${later ? 'disabled' : ''}><span class="no">${e.n}</span><span class="cp"><span class="nm${veil(e.n) ? ' blur' : ''}">${esc(e.name || `Episode ${e.n}`)}</span>${e.date ? `<span class="sb">${later ? 'Out ' : ''}${esc(when(e.date))}${e.rt ? `, ${mins(e.rt)}` : ''}</span>` : ''}</span><span class="ck">${done(e.n) ? I.tick : ''}</span></button>`; }).join('')}</div>` : ''}</div>`; }).join('')}</section>`;
+      return `<div class="fold-s" data-k="s${sn}"><button type="button" class="li" ${act('fold', sn)} aria-expanded="${on}"><span class="tw">${I.next}</span><span class="cp">Season ${no}${((n) => n ? `<span class="dim">${esc([/^(Season|Series) \d+$/.test(n.name || '') ? '' : n.name, n.year].filter(Boolean).join(', '))}</span>` : '')(named?.find((v) => v.n === no))}</span><span class="dim">${got === n ? 'Watched' : got ? `${got} of ${n} watched` : many(n, 'episode')}</span></button>${on ? `<div class="eps-l">${eps.map((e) => { e = { ...e, date: ukDay(e.date, t.info) }; const later = e.date && e.date > day; return `<button type="button" class="li" data-k="e${sn}-${e.n}" ${act('ep', `${sn}-${e.n}`)} aria-pressed="${done(e.n)}" ${later ? 'disabled' : ''}><span class="no">${e.n}</span><span class="cp"><span class="nm${veil(e.n) ? ' blur' : ''}">${esc(e.name || `Episode ${e.n}`)}</span>${e.date ? `<span class="sb">${later ? 'Out ' : ''}${esc(when(e.date))}${e.rt ? `, ${mins(e.rt)}` : ''}</span>` : ''}</span><span class="ck">${done(e.n) ? I.tick : ''}</span></button>`; }).join('')}</div>` : ''}</div>`; }).join('')}</section>`;
   }
   // ---------- Peek: rest the mouse on a title anywhere and its main facts appear beside it ----------
   addEventListener('click', (e) => {   // no hover on a phone: a tap on the logos brings them out, and the next anywhere else puts them back
@@ -954,7 +956,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
     const place = ['all', ...S.map((v) => v[0])].map((c) => [(ch[c]?.[t.type] || []).findIndex((v) => v.k === k) + 1, c]).filter(([n]) => n).sort((a, b) => a[0] - b[0])[0];
     const hm = (n) => n < 60 ? `${n} min` : `${Math.floor(n / 60)}h${n % 60 ? ` ${n % 60}m` : ''}`, dm = (v) => new Date(v + 'T12:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }), aw = data.honours?.items?.[k]?.aw?.length || 0, nxd = t.info?.nx?.[0], ways = [...new Set([...(t.info?.f || []), ...(t.info?.fr || []), ...(t.info?.re || []), ...(t.info?.bu || [])].map((id) => S.find((v) => v[1] === brand(prov[id]?.[0]))?.[0]))].filter(Boolean);
     // enough of these to fill the row, most useful first (six on a wide window, four on a small one)
-    const four = [t.soon ? { name: 'Premieres', big: dm(t.soon), say: `On ${NAME[best(t)] || 'streaming'}`, ic: best(t) } : nxd >= today() && { name: 'Next Episode', big: dm(nxd), say: Date.parse(nxd) - Date.parse(today()) < 6048e5 ? when(nxd) : `Season ${t.info.nx[1]}, Episode ${t.info.nx[2]}` },
+    const four = [t.soon ? { name: 'Premieres', big: dm(t.soon), say: `On ${NAME[best(t)] || 'streaming'}`, ic: best(t) } : nxd >= today() && { name: 'Next Episode', big: dm(nxd), say: t.info.us ? 'In the US' : Date.parse(nxd) - Date.parse(today()) < 6048e5 ? when(nxd) : `Season ${t.info.nx[1]}, Episode ${t.info.nx[2]}` },
       t.soon && t.soon > today() && ((n) => ({ name: 'Countdown', big: n, say: n === 1 ? 'Day to go' : 'Days to go' }))(Math.round((Date.parse(t.soon) - Date.parse(today())) / 864e5)),
       place && { name: 'Chart', big: `No. ${place[0]}`, say: place[1] === 'all' ? 'In the UK today' : `On ${NAME[place[1]]} today`, ic: place[1] },
       t.r && P.ratings !== false && { name: 'Rating', big: t.r.toFixed(1), stars: t.r },

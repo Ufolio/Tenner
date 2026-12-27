@@ -19,6 +19,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { plus, ukNext } from './uk-day.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'site', 'data');
@@ -703,14 +704,15 @@ export async function buildHonours(items, named, life, prev) {
 const TITLE_V = 1;
 // The day something on New really starts, or '' if it shouldn't be there. Watchmode sometimes gives a day to a season nobody
 // has dated (Dune: Prophecy's second, "out" on Christmas Day), or lists an old one again, so TMDB's own episode dates have to agree
-export function really(it, x, here) {   // here: the service has it already
+export function really(it, x, here) {   // here: the service has it already. it.us: the date as Watchmode gave it, which is America's
   if (!x || x.la === undefined) return it.date;   // TMDB hasn't been asked yet
+  const from = it.us ||= it.date, date = it.service === 'appletv' ? from : plus(from, x.dl);
   const gap = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5, soon = (d) => (gap(d, new Date().toISOString().slice(0, 10)) > 31 ? '' : d);
-  if (it.type === 'movie') return !x.la ? '' : x.la > it.date ? soon(x.la) : here && it.original && gap(it.date, x.la) > 60 ? '' : it.date;
+  if (it.type === 'movie') return !x.la ? '' : x.la > date ? soon(x.la) : here && it.original && gap(date, x.la) > 60 ? '' : date;
   const next = x.nx && (!it.season || x.nx[1] === it.season) ? x.nx : null;
-  if (next) return next[2] === 1 && next[0] > it.date ? soon(next[0]) : it.date;
+  if (next) return next[2] === 1 ? soon(next[0] > from ? next[0] : date) : x.la && x.la[1] === next[1] && gap(date, x.la[0]) > 6 ? '' : date;   // back after a break isn't a new season
   if (!x.la || x.la[1] < (it.season || 1)) return '';   // no episode of it is out, and none has a day
-  return here && gap(it.date, x.la[0]) > 30 ? '' : it.date;
+  return here && gap(date, x.la[0]) > 30 ? '' : date;
 }
 const hoursAgo = (t) => (Date.now() - t) / 3600e3;
 export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new Set()) {
@@ -738,13 +740,13 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
     const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type));
     const trailer = (vids.find((v) => v.type === 'Trailer' && v.official) || vids.find((v) => v.type === 'Trailer') || vids[0])?.key;
     const runtime = type === 'movie' ? d.runtime : (d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || null);
-    const nx = d.next_episode_to_air;   // shows: the next episode's date, for the countdown
+    const uk = type === 'tv' ? ukNext(d, new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' })) : { dl: (d.production_companies || []).some((c) => /^HBO Documentary/.test(c.name)) ? 1 : undefined };   // shows: the next episode's day here, for the countdown
     // its logo, shown over the artwork in place of the name (English or wordless, the best liked; the file name only)
     const logo = (d.images?.logos || []).filter((x) => x.file_path && (x.iso_639_1 === 'en' || !x.iso_639_1) && x.aspect_ratio >= 1)
       .sort((a, b) => (b.iso_639_1 === 'en') - (a.iso_639_1 === 'en') || b.vote_average - a.vote_average)[0]?.file_path?.replace(/\.svg$/, '.png');
     items[k] = Object.fromEntries(Object.entries({
       la: newKeys.has(k) ? (type === 'movie' ? d.release_date || 0 : d.last_episode_to_air?.air_date ? [d.last_episode_to_air.air_date, d.last_episode_to_air.season_number] : 0) : undefined,   // the newest episode out, or a film's day (0: none): see really()
-      nx: type === 'tv' && nx?.air_date ? [nx.air_date, nx.season_number, nx.episode_number] : undefined,
+      nx: uk.nx, dl: uk.dl, us: uk.us,   // dl: how many days after America's date it gets here (uk-day.mjs). us: only America's date is known
       sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
       sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,   // which seasons those are, when some are empty
       en: type === 'tv' && /Ended|Canceled/.test(d.status || '') ? 1 : undefined,
