@@ -52,7 +52,7 @@
   const tv = async () => { if (new URLSearchParams(location.search).get('to') !== 'tv' || !A.token()) return false; try { location.replace((await A.call('POST', '/me/handoff')).to); return true; } catch (e) { return e.status !== 401 && e.status !== 423 && confirm('Couldn’t take you back to Tenner TV. Try again?') ? tv() : false; } };
   let remember = get('tenner-keep') !== '0', me = null, f = { mode: 'in', email: '' };
   async function enter({ token, user }) {
-    ['tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
+    try { if (get('tenner-want')) sessionStorage.setItem('tenner-want', get('tenner-want')); } catch {} ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
     dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync(); if (await tv()) return;
     sessionStorage.setItem('tenner-hello', '1'); if (!/^\?in\b/.test(location.search)) { dispatchEvent(new Event('tn:in')); return; }
     // back to where you were, with a welcome. A move link came straight here, so there's no page of Tenner's behind it
@@ -106,7 +106,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
       const email = em.value.trim(), key = await pwKey(email, pw.value), d = f.mode === 'up' ? await A.call('POST', '/auth/password/signup', { email, name: nm.value.trim(), key }) : f.mode === 'reset' ? await A.call('POST', '/auth/password/reset', { token: f.token, key }) : f.mode === 'confirm' ? await A.call('POST', '/auth/password/verify', { token: f.token, key }) : await A.call('POST', '/auth/password/login', { email, key });
       // a link someone else sent opens their account, not yours: unless this device asked for it, check before anything goes in
       if (f.mode === 'reset' && !(d.reset && d.reset === get('tenner-forgot')) && !theirs(d, d.user.name || 'another account')) { mode('in', { email: '' }); return; }
-      if (d.verify) { put('tenner-signup', d.verify); put('tenner-ticket', d.ticket || null); mode('check', { email: d.verify, fresh: true }); } else await enter(d);
+      if (d.verify) { try { put('tenner-want', sessionStorage.getItem('tenner-want')); } catch {} put('tenner-signup', d.verify); put('tenner-ticket', d.ticket || null); mode('check', { email: d.verify, fresh: true }); } else await enter(d);
     } catch (e) { if (e.data?.unverified) { put('tenner-signup', e.data.unverified); put('tenner-ticket', e.data.ticket || null); mode('check', { email: e.data.unverified }); } else { b.disabled = false; msg(says(e)); } }
   });
 
@@ -152,7 +152,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     if (me) inside();
   }
   async function load() {
-    const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; put('tenner-account', JSON.stringify(d.user)); inside(); if (first) counted(); if (A.stale) A.sync().then(() => me && inside()); }
+    const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; const old = get('tenner-account') !== JSON.stringify(d.user); put('tenner-account', JSON.stringify(d.user)); if (old) dispatchEvent(new Event('tn:account')); inside(); if (first) counted(); if (A.stale) A.sync().then(() => me && inside()); }
     catch (e) { if (e.status === 401) { f.note = 'You’ve been signed out on this device. Sign in again to carry on'; draw(); } else { A.stale = true; inside(); if (e.status === 423) return; if (!load.said) { load.said = 1; toast('Your account didn’t load. Check your connection'); } setTimeout(() => { if (A.token() === t && !me) load(); }, 15e3); } }
   }
   const change = async (method, path, body, done) => { const d = await A.call(method, path, body); if (d.user && me) { me.user = d.user; put('tenner-account', JSON.stringify(d.user)); dispatchEvent(new Event('tn:account')); inside(); } else await load(); if (done) toast(done); };

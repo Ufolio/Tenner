@@ -282,7 +282,7 @@
     sync: () => !acct.token() ? Promise.resolve() : syncing ||= (async () => {
       clearTimeout(soon);
       for (let i = 0; i < 6; i++) {
-        changed = false; const t = acct.token(), d = (await acct.call('PUT', '/me/data', { data: { tv: { pins: list(store.get(FAV, [])), pat: store.get(PAT, 0) || 0, rem: rem.all(), gone: store.get(GONE, {}) || {} } } })).data?.tv;
+        changed = false; const t = acct.token(), got = await acct.call('PUT', '/me/data', { data: { tv: { pins: list(store.get(FAV, [])), pat: store.get(PAT, 0) || 0, rem: rem.all(), gone: store.get(GONE, {}) || {} } } }), d = got.data?.tv; if (got.user && t && acct.token() === t) store.set(USER, got.user);
         if (!d || !t || acct.token() !== t) return;
         let pins = list(d.pins); const ops = Object.entries(store.get(OPS, {}) || {}).filter(([k, on]) => !!on !== pins.some((x) => x === k || local(x) === k));   // (the ones the account doesn't have yet)
          for (const [k, on] of ops) { pins = pins.filter((x) => x !== k && local(x) !== k); if (on) pins.push(k); }
