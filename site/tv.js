@@ -283,8 +283,9 @@
       for (let i = 0; i < 6; i++) {
         changed = false; const t = acct.token(), d = (await acct.call('PUT', '/me/data', { data: { tv: { pins: list(store.get(FAV, [])), pat: store.get(PAT, 0) || 0, rem: rem.all(), gone: store.get(GONE, {}) || {} } } })).data?.tv;
         if (!d || !t || acct.token() !== t) return;
-        const ops = Object.entries(store.get(OPS, {}) || {}); let pins = list(d.pins); for (const [k, on] of ops) { pins = pins.filter((x) => x !== k && local(x) !== k); if (on) pins.push(k); }
-        store.set(FAV, pins); store.set(PAT, ops.length ? Math.max(Date.now(), (d.pat || 0) + 1) : d.pat || 0); store.set(OPS, null);
+        let pins = list(d.pins); const ops = Object.entries(store.get(OPS, {}) || {}).filter(([k, on]) => !!on !== pins.some((x) => x === k || local(x) === k));   // (the ones the account doesn't have yet)
+         for (const [k, on] of ops) { pins = pins.filter((x) => x !== k && local(x) !== k); if (on) pins.push(k); }
+        store.set(FAV, pins); store.set(PAT, ops.length ? Math.max(Date.now(), (d.pat || 0) + 1) : d.pat || 0); store.set(OPS, ops.length ? Object.fromEntries(ops) : null);
         if (changed || ops.length) continue;
         store.set(REM, list(d.rem)); store.set(GONE, d.gone || {}); owed = false; draw(); return;
       }

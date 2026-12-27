@@ -173,7 +173,7 @@
   // without "stay signed in", the last window closed a while ago: out, with anything unsent sent first
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !here && navigator.onLine && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
-      put(UNSENT, JSON.stringify({ t: get(SES), at: Date.now(), data: account.local() }));
+      put(UNSENT, JSON.stringify({ t: get(SES), who: account.user()?.created, at: Date.now(), data: account.local() }));
       [SES, ACC, KEEP, ALIVE, HELD, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe(); window.caches?.delete('tenner-api-v1').catch(() => {});
       addEventListener('load', () => alerts.disable());
     } }
@@ -184,7 +184,11 @@
     sending = true; const headers = { 'content-type': 'application/json', authorization: `Bearer ${u.t}` };
     try {
       const r = await fetch(`${API}/me/data`, { method: 'PUT', headers, body: JSON.stringify({ data: u.data }) });
-      if (r.ok || r.status === 401) { put(UNSENT, null); if (r.ok) fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers }).catch(() => {}); } else if (r.status === 400 || r.status === 413) put(UNSENT, null); else throw new Error(r.status);
+      if (r.ok || r.status === 401) {
+        put(UNSENT, null);
+        if (r.status === 401 && u.who && !(await r.json().catch(() => ({}))).deleted) put(LEFT, JSON.stringify({ who: u.who, at: u.at, data: u.data }));   // that sign-in was ended elsewhere: kept for when they're next in
+        if (r.ok) fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers }).catch(() => {});
+      } else if (r.status === 400 || r.status === 413) put(UNSENT, null); else throw new Error(r.status);
     } catch { setTimeout(unsent, tries++ < 4 ? 1500 : 6e4); } finally { sending = false; }
   };
   unsent(); addEventListener('online', unsent);
