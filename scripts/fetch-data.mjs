@@ -1356,6 +1356,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const was = JSON.stringify(newList), not = [], charted = new Set(data.services.flatMap((v) => ['tv', 'movie'].flatMap((t) => (v[t] || []).map((i) => `${v.key} ${key(t, i.id)}`)))); newList.leaving = (newList.leaving || []).filter((v) => v.gb);
         newList.items = newList.items.filter((it) => {
           const x = it.id && titles.items[key(it.type, it.id)], s = home(it), se = it.type === 'tv' && x?.se;
+          if (it.type === 'movie' && newList.items.some((o) => o.type === 'tv' && o.service === it.service && o.title === it.title)) { not.push(`${it.title}, the film`); return false; }   // the series' second half, filed as an old film of the same name
           if ((se && it.season > se) || (s.size && !s.has(it.service))) return false;
           const d = really(it, x, s.has(it.service) || charted.has(`${it.service} ${key(it.type, it.id)}`)); if (!d) { not.push(`${it.title}${it.season ? ` ${it.season}` : ''}`); return false; }
           if (d !== it.date) { not.push(`${it.title} moved to ${d}`); it.date = d; } return true;
