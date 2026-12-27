@@ -7,7 +7,7 @@
   const HUES = { 210: 'Blue', 265: 'Purple', 330: 'Pink', 5: 'Red', 30: 'Orange', 145: 'Green', 175: 'Teal' };
   const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
   const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
-  const day = (t) => { const d = (Date.now() - t) / 864e5; return isNaN(d) ? 'a while ago' : d < 1 ? 'today' : d < 2 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d > 300 ? { year: 'numeric' } : {}) }); };
+  const day = (t) => { const at = (x) => new Date(x).setHours(12, 0, 0, 0), d = Math.round((at(Date.now()) - at(t)) / 864e5); return isNaN(d) ? 'a while ago' : d < 1 ? 'today' : d < 2 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d > 300 ? { year: 'numeric' } : {}) }); };
   const says = (e) => e?.name === 'NotAllowedError' ? 'Cancelled' : e?.name === 'InvalidStateError' ? 'This device already has a passkey for your account' : e instanceof TypeError ? (navigator.onLine ? 'Couldn’t reach Tenner. Check your connection and try again' : 'You’re offline. Try again when you’re back online') : e?.message || 'Something went wrong';
   const NAME = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to Watch' };
   let tt = 0;
@@ -47,7 +47,7 @@
     }).catch(() => {});
   }
   // Tenner TV sent you here to sign in (?to=tv): it's handed a session of its own, and you go back to it
-  const tv = async () => { if (new URLSearchParams(location.search).get('to') !== 'tv' || !A.token()) return false; try { location.replace((await A.call('POST', '/me/handoff')).to); return true; } catch { return false; } };
+  const tv = async () => { if (new URLSearchParams(location.search).get('to') !== 'tv' || !A.token()) return false; try { location.replace((await A.call('POST', '/me/handoff')).to); return true; } catch (e) { return e.status !== 401 && e.status !== 423 && confirm('Couldn’t take you back to Tenner TV. Try again?') ? tv() : false; } };
   let remember = get('tenner-keep') !== '0', me = null, f = { mode: 'in', email: '' };
   async function enter({ token, user }) {
     ['tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));

@@ -53,7 +53,7 @@
 @media(hover:hover){.cd:hover>img{transform:scale(1.03)}}.cd:active{filter:brightness(.88)}
 .cd .chip{position:absolute;z-index:2;left:0;top:0}.chip{display:grid;place-items:center;height:40px;min-width:62px;padding:8px 12px;border-radius:10px 0;background:rgba(20,20,22,.84)}.chip img{display:block;max-width:58px;max-height:24px}.chip b{font-size:11px;color:#f5f5f7}
 .cd .cp{position:absolute;z-index:2;left:14px;right:14px;bottom:12px}.app .cd .cp b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:19px;line-height:1.15;text-wrap:balance}
-.cd .cp em{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:12px;color:rgba(255,255,255,.86);white-space:nowrap}.cd .pb{margin-top:8px}
+.cd .cp em{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:12px;color:rgba(255,255,255,.86);white-space:nowrap}.cd .cp em>span{flex:none}.cd .cp em>span:last-child:not(:first-child){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.cd .pb{margin-top:8px}
 /* channels, reminders and search: lists */
 .app .chs .li{min-height:60px}.chs .li>a:not(.ct){flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center}.chs .nm{font-weight:600}.chs .sb{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis}
 .chs .li .btn.sq svg{width:18px;height:18px}.rems time{flex:none;width:96px;font-size:28px;line-height:1}.rems time small{font:500 12px/1 var(--font);margin-left:2px;color:var(--dim)}

@@ -170,7 +170,7 @@ main{animation:fade .22s ease-out}.shelf{animation:fade .3s ease-out}
 .row{margin:0 -16px;padding:4px 16px;scroll-padding:16px;gap:12px}.row>*{width:142px}.row:has(>.lnd)>*{width:min(76vw,320px)}.arr{display:none}
 .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}.sb{font-size:13px}
 .app .menu button{height:44px}.menu{top:50px}.app .link{display:inline-flex;align-items:center;height:44px}
-.app .find{display:flex;height:44px;margin:0;width:100%}.flt{width:calc(100% + 32px);margin:0 -16px!important;padding:0 16px;overflow-x:auto;scrollbar-width:none}.flt>*{flex:none}.app .find input{font-size:16px}
+.app .find{display:flex;height:44px;margin:0;width:100%}.app .find input{font-size:16px}
 .tabs{display:flex;flex:none;border-top:1px solid var(--sep);background:var(--side);padding:4px 4px max(8px,env(safe-area-inset-bottom))}
 .app .tabs a{flex:1;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--dim)}
 .app .tabs a[aria-current=page]{color:var(--accink)}
@@ -209,7 +209,7 @@ html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden
 .app .link{cursor:pointer}
 @media (prefers-reduced-transparency:reduce){.top:has(*):before{background:var(--win);backdrop-filter:none;-webkit-backdrop-filter:none}.app .glows.on~.side{background-color:var(--side)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:760px){.mob{padding-top:max(8px,env(safe-area-inset-top))}.toast{white-space:normal;width:max-content;max-width:90vw;text-align:center;bottom:84px}.ppl>*{width:92px}.ph{width:80px;height:80px}.menu.up{bottom:50px}.li{min-height:48px}.nt{font-size:13px}.app .hd .link,.app .revs .link{height:44px}.form .li .seg button{padding:0 8px}}
+@media(max-width:760px){.mob{padding-top:max(8px,env(safe-area-inset-top))}.toast{white-space:normal;width:max-content;max-width:90vw;text-align:center;bottom:84px}.ppl>*{width:92px}.ph{width:80px;height:80px}.menu.up{bottom:50px}.li{min-height:48px}.nt{font-size:13px}.app .hd .link,.app .revs .link{height:44px}}
 /* ---------- the account, About, Privacy and dialogs ---------- */
 .app .in{height:30px;padding:0 12px;border:0;border-radius:8px;background:var(--ctl);color:var(--ink);min-width:0;-webkit-appearance:none}.app .in::placeholder{color:var(--dim);opacity:1}.li .in{width:200px}
 .app .btn:disabled{opacity:.5}.app .red{color:#ff6961}[data-theme=light] .app .red{color:#c62f28}
@@ -302,9 +302,9 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .app .mob .bk{width:auto;padding:0 12px 0 4px!important;margin-right:auto;font-size:17px;color:var(--accink)}.app .mob .bk~.brand{display:none}.page>.bk{display:none}.page>.bk+*{margin-top:0}
 
 /* headings, lists and gaps to match */
-.app .form .li h3{font-size:16px}
+
 .app main[data-k=wl] .hd .r{width:100%;margin:12px 0 0}.app main[data-k=wl] .hd .seg{flex:1}.app main[data-k=wl] .hd .seg button{flex:1}
-.app main[data-k=ton]>.shelf,.app main[data-k=ton]>section:last-child{margin-top:32px}
+.app main[data-k=ton]>section:last-child{margin-top:32px}
 }
 /* Top 10 on a phone: pick a service, see its chart */
 @media(max-width:760px){
@@ -322,8 +322,8 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(min-width:761px){.app{--n:4}}@media(min-width:900px){.app{--n:5}}@media(min-width:1241px){.app{--n:6}}@media(min-width:1481px){.app{--n:7}}@media(min-width:1761px){.app{--n:8}}@media(min-width:2101px){.app{--n:10}}
 /* Sections sit further apart than the things inside them */
 @media(min-width:761px){
-.page>*+*,.app .home .page>*+*{margin-top:40px}.page>.hd:first-child+*{margin-top:24px}.page>.bk+*{margin-top:16px}.app .page.form>*+*{margin-top:32px}
-.app .form .li h3{font-size:14px}.form .hd{margin-bottom:8px}
+.page>*+*,.app .home .page>*+*{margin-top:40px}.page>.hd:first-child+*{margin-top:24px}.page>.bk+*{margin-top:16px}
+.form .hd{margin-bottom:8px}
 }
 /* the named row of services on Top 10 */
 .picks{position:relative;display:flex;gap:4px;margin:0 calc(-1*var(--m));padding:0 12px;overflow-x:auto;scrollbar-width:none}.picks::-webkit-scrollbar{display:none}
@@ -469,7 +469,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .wins,.mates{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 24px}.app .wins .li,.app .mates .li{border:0;min-height:56px}.wins .sb{display:block;white-space:normal}.mates .sb{display:block;text-overflow:ellipsis}.wins .acc svg{width:20px;height:20px}.mates .ph{width:48px;height:48px;margin:0;font-size:18px;flex:none}
 .tw{color:var(--dim);transition:transform .22s cubic-bezier(.3,.8,.3,1)}[aria-expanded=true]>.tw{transform:rotate(90deg)}.fold-s+.fold-s{border-top:1px solid var(--sep)}.app .fold-s>.li{font-weight:500}.fold-s>.li .dim{font-weight:400}
 .eps-l{margin-left:28px;padding-bottom:8px;animation:unfold .24s cubic-bezier(.3,.8,.3,1)}@keyframes unfold{from{opacity:0;transform:translateY(-8px)}}.eps-l .li{border-top:1px solid var(--sep)}
-.eps-l .ck{flex:none}.fv{margin-left:auto;text-align:right;min-width:0;overflow-wrap:anywhere}.deep .li:has(>.fv)>.dim:first-child{flex:none}.app .deep .note{background:var(--ctl);box-shadow:none;margin-top:8px}.bio{line-height:1.55;font-size:14px;white-space:pre-line}.deep .bio+.btn{margin:12px 0 4px}
+.eps-l .ck{flex:none}.fv{margin-left:auto;text-align:right;min-width:0;overflow-wrap:anywhere}.deep .li:has(>.fv)>.dim:first-child{flex:none}.app .deep .note{background:var(--ctl);box-shadow:none;margin-top:8px}.bio{line-height:1.55;font-size:14px;white-space:pre-line}
 }
 @media(min-width:1301px) and (max-width:1600px){.fc b{font-size:34px}}@media(min-width:761px) and (max-width:1300px){.fc b{font-size:34px}.fc:nth-child(n+6 of .fc){display:none}}@media(min-width:761px) and (max-width:1100px){.fc:nth-child(n+5 of .fc){display:none}.fc b{font-size:30px}}
 @media(min-width:761px) and (max-width:1100px){.bento{grid-template-columns:minmax(0,1fr)}}
@@ -480,7 +480,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .pk-b{position:relative;margin-top:-8px;padding:0 16px 16px;display:grid;gap:8px}.app .peek h3{font-size:var(--t3);font-weight:700;letter-spacing:-.01em;line-height:1.25}.pk-b p.dim{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px}
 .pk-o{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.45}.peek .gh{height:54px}
 .peek ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px;font-weight:500}.peek li{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}.peek li svg{color:var(--accink);width:18px;height:18px}.peek li .dim{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.peek .acts{margin-top:4px}
-@media(min-width:761px){.app .deep .tline{font-size:var(--t3);font-weight:600}.fold-s .cp .dim{margin-left:10px}.deep .li~.acts{margin:12px 0 4px}
+@media(min-width:761px){.app .deep .tline{font-size:var(--t3);font-weight:600}.fold-s .cp .dim{margin-left:10px}
 .bento>div:first-child .abt,.bento~.box .abt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}@media(min-width:1101px){.app .bento~.box .abt{grid-template-columns:repeat(3,minmax(0,1fr))}.bento~.box .abt .li:nth-child(3){border-top:0}}.bento>div:first-child .abt .li:nth-child(2),.bento~.box .abt .li:nth-child(2){border-top:0}.level{align-items:stretch}.level>div{display:flex;flex-direction:column}.level>div>:last-child{flex:1}.level [data-k=note]{display:flex;flex-direction:column}.level .note{flex:1}
 .app .home.deep .page>.bento+.box{margin-top:16px}.vids{display:grid;align-items:start;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:4px 0}.vp{display:grid;position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--ctl) center/cover;box-shadow:var(--art);margin-bottom:8px}.vp i{position:relative;margin:auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff;transition:transform .2s ease}.vids button:hover i{transform:scale(1.12)}.full-w{grid-template-columns:repeat(6,minmax(0,1fr))}.vids .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 @media(min-width:761px) and (max-width:1300px){.vids:not(.full-w){grid-template-columns:repeat(2,minmax(0,1fr))}.full-w{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -602,7 +602,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(max-width:350px){.deep .hero [data-a=save] svg{display:none}.fc b{font-size:22px}.app .hero h1{font-size:34px}}
 /* ---------- the Watchlist on computers: hours to go, then a numbered list you put in order ---------- */
 .togo .big{display:flex;align-items:flex-end;gap:16px}.app .togo b{font:600 96px/.74 Playfair,Georgia,serif;font-variant-numeric:lining-nums;padding-bottom:3px}.togo .big>span{font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.012em}.togo .dim{display:block;font-size:14px;font-weight:450;letter-spacing:0}
-.split{display:flex;gap:3px;height:10px;margin-top:26px}.split i{flex:1 0 0;min-width:6px;border-radius:3px;transform-origin:0 50%;animation:grow .6s cubic-bezier(.2,.8,.2,1)}@keyframes grow{from{transform:scaleX(0)}}
+.split{display:flex;gap:3px;height:10px;margin-top:26px}.split i{flex:1 0 0;min-width:6px;border-radius:3px;transform-origin:0 50%;animation:grow .6s cubic-bezier(.2,.8,.2,1)}
 .keys{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 24px;font-size:13px}.keys li{display:flex;align-items:center;gap:8px;white-space:nowrap}.keys li:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}.app .keys .ico{width:18px;height:18px}.keys .dim{display:inline;font-size:13px}
 .app main[data-k=wq] .hd>h2+.dim{margin-left:12px;align-self:flex-end;padding-bottom:3px}
 .qu{list-style:none;margin:0;padding:0;border-radius:12px;background:var(--grp);user-select:none;-webkit-user-select:none}
@@ -718,3 +718,5 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(hover:hover){:is(.card,.lnd,.qt,.li,.ten-l button,.res .sb):hover .svs{--by:calc(var(--z) + 5px)}:is(.card,.lnd,.qt,.li,.ten-l button,.res .sb):hover .svs i+i .ico{transform:none;filter:none}:is(.card,.lnd):hover .svs.many+span{opacity:0;margin-left:-8px}}
 .svs.out{--by:calc(var(--z) + 5px)}.app .svs.out i+i .ico{transform:none;filter:none}.svs.out+span{opacity:0;margin-left:-8px}
 @media(max-width:760px){.svs{--z:34px;--by:7px}.one .li .rt:has(.svs){display:grid;grid-template-columns:auto auto;justify-content:end;gap:5px 8px}.one .li .rt .svs{grid-column:1/-1;justify-self:end}.one .li .rt>:last-child:not(.svs){grid-column-end:-1;justify-self:end}}
+/* Rows below a phone's screen are laid out as you get near them, so Home is ready sooner */
+@media(max-width:760px){.home .shelf{content-visibility:auto;contain-intrinsic-size:auto 300px}}

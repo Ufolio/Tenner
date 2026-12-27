@@ -58,7 +58,7 @@
   if (!document.querySelector('.ab,.tv')) addEventListener('load', () => setTimeout(async () => {
     if (lite() || document.hidden) return;
     try {
-      const p = aboutPics(await (await fetch('data/trending.json')).json());
+      const p = aboutPics(await (await fetch('data/trending.json', { cache: 'force-cache' })).json());
       fetch(src.replace('frame.js', 'about.js'), { priority: 'low' }).catch(() => {});
       const todo = [p.screen, p.haze, ...p.posters, p.big].filter(Boolean);
       const next = () => { const u = todo.shift(); if (!u) return; const i = new Image(); i.fetchPriority = 'low'; if (u === p.haze) i.crossOrigin = 'anonymous'; i.onload = i.onerror = next; i.src = u; };

@@ -90,7 +90,7 @@ window.tnTransfer = (say) => {
       const l = o.w.filter((x) => Array.isArray(x) && good(x[0])), had = new Set(saved.all().map((x) => x.k)), n = l.filter((x) => !had.has(x[0])).length, p = Object.entries(o.p || {}).filter(([k, v]) => good(k) && spot(v) && !progress.get(k)).length;
       if (!n && !p) { say('Everything in that link is already here'); return; }
       if (!confirm(`Add ${[n && `${many(n, 'title')} to your Watchlist`, p && `where you’re up to in ${many(p, 'show')}`].filter(Boolean).join(' and ')} from your other device?`)) return;
-      const [a] = add(l.map((x) => item(x[0], x[1], x[2], typeof x[3] === 'string' && x[3] ? (x[3][0] === '/' ? IMG + x[3] : x[3]) : null))); rest(o.p, o.s); say(`${many(a, 'title')} added`);
+      const [a, full] = add(l.map((x) => item(x[0], x[1], x[2], typeof x[3] === 'string' && x[3] ? (x[3][0] === '/' ? IMG + x[3] : x[3]) : null))); const shows = rest(o.p, o.s); say([a && `${many(a, 'title')} added`, full && `${full} didn’t fit (${saved.MAX} is the most)`, shows && `Your place in ${many(shows, 'show')} added`].filter(Boolean).join(', ') || 'Everything in that link is already here');
     },
   };
 };

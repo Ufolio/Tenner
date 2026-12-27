@@ -28,8 +28,8 @@ await Promise.all([
   part('charts', async () => {
     const d = await data('trending'); fresh('charts', d.generatedAt, 2); ok(!d.sample, 'charts are real, not sample data');
     ok(d.overall.tv.length >= 10 && d.overall.movie.length >= 10, `UK charts: ${d.overall.tv.length} shows, ${d.overall.movie.length} films`);
-    // said once, on its third day: a show can be this popular and not be out in the UK at all
-    for (const x of d.unplaced || []) { const h = hours(x.at); ok(h < 48 || h > 78, `${x.n} is as popular as the top five, but no source says where it streams in the UK (${Math.round(h)} h)`); }
+    // said once, on its third morning: a show can be this popular and not be out in the UK at all
+    for (const x of d.unplaced || []) { const h = hours(x.at); if (hours(x.seen) < 6 && new Date().getUTCHours() < 12) ok(h < 48 || h >= 72, `${x.n} is as popular as the top five, but no source says where it streams in the UK (${Math.round(h)} h)`); }
     for (const s of d.services) ok((s.tv?.length ?? 0) >= 10 && ((s.movie?.length ?? 0) >= 10 || s.key === 'discovery'), `${s.label}: ${s.tv?.length ?? 0} shows, ${s.movie?.length ?? 0} films`);   // Discovery+ has hardly any films, so no film chart
     for (const s of d.services) for (const [k, t] of Object.entries(s.kept || {})) ok(hours(t) < 48, `${s.label}'s ${k === 'tv' ? 'shows' : 'films'} are ${age(hours(t))} old: TMDB has stopped listing it`);
     ok(d.services.length >= 6, `${d.services.length} services`);

@@ -88,7 +88,7 @@
   };
 
   // ---------- the account ----------
-  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here', UNSENT = 'tenner-unsent';
+  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here', UNSENT = 'tenner-unsent', LEFT = 'tenner-left';
   const brief = () => get(KEEP) === '0' && !!get(SES);   // signed in without "stay signed in": ends soon after the last window closes
   let beat = 0;
   const alive = () => {
@@ -123,7 +123,7 @@
     async call(method, path, body) {
       const t = get(SES), r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
       const d = await r.json().catch(() => ({}));
-      if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) account.forget();   // (a wrong password isn't the end of a session)
+      if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) { if (owed && !d.deleted && !leaving && account.user()) put(LEFT, JSON.stringify({ who: account.user().created, at: Date.now(), data: account.local() })); account.forget(); }   // (a wrong password isn't the end of a session)
       if (t && get(SES) === t) { if (r.status === 423) account.lock(true); else if (r.ok && path.startsWith('/me')) account.lock(false); }
       if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong'), { status: r.status, data: d });
       return d;
@@ -140,8 +140,10 @@
     // send what's here, get back both sides merged; anything changed here meanwhile goes round again
     sync() {
       const t = get(SES); if (!t) return Promise.resolve(null); if (busy) return busy;
-      const was = JSON.stringify(account.local()); let again = false;
-      busy = account.call('PUT', '/me/data', { data: JSON.parse(was) }).then(({ data, user, staff }) => {
+      const was = JSON.stringify(account.local()), l = obj(LEFT); let again = false;
+      // changes made here before this device was signed out from somewhere else go back to the same account, for a month
+      if (l.at) put(LEFT, null); const first = l.data && l.who === account.user()?.created && Date.now() - l.at < 2592e6 ? account.call('PUT', '/me/data', { data: l.data }).catch(() => {}) : Promise.resolve();
+      busy = first.then(() => account.call('PUT', '/me/data', { data: JSON.parse(was) })).then(({ data, user, staff }) => {
         if (get(SES) !== t) return null;
         if (!!staff !== account.staff()) { put('tenner-staff', staff ? '1' : null); say('tn:account'); }
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
@@ -187,7 +189,7 @@
   alive();
   if (get(SES)) setTimeout(account.sync, 600);
   // an account locked or unlocked while a page is open: asked when you come back to it, and every five minutes while you're there
-  let asked = Date.now(); const check = () => { if (document.hidden || !get(SES) || Date.now() - asked < 6e4) return; asked = Date.now(); account.call('GET', '/me').catch(() => {}); };
+  let asked = Date.now(); const check = () => { if (document.hidden || !get(SES) || Date.now() - asked < 6e4) return; asked = Date.now(); account.sync(); };   // (and what your other devices have changed comes with it, so this one can't put it back)
   document.addEventListener('visibilitychange', check); setInterval(check, 3e5);
   // another window changed something
   addEventListener('storage', (e) => {

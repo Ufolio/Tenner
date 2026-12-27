@@ -3,7 +3,7 @@
 // last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
 // 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.59.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.60.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
@@ -58,7 +58,7 @@ async function networkFirst(e) {
   const kept = async () => (await c.match(key.toString())) || (nav ? c.match(`${key.origin}${key.pathname}.html`) : null);   // /about is about.html
   // no connection and no copy of this page: a shared title's link opens that title at home, anything else opens home
   const shared = nav && key.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);
-  const fromCache = async () => (await kept()) || (shared ? Response.redirect(`./?t=${shared[1]}`) : nav ? c.match('./') : null);
+  const fromCache = async () => (await kept()) || (shared ? Response.redirect(`./?t=${shared[1]}`) : nav ? key.pathname.split('/').length > 2 ? Response.redirect('/') : c.match('./') : null);
   // pages always ask the server whether there's a newer copy (a quick "not changed" if not), so a new version's page
   // arrives at once, and with it that version's own scripts and styles
   const net = fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then(async (res) => {

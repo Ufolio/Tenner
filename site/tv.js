@@ -80,7 +80,7 @@
     return { page: '', key: byKey.has(seg) ? seg : first(), at, q: '', day: '' };
   }
   const link = (k, a) => `/${k}${a ? `?at=${a.toString(36)}` : ''}`;
-  function go(to, { replace } = {}) { keepAt(); const was = v.page + v.key; if (to !== location.pathname + location.search) history[replace ? 'replaceState' : 'pushState'](null, '', to); v = read(); draw(); body.scrollTop = 0; arrived(was); }
+  function go(to, { replace } = {}) { keepAt(); const was = v.page + v.key; if (to !== location.pathname + location.search) history[replace || history.state?.sheet ? 'replaceState' : 'pushState'](null, '', to); v = read(); draw(); body.scrollTop = 0; arrived(was); }
   addEventListener('popstate', () => { shut(1); keepAt(); const was = v.page + v.key; v = read(); draw(); inner().scrollTop = scrolls.get(shown) || 0; arrived(was); });
   // only what changed is drawn again, and the focus stays where it was
   const put = (el, html) => {   // (the bars and the minutes left are moved on by tick)
@@ -134,8 +134,12 @@
     art(p).then((url) => { if (g._k !== k || !g.isConnected) return; const e = document.createElement('div'); e.className = url ? 'im' : 'im none'; if (url) e.style.backgroundImage = `url("${url}")`; const old = [...g.children]; g.append(e); setTimeout(() => old.forEach((x) => x.remove()), 700); });
   }
   const scroller = () => wide() ? $('.g-l') : body;
-  function spy() { const s = $('.g-day select'); if (!s || !wide()) return; const l = $('.g-l'), y = l.getBoundingClientRect().top + 40; let d = s.options[0]?.value; for (const h of l.querySelectorAll('h2')) if (h.getBoundingClientRect().top <= y) d = h.id.slice(1); if (d && s.value !== d) s.value = d; }
-  function jump(d) { const h = document.getElementById(`d${d}`), s = scroller(), off = wide() ? 0 : top.offsetHeight + $('.beta').offsetHeight; const aim = () => h ? s.scrollTop + h.getBoundingClientRect().top - (wide() ? s.getBoundingClientRect().top + 20 : off) : 0; s.scrollTo({ top: aim(), behavior: 'auto' }); requestAnimationFrame(() => { s.scrollTop = aim(); }); }
+  function spy() {   // the day in the menu is the one you're looking at
+    const s = $('.g-day select'); if (!s) return; if (!wide()) { const h = $('.g-l h2'); if (body.scrollTop < 200 && !(h?.getBoundingClientRect().top < 200)) s.selectedIndex = 0; return; }   // (on a phone the menu's at the top of the list, so that's always the first)
+    const l = $('.g-l'), y = l.getBoundingClientRect().top + 40; let d = s.options[0]?.value; if (l.scrollTop > 40 && l.scrollTop + l.clientHeight >= l.scrollHeight - 4) { if (picked) s.value = picked; return; }
+    for (const h of l.querySelectorAll('h2')) if (h.getBoundingClientRect().top <= y) d = h.id.slice(1); if (d && s.value !== d) s.value = d; }
+  let picked = '';   // the last days can be too short to reach the top
+  function jump(d) { picked = d; const h = document.getElementById(`d${d}`), s = scroller(), off = wide() ? 0 : top.offsetHeight + $('.beta').offsetHeight; const aim = () => h ? s.scrollTop + h.getBoundingClientRect().top - (wide() ? s.getBoundingClientRect().top + 20 : off) : 0; s.scrollTo({ top: aim(), behavior: 'auto' }); requestAnimationFrame(() => { s.scrollTop = aim(); }); }
   const step = (n) => { const l = row(), i = l.findIndex((c) => c.k === v.key), c = l[(i + n + l.length) % l.length]; if (c) go(link(c.k), { replace: true }); };
 
   // ---------- films, sport and children ----------
@@ -152,7 +156,7 @@
       else for (const p of l.filter((p) => dayOf(Math.max(p.a, mins())) === day)) { const h = hour(p.a); add(live(p) ? 'On Now' : h < 5 ? 'Late' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening', p); }
       inner = (v.page === 'sport' ? '' : `<div class="days" role="group" aria-label="Day">${days.map((x) => `<a class="btn" href="/${v.page}?day=${x}" data-a="day" data-v="${x}"${x === day ? ' aria-current="true" aria-pressed="true"' : ''}>${esc(dayName(x, 1))}</a>`).join('')}</div>`) + ([...by].map(([k, g]) => `<section><div class="hd"><h2>${esc(k)}</h2></div><div class="cds">${g.map(card).join('')}</div></section>`).join('') || `<div class="none"><p>${empty}</p></div>`);
     }
-    page(title, inner, v.page === 'films' ? '<a class="btn kid" href="/children">For Children</a>' : '');   // (on phones, Children isn't in the bar at the bottom)
+    page(title, inner, v.page === 'films' ? '<a class="btn kid" href="/children">For Children</a>' : ''); { const w = $('.days', body), on = w && $('[aria-current]', w); if (on) w.scrollLeft = on.offsetLeft - w.offsetLeft - (w.clientWidth - on.offsetWidth) / 2; }   // (on phones, Children isn't in the bar at the bottom)
   }
   const page = (h, html, r = '') => put(body, `<main class="page" data-k="${v.page}"><div class="hd"><h1>${esc(h)}</h1>${r}</div>${html}</main>`);
 
@@ -170,7 +174,7 @@
   const fold = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
   function search() {
     const box = $('#q2'); if (!box) { page('Search', `<label class="find s-in">${I.find}<input type="search" id="q2" value="${esc(v.q)}" placeholder="Programmes and channels" aria-label="Search programmes and channels" autocomplete="off"></label><div class="res-l"></div>`); if (!wide() || innerWidth <= 1100) $('#q2').focus({ preventScroll: true }); } else if (document.activeElement !== box) box.value = v.q;
-    const out = $('.res-l', body), q = fold(v.q), f = have('find'); if (!f) load('find').then(() => draw(), () => put(out, lost));
+    const out = $('.res-l', body), q = fold(v.q), f = have('find'); load('find').then((d) => { if (d !== f && v.page === 'search') draw(); }, () => { if (!f) put(out, lost); });
     if (q.length < 2) return put(out, '<p class="dim">Search the week ahead on every channel.</p>'); if (!f) return put(out, '<div class="gh" style="height:240px"></div>');
     const ok = new Set(mine().map((c) => c.k)), ch = mine().filter((c) => fold(c.n).includes(q)).slice(0, 6), hit = [];
     for (const [t, film, on] of f) { const n = fold(t), i = ` ${n}`.indexOf(` ${q}`); if (i < 0) continue; const x = on.filter((o) => ok.has(o[0]) && o[2] > mins()); if (x.length) hit.push([n === q ? 0 : i ? 2 : 1, x[0][1], t, film, x]); }
@@ -183,18 +187,18 @@
     const me = u(), [n, b] = note(), th = (() => { try { return localStorage.getItem('tenner-theme') || 'dark'; } catch { return 'dark'; } })(), seg = (i, l, on, label) => `<div class="seg" role="group" aria-label="${label}">${l.map(([k, t]) => `<button type="button" data-a="${i}" data-v="${k}" aria-pressed="${k === on}">${t}</button>`).join('')}</div>`;
     page('Settings', `<section><div class="box"><div class="li"><span class="cp">Where You Live<span class="nt dim">Sets which BBC and ITV you see. Kept on this device.</span></span><span class="rt"><select class="pop" data-i="where" aria-label="Where you live">${[['e', 'England'], ['s', 'Scotland'], ['w', 'Wales'], ['n', 'Northern Ireland']].map(([k, t]) => `<option value="${k}"${k === where() ? ' selected' : ''}>${t}</option>`).join('')}</select></span></div><div class="li"><span class="cp">Look</span><span class="rt">${seg('look', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Auto']], th, 'Look')}</span></div><div class="li"><span class="cp">Notifications<span class="nt dim">${n}</span></span><span class="rt">${b}</span></div></div></section>
       <section><div class="hd"><h2>Your Account</h2></div><div class="box"><div class="li">${me ? face(me) : ''}<span class="cp">${me ? esc(me.name || 'Account') : 'Tenner Account'}<span class="nt dim">${me ? 'Your channels and reminders are the same on all your devices.' : 'Sign in to keep your channels and reminders on all your devices.'}</span></span><span class="rt"><button type="button" class="btn" data-a="${me ? 'out' : 'in'}">${me ? 'Sign Out' : 'Sign In'}</button></span></div></div></section>
-      <section><p class="dim">Tenner TV is a beta. Listings are for Freeview${ix ? `, last updated ${Date.now() - Date.parse(ix.generatedAt) < 6e6 ? '' : `${esc(when(Date.parse(ix.generatedAt) / 6e4)).toLowerCase()} `}at ${clock(Date.parse(ix.generatedAt) / 6e4)}` : ''}. Film and programme details come from TMDB, which doesn’t endorse or certify Tenner TV.</p><p class="foot-note"><a href="https://tenner.stream/">Tenner</a><a href="https://tenner.stream/legal.html">Privacy</a></p></section>`);
+      <section><p class="dim">Tenner TV is a beta. Listings are for Freeview${ix ? `, last updated ${Date.now() - Date.parse(ix.generatedAt) < 6e6 ? '' : `${esc(when(Date.parse(ix.generatedAt) / 6e4)).replace(/^(Today|Tonight|Tomorrow|Yesterday)/, (x) => x.toLowerCase())} `}at ${clock(Date.parse(ix.generatedAt) / 6e4)}` : ''}. Film and programme details come from TMDB, which doesn’t endorse or certify Tenner TV.</p><p class="foot-note"><a href="https://tenner.stream/">Tenner</a><a href="https://tenner.stream/legal.html">Privacy</a></p></section>`);
   }
 
   // ---------- a programme ----------
   let dlg = null;
   const lift = () => { const b = $('.bann'); if (b) { (dlg || app).append(b); b.showPopover?.(); } };   // a reminder stays on top, and can be pressed
-  const shut = (now) => { const d = dlg; if (!d) return; dlg = null; if (now) { d.close(); return; } d.classList.add('bye'); setTimeout(() => d.close(), 220); };
+  const shut = (now) => { const d = dlg; if (!d) return; dlg = null; if (now) { d.close(); return; } if (history.state?.sheet) history.back(); d.classList.add('bye'); setTimeout(() => d.close(), 220); };
   function open(cls, html, label) {
     shut(1); const from = document.activeElement, d = document.createElement('dialog'); d.className = `tvd ${cls}`; d.setAttribute('aria-labelledby', label); d.innerHTML = html; d.tabIndex = -1; app.append(d); dlg = d;
     d.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); d.addEventListener('close', () => { if (dlg === d) dlg = null; lift(); d.remove(); const back = from?.isConnected ? from : from?.dataset?.a ? $(`[data-a="${from.dataset.a}"][data-v="${CSS.escape(from.dataset.v || '')}"]`) : null; (back || body).focus({ preventScroll: true }); });
     let down = false; d.addEventListener('pointerdown', (e) => { down = e.target === d; }); d.addEventListener('click', (e) => { if (e.target === d && down && !d.classList.contains('fbd')) shut(); });
-    d.showModal(); d.focus({ preventScroll: true }); lift(); return d;
+    d.showModal(); d.focus({ preventScroll: true }); lift(); if (!history.state?.sheet) history.pushState({ sheet: 1 }, ''); return d;   // (Back closes it, and leaves you on the page)
   }
   async function info(k, a) {
     const c = byKey.get(k); let l = null; try { l = await load(k); } catch { toast('That didn’t load. Check your connection and try again.'); return; }
@@ -238,16 +242,26 @@
     const ev = l.flatMap((r) => ['BEGIN:VEVENT', `UID:${r.id}@tv.tenner.stream`, `DTSTAMP:${ics(Date.now())}`, `DTSTART:${ics(r.at)}`, `DTEND:${ics(r.end)}`, `SUMMARY:${icsS(`${r.t} (${r.ch})`)}`, `LOCATION:${icsS(r.ch)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsS(r.t)}`, 'TRIGGER:-PT5M', 'END:VALARM', 'END:VEVENT']);
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tenner//Tenner TV//EN', ...ev, 'END:VCALENDAR', ''].join('\r\n')], { type: 'text/calendar' })); a.download = 'Tenner TV.ics'; app.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
+  // a programme that's been moved takes its reminder with it: the same name on the same channel, within two hours of when it was
+  function moved(k, l) {
+    for (const r of rem.all()) { const at = startOf(r); if (keyOf(r) !== k || at <= mins() || l.some((p) => p.a === at && p.t === r.t)) continue;
+      const p = l.filter((x) => x.t === r.t && x.a > mins() && Math.abs(x.a - at) <= 120 && (!r.ep || ep(x) === r.ep) && !rem.has(id(k, x.a))).sort((a, b) => Math.abs(a.a - at) - Math.abs(b.a - at))[0]; if (p) { rem.drop(r.id); rem.add(k, p); } }
+  }
+  const recheck = () => { for (const k of new Set(rem.all().map(keyOf))) if (byKey.has(k)) load(k, 30).then((l) => Array.isArray(l) && moved(k, l)).catch(() => {}); };
   function check() {
     if (document.hidden && !('Notification' in window && Notification.permission === 'granted')) return;   // nobody would see it: it waits for the tab you're looking at
     const n = Date.now(), f = list(store.get(FIRED, [])), due = rem.all().filter((r) => !f.includes(r.id) && r.at - 3e5 <= n && n <= r.at + 6e5);
     if (due.length) { store.set(FIRED, [...f, ...due.map((r) => r.id)].slice(-60)); alarm(due); }
   }
   let ring = [];   // the reminders in the banner
+  const line = (r) => { const m = Math.round((r.at - Date.now()) / 6e4); return `${m > 0 ? `Starts in ${m} ${m === 1 ? 'minute' : 'minutes'}` : m > -3 ? 'Starting now' : `Started at ${clock(startOf(r))}`} on ${r.ch}`; };
+  function ringing() {   // what the banner says moves on, and a programme that's over leaves it
+    const b = $('.bann'); if (!b) return; for (const e of b.querySelectorAll('.bn')) { const r = ring.find((x) => x.id === e.dataset.r); if (!r || r.end <= Date.now()) e.remove(); else { const t = $('.cp>span', e), w = line(r); if (t.textContent !== w) t.textContent = w; } }
+    if (!$('.bn', b)) b.remove();
+  }
   function alarm(due) {
     ring = [...($('.bann') ? ring : []).filter((r) => r.end > Date.now()), ...due]; $('.bann')?.remove();
-    const line = (r) => { const m = Math.round((r.at - Date.now()) / 6e4); return `${m > 0 ? `Starts in ${m} ${m === 1 ? 'minute' : 'minutes'}` : 'Starting now'} on ${r.ch}`; };
-    const b = document.createElement('div'); b.className = 'bann'; b.popover = 'manual'; b.setAttribute('role', 'alert'); b.innerHTML = `<div>${ring.map((r) => { const w = byKey.get(keyOf(r))?.w; return `<div class="bn"><span class="cp"><b>${esc(r.t)}</b><span>${esc(line(r))}</span></span>${w ? `<a class="btn pri" href="${esc(w[1])}" target="_blank" rel="noopener" aria-label="Watch ${esc(r.t)}">Watch</a>` : ''}</div>`; }).join('')}</div><button type="button" class="btn sq" data-a="hush" aria-label="Close">${I.x}</button>`; app.append(b); lift();
+    const b = document.createElement('div'); b.className = 'bann'; b.popover = 'manual'; b.setAttribute('role', 'alert'); b.innerHTML = `<div>${ring.map((r) => { const w = byKey.get(keyOf(r))?.w; return `<div class="bn" data-r="${esc(r.id)}"><span class="cp"><b>${esc(r.t)}</b><span>${esc(line(r))}</span></span>${w ? `<a class="btn pri" href="${esc(w[1])}" target="_blank" rel="noopener" aria-label="Watch ${esc(r.t)}">Watch</a>` : ''}</div>`; }).join('')}</div><button type="button" class="btn sq" data-a="hush" aria-label="Close">${I.x}</button>`; app.append(b); lift();
     for (const r of due) { const c = byKey.get(keyOf(r)), head = line(r); if ('Notification' in window && Notification.permission === 'granted') { const o = { body: head, tag: r.id, icon: '/icon-192.png', data: { url: c ? link(c.k, startOf(r)) : '/' } }; navigator.serviceWorker?.getRegistration().then((g) => { if (!g) throw 0; return g.showNotification(r.t, o); }).catch(() => { try { new Notification(r.t, o); } catch { /* the banner is enough */ } }); } }
   }
 
@@ -295,7 +309,7 @@
     in: signIn, fb: feedback, shut: () => shut(), rem: remind, info: (s) => { const [k, a] = find(s); info(k, a); }, share: async (s) => { const [k, a, p] = find(s), url = location.origin + link(k, a); if (navigator.share) { try { await navigator.share({ title: p?.t, url }); } catch { /* changed their mind */ } return; } try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch { toast(url); } },
     pick: (s) => { const [k, a, p] = find(s); if (!wide()) return info(k, a); if (p) { history.replaceState(null, '', live(p) ? link(k) : link(k, a)); v = read(); draw(); } },
     slide: (n) => { const s = $('.strip'); s.scrollBy({ left: n * s.clientWidth * .7, behavior: calm() ? 'auto' : 'smooth' }); }, hush: () => $('.bann')?.remove(),
-    star: (k) => { const on = !stars().includes(k); store.set(FAV, [...list(store.get(FAV, [])).filter((x) => local(x) !== k), ...(on ? [k] : [])]); if (acct.token()) store.set(OPS, { ...(store.get(OPS, {}) || {}), [k]: on ? 1 : 0 }); acct.soon(); draw(); }, drop: (x) => { rem.drop(x); draw(); }, cal: () => calendar(rem.all()), cal1: (s) => { const [k, a, p] = find(s); if (p) calendar([{ id: id(k, a), t: p.t, ch: byKey.get(k).n, at: p.a * 6e4, end: p.z * 6e4 }]); },
+    star: (k) => { const on = !stars().includes(k); store.set(FAV, [...list(store.get(FAV, [])).filter((x) => local(x) !== k), ...(on ? [k] : [])]); if (acct.token()) store.set(OPS, { ...(store.get(OPS, {}) || {}), [k]: on ? 1 : 0 }); acct.soon(); draw(); }, drop: (x) => { const at = [...document.querySelectorAll('.rems [data-a=drop]')].findIndex((b) => b.dataset.v === x); rem.drop(x); draw(); const l = document.querySelectorAll('.rems [data-a=drop]'); (l[Math.min(at, l.length - 1)] || body).focus({ preventScroll: true }); }, cal: () => calendar(rem.all()), cal1: (s) => { const [k, a, p] = find(s); if (p) calendar([{ id: id(k, a), t: p.t, ch: byKey.get(k).n, at: p.a * 6e4, end: p.z * 6e4 }]); },
     day: (d) => go(`/${v.page}?day=${d}`, { replace: true }), look: (t) => { try { localStorage.setItem('tenner-theme', t); } catch { /* storage off */ } window.tnTheme(t); draw(); }, allow: async () => { try { await Notification.requestPermission(); } catch { /* not allowed here */ } draw(); },
     out: async () => { if (owed) await Promise.race([Promise.resolve(syncing).then(acct.sync), new Promise((r) => setTimeout(r, 4000))]); const t = acct.call('POST', '/auth/logout').catch(() => {}); await Promise.race([t, new Promise((r) => setTimeout(r, 2500))]); acct.forget(); toast('Thanks for stopping by. You’ve been signed out safely.'); }, again: () => start(),
   };
@@ -307,20 +321,20 @@
   let qT = 0; app.addEventListener('input', (e) => { if (!/^q2?$/.test(e.target.id)) return; const q = e.target.value; clearTimeout(qT); qT = setTimeout(() => { if (!q.trim() && v.page !== 'search') return; go(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`, { replace: v.page === 'search' }); }, 160); });
   addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || dlg || e.target.matches?.('input,textarea,select')) return; if (e.key === '/') { e.preventDefault(); innerWidth > 1100 ? $('#q').focus() : go('/search'); } if (v.page || !ix) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } });
   { let x = 0, y = 0, on = false; body.addEventListener('touchstart', (e) => { on = !v.page && e.touches.length === 1 && !!e.target.closest('.g-tx,.g-art,.gd') && !e.target.closest('.g-sch'); x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true }); body.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - x; if (on && Math.abs(dx) > 56 && Math.abs(dx) > 2 * Math.abs(t.clientY - y)) step(dx < 0 ? 1 : -1); on = false; }, { passive: true }); }
-  body.addEventListener('scroll', () => { top.classList.toggle('fr', body.scrollTop > (v.page ? 8 : 200)); }, { passive: true });
+  body.addEventListener('scroll', () => { if (!v.page && !wide() && body.scrollTop < 200) spy(); top.classList.toggle('fr', body.scrollTop > (v.page ? 8 : 200)); }, { passive: true });
   document.addEventListener('load', (e) => { if (e.target.matches?.('.cd>img')) e.target.dataset.ok = ''; }, true);
   document.addEventListener('error', (e) => { const i = e.target; if (!i.matches?.('.cd>img')) return; const [n, ...r] = (i.dataset.next || '').split(' '); if (n) { i.dataset.next = r.join(' '); i.src = n; } else i.remove(); }, true);
   let w0 = wide(); addEventListener('resize', () => { if (ix && wide() !== w0) { w0 = wide(); draw(); } arrows(); });
   addEventListener('storage', (e) => { if (e.key?.startsWith('tenner-tv') && !/-(last|fired|ops|pat)$/.test(e.key) && ix) draw(); if (e.key === HELD || e.key === SESS) acct.cover(); });
   let asked = Date.now();   // a page left open asks every five minutes, as tenner.stream does
   function tick() {   // the bars and minutes move on; when a programme ends, the page moves to the next
-    check(); if ((owed || Date.now() - asked > 3e5) && !syncing && navigator.onLine) { asked = Date.now(); acct.sync(); } if (document.hidden) return; const n = mins(); for (const i of document.querySelectorAll('[data-a0]')) i.style.transform = `scaleX(${done({ a: +i.dataset.a0, z: +i.dataset.z0 }).toFixed(4)})`; for (const s of document.querySelectorAll('[data-left]')) s.textContent = left({ z: +s.dataset.left });
-    if ([...document.querySelectorAll('[data-z0]')].some((i) => +i.dataset.z0 <= n) || (tick.at && tick.at <= n) || dayOf(n) !== tick.d) { tick.d = dayOf(n); tick.at = 0; draw(); } if (ix && Date.now() - ixAt > 6e5) index(1).then(draw, () => { ixAt = Date.now() - 48e4; });
+    check(); ringing(); if ((owed || Date.now() - asked > 3e5) && !syncing && navigator.onLine) { asked = Date.now(); acct.sync(); } if (document.hidden) return; const n = mins(); for (const i of document.querySelectorAll('[data-a0]')) i.style.transform = `scaleX(${done({ a: +i.dataset.a0, z: +i.dataset.z0 }).toFixed(4)})`; for (const s of document.querySelectorAll('[data-left]')) s.textContent = left({ z: +s.dataset.left });
+    if ([...document.querySelectorAll('[data-z0]')].some((i) => +i.dataset.z0 <= n) || (tick.at && tick.at <= n) || dayOf(n) !== tick.d) { tick.d = dayOf(n); tick.at = 0; draw(); } if (ix && Date.now() - ixAt > 6e5) index(1).then(() => { recheck(); draw(); }, () => { ixAt = Date.now() - 48e4; });
   }
   acct.cover(); tick.d = dayOf(mins()); setInterval(tick, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); acct.sync(); } });
   async function start() {
     failed = false; v = read(); draw(); if (!start.on) { start.on = 1; arrive(); } try { await index(); } catch { failed = true; draw(); return; }
-    v = read(); draw(); check(); if (v.at) { load(v.key).then(() => { if (!wide()) info(v.key, v.at); }, () => {}); }
+    v = read(); draw(); check(); recheck(); if (v.at) { load(v.key).then(() => { if (!wide()) info(v.key, v.at); }, () => {}); }
   }
   start(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();

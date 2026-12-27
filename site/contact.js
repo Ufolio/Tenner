@@ -1,6 +1,6 @@
 // Contact: the form's message goes to our inbox through the accounts service (the same way as Send Feedback on Tenner TV). Nothing is kept.
 (() => {
-  const { esc } = window.tnFrame, API = 'https://tenner-api.danseacroft.workers.dev', MAIL = 'support@tenner.stream';
+  const { esc } = window.tnFrame, { API } = window.tnStore, MAIL = 'support@tenner.stream';
   const $ = (q) => document.querySelector(q), form = $('#ctc'), say = form.querySelector('[role=status]'), b = form.querySelector('button');
   $('#cName').value = window.tnStore.account.user()?.name || '';
   form.addEventListener('submit', async (e) => {

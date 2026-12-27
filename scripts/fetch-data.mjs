@@ -53,7 +53,7 @@ export const serviceFor = (name, id) => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Eight minutes for all the asking in one run. After that every request gives up at once and the last good copies carry on,
-// so a source that hangs can't keep a finished chart from being published (GitHub stops the job at fifteen).
+// so a source that hangs can't keep a finished chart from being published (GitHub stops the job at forty minutes).
 const END = Date.now() + 8 * 60e3, late = () => { if (Date.now() > END) throw Object.assign(new Error('out of time for this run'), { fatal: true }); };
 async function getJSON(url, headers = {}, tries = 4) {
   for (let i = 1; ; i++) {
@@ -217,7 +217,8 @@ export function placeOf(d, type, listed) {   // a title's service here, or '' wh
     return s && (d.original_language === 'en' || s === 'netflix' || s === 'appletv') ? s : null;   // (services' own shows in other languages aren't always shown here)
   }
   const today = new Date().toISOString(), notes = (c) => (d.release_dates?.results?.find((r) => r.iso_3166_1 === c)?.release_dates || []).filter((r) => (r.type === 4 || r.type === 6) && r.release_date <= today).map((r) => r.note || '');
-  return notes(REGION).concat(notes('US')).map((n) => madeFor(n.trim(), false)).find(Boolean) || null;
+  // just the service's name and nothing else: "Prime Video, Apple TV, Fandango" is a list of shops, and "Netflix (Germany)" isn't here
+  return notes(REGION).concat(notes('US')).filter((n) => /^[\w+ ]+$/.test(n) && !/\b(vod|store|rent|buy|purchase)\b/i.test(n)).map((n) => madeFor(n.trim(), false)).find(Boolean) || null;
 }
 export async function findGaps(data, uk = {}) {
   const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), today = day(0), from = day(45);
@@ -235,20 +236,22 @@ export async function findGaps(data, uk = {}) {
   for (const { type, list } of await pool(asks.map(([type, q]) => async () => ({ type, list: (await tmdb(`/discover/${type}`, q).catch(() => ({}))).results || [] }))))
     for (const r of list) { const k = `${type[0]}${r.id}`; if (r.poster_path && !known.has(k) && !want.has(k)) want.set(k, { k, since: (type === 'tv' ? r.first_air_date : today) || today, p: r.popularity }); }
   for (const k of Object.keys(uk)) if (!known.has(k) && !want.has(k)) want.set(k, { k, p: 1e8 + uk[k] });   // whatever the UK is looking up
-  const floor = { tv: data.overall.tv[4]?.popularity || 1e9 }, wasLost = new Map((was?.unplaced || []).map((x) => [x.k, x.at])), unplaced = [], now = new Date().toISOString();
+  const floor = { tv: data.overall.tv[4]?.popularity || 1e9 }, wasLost = new Map((was?.unplaced || []).map((x) => [x.k, x])), unplaced = [], carried = [], placed = new Set(), now = new Date().toISOString();
   const found = await pool([...want.values()].sort((a, b) => (b.p ?? 1e9) - (a.p ?? 1e9)).slice(0, 250).map(({ k, since }) => async () => {
-    const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: `watch/providers${type === 'movie' ? ',release_dates' : ''}` }).catch(() => null);
+    const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: `watch/providers${type === 'movie' ? ',release_dates' : ''}` }).catch((e) => { if (!/^404\b/.test(e.message) && gone.get(k)?.since >= from) carried.push(gone.get(k)); return null; }), had = gone.get(k);   // (no answer this hour: what was known of it is kept)
     if (!d?.poster_path || d.adult || d.vote_count < 5) return null;
     const out = type === 'tv' ? d.first_air_date : d.release_date, last = type === 'tv' ? d.last_air_date || out : out; if (!out || out > today || last < from) return null;   // new, or back with new episodes
-    since ||= last;
-    const s = placeOf(d, type, listed.get(k) || gone.get(k)?.s);
-    if (s === null && d.original_language === 'en' && type === 'tv' && (d.popularity >= floor.tv || uk[k] > 2e4)) unplaced.push({ k, n: d.name || d.title, at: wasLost.get(k) || now });
+    since ||= had?.since || last;
+    const s = placeOf(d, type, listed.get(k) || (had?.since >= from ? had.s : null)); if (s !== null) placed.add(k);   // (a guess stands for the 45 days, and then needs proof again)
+    if (s === null && d.original_language === 'en' && type === 'tv' && (d.popularity >= floor.tv || uk[k] > 2e4)) unplaced.push({ k, n: d.name || d.title, at: wasLost.get(k)?.at || now, seen: now });
     return s ? { g: { k, s, since }, type, d: { ...d, genre_ids: (d.genres || []).map((x) => x.id) } } : null;
   }));
-  return { gaps: found.filter(Boolean), unplaced };
+  // one that drops out of the top five for an hour or two keeps its clock
+  for (const [k, x] of wasLost) if (!placed.has(k) && !unplaced.some((y) => y.k === k) && Date.now() - Date.parse(x.seen) < 2 * 864e5) unplaced.push(x);
+  return { gaps: found.filter(Boolean), carried, unplaced };
 }
 // into its service's chart, by the same score as everything else
-export function fillGaps(data, gaps) {
+export function fillGaps(data, gaps, carried = []) {
   for (const { g, type, d } of gaps) {
     const list = data.services.find((s) => s.key === g.s)?.[type], it = toItem(d, type); if (!list?.length || list.some((x) => x.id === it.id)) continue;
     const at = list.findIndex((x) => x.popularity < it.popularity); if (at >= 0) list.splice(at, 0, it); else if (list.length < PER_LIST) list.push(it);
@@ -256,41 +259,44 @@ export function fillGaps(data, gaps) {
     console.log(`Not listed in the UK yet: ${it.title}, on ${g.s}, popularity ${it.popularity}, ${at >= 0 ? `No. ${at + 1}` : 'outside the ten'}`);
   }
   data.overall = overall(data.services);
-  if (gaps.length) data.gaps = gaps.map((x) => x.g);
+  if (gaps.length || carried.length) data.gaps = gaps.map((x) => x.g).concat(carried);
 }
 
 // ---------- What the UK is interested in ----------
 // TMDB's popularity is the whole world's. Wikipedia says each day which pages people in the UK opened most (the top thousand,
 // rounded to protect readers; free to use), and Wikidata which of those are shows and films. data/uk.json keeps the last few
 // days: { days: { '2026-12-26': { t224377: 116600 } } }. One day to ask for each day, gently: it answers 429 to anyone in a hurry.
-const UK_V = 1, UK_AGENT = { 'user-agent': 'Tenner/1.0 (https://tenner.stream)' };
+const UK_V = 2, UK_AGENT = { 'user-agent': 'Tenner/1.0 (https://tenner.stream)' };
 export async function buildUK() {
-  const was = await liveCopy('uk.json'), days = was?.v === UK_V ? { ...was.days } : {}, day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const was = await liveCopy('uk.json'), days = { ...was?.days }, day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   for (const d of Object.keys(days)) if (d < day(5)) delete days[d];
-  let asked = 0;
-  for (const d of [1, 2, 3].map(day)) if (!days[d]) try {
+  let asked = 0, v = UK_V; const again = was && was.v !== UK_V;   // read differently now: every day is asked for again, and stands as it was until it is
+  for (const d of [1, 2, 3].map(day)) if (again || !days[d]) try {
     if (asked++) await sleep(10e3);
     const got = await getJSON(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top-per-country/${REGION}/all-access/${d.replace(/-/g, '/')}`, UK_AGENT, 1);
     const pages = (got.items?.[0]?.articles || []).filter((x) => x.project === 'en.wikipedia'); if (pages.length < 300) throw new Error('hardly any pages in it');
     days[d] = await titlesOf(pages); console.log(`UK interest, ${d}: ${Object.keys(days[d]).length} shows and films in the top ${pages.length} pages`);
-  } catch (err) { if (/^404\b/.test(err.message)) continue; warn('UK interest', `${d} not read (${err.message}); trying again next hour`); break; }   // 404: not out yet
-  return { v: UK_V, generatedAt: new Date().toISOString(), days };
+  } catch (err) { if (/^404\b/.test(err.message)) continue; warn('UK interest', `${d} not read (${err.message}); trying again next hour`); if (again) v = was.v; break; }   // 404: not out yet
+  return { v, generatedAt: new Date().toISOString(), days };
 }
 async function titlesOf(pages) {
   const out = {}, seen = new Set(), put = (k, n) => { if (/^[mt]\d+$/.test(k)) out[k] = Math.max(out[k] || 0, n); };
   for (let i = 0; i < pages.length; i += 250) {
-    const url = new Map(pages.slice(i, i + 250).map((x) => [`https://en.wikipedia.org/wiki/${encodeURIComponent(x.article).replace(/%(2C|3A|40|24|3B|2F)/g, decodeURIComponent)}`, x]));
+    const url = new Map(pages.slice(i, i + 250).map((x) => [`https://en.wikipedia.org/wiki/${encodeURIComponent(x.article).replace(/%(2C|3A|40|24|3B|2F)/g, decodeURIComponent).replace(/'/g, '%27')}`, x]));
     const query = `SELECT ?a ?m ?t WHERE { VALUES ?a { ${[...url.keys()].map((u) => `<${u}>`).join(' ')} } ?a schema:about ?i. OPTIONAL { ?i wdt:P4947 ?m } OPTIONAL { ?i wdt:P4983 ?t } FILTER(BOUND(?m) || BOUND(?t)) }`;
     const res = await fetch('https://query.wikidata.org/sparql', { method: 'POST', headers: { ...UK_AGENT, accept: 'application/sparql-results+json', 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ query }), signal: AbortSignal.timeout(40000) });
     if (!res.ok) throw new Error(`Wikidata ${res.status}`);
     for (const b of (await res.json()).results.bindings) { const x = url.get(b.a.value); if (!x) continue; seen.add(x.article); if (b.m) put(`m${b.m.value}`, x.views_ceil); if (b.t) put(`t${b.t.value}`, x.views_ceil); }
   }
   // the newest often aren't joined up on Wikidata yet: "Verity (2026 film)" says what it is, so TMDB is asked for one of exactly that name
-  const spare = pages.filter((x) => !seen.has(x.article)).map((x) => ({ x, m: x.article.replace(/_/g, ' ').match(/^(.+) \((?:(\d{4}) )?(?:\w+ )?(film|TV series|miniseries)\)$/) })).filter((o) => o.m).slice(0, 40);
-  await pool(spare.map(({ x, m: [, name, year, what] }) => async () => {
-    const type = what === 'film' ? 'movie' : 'tv', hit = await matchTmdb(name, type, year ? +year : undefined).catch(() => null);
+  const spare = pages.filter((x) => !seen.has(x.article)).map((x) => ({ x, m: x.article.replace(/_/g, ' ').match(/^(.+) \((?:(\d{4}) )?(?:(\w+) )?(film|TV series|miniseries)\)$/) })).filter((o) => o.m).slice(0, 40);
+  let failed = 0; await pool(spare.map(({ x, m: [, name, year, from, what] }) => async () => {
+    const type = what === 'film' ? 'movie' : 'tv', hit = await matchTmdb(name, type, year ? +year : undefined).catch(() => { failed++; return null; });
+    if (type === 'tv' && hit && ((year && Math.abs(+String(hit.first_air_date).slice(0, 4) - year) > 1) || ({ British: 'GB', American: 'US' }[from] && !hit.origin_country?.includes({ British: 'GB', American: 'US' }[from])))) return;   // an older show, or another country's, of the same name
     if (hit && norm(hit.title || hit.name || '') === norm(name)) put(`${type[0]}${hit.id}`, x.views_ceil);
   }));
+  // a real day has over a hundred. Fewer, or no answers from TMDB, and it's asked for again next hour rather than kept
+  if (Object.keys(out).length < 30 || failed > 3) throw new Error(`only ${Object.keys(out).length} titles found, ${failed} not answered`);
   return out;
 }
 // each title's pull over the last few days, the newest counting most: { t224377: 99000 }. Nothing when it's all too old
@@ -304,7 +310,7 @@ export function pullOf(uk, now = Date.now()) {
 // Netflix's own UK Top 10 (only a nudge: no other service publishes one, so more than that fills the chart with Netflix). With no UK figures it's TMDB's order, as it always was. Netflix's own chart is left as Netflix has it.
 const UK_LEAST = 700;   // views a day, about where the top thousand ends
 export function rankUK(data, cands, pull, hits) {
-  const nf = data.services.find((s) => s.key === 'netflix'), told = nf?.official ? nf : null, any = Object.keys(pull).length > 20;
+  const nf = data.services.find((s) => s.key === 'netflix'), told = nf?.official ? nf : null, any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
   for (const kind of ['tv', 'movie']) {
     const all = new Map(), add = (it, s) => { const x = all.get(it.id) || { it: { ...it }, on: new Set() }; x.on.add(s); all.set(it.id, x); };
     for (const s of data.services) for (const it of [...(s[kind] || []), ...(s.kept?.[kind] ? [] : cands[s.key]?.[kind] || [])]) if (typeof it.id === 'number') add(it, s.key);
@@ -491,18 +497,19 @@ export function addMovement(data, prev, now = new Date()) {
   for (const t of ['tv', 'movie']) if (data.overall?.[t]?.length) charts[`all:${t}`] = data.overall[t];
   const snap = Object.fromEntries(Object.entries(charts).map(([c, list]) => [c, list.map(keyOf)]));
   const hour = now.toISOString().slice(0, 13), day = now.toISOString().slice(0, 10), age = (k) => (now - Date.parse(k.length === 13 ? `${k}:00:00Z` : `${k}T12:00:00Z`)) / 3600e3;
-  if (h.ukv !== 2) { h.ukv = 2; h.uk = day; h.hours = {}; }   // the day the charts took the UK's order (raise the number when the weights change): places before it were on another scale, so they're not compared
+  // the day the charts last changed how they're ordered (raise the number when the weights change, and with no UK figures for days it's the
+  // world's order): places before it were on another scale, so they're not compared
+  const how = `2${data.order === 'world' ? ' world' : ''}`; if (String(h.ukv) !== how) { h.ukv = how; h.uk = day; h.hours = {}; }
   h.hours[hour] = snap; h.days[day] = snap;
   for (const k of Object.keys(h.hours)) if (age(k) > 30) delete h.hours[k];
   for (const k of Object.keys(h.days)) if (age(k) > 24 * 30) delete h.days[k];
   // the name, year and poster of everything in those days, so an earlier chart can still be shown (ten.json)
   h.names ||= {}; for (const list of Object.values(charts)) for (const it of list) h.names[keyOf(it)] = [it.title, it.year || null, it.poster ? `/${it.poster.split('/').pop()}` : null];
   const kept = new Set(Object.values(h.days).flatMap((d) => Object.values(d).flat())); for (const k of Object.keys(h.names)) if (!kept.has(k)) delete h.names[k];
-  trackLife(h, data, day, keyOf);
+  trackLife(h, day);
   // the reference: nearest to 24 hours ago, or the oldest at least 3 hours old
   const past = Object.keys(h.hours).filter((k) => age(k) >= 3).sort();
   const ref = past.filter((k) => age(k) >= 20).sort((a, b) => Math.abs(age(a) - 24) - Math.abs(age(b) - 24))[0] || past[0];
-  data.moveSince = ref ? new Date(`${ref}:00:00Z`).toISOString() : null;
   for (const [c, list] of Object.entries(charts)) {
     const before = ref && h.hours[ref][c];
     list.forEach((it, i) => {
@@ -516,37 +523,22 @@ export function addMovement(data, prev, now = new Date()) {
 }
 
 // ---------- Each title's life on the charts: kept for a year after it was last in one ----------
-// life[k] = { f: first day in a chart, l: last day, n: days in a chart, u: best UK rank, b: [best rank, service] on a
-// service's own chart, o: days at No. 1, w: { chart: [days at No. 1, last day at No. 1] } where chart is 'all' (the UK)
-// or a service }. The first time, it's filled in from the days already kept (w too, the first run after it was added).
+// life[k] = { l: its last day in a chart, w: { chart: [days at No. 1, last day at No. 1] } } where chart is 'all' (the UK) or a
+// service. The first time, it's filled in from the days already kept.
 function lifeDay(life, snap, day, svcs) {
-  const seen = new Map();   // key -> { u, b: [rank, svc], t: [charts it tops] }
   for (const [c, list] of Object.entries(snap)) {
     const [sv] = c.split(':'); if (sv !== 'all' && !svcs.has(sv)) continue;
     list.forEach((k, i) => {
       if (k[0] === 'x') return;
-      if (i === 0) { const x = seen.get(k) || {}; (x.t ||= []).push(sv); seen.set(k, x); }
-      const x = seen.get(k) || {}; if (sv === 'all') x.u = Math.min(x.u || 99, i + 1); else if (!x.b || i + 1 < x.b[0]) x.b = [i + 1, sv];
-      seen.set(k, x);
+      const e = life[k] ||= {}; e.l = day; if (i) return;
+      const w = (e.w ||= {})[sv] ||= [0, '']; if (w[1] !== day) { w[0]++; w[1] = day; }
     });
   }
-  for (const [k, x] of seen) {
-    const e = life[k] || (life[k] = { f: day, l: '', n: 0, o: 0 });
-    for (const sv of x.t || []) { const w = (e.w ||= {})[sv] ||= [0, '']; if (w[1] !== day) { w[0]++; w[1] = day; } }
-    if (e.l === day) { if (x.u && x.u < (e.u || 99)) e.u = x.u; if (x.b && (!e.b || x.b[0] < e.b[0])) e.b = x.b; continue; }
-    e.l = day; e.n++; if (x.u === 1 || x.b?.[0] === 1) e.o++;
-    if (x.u && x.u < (e.u || 99)) e.u = x.u; if (x.b && (!e.b || x.b[0] < e.b[0])) e.b = x.b;
-  }
 }
-function trackLife(h, data, day, keyOf) {
-  const svcs = new Set((data.services || []).map((s) => s.key));
+function trackLife(h, day) {
+  const svcs = new Set(SERVICES.map((s) => s.key));
   if (!h.life) { h.life = {}; for (const d of Object.keys(h.days).sort()) if (d !== day) lifeDay(h.life, h.days[d], d, svcs); }
-  else if (!h.lifeW) {   // where each title has been No. 1: filled in once from the days already kept
-    const tmp = {};
-    for (const d of Object.keys(h.days).sort()) if (d !== day) lifeDay(tmp, h.days[d], d, svcs);
-    for (const [k, e] of Object.entries(tmp)) if (e.w && h.life[k]) h.life[k].w = e.w;
-  }
-  h.lifeW = 1;
+  delete h.lifeW; for (const [k, { l, w }] of Object.entries(h.life)) h.life[k] = w ? { l, w } : { l };
   lifeDay(h.life, h.days[day], day, svcs);
   const cut = new Date(Date.parse(`${day}T12:00:00Z`) - 400 * 864e5).toISOString().slice(0, 10);
   for (const [k, e] of Object.entries(h.life)) if (e.l < cut) delete h.life[k];
@@ -809,7 +801,7 @@ export async function buildNew() {
 
   if (!items.length) throw new Error('Watchmode listed nothing new');   // never a real answer, so the last list carries on
   if (realNew(prev) && hoursOld(prev) < 72 && items.length < prev.items.length / 3) throw new Error(`only ${items.length} titles, where there were ${prev.items.length}`);
-  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving: await buildLeaving(key, prev?.leaving), leavingAt: new Date().toISOString(), lv: 2 };
+  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving: await buildLeaving(key, prev?.leaving) };
 }
 
 // Leaving soon: Watchmode's calendar of titles about to leave a service (the free plan shows the next ten). The dates
@@ -853,7 +845,6 @@ export async function buildPrices(films, prev) {
   let asked = 0;
   for (const [k, t] of want) {
     const old = prev?.items?.[k]?.at > now - 7 * 864e5 ? prev.items[k] : null;   // a price nobody has checked for a week isn't one
-    if (old) old.o = old.o.map((x) => x.slice(0, 3));
     if (old && now - old.at < 3 * 864e5) { out.items[k] = old; continue; }
     if (asked >= 12) { if (old) out.items[k] = old; continue; }   // a dozen new lookups a run at most
     asked++;
@@ -1212,7 +1203,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     catch (err) { warn('Chart', `TMDB failed (${err.message}), so keeping the live chart`); built = null; }
     let gaps = [], pull = {};
     if (built) try { const uk = await buildUK(); await write('uk.json', uk); pull = pullOf(uk); } catch (err) { const prev = await liveCopy('uk.json'); warn('UK interest', `not read (${err.message})`); if (prev) { await write('uk.json', prev); pull = pullOf(prev); } }
-    if (built) try { const f = await findGaps(built.data, pull); gaps = f.gaps; fillGaps(built.data, gaps); if (f.unplaced.length) { built.data.unplaced = f.unplaced; console.log('Popular, but nobody says where in the UK:', f.unplaced.map((x) => x.n).join(', ')); } } catch (err) { warn('Chart', `what TMDB hasn't placed yet couldn't be looked up (${err.message})`); }
+    if (built) try { const f = await findGaps(built.data, pull); gaps = f.gaps; fillGaps(built.data, gaps, f.carried); if (f.unplaced.length) { built.data.unplaced = f.unplaced; console.log('Popular, but nobody says where in the UK:', f.unplaced.map((x) => x.n).join(', ')); } } catch (err) { const was = await liveCopy('trending.json'); for (const k of ['gaps', 'unplaced']) if (was?.[k]) built.data[k] ||= was[k]; warn('Chart', `what TMDB hasn't placed yet couldn't be looked up (${err.message})`); }
     const live = built ? null : await liveCopy('trending.json');
     if (!built && !live) throw new Error('No chart from TMDB and no live chart to fall back on');
     const data = built ? built.data : live;
@@ -1245,7 +1236,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     if (built) {   // TMDB's order is the world's, so it's kept as that; then the charts take the UK's
       data.world = structuredClone(data.overall);
-      try { const hits = await findHits(pull); rankUK(data, built.cands, pull, hits); console.log(`UK order: ${hits.length} of ${Object.keys(pull).length} titles the UK is looking up stream here. ${['tv', 'movie'].map((t) => data.overall[t].map((x) => x.title).join(', ')).join(' | ')}`); }
+      try { const hits = (await findHits(pull)).concat(gaps.map(({ g, type, d }) => ({ type, it: toItem(d, type), on: [g.s] }))); rankUK(data, built.cands, pull, hits); console.log(`UK order: ${hits.length} of ${Object.keys(pull).length} titles the UK is looking up stream here. ${['tv', 'movie'].map((t) => data.overall[t].map((x) => x.title).join(', ')).join(' | ')}`); }
       catch (err) { warn('UK interest', `charts not put in the UK's order (${err.message})`); }
     }
     // chart movement, only when the chart is fresh (a kept chart has nothing new to compare)
@@ -1253,7 +1244,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       try {
         const h = addMovement(data, await liveCopy('history.json'));
         await write('history.json', h);
-        await write('ten.json', { generatedAt: data.generatedAt, days: h.days, x: h.names });
+        await write('ten.json', { generatedAt: data.generatedAt, uk: h.uk, days: h.days, x: h.names });
         const week = buildWeek(data, h), wasWeek = week.climbers.length ? null : await liveCopy('week.json'); await write('week.json', wasWeek?.climbers?.length && hoursOld({ generatedAt: `${h.uk}T00:00:00Z` }) < 48 ? { ...wasWeek, generatedAt: week.generatedAt } : week);
       }
       catch (err) { warn('Movement', `couldn't work out chart movement (${err.message})`); }

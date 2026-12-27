@@ -123,7 +123,7 @@
     const A = {
       reset: [`Send ${n} a Password Reset?`, `An email goes to ${esc(u.password)} with a link that lasts an hour. The password stays the same until it’s used.`, 'Send'],
       signout: [`Sign ${n} Out Everywhere?`, `${first} will be signed out on ${many(u.devices.length, 'device')}, and can sign straight back in.`, 'Sign Out'],
-      lock: [`Lock ${n}?`, `${first} stays signed in, but can’t use anything in Tenner until you unlock it. Nothing is deleted. Alerts and emails stop.`, 'Lock'],
+      lock: [`Lock ${n}?`, `${first} will stay signed in, but can’t use anything in Tenner until you unlock it. Nothing is deleted. Alerts and emails stop.`, 'Lock'],
       suspend: [`Suspend ${n}?`, `${first} will be signed out on every device and can’t sign in until it ends. Nothing is deleted. Alerts and emails stop.`, 'Suspend'],
       ban: [`Ban ${n}?`, `${first} will be signed out for good, and can’t sign up again with the same email${u.google ? ' or Google account' : ''}. Nothing is deleted, and you can lift it later.`, 'Ban'],
       delete: [`Delete ${n}?`, `The account and everything in it goes straight away, on every device. It can’t be undone.${u.kind === 'ban' ? ' The ban stays, so the same email still can’t sign up.' : ''}`, 'Delete'],
