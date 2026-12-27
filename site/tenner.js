@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.58.1';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.59.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -264,13 +264,12 @@
   const badge = (t) => { const k = best(t); return k ? im(ico(k), 'ico') : ''; };
   // every service it's on, your own first
   const everyOn = (t) => { const own = order(); return [...t.s].sort((a, b) => own.includes(b) - own.includes(a) || S.findIndex((x) => x[0] === a) - S.findIndex((x) => x[0] === b)); };
-  const marks = (t, c = '') => t.s.length ? `<span class="svs ${c}" role="img" aria-label="On ${esc(everyOn(t).map((k) => NAME[k]).join(', '))}" title="${esc(everyOn(t).map((k) => NAME[k]).join(', '))}">${everyOn(t).map((k) => im(ico(k), 'ico')).join('')}</span>` : '';
+  // the first at an app's size, the rest tucked behind it: they glide out as you hover, or at a tap on a phone
+  const marks = (t, c = '') => { const l = everyOn(t), say = esc(l.map((k) => NAME[k]).join(', ')); return l.length ? `<span class="svs${l.length > 1 ? ' many' : ''} ${c}" role="img" aria-label="On ${say}" title="${say}">${l.map((k, n) => `<i style="z-index:${9 - n}">${im(ico(k), 'ico')}</i>`).join('')}</span>` : ''; };
   const act = (a, v) => `data-a="${a}"${v === undefined ? '' : ` data-v="${esc(v)}"`}`;
-  // under a poster: the logos, then its genre if there's room for it. A date or the like is never dropped, so with many logos it gets its own line
-  const capOf = (t, say) => t.s.length < 3 ? `<span class="sb">${marks(t)}<span>${esc(say || t.g[0] || W[t.type])}</span></span>` : `${say ? `<span class="sb"><span>${esc(say)}</span></span>` : ''}<span class="sb">${marks(t)}</span>`;
-  const cardOf = (t, o = {}) => t ? `<a class="card" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${ps(t, 'w342', o.n)}<span class="cap"><span class="cp"><span class="nm">${esc(t.title)}</span>${capOf(t, o.sub ?? (t.soon ? when(t.soon) : ''))}</span></span></a>` : '';
+  const cardOf = (t, o = {}) => t ? `<a class="card" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${ps(t, 'w342', o.n)}<span class="cap"><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${marks(t)}<span>${esc((o.sub ?? (t.soon ? when(t.soon) : '')) || t.g[0] || W[t.type])}</span></span></span></span></a>` : '';
   const move = (m) => !P.moves || !m ? '' : m === 'new' ? '<span class="mv">New</span>' : `<span class="mv ${m > 0 ? 'up' : 'dn'}" title="${m > 0 ? 'Up' : 'Down'} ${Math.abs(m)}"><i aria-hidden="true">${m > 0 ? '▲' : '▼'}</i>${Math.abs(m)}</span>`;
-  const row = (t, o = {}) => `<a class="li" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${o.n ? `<span class="no">${o.n}</span>` : ''}${ps(t, 'w154')}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${esc([o.n ? '' : W[t.type], t.g[0], t.year].filter(Boolean).join(', '))}</span>${o.past ? `<span class="sb">${o.past}</span>` : ''}${o.also || ''}</span><span class="rt">${move(o.mv)}${P.ratings !== false && t.r ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</span></a>`;
+  const row = (t, o = {}) => `<a class="li" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${o.n ? `<span class="no">${o.n}</span>` : ''}${ps(t, 'w154')}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${esc([o.n ? '' : W[t.type], t.g[0], t.year].filter(Boolean).join(', '))}</span>${o.past ? `<span class="sb">${o.past}</span>` : ''}</span><span class="rt">${o.also || ''}${move(o.mv)}${P.ratings !== false && t.r ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</span></a>`;
   const seg = (a, now, arr, label) => `<div class="seg" role="group" aria-label="${label}">${arr.map(([v, n]) => `<button type="button" ${act(a, v)} aria-pressed="${now === v}">${n}</button>`).join('')}</div>`;
   const pop = (a, now, arr, label) => `<select class="pop" data-s="${a}" aria-label="${label}">${arr.map(([v, n]) => `<option value="${esc(v)}"${now === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const btn = (a, label, o = {}) => `<button type="button" class="btn ${o.c || ''}" ${act(a, o.v)}${o.al ? ` aria-label="${esc(o.al)}" title="${esc(o.al)}"` : ''}>${label}</button>`;
@@ -879,6 +878,10 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       return `<div class="fold-s" data-k="s${sn}"><button type="button" class="li" ${act('fold', sn)} aria-expanded="${on}"><span class="tw">${I.next}</span><span class="cp">Season ${sn}${((n) => n ? `<span class="dim">${esc([/^(Season|Series) \d+$/.test(n.name || '') ? '' : n.name, n.year].filter(Boolean).join(', '))}</span>` : '')(named?.find((v) => v.n === sn))}</span><span class="dim">${got === n ? 'Watched' : got ? `${got} of ${n} watched` : many(n, 'episode')}</span></button>${on ? `<div class="eps-l">${eps.map((e) => { const later = e.date && e.date > day; return `<button type="button" class="li" data-k="e${sn}-${e.n}" ${act('ep', `${sn}-${e.n}`)} aria-pressed="${done(e.n)}" ${later ? 'disabled' : ''}><span class="no">${e.n}</span><span class="cp"><span class="nm${veil(e.n) ? ' blur' : ''}">${esc(e.name || `Episode ${e.n}`)}</span>${e.date ? `<span class="sb">${later ? 'Out ' : ''}${esc(when(e.date))}${e.rt ? `, ${mins(e.rt)}` : ''}</span>` : ''}</span><span class="ck">${done(e.n) ? I.tick : ''}</span></button>`; }).join('')}</div>` : ''}</div>`; }).join('')}</section>`;
   }
   // ---------- Peek: rest the mouse on a title anywhere and its main facts appear beside it ----------
+  addEventListener('click', (e) => {   // no hover on a phone: a tap on the logos brings them out, and the next anywhere else puts them back
+    if (matchMedia('(hover:hover)').matches) return; const m = e.target.closest?.('.svs.many'), was = m?.classList.contains('out');
+    document.querySelectorAll('.svs.out').forEach((x) => x.classList.remove('out')); if (m) { e.preventDefault(); e.stopPropagation(); m.classList.toggle('out', !was); }
+  }, true);
   const peekEl = document.createElement('div'); peekEl.className = 'peek'; let peekAt = null, peekFor = null, peekIn = 0, peekOut = 0;   // the title shown, the link being rested on
   function peekOf(k) {
     const t = T.get(k), needs = !t.ov || !t.bd, more = needs ? ask(`/title/${k}`) : null, w = watch(t), won = wins(k)[0], pic = t.bd || t.img;
@@ -900,7 +903,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
   function peekHide() { clearTimeout(peekIn); clearTimeout(peekOut); peekIn = peekOut = 0; peekFor = null; if (peekAt) { peekAt = null; peekEl.classList.remove('on'); } }
   function peekMove(e) {
     if (e.pointerType !== 'mouse' || e.buttons) return;
-    const inside = e.target.closest('.peek'), a = inside ? null : e.target.closest('a[href^="?t="]:not(.qt), .qp')?.closest('a'), k = a && new URLSearchParams(a.getAttribute('href')).get('t');
+    const inside = e.target.closest('.peek'), a = inside || e.target.closest('.svs.many') ? null : e.target.closest('a[href^="?t="]:not(.qt), .qp')?.closest('a'), k = a && new URLSearchParams(a.getAttribute('href')).get('t');
     if (inside || (a && a === peekAt?.a)) { clearTimeout(peekOut); clearTimeout(peekIn); peekOut = peekIn = 0; peekFor = null; return; }
     if (a !== peekFor) { clearTimeout(peekIn); peekIn = 0; peekFor = a; if (a) peekIn = setTimeout(() => { peekIn = 0; peekFor = null; clearTimeout(peekOut); peekOut = 0; peekShow(a, k); }, peekAt ? 220 : 550); }
     if (!a && peekAt && !peekOut) peekOut = setTimeout(peekHide, 240);
