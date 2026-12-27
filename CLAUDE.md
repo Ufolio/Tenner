@@ -248,6 +248,9 @@ before the update is called done. A new data file or automatic job gets a line i
   the opt-in Sunday email through Resend, with a signed unsubscribe link (`digest.js`).
 - **The daily check** (a job in `charts.yml`): runs `check-live.mjs` each morning, and fails a fortnight before tenner.stream's
   registration runs out (from its public RDAP record). A failed run makes GitHub email the owner.
+- **The weekly health email** (`scripts/health.mjs`, a step in `charts.yml`): from 8am on Mondays the hourly job runs `check-live.mjs`, reads
+  each source's age, Watchmode's allowance and the domain's renewal, and emails support@tenner.stream in plain English. `data/health.json`
+  remembers the week, so a missed Monday is made up for. A new source gets a row in `compose()`.
 - Anything new should follow the same pattern: no step that needs a person, a fallback when a source is down, and a check
   in `check-live.mjs`.
 
