@@ -111,7 +111,7 @@
     });
     document.querySelectorAll('dialog[open]').forEach((x) => x.close()); d.tabIndex = -1; document.querySelector('.app').append(d); d.showModal(); d.focus();
   };
-  const lockedNow = () => { const a = window.tnStore?.account; if (a && document.body.dataset.page !== 'legal') window.tnFrame.held(a.locked(), () => a.call('GET', '/me'), () => a.leave()); };   // (Privacy and Terms can always be read)
+  const lockedNow = () => { const a = window.tnStore?.account; if (a && !['legal', 'contact'].includes(document.body.dataset.page)) window.tnFrame.held(a.locked(), () => a.call('GET', '/me'), () => a.leave()); };   // (Privacy and Terms can always be read, and Contact always reached)
   addEventListener('tn:locked', lockedNow); addEventListener('pageshow', (e) => { if (e.persisted) lockedNow(); }); lockedNow();
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
@@ -119,7 +119,7 @@
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app');
-  const page = { account: 'account', about: 'about' }[document.body.dataset.page] || 'settings';
+  const page = { account: 'account', about: 'about', contact: 'contact' }[document.body.dataset.page] || 'settings';
   // the same frosted sidebar as the main site, over the picture it last used
   const g = document.createElement('div'), pic = (() => { try { return localStorage.getItem('tenner-behind') || ''; } catch { return ''; } })(); g.className = 'glows on own'; g.setAttribute('aria-hidden', 'true');
   if (/^\/[\w-]+\.(jpg|png)$/.test(pic)) { const i = document.createElement('div'); i.className = 'glow'; i.style.backgroundImage = `url(https://image.tmdb.org/t/p/w300${pic})`; g.append(i); }

@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.57.0';
+  const st = window.tnStore, { API } = st, { I, NAV, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.58.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -709,7 +709,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         shelf('Classic Films', pickOf('classics', had).map((t) => cardOf(t, { sub: t.year }))),
         shelf('Leaving Soon', leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).map((x) => cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
         shelf('Coming Soon', coming().slice(0, 18).map((x) => small.matches ? dated(x) : cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
-      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${few(abroad()).length ? ', worldwide trends from Trakt' : ''}. <a href="about.html">About Tenner</a></p></div></main>`;
+      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${few(abroad()).length ? ', worldwide trends from Trakt' : ''}. <a href="about.html">About Tenner</a> <a href="contact.html">Contact</a></p></div></main>`;
     },
     new() {
       if (!data.new) return wait('New', 'new');
@@ -1013,7 +1013,7 @@ ${all}</div>`;
       titles: `${sw('trailers', '', 'Play trailers in Tenner', P.trailers !== 'youtube', 'Off opens them on YouTube')}${sw('pref', 'spoil', 'Spoiler shield', P.spoil, 'Blurs episodes you haven’t reached')}${sw('pref', 'no18', 'Hide titles rated 18', P.no18)}${sw('pref', 'seenoff', 'Watched leaves the Watchlist', P.seenoff)}`,
       alerts: `<button type="button" class="li" role="switch" aria-checked="${a === 'on'}" ${act('alerts')} ${['install', 'unsupported', 'blocked', ''].includes(a) || (a === 'off' && !u) ? 'disabled' : ''}><span class="cp">Watchlist alerts<span class="dim nt">${note}</span></span><span class="sw"></span></button>${u ? `${sw('pref', 'digest', 'Sunday email', P.digest, 'New episodes, arrivals and what’s leaving')}${sw('pref', 'alarr', 'Arrivals and new seasons', P.alarr)}${sw('pref', 'alep', 'New episodes', P.alep)}${sw('pref', 'alleave', 'Leaving soon', P.alleave)}${sw('pref', 'altv', 'On Freeview tonight', P.altv)}${sw('pref', 'alprice', 'Cheaper to rent or buy', P.alprice)}<div class="li"><span class="cp">Quiet hours</span>${pop('quiet', P.quiet || 'off', [['off', 'Off'], ['21-9', '9pm to 9am'], ['22-7', '10pm to 7am'], ['23-8', '11pm to 8am']], 'Quiet hours')}</div>` : ''}`,
       data: u && `${hid ? line('Not Interested', `${many(hid, 'title')} hidden`, btn('unhide', 'Show Again')) : ''}${line('Move to another device', 'With a code or a link', btn('move', 'Move…'))}${line('Import', 'From Tenner, Letterboxd, IMDb, Trakt or Netflix', btn('import', 'Choose…'))}${line('Backup', 'Your Watchlist, progress and settings', btn('export', 'Save File'))}${line('Sign out', 'Your account keeps your Watchlist. This device won’t', btn('leave', 'Sign Out'))}`,
-      foot: `<p class="dim foot-note"><a href="legal.html">Privacy and Terms</a><a href="mailto:support@tenner.stream">Support</a><span>Tenner ${VER}</span></p>`,
+      foot: `<p class="dim foot-note"><a href="contact.html">Contact</a><a href="legal.html">Privacy and Terms</a><span>Tenner ${VER}</span></p>`,
     };
   }
   // a small Tenner that shows each choice as it's made

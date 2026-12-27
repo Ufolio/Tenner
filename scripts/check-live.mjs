@@ -18,7 +18,7 @@ await Promise.all([
     ok(got === want, `site is serving ${got} (this version is ${want})`);
   }),
   part('nothing added', async () => {   // Cloudflare adds its analytics and a cookie-setting bot check to pages not marked no-transform
-    for (const p of ['/', '/about', '/legal.html', '/account']) {
+    for (const p of ['/', '/about', '/contact', '/legal.html', '/account']) {
       const r = await fetch(`${SITE}${p}?x=${Date.now()}`, { headers: { 'user-agent': 'Mozilla/5.0 Chrome/140', accept: 'text/html' }, signal: AbortSignal.timeout(30000) }), t = await r.text();
       ok(/no-transform/.test(r.headers.get('cache-control')) && !/cloudflareinsights|challenge-platform/.test(t) && !r.headers.get('set-cookie'), `${p} goes out with no tracking and no cookies added`);
       const rules = r.headers.get('content-security-policy') || '', want = [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);

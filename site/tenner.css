@@ -702,3 +702,10 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @supports(animation-timeline:view()){.moves .cine{view-timeline:--one}.moves .no1{animation:aside linear both;animation-timeline:--one;animation-range:exit 0% exit 80%}}}
 /* Top 10's worldwide chart, under the UK's */
 .ten .shelf.wld{position:relative;margin:0;padding:8px var(--m) 32px}.one .shelf.wld{margin-top:32px}
+
+/* Contact */
+.ctc .you p{text-wrap:balance}
+.app .ctc .box{padding-bottom:20px}.ctc form{display:grid;gap:16px;margin-top:16px}.ctc label{display:grid;gap:6px;font-size:14px;font-weight:500}.app .ctc .in{height:44px;width:100%;font-size:16px;font-weight:400}.app .ctc .note{min-height:160px;background:var(--ctl);box-shadow:none;font-size:16px;font-weight:400}
+.ctc form .acts{display:flex;align-items:center;gap:16px;margin:0}.ctc form .acts p{flex:1;min-width:0;font-size:13px}.ctc aside p{margin-top:8px;font-size:15px;line-height:1.5}
+.ctc .pairs{list-style:none;margin:4px 0 -12px;padding:0;font-size:15px}.ctc .pairs li{min-height:44px;align-items:center}.ctc .pairs li+li{border-top:1px solid var(--sep)}.ctc .pairs span{color:var(--dim)}.ctc .pairs b{font-weight:500}.app .ctc .pairs a{color:var(--accink);display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:1000px){.app .ctc aside .box:first-child{order:0}}

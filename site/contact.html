@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Contact · Tenner</title>
+  <meta name="description" content="Get in touch with Tenner, the UK’s guide to what’s popular on streaming. Send us a question, an idea or a problem, and a real person will reply.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="32x32"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tenner">
+  <meta property="og:title" content="Tenner: your top ten, every hour">
+  <meta property="og:description" content="The UK's top 10 shows and films on Netflix, Disney+, Prime Video, HBO Max, Paramount+, Apple TV, NOW and more.">
+  <meta property="og:url" content="https://tenner.stream/contact.html">
+  <link rel="canonical" href="https://tenner.stream/contact.html">
+  <meta property="og:image" content="https://tenner.stream/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>/* Dark is the default; Light or Auto only when chosen */
+  function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
+    if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
+  try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
+  <link rel="stylesheet" href="tenner.css?v=3.58.0">
+</head>
+<body data-page="contact">
+  <div class="app" id="app">
+    <a class="skip" href="#main">Skip to the page</a>
+    <aside class="side" aria-label="Sidebar"></aside>
+    <div class="pane">
+      <div class="top"></div>
+      <div class="body" id="main" tabindex="-1"><div class="wall" aria-hidden="true"></div><main class="page legal ctc">
+      <div class="you"><span class="av" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="14" height="10.500" rx="2.500"/><path d="M2.800 5.500L9 10l6.200-4.500"/></svg></span><h1>Contact Us</h1><p>A question, an idea or something not right? Tell us.</p></div>
+      <div class="small-print">
+        <div>
+          <section class="box" id="write"><h2>Send a Message</h2>
+            <form id="ctc">
+              <label><span>Name</span><input class="in" id="cName" autocomplete="name" maxlength="50" required></label>
+              <label><span>Email</span><input class="in" id="cMail" type="email" autocomplete="email" maxlength="100" required></label>
+              <label><span>Message</span><textarea class="note" id="cText" maxlength="750" placeholder="Up to 750 characters" required></textarea></label>
+              <div class="acts"><p class="dim" role="status">We only use your details to reply.</p><button class="btn pri">Send</button></div>
+            </form>
+          </section>
+        </div>
+        <aside>
+          <section class="box"><h2>About Tenner</h2><p class="dim">Tenner was founded in the UK to make choosing what to watch easier. It brings the charts from all your streaming services together in one place, and tells you where to find everything on them.</p><p class="dim">We’re independent, with no big company behind us. Tenner is free, with no adverts and no tracking.</p></section>
+          <section class="box"><h2>Details</h2><ul class="pairs"><li><span>Email</span><a href="mailto:support@tenner.stream">support@tenner.stream</a></li><li><span>Replies</span><b>Usually within a day</b></li><li><span>Based in</span><b>United Kingdom</b></li></ul></section>
+        </aside>
+      </div>
+      <p class="dim foot-note"><a href="about.html">About</a><a href="legal.html">Privacy and Terms</a></p></main></div>
+      <nav class="tabs" aria-label="Pages"></nav>
+      <div class="live" role="status"></div>
+    </div>
+  </div>
+  <script src="store.js?v=3.58.0"></script>
+  <script src="frame.js?v=3.58.0"></script>
+  <script src="legal.js?v=3.58.0"></script>
+  <script src="contact.js?v=3.58.0"></script>
+</body>
+</html>

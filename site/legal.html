@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.57.0">
+  <link rel="stylesheet" href="tenner.css?v=3.58.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -47,7 +47,7 @@
               <li>cookies of any kind, including for accounts (see <a href="#cookies">Cookies</a>).</li>
             </ul>
             <p>We don’t ask for your location. The charts are for the UK as a whole.</p>
-            <p><strong>If you email us.</strong> When you write to <a href="mailto:support@tenner.stream">support@tenner.stream</a>, we receive your email address and whatever you include in your message. We use it only to read and reply to you. We don’t add you to any mailing list or share your details with anyone. Emails are kept only as long as needed to deal with your message, and you can ask us to delete them at any time. Our email provider processes messages under its own privacy policy.</p>
+            <p><strong>If you contact us.</strong> When you use the form on the <a href="contact.html">Contact page</a>, what you type (your name, email address and message) is emailed to us through Resend. When you write to <a href="mailto:support@tenner.stream">support@tenner.stream</a>, we receive your email address and whatever you include in your message. We use it only to read and reply to you. We don’t add you to any mailing list or share your details with anyone. Emails are kept only as long as needed to deal with your message, and you can ask us to delete them at any time. Our email provider processes messages under its own privacy policy.</p>
             <p><strong>If you turn on Watchlist alerts.</strong> Alerts are off unless you switch them on. When you do, your browser gives Tenner a push address for this device (made by your browser’s own notification service, such as Apple’s, Google’s or Mozilla’s), and Tenner keeps it on Cloudflare together with the list of titles on your Watchlist (their TMDB numbers only), so it can tell you when one of them arrives on a service, gets a new season or episode, or is about to leave. Nothing else is kept: no name, email address or location. The list is updated when your Watchlist changes, and both are deleted when you turn alerts off, or when your browser tells us the address no longer works. Alerts are sent through your browser’s notification service and are encrypted so that only your device can read them.</p>
             <p><strong>If you turn on the Sunday email.</strong> It’s off unless you switch it on in Settings while signed in. Tenner then sends one email each Sunday to your account’s confirmed email address (the one you signed up with, or your Google account’s), using the Watchlist and services already kept with your account. Every email has an unsubscribe link, and switching it off in Settings works too. Emails are sent through Resend.</p>
             <p><strong>If you import from another app.</strong> When you import a Letterboxd, IMDb, Trakt or Netflix file, it’s read on your device. Only the names, years and IMDb numbers of the titles in it are sent to Tenner’s search service to find each one; the file itself is never uploaded or kept.</p>
@@ -246,16 +246,16 @@
         </div>
         <aside>
           <section class="box"><h2>In Short</h2><ul class="ticks"><li><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500l3.500 3.500L14 5.500"/></svg>No adverts</li><li><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500l3.500 3.500L14 5.500"/></svg>No tracking</li><li><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500l3.500 3.500L14 5.500"/></svg>No cookies set by Tenner</li><li><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500l3.500 3.500L14 5.500"/></svg>An account is optional</li><li><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500l3.500 3.500L14 5.500"/></svg>Delete yours at any time</li></ul></section>
-          <section class="box help" id="support"><h2>Need Help?</h2><p class="dim">A real person will reply, usually within a day.</p><a class="btn pri" href="mailto:support@tenner.stream" aria-label="Email support@tenner.stream">Email Us</a></section>
+          <section class="box help" id="support"><h2>Need Help?</h2><p class="dim">A real person will reply, usually within a day.</p><a class="btn pri" href="contact.html">Contact Us</a></section>
         </aside>
       </div>
-      <p class="dim foot-note"><a href="about.html">About</a><a href="mailto:support@tenner.stream">Support</a></p></main></div>
+      <p class="dim foot-note"><a href="about.html">About</a><a href="contact.html">Contact</a></p></main></div>
       <nav class="tabs" aria-label="Pages"></nav>
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.57.0"></script>
-  <script src="frame.js?v=3.57.0"></script>
-  <script src="legal.js?v=3.57.0"></script>
+  <script src="store.js?v=3.58.0"></script>
+  <script src="frame.js?v=3.58.0"></script>
+  <script src="legal.js?v=3.58.0"></script>
 </body>
 </html>
