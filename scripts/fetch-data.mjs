@@ -19,7 +19,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { plus, ukNext } from './uk-day.mjs';
+import { plus, ukLate, ukNext } from './uk-day.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'site', 'data');
@@ -709,6 +709,9 @@ export function really(it, x, here) {   // here: the service has it already. it.
   delete it.un;
   const from = it.us ||= it.date, date = it.service === 'appletv' ? from : plus(from, x.dl);
   const gap = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5, soon = (d) => (gap(d, new Date().toISOString().slice(0, 10)) > 31 ? '' : d);
+  if (x.us) return '';   // only America's date is known
+  // a film opening in UK cinemas instead (INK, Netflix's in America), and Paramount+'s American specials, unless it's here already
+  if (it.type === 'movie' && !here && ((x.cn && gap(date, x.cn) < 7 && gap(date, x.cn) > -120) || (it.service === 'paramount' && !it.original))) return '';
   if (it.type === 'movie') return !x.la ? '' : x.la > date ? soon(x.la) : here && it.original && gap(date, x.la) > 60 || (!here && gap(new Date().toISOString().slice(0, 10), date) > 3) ? '' : date;
   const next = x.nx && (!it.season || x.nx[1] === it.season) ? x.nx : null;
   if (next) return next[2] === 1 ? soon(next[0] > from ? next[0] : date) : x.la && x.la[1] === next[1] && gap(date, x.la[0]) > 6 ? '' : date;   // back after a break isn't a new season
@@ -747,6 +750,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
       .sort((a, b) => (b.iso_639_1 === 'en') - (a.iso_639_1 === 'en') || b.vote_average - a.vote_average)[0]?.file_path?.replace(/\.svg$/, '.png');
     items[k] = Object.fromEntries(Object.entries({
       la: newKeys.has(k) ? (type === 'movie' ? d.release_date || 0 : d.last_episode_to_air?.air_date ? [d.last_episode_to_air.air_date, d.last_episode_to_air.season_number] : 0) : undefined,   // the newest episode out, or a film's day (0: none): see really()
+      cn: newKeys.has(k) && type === 'movie' ? (d.release_dates?.results || []).find((r) => r.iso_3166_1 === REGION)?.release_dates?.filter((r) => r.type === 2 || r.type === 3).map((r) => r.release_date.slice(0, 10)).sort().at(-1) : undefined,   // its day in UK cinemas
       nx: uk.nx, dl: uk.dl, us: uk.us,   // dl: how many days after America's date it gets here (uk-day.mjs). us: only America's date is known
       sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
       sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,   // which seasons those are, when some are empty
@@ -1051,7 +1055,7 @@ export async function buildCinema() {
 // Trakt gives only the order; everything shown about a title is TMDB's. Its rules (developer.trakt.tv/docs/api-use-policy): keep
 // just the lists we show, say whose they are, and never hold a copy of its catalogue, so its own numbers aren't saved. Its people
 // are all over the world, so neither list may be called a UK chart.
-const TRAKT_V = 1;
+const TRAKT_V = 2;
 export async function buildTrakt(catalogue, prev) {
   const key = (process.env.TRAKT_CLIENT_ID || '').trim(), stamp = new Date().toISOString();
   if (!key) { console.log(process.env.GITHUB_ACTIONS ? '::notice title=Trakt is off::No TRAKT_CLIENT_ID secret, so its lists are left out' : 'Trakt: no key'); return { v: TRAKT_V, generatedAt: stamp, off: true, world: [], want: [] }; }
@@ -1083,7 +1087,8 @@ export async function buildTrakt(catalogue, prev) {
     want = (await pool((await list('anticipated', 'list_count')).map((x) => async () => {
       const d = await look(x, x.type === 'movie' ? 'release_dates' : 'content_ratings'); if (!d?.poster_path || d.adult) return null;
       const gb = d.release_dates?.results?.find((r) => r.iso_3166_1 === REGION)?.release_dates?.filter((r) => r.type > 1).map((r) => r.release_date.slice(0, 10)).sort()[0];
-      const date = gb || (x.type === 'movie' ? d.release_date : d.first_air_date) || '';
+      const late = x.type === 'movie' ? {} : ukLate(d);   // a show: the day it gets here, or none if only America's is known
+      const date = gb || (x.type === 'movie' ? d.release_date : late.us ? '' : plus(d.first_air_date, late.dl)) || '';
       return (date && date <= today) || /^(Released|Ended|Canceled|Returning Series)$/.test(d.status) && !date ? null : { ...shape(d, x.type), date };
     }))).filter(Boolean).slice(0, 30); wantAt = stamp;
   }

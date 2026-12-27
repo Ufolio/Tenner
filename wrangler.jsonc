@@ -10,6 +10,7 @@
     "directory": "site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": true
+    // the data, logos and fonts go straight out: they need nothing doing to them, and don't count towards the Worker's daily requests
+    "run_worker_first": ["/*", "!/data/*", "!/svc/*", "!/ch/*", "!/fonts/*"]
   }
 }

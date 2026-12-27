@@ -258,7 +258,7 @@ async function watch(chans) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const now = Date.now(), at = Math.floor(now / 6e4); await mkdir(OUT, { recursive: true });
-  let xml; for (let i = 1; !xml; i++) try { const r = await fetch(FEED, { signal: AbortSignal.timeout(9e4) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); xml = await r.text(); } catch (e) { if (i === 3) throw e; await new Promise((n) => setTimeout(n, 5e3 * i)); }
+  let xml; for (let i = 1; !xml; i++) try { const r = await fetch(FEED, { signal: AbortSignal.timeout(9e4) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); xml = await r.text(); if (!xml.trim()) throw new Error('an empty answer'); } catch (e) { if (i === 3) throw e; await new Promise((n) => setTimeout(n, 5e3 * i)); }
   const chans = build(xml, now), ends = Math.max(...chans.filter((c) => c.g === 'main').map((c) => c.l.at(-1).z));
   if (chans.length < 50 || ends - at < 2 * 1440) throw new Error(`The feed looks wrong: ${chans.length} channels, ${Math.round((ends - at) / 1440)} days`);
   // cut short, or a main channel missing: the last good listings stay up, for a day at most in case it's really gone
