@@ -128,7 +128,7 @@ window.tnReel = (x) => {
     show() {
       clearTimeout(closing); closing = 0; el.classList.remove('bye');
       if (!open) { open = true; if (!el.isConnected) app.append(el); if (!el.open) { el.showModal(); el.focus({ preventScroll: true }); } fill(); } else if (faced !== x.kind() || (!list.length && drawn !== x.stamp())) fill();
-      else list.forEach((t, n) => { const c = $('.rl-t', reel.children[n]), h = words(t); if (c._h === h || (!c._h && !(c._h = h))) return; const a = c.contains(document.activeElement) && document.activeElement.dataset.a; put(c, h); if (a) $(`[data-a="${a}"]`, c)?.focus({ preventScroll: true }); });
+      else list.forEach((t, n) => { const c = $('.rl-t', reel.children[n]), h = words(t); if (c._h === h) return; const a = c.contains(document.activeElement) && document.activeElement.dataset.a; put(c, h); if (a) $(`[data-a="${a}"]`, c)?.focus({ preventScroll: true }); });
       drawn = x.stamp(); if (x.live.parentNode !== el) el.append(x.live);
     },
     hide() {
