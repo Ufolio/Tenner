@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.1';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.2';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -121,8 +121,8 @@
   // pictures and which titles: the titles themselves come with the full catalogue
   let groups = [], setsAt = 0; const setOf = new Map(), setsWith = new Map();   // setsAt: 1 on its way, 2 here. setsWith: a title -> the ones it's in
   async function loadSets() {
-    if (setsAt) return; setsAt = 1; await load('collections');
-    groups = each(data.collections?.groups, (g) => ({ id: slug(String(g.id)), name: clean(g.name), items: each(g.items, (c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k) && { id: c.id, name: clean(c.name), bd: file(`/${c.b}${String(c.b).includes('.') ? '' : '.jpg'}`), k: c.k.filter((k) => typeof k === 'string'), of: +c.of || 0, in: g.id }) })).filter((g) => g.items.length); delete data.collections;
+    if (setsAt) return; setsAt = 1; await load('collections'); const pic = (b) => file(`/${b}${String(b).includes('.') ? '' : '.jpg'}`);
+    groups = each(data.collections?.groups, (g) => ({ id: slug(String(g.id)), name: clean(g.name), items: each(g.items, (c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k) && { id: c.id, name: clean(c.name), bd: pic(c.b), fam: c.f && pic(c.f), k: c.k.filter((k) => typeof k === 'string'), of: +c.of || 0, in: g.id }) })).filter((g) => g.items.length); delete data.collections;
     if (!groups.length) { setTimeout(() => { if (setsAt < 2) { setsAt = 0; draw(); } }, 6e4); draw(); return; }
     for (const g of groups) for (const c of g.items) { setOf.set(c.id, c); for (const k of c.k) { const l = setsWith.get(k); if (l) l.push(c); else setsWith.set(k, [c]); } }
     setsAt = 2; draw();
@@ -460,7 +460,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   const hallPic = () => { if (small.matches || s.view !== 'browse' || s.q || !s.genre || !data.browse) return null; const x = wall().find((w) => w.name === s.genre); return x?.t || popular().find((t) => t.bd) || null; };
   function hallPage(t, n, tools, list, g = s.genre, from = btn('genres', `${I.prev}All Genres`), said = { pop: `Popular in ${g}`, top: `Top Rated in ${g}`, new: `Newest in ${g}`, az: `${g}, A to Z` }) {
     fetchPic(t);
-    return `<main class="home hallp" data-k="hall-${t.k}"><section class="hero" aria-label="${esc(g)}"><div class="art" aria-hidden="true"><div class="bg" data-k="${t.k}" style="background-image:url(${bigPic(t)})"></div></div><div class="tx">${from}<h1>${esc(g)}</h1><p class="ln" role="status">${n}</p></div></section>
+    return `<main class="home hallp" data-k="hall-${t.k}"><section class="hero" aria-label="${esc(g)}"><div class="art" aria-hidden="true"><div class="bg" data-k="${t.k}" style="background-image:url(${bigPic(t)})"></div></div><div class="tx">${from}<h1${g.length > 16 ? ' class="long"' : ''}>${esc(g)}</h1><p class="ln" role="status">${n}</p></div></section>
 <div class="page"><section data-k="all"><div class="hd"><h2>${esc(said[s.sort])}</h2><div class="r">${tools}</div></div>${list}</section></div></main>`;
   }
 
@@ -468,7 +468,8 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   const free4 = () => !mine.length && !s.kind && !s.genre && !locked && !P.no18;   // nothing's being left out, so the file's own counts are right
   const titlesIn = (c) => c.k.map((k) => T.get(k)).filter((t) => t && t.s.length && ok(t)), sizeOf = (c) => full > 1 ? titlesIn(c).length : free4() ? c.k.length : 0;
   const setsIn = (g) => g.items.filter(sizeOf);
-  const setCard = (c) => { const n = sizeOf(c), to = `#collection/${c.id}`; return `<a class="set" data-k="set-${c.id}" href="${to}" ${act('go', to)}>${c.bd ? im(`${IMG}w780${c.bd}`) : ''}<span><b>${esc(c.name)}</b>${n ? `<i>${many(n, 'title')}</i>` : ''}</span></a>`; };
+  const setPic = (c) => locked ? c.fam ?? titlesIn(c).find((t) => t.bd)?.bd : c.bd;   // in Family Mode, from a U or a PG
+  const setCard = (c) => { const n = sizeOf(c), to = `#collection/${c.id}`; return `<a class="set" data-k="set-${c.id}" href="${to}" ${act('go', to)}>${setPic(c) ? im(`${IMG}w780${setPic(c)}`) : ''}<span><b>${esc(c.name)}</b>${n ? `<i>${many(n, 'title')}</i>` : ''}</span></a>`; };
   function setRow() {   // Browse's row: some from every group, starting somewhere new each day
     loadSets(); if (setsAt === 1 || (setsAt > 1 && full < 2 && !free4())) return `<section class="shelf sets" aria-hidden="true"><div class="hd"><h2>Collections</h2></div><div class="row">${'<span class="set gh"></span>'.repeat(6)}</div></section>`;
     const turn = Math.floor(Date.parse(today()) / DAY), l = groups.map((g) => { const x = setsIn(g).slice(0, 24), i = x.length ? turn * 3 % x.length : 0; return [...x.slice(i), ...x.slice(0, i)]; }), out = [];
@@ -783,8 +784,8 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, [['pop', first], ...SORTS().slice(1)], 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
       const got = !here ? `<div class="grid" aria-hidden="true">${'<span class="card"><span class="ps gh"></span></span>'.repeat(Math.min(12, c.k.length))}</div>` : l.length ? (s.as === 'list' ? `<div class="box">${l.slice(0, s.max).map((t) => row(t)).join('')}</div>` : `<div class="grid">${l.slice(0, s.max).map((t) => cardOf(t, dated ? { sub: t.year } : {})).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : none('No Matches', 'Nothing here fits those services and filters.', btn('clear', 'Clear Filters'));
       const n = !here ? '' : c.of && all.length === c.k.length ? `${all.length} of ${c.of} films are streaming` : many(l.length, 'title');
-      if (!small.matches) return hallPage({ k: `set-${c.id}`, bd: c.bd }, n, tools, got, c.name, from, { pop: first, top: 'Top Rated', new: 'Newest', az: 'A to Z' });
-      return `<main class="page" data-k="set-${c.id}"><div class="set-h">${from}</div><div class="set big">${c.bd ? im(`${IMG}w780${c.bd}`) : ''}<span><h1>${esc(c.name)}</h1></span></div><p class="dim count-l" role="status">${n}</p>${got}</main>`;
+      if (!small.matches && setPic(c)) return hallPage({ k: `set-${c.id}`, bd: setPic(c) }, n, tools, got, c.name, from, { pop: first, top: 'Top Rated', new: 'Newest', az: 'A to Z' });
+      return `<main class="page" data-k="set-${c.id}"><div class="set-h">${from}</div>${setPic(c) ? `<div class="set big">${im(`${IMG}w780${setPic(c)}`)}<span><h1>${esc(c.name)}</h1></span></div>` : `<h1>${esc(c.name)}</h1>`}<p class="dim count-l" role="status">${n}</p>${got}</main>`;
     },
     browse() {
       if (!data.browse) return wait('Browse', 'browse');
@@ -1108,7 +1109,7 @@ ${all}</div>`;
     glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map((k) => `<div class="glow" data-k="${k}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     paint(side, sideOf(tab, s.q));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd : asked.get(`/title/${s.id}`)?.d !== null);   // a phone's title page runs under the header too
-    topEl.classList.toggle('over', home || lead || (s.view === 'new' && !!data.new && !!premiere()) || !!hallPic() || (s.view === 'collection' && !small.matches && setOf.has(s.set)) || (s.view === 'home' && !data.trending && !lost.has('trending')));
+    topEl.classList.toggle('over', home || lead || (s.view === 'new' && !!data.new && !!premiere()) || !!hallPic() || (s.view === 'collection' && !small.matches && setOf.has(s.set) && !!setPic(setOf.get(s.set))) || (s.view === 'home' && !data.trending && !lost.has('trending')));
     topEl.classList.toggle('slim', deep || one);
     paint(topEl, `<div class="mob">${deep || (one && s.svc) ? `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>` : ''}<a class="brand" href="./" ${act('go', '')}><img src="icon-96.png" alt="">${deep ? '' : 'Tenner'}</a>${deep ? (it?.title ? endsOf(s.id) : '') : `${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}${btn('find', I.find, { c: 'sq', al: 'Search' })}<a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${s.view === 'settings' || one || deep ? '' : `<div class="tool"><div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Streaming services. Choose one or more"><button type="button" class="svc all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services" title="All services">${I.all}</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} aria-pressed="${mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div><div class="end">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}</div>${btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' })}${s.view === 'home' ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
     paint(body, sound(() => V[s.view](h)));
@@ -1275,7 +1276,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   }, { passive: true });
   body.addEventListener('focusin', (e) => { if (e.target.matches('.hall:focus-visible') && !app.classList.contains('still')) lean(e.target); });
   body.addEventListener('focusout', (e) => { if (e.target.matches('.hall')) lean(null); });
-  app.addEventListener('focusout', (e) => { if (e.target.dataset?.i === 'note') { if (!noting) { setTimeout(draw); return; } clearTimeout(noting); noting = 0; const t = T.get(e.target.dataset.v), v = e.target.value.trim().slice(0, 280); if (t && st.account.token() && v !== (st.notes.get(t.k)?.[0] || '')) st.notes.set(asSaved(t), v); } });
+  app.addEventListener('focusout', (e) => { if (e.target.dataset?.i === 'note') { if (!noting) { setTimeout(() => { body._h = ''; draw(); }); return; } clearTimeout(noting); noting = 0; const t = T.get(e.target.dataset.v), v = e.target.value.trim().slice(0, 280); if (t && st.account.token() && v !== (st.notes.get(t.k)?.[0] || '')) st.notes.set(asSaved(t), v); } });
   addEventListener('pagehide', () => { if (noting) document.activeElement?.blur(); });   // the last words of a note, typed as you leave
   // pictures ease in as they arrive; one that's missing leaves its title's name
   app.addEventListener('load', (e) => { if (e.target.nodeName === 'IMG') e.target.dataset.ok = ''; }, true);

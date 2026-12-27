@@ -117,6 +117,8 @@
   };
   const lockedNow = () => { const a = window.tnStore?.account; if (a && !['legal', 'contact'].includes(document.body.dataset.page)) window.tnFrame.held(a.locked(), () => a.call('GET', '/me'), () => a.leave()); };   // (Privacy and Terms can always be read, and Contact always reached)
   addEventListener('tn:locked', lockedNow); addEventListener('pageshow', (e) => { if (e.persisted) lockedNow(); }); lockedNow();
+  // the page scrolls inside .body, so the scrolling keys need it to have the focus: when nothing has, it's given it
+  addEventListener('keydown', (e) => { if (/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) && document.activeElement === document.body && !document.querySelector('dialog[open]')) ((innerWidth > 1000 && document.querySelector('.g-l')) || document.querySelector('.body'))?.focus({ preventScroll: true }); }, true);
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
   const hello = () => { try { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.locked()) return; if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };

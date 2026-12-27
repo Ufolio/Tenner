@@ -82,9 +82,10 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   });
 
   // each one's picture is its best known title's, and no two share one. Not an 18's while there's another
-  const used = new Set();
-  for (const g of groups) for (const c of g.items) { const by = c.l.filter((x) => x.b).sort((a, b) => b.v - a.v), t = by.find((x) => !used.has(x.k) && x.c && !['18', 'R18'].includes(x.c)) || by.find((x) => !used.has(x.k)) || by[0]; if (t) { used.add(t.k); c.b = t.b; } }
-  const out = groups.map((g) => g.keep ? last?.groups?.find((x) => x.id === g.id) : { id: g.id, name: g.name, items: g.items.filter((c) => c.b).map((c) => ({ id: c.id, name: c.name, b: c.b, k: c.l.map((x) => x.k), ...(c.of > c.l.length ? { of: c.of } : {}) })) }).filter(Boolean).map((g) => {   // a day when much of a group couldn't be read keeps the last one, for a week at most
+  const used = new Set(), usedF = new Set();
+  for (const g of groups) for (const c of g.items) { const by = c.l.filter((x) => x.b).sort((a, b) => b.v - a.v), t = by.find((x) => !used.has(x.k) && x.c && !['18', 'R18'].includes(x.c)) || by.find((x) => !used.has(x.k)) || by[0]; if (t) { used.add(t.k); c.b = t.b; }
+    const kind = [t, ...by].filter((x) => x && ['U', 'PG'].includes(x.c)), f = kind.find((x) => x === t || !usedF.has(x.k)) || kind[0]; if (f) { usedF.add(f.k); c.f = f.b; } }   // Family Mode's: from a U or a PG
+  const out = groups.map((g) => g.keep ? last?.groups?.find((x) => x.id === g.id) : { id: g.id, name: g.name, items: g.items.filter((c) => c.b).map((c) => ({ id: c.id, name: c.name, b: c.b, f: c.f || '', k: c.l.map((x) => x.k), ...(c.of > c.l.length ? { of: c.of } : {}) })) }).filter(Boolean).map((g) => {   // a day when much of a group couldn't be read keeps the last one, for a week at most
     const was = last?.groups?.find((x) => x.id === g.id); if (g === was || !was || g.items.length >= was.items.length * .8 || Date.now() - Date.parse(was.kept || new Date()) > 7 * 864e5) return g;
     warn('Collections', `${g.name}: only ${g.items.length} of ${was.items.length}, so the last ones stay`); return { ...was, kept: was.kept || new Date().toISOString() };
   }).filter((g) => g.items.length);
