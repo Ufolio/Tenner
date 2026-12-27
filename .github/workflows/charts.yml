@@ -140,27 +140,33 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/charts.yml/enable"
 
-      # The site itself: three tries, a minute apart, so a passing wobble says nothing. A failed run makes GitHub email the owner.
+      # The site itself: three tries, a minute apart, so a passing wobble says nothing. A failed run makes GitHub email the owner,
+      # so a fault that lasts is said once every six hours, not every run.
       - name: Is the site up?
         if: always() && github.event_name == 'schedule'
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           for i in 1 2 3; do
             [ $i = 1 ] || sleep 60
             curl -fsS -m 20 "https://tenner.stream/data/trending.json?v=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{JSON.parse(s)})' 2>/dev/null && exit 0
           done
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count || echo 0)
+          [ "${told:-0}" = 0 ] || { echo "::warning title=tenner.stream is still down::Already said in the last six hours"; exit 0; }
           echo "::error title=tenner.stream is down::The site, or its chart, can't be read"; exit 1
 
-      # Said after about three hours, then twice a day while it lasts.
+      # Said after about three hours, then about twice a day while it lasts.
       - name: Say so if the charts have stopped moving
         if: github.event_name == 'schedule' && steps.gate.outputs.go == 'yes'
-        env: { LIVE: '${{ steps.gate.outputs.mins }}', SAVED: '${{ steps.last.outputs.mins }}' }
+        env: { GH_TOKEN: '${{ github.token }}', LIVE: '${{ steps.gate.outputs.mins }}', SAVED: '${{ steps.last.outputs.mins }}' }
         run: |
-          node -e '
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count || echo 0)
+          TOLD="${told:-0}" node -e '
+            const stop = () => { if (process.env.TOLD !== "0") { console.log("Already said in the last six hours"); process.exit(0); } process.exit(1); };
             const due = (mins) => mins >= 180 && [3, 4].includes(Math.floor(mins / 60) % 12);   // two hours wide, as GitHub skips some runs
             const made = Date.parse(JSON.parse(fs.readFileSync("site/data/trending.json", "utf8")).generatedAt), old = (Date.now() - made) / 60000;
             const behind = +process.env.LIVE < 99999 ? process.env.LIVE - process.env.SAVED : 0;
-            if (due(old)) { console.log("::error title=The chart is stuck::TMDB has not given a chart for " + Math.floor(old / 60) + " hours"); process.exit(1); }
-            if (due(behind)) { console.log("::error title=The site is not updating::Cloudflare is " + Math.floor(behind / 60) + " hours behind the live-site branch"); process.exit(1); }
+            if (due(old)) { console.log("::error title=The chart is stuck::TMDB has not given a chart for " + Math.floor(old / 60) + " hours"); stop(); }
+            if (due(behind)) { console.log("::error title=The site is not updating::Cloudflare is " + Math.floor(behind / 60) + " hours behind the live-site branch"); stop(); }
           '
 
   # Everything looked over once a day. A failed run makes GitHub email the owner.
@@ -169,6 +175,7 @@ jobs:
     needs: charts
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v5
         with: { ref: live-site }
@@ -181,11 +188,13 @@ jobs:
             [ $i = 1 ] || sleep 90
             node scripts/check-live.mjs && exit 0
           done
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq .total_count || echo 0)
+          [ "${told:-0}" = 0 ] || { echo "::warning title=Tenner still needs a look::Already said in the last six hours: see the lines marked FAIL"; exit 0; }
           echo "::error title=Tenner needs a look::The daily check found a problem: see the lines marked FAIL"; exit 1
       - name: Is the address paid for?
         if: always()
         run: |
           days=$(curl -s -L -m 30 -H 'Accept: application/rdap+json' https://rdap.org/domain/tenner.stream | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const e=(JSON.parse(s).events||[]).find(x=>/expir/i.test(x.eventAction));console.log(e?Math.floor((Date.parse(e.eventDate)-Date.now())/864e5):"")}catch{console.log("")}})')
-          [ -n "$days" ] || { echo "::warning::The renewal date for tenner.stream couldn't be read"; exit 0; }
+          [ -n "$days" ] || { [ "$(date -u +%u)" = 1 ] && [ "$(date -u +%H)" -lt 13 ] && { echo "::error title=Tenner's renewal date::It couldn't be read, so nothing is watching for it running out"; exit 1; }; echo "::warning::The renewal date for tenner.stream couldn't be read"; exit 0; }
           echo "tenner.stream is registered for another $days days"
           [ "$days" -ge 14 ] || { echo "::error title=Renew tenner.stream::It runs out in $days days. Renew it, or turn on auto-renew, with its registrar."; exit 1; }
