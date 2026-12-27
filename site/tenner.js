@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.65.2';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.65.3';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -88,11 +88,13 @@
   const ukDay = (d, i) => !d || !i?.dl || d === '2026-12-25' ? d : new Date(Date.parse(`${d}T12:00Z`) + i.dl * 864e5).toISOString().slice(0, 10);
   function detail(k, d) { const was = T.get(k)?.info; if (d.dl === undefined && was?.dl && d.nx) { d.dl = was.dl; d.us = was.us; d.nx = [ukDay(d.nx[0], d), ...d.nx.slice(1)]; } const t = put(k, { g: d.g, rt: d.rt, c: d.c, sz: d.sz, tr: d.tr, lg: file(d.lg), bd: file(d.bd), tl: d.tl }); for (const f of ['sz', 'rt', 'c']) if (d[f]?.length || d[f] > 0) t[f] = d[f]; t.info = d; if (t.lg && logos.get(k)?.none) logos.delete(k); return t; }
   const lost = new Set();   // files that wouldn't load: the pages that need them say so, and they're tried again
-  const load = async (n) => { try { const r = await fetch(`data/${n}.json`), d = r.ok ? await r.json() : null; if (!d || typeof d !== 'object') throw new Error(n); data[n] = tidy(d); lost.delete(n); } catch { lost.add(n); } };
+  const load = async (n) => { try { const r = await fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }), d = r.ok ? await r.json() : null; if (!d || typeof d !== 'object') throw new Error(n); data[n] = tidy(d); lost.delete(n); } catch { lost.add(n); } };
   async function loadAll() {
     loadedAt = Date.now(); const first = !made;
     await Promise.all(['trending', 'featured', 'browse'].map(load)); build(); draw(); if (first) inStrip(true);
-    await Promise.all(['titles', 'new', 'browse-more', 'prices', 'cinema', 'honours', 'trakt', 'picks'].map(load)); settledData = true; build(); readPicks(); pics.clear(); draw(); warm();
+    const rest = Promise.all(['new', 'titles', 'browse-more', 'prices', 'cinema', 'honours', 'trakt', 'picks'].map(load));
+    if (await Promise.race([rest, new Promise((r) => setTimeout(r, 3000, 'slow'))]) === 'slow') { build(); draw(); await rest; }   // one slow file doesn't hold up the pages the others are for
+    settledData = true; build(); readPicks(); pics.clear(); draw(); warm();
   }
   // Everything streaming here (about 30,000 titles, data/all.json): asked for when Browse or search first opens. The ones the hourly
   // files don't know are marked far, and only Browse and search show them, so Home stays quick and its rows stay well chosen
@@ -550,7 +552,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // ---------- Top 10: earlier days, how each title got here, today's changes, Pick for Me and the picture to share ----------
   // data/ten.json holds every chart for the last 30 days. It's only asked for here, and a new copy comes with new charts
   let tenAt = 0;
-  function tenDays() { if (tenAt === made || !made) return; tenAt = made; fetch('data/ten.json').then((r) => r.ok ? r.json() : null).then((d) => { if (!d?.days) throw 0; data.ten = d; Object.entries(d.x || {}).forEach(([k, [title, year, img]]) => { if (/^[mt]\d+$/.test(k) && !T.has(k)) put(k, { title: clean(title), year, img: file(img) }); }); draw(); }).catch(() => { setTimeout(() => { tenAt = 0; }, 3e4); }); }
+  function tenDays() { if (tenAt === made || !made) return; tenAt = made; fetch('data/ten.json').then((r) => r.ok ? r.json() : null).then((d) => { if (!d?.days) throw 0; data.ten = d; Object.entries(d.x || {}).forEach(([k, [title, year, img]]) => { if (/^[mt]\d+$/.test(k) && !T.has(k)) put(k, { title: clean(title), year, img: file(img) }); }); draw(); }).catch(() => { setTimeout(() => { tenAt = 0; draw(); }, 3e4); }); }
   const dayList = () => Object.keys(data.ten?.days || {}).sort(), onDay = (d, k, w) => [...new Set(data.ten?.days?.[d]?.[`${k}:${w}`] || [])], gap = (a, b) => (Date.parse(b) - Date.parse(a)) / DAY;
   const dayBefore = (d, k) => { const b = dayList().filter((x) => x < d).pop(), o = data.ten?.uk; return b && gap(b, d) <= 2 && !(o && k !== 'netflix' && b < o && d >= o) ? b : ''; };   // (not across a change in how the charts are ordered)
   const nowOf = (k, w) => (ch[k]?.[w] || []).map((x, i) => ({ k: x.k, n: i + 1, mv: x.mv }));
@@ -1201,7 +1203,8 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     if (w.take) transfer((x) => x.take(w.take)); else if (w.save?.k && !st.saved.has(w.save.k)) say(keepOf(st.saved.toggle(w.save)));
   }
   const save = (k) => { const t = T.get(k); if (!t) return; if (!st.account.token()) { signIn({ save: asSaved(t) }); return; } say(keepOf(st.saved.toggle(asSaved(t)))); };
-  const keepOf = (r) => r ? 'Added to Watchlist' : r === false ? 'Removed from Watchlist' : st.saved.all().length >= st.saved.MAX ? `Your Watchlist is full (${st.saved.MAX} titles). Take one off first` : 'That wasn’t saved. This browser’s storage is full or switched off';
+  const FULL = 'That wasn’t saved. This browser’s storage is full or switched off';
+  const keepOf = (r) => r ? 'Added to Watchlist' : r === false ? 'Removed from Watchlist' : st.saved.all().length >= st.saved.MAX ? `Your Watchlist is full (${st.saved.MAX} titles). Take one off first` : FULL;
   // ---------- Trailer Reel (reel.js), at #trailers: over the page, like the phone's Settings ----------
   let cine = null, reeling = null;
   const reels = (kind) => {
@@ -1238,9 +1241,9 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
     lucky() { const l = everything().filter((t) => !seen(t.k) && (t.v ?? 300) >= 100 && (t.r || 0) >= Math.max(6, +s.min)), t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); else say('Nothing to pick from. Try fewer filters'); },
     menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + 200 > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); }, more() { s.more = !s.more; draw(); }, full(id) { s.full = s.full.includes(id) ? s.full.replace(id, '') : s.full + id; draw(); }, fold(n) { const b = $(`[data-k="s${n}"] [aria-expanded]`, body); s.season = b?.getAttribute('aria-expanded') === 'true' ? 0 : +n; draw(); },
-    seen(k) { const t = T.get(k), y = !seen(k); st.seen.set(asSaved(t), y ? 1 : 0); if (y && P.seenoff !== false && savedSet.has(k)) { st.saved.toggle(asSaved(t)); s.took = k; } else if (!y && s.took === k && !savedSet.has(k)) { st.saved.toggle(asSaved(t)); s.took = ''; } s.menu = ''; say(y ? 'Marked as watched' : 'Marked as not watched'); toMenu(); },
-    star(k) { const y = st.stars.toggle(k); s.menu = ''; say(y ? 'We’ll suggest more like this' : 'Removed'); },
-    hide(k) { const y = !st.hidden.has(k); st.hidden.set(asSaved(T.get(k)), y ? 1 : 0); s.menu = ''; say(y ? 'Hidden from your suggestions' : 'Showing again'); toMenu(); },
+    seen(k) { const t = T.get(k), y = !seen(k); if (!st.seen.set(asSaved(t), y ? 1 : 0)) { s.menu = ''; say(FULL); return; } if (y && P.seenoff !== false && savedSet.has(k)) { st.saved.toggle(asSaved(t)); s.took = k; } else if (!y && s.took === k && !savedSet.has(k)) { st.saved.toggle(asSaved(t)); s.took = ''; } s.menu = ''; say(y ? 'Marked as watched' : 'Marked as not watched'); toMenu(); },
+    star(k) { const y = st.stars.toggle(k); s.menu = ''; say(y === null ? FULL : y ? 'We’ll suggest more like this' : 'Removed'); },
+    hide(k) { const y = !st.hidden.has(k), done = st.hidden.set(asSaved(T.get(k)), y ? 1 : 0); s.menu = ''; say(!done ? FULL : y ? 'Hidden from your suggestions' : 'Showing again'); toMenu(); },
     share(k) { const t = T.get(k); s.menu = ''; draw(); share({ title: t.title, url: `https://tenner.stream/${data.titles?.items?.[k] ? `t/${k}/` : `?t=${k}`}` }); },
     async shareList() {
       if (!st.account.token()) { say('Sign in to share your Watchlist as a link'); return; }

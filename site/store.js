@@ -4,8 +4,9 @@
 // and account.js read the same things.
 (() => {
   const API = 'https://tenner-api.danseacroft.workers.dev';
-  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-  const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { return false; } };
+  const mem = {};   // a browser that won't keep anything: choices last until the page is closed
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } };
+  const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { try { localStorage.length; } catch { mem[k] = v; } return false; } };
   const obj = (k) => { try { const x = JSON.parse(get(k) || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch { return {}; } };
   const arr = (k) => { try { const x = JSON.parse(get(k) || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
   const say = (n) => dispatchEvent(new Event(n));
@@ -58,7 +59,7 @@
     toggle(k) {
       const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS4; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
       for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
-      put('tenner-stars', JSON.stringify(m)); say('tn:saved'); return on;
+      const ok = put('tenner-stars', JSON.stringify(m)); say('tn:saved'); return ok ? on : null;
     },
   };
   const swipes = {
