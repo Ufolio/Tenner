@@ -46,7 +46,7 @@
   const onNow = (c) => c.on.find((x) => x[0] <= mins() && x[1] > mins());
   async function index(force) {
     if (!force && ix && Date.now() - ixAt < 6e5) return;
-    const d = await load('index', force ? 0 : 10); if (!Array.isArray(d?.ch) || !d.ch.length) throw new Error('empty'); ix = d; ixAt = Date.now(); byKey = new Map(d.ch.map((c) => [c.k, c])); if (v.key && !byKey.has(v.key)) v = read();
+    const d = await load('index', force ? 0 : 10); if (!Array.isArray(d?.ch) || !d.ch.length) throw new Error('empty'); ixAt = Date.now() - (d === ix ? 48e4 : 0); ix = d; byKey = new Map(d.ch.map((c) => [c.k, c])); if (v.key && !byKey.has(v.key)) v = read();
   }
   const logo = (c, cls = '') => c.lg ? `<img src="/ch/${esc(c.lg)}.webp" alt="${esc(c.n)}"${cls}>` : `<b>${esc(c.n)}</b>`;
   const chip = (c) => `<span class="chip">${logo(c, ' loading="lazy"')}</span>`;
@@ -54,7 +54,7 @@
   // ---------- pictures and title logos ----------
   const arts = (p, big) => { const w = big && innerWidth * Math.min(devicePixelRatio || 1, 2) > 1500 && !lite(); return [p.b && `${IMG}${big ? (w ? 'w1920_and_h1080_multi_faces' : 'w1280') : 'w780'}${p.b}`, p.i && `${SKY}${encodeURIComponent(p.i)}/16-9/${big ? (w ? 1920 : 1280) : 640}`, p.i && `${SKY}${encodeURIComponent(p.i)}/cover/${big ? 1280 : 640}`].filter(Boolean); };
   const seen = new Map();
-  const art = (p) => { const k = p.b || p.i || ''; if (!k) return Promise.resolve(''); if (!seen.has(k)) seen.set(k, (async () => { for (const u of arts(p, 1)) { const i = new Image(); i.src = u; try { await i.decode(); return u; } catch { /* the next one */ } } return ''; })()); return seen.get(k); };
+  const art = (p) => { const k = p.b || p.i || ''; if (!k) return Promise.resolve(''); if (!seen.has(k)) seen.set(k, (async () => { for (const u of arts(p, 1)) { const i = new Image(); i.src = u; try { await i.decode(); return u; } catch { /* the next one */ } } seen.delete(k); return ''; })()); return seen.get(k); };
   const logos = new Map();
   function measure(lg) {   // a black logo would vanish into the picture: its name is shown instead
     if (logos.has(lg)) return logos.get(lg).p; const e = { v: undefined }; logos.set(lg, e); if (lg.endsWith('.svg')) { e.v = 0; return e.p = Promise.resolve(); }
@@ -102,7 +102,7 @@
     if (!$('.strip', top)) { top.innerHTML = `<div class="mob phone">${brand}<a class="btn sq" href="/search" aria-label="Search">${I.find}</a><a class="btn sq" href="/settings" aria-label="Settings">${I.gear}</a></div><div class="strip-w" hidden><nav class="strip" aria-label="Channels"></nav><div class="arr"><button type="button" class="btn sq" data-a="slide" data-v="-1" aria-label="Earlier channels">${I.prev}</button><button type="button" class="btn sq" data-a="slide" data-v="1" aria-label="More channels">${I.next}</button></div></div>`; $('.strip').addEventListener('scroll', arrows, { passive: true }); }
     const s = $('.strip', top); $('.strip-w', top).hidden = !!v.page || !ix; if (v.page || !ix) return;
     let l = row(); if (!l.some((c) => c.k === v.key) && byKey.has(v.key)) l = [byKey.get(v.key), ...l];
-    const was = s._k; put(s, l.map((c) => `<a class="ct" href="/${c.k}" title="${esc(c.n)}"${c.k === v.key ? ' aria-current="page"' : ''}>${logo(c)}</a>`).join('')); s._k = v.key;
+    const was = s._k; put(s, l.map((c) => `<a class="ct" href="/${c.k}" title="${esc(c.n)}"${c.k === v.key ? ' aria-current="page"' : ''}>${logo(c, ' loading="lazy"')}</a>`).join('')); s._k = v.key;
     if (was !== v.key) { const e = $('[aria-current]', s); if (e) s.scrollTo({ left: e.offsetLeft - (s.clientWidth - e.offsetWidth) / 2, behavior: was && !calm() ? 'smooth' : 'auto' }); } arrows();
   }
   const arrows = () => { const s = $('.strip', top), [a, b] = top.querySelectorAll('.arr .btn'); a.disabled = s.scrollLeft < 8; b.disabled = s.scrollLeft > s.scrollWidth - s.clientWidth - 8; };
@@ -116,7 +116,7 @@
   function guide() {
     const c = byKey.get(v.key), l = have(v.key), p = cur(); if (!$('.gd', body)) { body.innerHTML = '<div class="gd"><div class="g-art" aria-hidden="true"></div><section class="g-tx" aria-label="Programme"></section><section class="g-sch" aria-label="Schedule"><div class="g-day"></div><div class="g-l" tabindex="-1"></div></section></div>'; body._h = null; $('.g-l').addEventListener('scroll', spy, { passive: true }); for (const e of ['wheel', 'pointerdown', 'keydown']) $('.g-l').addEventListener(e, () => { picked = ''; }, { passive: true }); }
     const tx = $('.g-tx'), sch = $('.g-l'), day = $('.g-day');
-    if (!l) { put(tx, `<div class="chl">${logo(c)}</div>`); put(day, ''); put(sch, files.get(v.key)?.p ? '<div class="gh" style="height:320px"></div>' : ''); paint(null); load(v.key).then(() => draw(), () => { if (v.key === c.k) { put(sch, '<div class="none"><p>This channel’s listings didn’t load. Check your connection and try again.</p><button type="button" class="btn" data-a="again">Try Again</button></div>'); } }); return; }
+    if (!l) { put(tx, `<div class="chl">${logo(c)}</div>`); put(day, ''); put(sch, '<div class="gh" style="height:320px"></div>'); paint(null); load(v.key).then(() => draw(), () => { if (v.key === c.k) { put(sch, '<div class="none"><p>This channel’s listings didn’t load. Check your connection and try again.</p><button type="button" class="btn" data-a="again">Try Again</button></div>'); } }); return; }
     load(v.key).then((d) => { if (d !== l && v.key === c.k) draw(); }, () => {});
     if (!p) { put(tx, `<div class="chl">${logo(c)}</div><h1 class="pf">${esc(c.n)}</h1><p class="bl">There’s nothing in the listings for this channel at the moment.</p>`); put(day, ''); put(sch, ''); paint(null); return; }
     if (p.lg && logos.get(p.lg)?.v === undefined) measure(p.lg).then(() => { if (!v.page && cur() === p) draw(); });
@@ -125,8 +125,8 @@
     paint(p);
     const from = l.filter((x) => x.z > mins()), days = [...new Set(from.map((x) => dayOf(x.a)))], today = dayOf(mins()); if (days[0] < today) days.shift();
     put(day, days.length ? `<select class="pop" data-i="day" aria-label="Day">${days.map((d) => `<option value="${d}">${esc(dayName(d))}</option>`).join('')}</select>` : '');
-    let d0 = days[0]; if (sch._c !== v.key) picked = ''; const was = sch._c === v.key ? sch.scrollTop : 0; sch._c = v.key;
-    put(sch, `<ol>${from.map((x) => { const d = dayOf(x.a), h = d > d0 ? (d0 = d, `<li class="nd"><h2 id="d${d}">${esc(dayName(d))}</h2></li>`) : '', on = live(x); return `${h}<li class="sl${on ? ' now' : ''}"><button type="button" class="pick" data-a="pick" data-v="${v.key}:${x.a}"${wide() && x === p ? ' aria-current="true"' : ''}>${time(x.a)}<span><b>${esc(x.t)}</b><em>${on ? `<span data-left="${x.z}">${left(x)}</span>` : esc(sub(x))}</em>${on ? bar(x) : ''}</span></button>${on ? '' : bell(v.key, x)}</li>`; }).join('')}</ol>`); sch.scrollTop = was; spy();
+    let d0 = days[0]; if (sch._c !== v.key) picked = ''; const was = sch._c === v.key ? sch.scrollTop : 0; sch._c = v.key; const sc = scroller(), eye = was || (!wide() && body.scrollTop > 40) ? [...sch.querySelectorAll('.sl:not(.now)')].find((x) => x.getBoundingClientRect().top > 200) : null, eyeAt = eye && $('.pick', eye).getBoundingClientRect().top;
+    put(sch, `<ol>${from.map((x) => { const d = dayOf(x.a), h = d > d0 ? (d0 = d, `<li class="nd"><h2 id="d${d}">${esc(dayName(d))}</h2></li>`) : '', on = live(x); return `${h}<li class="sl${on ? ' now' : ''}"><button type="button" class="pick" data-a="pick" data-v="${v.key}:${x.a}"${wide() && x === p ? ' aria-current="true"' : ''}>${time(x.a)}<span><b>${esc(x.t)}</b><em>${on ? `<span data-left="${x.z}">${left(x)}</span>` : esc(sub(x))}</em>${on ? bar(x) : ''}</span></button>${on ? '' : bell(v.key, x)}</li>`; }).join('')}</ol>`); sch.scrollTop = was; if (eye) { const e = $(`[data-v="${$('.pick', eye).dataset.v}"]`, sch); if (e) sc.scrollTop += e.getBoundingClientRect().top - eyeAt; } spy();
     clearTimeout(guide.t); guide.t = setTimeout(() => { if (lite() || document.hidden) return; const r = row(), i = r.findIndex((x) => x.k === c.k); [r[i + 1], r[i - 1]].forEach((x) => x && load(x.k).then((d) => { const n = d.find(live); if (n) { art(n); if (n.lg) measure(n.lg); } }, () => {})); }, 700);
   }
   function paint(p) {   // the picture fades in over the last one
@@ -156,7 +156,7 @@
       else for (const p of l.filter((p) => dayOf(Math.max(p.a, mins())) === day)) { const h = hour(p.a); add(live(p) ? 'On Now' : h < 5 ? 'Late' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening', p); }
       inner = (v.page === 'sport' ? '' : `<div class="days" role="group" aria-label="Day">${days.map((x) => `<a class="btn" href="/${v.page}?day=${x}" data-a="day" data-v="${x}"${x === day ? ' aria-current="true" aria-pressed="true"' : ''}>${esc(dayName(x, 1))}</a>`).join('')}</div>`) + ([...by].map(([k, g]) => `<section><div class="hd"><h2>${esc(k)}</h2></div><div class="cds">${g.map(card).join('')}</div></section>`).join('') || `<div class="none"><p>${empty}</p></div>`);
     }
-    page(title, inner, v.page === 'films' ? '<a class="btn kid" href="/children">For Children</a>' : ''); { const w = $('.days', body), on = w && $('[aria-current]', w); if (on) w.scrollLeft = on.offsetLeft - w.offsetLeft - (w.clientWidth - on.offsetWidth) / 2; }   // (on phones, Children isn't in the bar at the bottom)
+    const keep = cards.on === location.href ? $('.days', body)?.scrollLeft : null; cards.on = location.href; page(title, inner, v.page === 'films' ? '<a class="btn kid" href="/children">For Children</a>' : ''); { const w = $('.days', body), on = w && $('[aria-current]', w); if (on) w.scrollLeft = keep ?? on.offsetLeft - w.offsetLeft - (w.clientWidth - on.offsetWidth) / 2; }   // (on phones, Children isn't in the bar at the bottom)
   }
   const page = (h, html, r = '') => put(body, `<main class="page" data-k="${v.page}"><div class="hd"><h1>${esc(h)}</h1>${r}</div>${html}</main>`);
 
@@ -205,11 +205,11 @@
     if (v !== was) return;   // you've moved on
     const p = l.find((x) => x.a === a); if (!p || !c) { toast('That programme isn’t in the listings any more.'); return; }
     const facts = [[p.r && p.r.toFixed(1), 'TMDB rating'], [p.c, 'Certificate'], [p.f && p.y, 'Year'], [length(p.z - p.a), 'Length']].filter((x) => x[0]);
-    const d = open('', `<button type="button" class="btn sq" data-a="shut" aria-label="Close">${I.x}</button><div class="tvd-s"><div class="tvd-a"></div><div class="tvd-b"><h2 class="pf" id="pT">${esc(p.t)}</h2><div class="tvd-m">${chip(c)}<span>${live(p) ? `On now until ${clock(p.z)}` : `${esc(when(p.a))}, ${clock(p.a)} to ${clock(p.z)}`}</span>${ep(p) ? `<span class="dim">${ep(p)}</span>` : ''}</div>${words(p) ? `<p>${esc(words(p))}</p>` : ''}<div class="tvd-f">${facts.map(([b, t]) => `<div><b class="pf">${esc(b)}</b><span>${t}</span></div>`).join('')}</div><div class="acts pa"></div><div class="also"></div>${live(p) && c.w ? `<p class="fine">Watch opens ${esc(c.w[0])}. You need a TV Licence to watch live.</p>` : ''}</div></div>`, 'pT');
+    const d = open('', `<button type="button" class="btn sq" data-a="shut" aria-label="Close">${I.x}</button><div class="tvd-s"><div class="tvd-a"></div><div class="tvd-b"><h2 class="pf" id="pT">${esc(p.t)}</h2><div class="tvd-m">${chip(c)}<span class="wn"></span>${ep(p) ? `<span class="dim">${ep(p)}</span>` : ''}</div>${words(p) ? `<p>${esc(words(p))}</p>` : ''}<div class="tvd-f">${facts.map(([b, t]) => `<div><b class="pf">${esc(b)}</b><span>${t}</span></div>`).join('')}</div><div class="acts pa"></div><div class="also"></div>${live(p) && c.w ? `<p class="fine">Watch opens ${esc(c.w[0])}. You need a TV Licence to watch live.</p>` : ''}</div></div>`, 'pT');
     d._p = [k, p]; acts(); art(p).then((x) => { if (x) $('.tvd-a', d).style.backgroundImage = `url("${x}")`; });
     load('find').then((f) => { if (dlg !== d) return; const ok = new Set(mine().map((x) => x.k)), on = (f.find((x) => x[0] === p.t && !!x[1] === !!p.f)?.[2] || []).filter((o) => ok.has(o[0]) && o[2] > mins() && !(o[0] === k && o[1] === a)).slice(0, 5); if (on.length) $('.also', d).innerHTML = `<h3>Also On</h3>${on.map(([x, s]) => `<a class="li" href="${link(x, s)}" data-a="info" data-v="${x}:${s}">${chip(byKey.get(x))}<span class="cp">${esc(when(s))} at ${clock(s)}</span></a>`).join('')}`; }, () => {});
   }
-  function acts() { const d = dlg; if (!d?._p) return; const [k, p] = d._p; put($('.pa', d), `${actions(k, p)}${p.a > mins() ? `<button type="button" class="btn" data-a="cal1" data-v="${k}:${p.a}">To Calendar</button>` : ''}<button type="button" class="btn" data-a="share" data-v="${k}:${p.a}">Share</button>${/^[mt]\d+$/.test(p.k || '') ? `<a class="btn" href="https://tenner.stream/?t=${p.k}">See on Tenner</a>` : ''}`); }
+  function acts() { const d = dlg; if (!d?._p) return; const [k, p] = d._p; put($('.wn', d), live(p) ? `On now until ${clock(p.z)}` : `${esc(when(p.a))}, ${clock(p.a)} to ${clock(p.z)}`); put($('.pa', d), `${actions(k, p)}${p.a > mins() ? `<button type="button" class="btn" data-a="cal1" data-v="${k}:${p.a}">To Calendar</button>` : ''}<button type="button" class="btn" data-a="share" data-v="${k}:${p.a}">Share</button>${/^[mt]\d+$/.test(p.k || '') ? `<a class="btn" href="https://tenner.stream/?t=${p.k}">See on Tenner</a>` : ''}`); }
   const find = (s) => { const [k, a] = s.split(':'); return [k, +a, have(k)?.find((x) => x.a === +a)]; };
 
   // ---------- feedback ----------
@@ -306,7 +306,6 @@
     shown = location.pathname + location.search; frame(); const t = `${v.page ? TITLE[v.page] : byKey.get(v.key)?.n || 'Guide'} | Tenner TV`; if (document.title !== t) document.title = t;
     if (!ix && v.page !== 'settings') { put(body, `<main class="page">${failed ? lost : wait}</main>`); return; }
     if (!v.page) { store.set('tenner-tv-last', v.key); guide(); } else ({ films: cards, sport: cards, children: cards, channels, reminders, search, settings })[v.page]();
-    body.classList.toggle('still', !v.page);
   }
   const DO = {
     in: signIn, fb: feedback, shut: () => shut(), rem: remind, info: (s) => { const [k, a] = find(s); info(k, a); }, share: async (s) => { const [k, a, p] = find(s), url = location.origin + link(k, a); if (navigator.share) { try { await navigator.share({ title: p?.t, url }); } catch { /* changed their mind */ } return; } try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch { toast(url); } },
@@ -332,7 +331,7 @@
   let asked = Date.now();   // a page left open asks every five minutes, as tenner.stream does
   function tick() {   // the bars and minutes move on; when a programme ends, the page moves to the next
     check(); ringing(); if ((owed || Date.now() - asked > 3e5) && !syncing && navigator.onLine) { asked = Date.now(); acct.sync(); } if (document.hidden) return; const n = mins(); for (const i of document.querySelectorAll('[data-a0]')) i.style.transform = `scaleX(${done({ a: +i.dataset.a0, z: +i.dataset.z0 }).toFixed(4)})`; for (const s of document.querySelectorAll('[data-left]')) s.textContent = left({ z: +s.dataset.left });
-    if ([...document.querySelectorAll('[data-z0]')].some((i) => +i.dataset.z0 <= n) || (tick.at && tick.at <= n) || dayOf(n) !== tick.d) { tick.d = dayOf(n); tick.at = 0; draw(); } if (ix && Date.now() - ixAt > 6e5) index(1).then(() => { recheck(); draw(); }, () => { ixAt = Date.now() - 48e4; });
+    if ([...document.querySelectorAll('[data-z0]')].some((i) => +i.dataset.z0 <= n) || (tick.at && tick.at <= n) || dayOf(n) !== tick.d || (/^(channels|search|reminders)$/.test(v.page) && tick.m !== n)) { tick.m = n; tick.d = dayOf(n); tick.at = 0; draw(); acts(); } if (ix && Date.now() - ixAt > 6e5) index(1).then(() => { recheck(); draw(); }, () => { ixAt = Date.now() - 48e4; });
   }
   acct.cover(); tick.d = dayOf(mins()); setInterval(tick, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); acct.sync(); } });
   async function start() {

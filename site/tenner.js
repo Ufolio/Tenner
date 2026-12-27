@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.63.0';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.63.1';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -84,8 +84,8 @@
   const lost = new Set();   // files that wouldn't load: the pages that need them say so, and they're tried again
   const load = async (n) => { try { const r = await fetch(`data/${n}.json`), d = r.ok ? await r.json() : null; if (!d || typeof d !== 'object') throw new Error(n); data[n] = tidy(d); lost.delete(n); } catch { lost.add(n); } };
   async function loadAll() {
-    loadedAt = Date.now();
-    await Promise.all(['trending', 'featured', 'browse'].map(load)); build(); draw();
+    loadedAt = Date.now(); const first = !made;
+    await Promise.all(['trending', 'featured', 'browse'].map(load)); build(); draw(); if (first) inStrip(true);
     await Promise.all(['titles', 'new', 'browse-more', 'prices', 'cinema', 'honours', 'trakt', 'picks'].map(load)); settledData = true; build(); readPicks(); pics.clear(); draw(); warm();
   }
   // Everything streaming here (about 30,000 titles, data/all.json): asked for when Browse or search first opens. The ones the hourly
@@ -169,7 +169,7 @@
     if (h.startsWith('q=')) { s.view = 'browse'; s.q = cut80(h.slice(2).replace(/\+/g, ' ')); return; }
     if (h === 'search') { s.view = 'browse'; setTimeout(focusFind, 60); return; }
     if (h === 'discover') { s.view = 'tonight'; s.mode = 'deck'; return; }
-    if (h.startsWith('top10/')) { s.view = 'top10'; s.svc = h.slice(6) === 'all' || S.some(([k]) => k === h.slice(6)) ? h.slice(6) : ''; s.spot = ''; setTimeout(() => inStrip(true)); return; }
+    if (h.startsWith('top10/')) { const k = h.slice(6) === 'all' || S.some(([k]) => k === h.slice(6)) ? h.slice(6) : ''; if (k !== s.svc) s.spot = ''; s.view = 'top10'; s.svc = k; setTimeout(() => inStrip(true)); return; }
     if (h === 'top10') s.svc = '';
     s.view = h === 'settings' || pages().some(([k]) => k === h) ? h : 'home';
   }
@@ -187,7 +187,7 @@
   const plain = () => { if (!s.hall && !s.filt && location.hash.startsWith('#browse/')) history.replaceState(history.state, '', base() + '#browse'); };   // a phone can change the genre a link came with
   addEventListener('popstate', () => {
     $('dialog.film')?.close();
-    if (s.filt) { s.filt = false; plain(); draw(); return; }
+    if (s.filt) { s.filt = false; plain(); place(); draw(); return; }
     if (s.sheet && location.href === under) { s.sheet = false; draw(); return; }   // the page beneath hasn't moved
     const same = route(); if (s.sheet || same) { draw(); return; }
     lastLayer = null; settled = s.q; s.max = history.state?.max || STEP; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
@@ -574,7 +574,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.6 7.7A15.7 15.7 0 0 0 3 12s3.5 6 9 6a9.3 9.3 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>', MIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c2 0 3.3-1.600 4.4-3.5M13.600 9.500C14.600 8 15.800 7 17.500 7H21M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg>';
   const tools = (one = true) => `<div class="tens">${pop('day', s.day, [['', 'Today'], ['week', 'This Week'], ...dayList().filter((d) => d < today()).reverse().map((d) => [d, when(d)])], 'Which day’s chart')}<button type="button" class="btn" ${act('unseen')} aria-pressed="${!!s.unseen}">${EYE}Hide Watched</button>${one ? `${btn('dice', `${MIX}Pick for Me`)}${btn('chartCard', I.share, { c: 'sq', al: 'Share This Chart' })}` : ''}</div>`;
   const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${when(s.day)}` : `Updated ${ago(made)}`;
-  const bare = (w, on, l = rawOf(s.svc, w).map((x) => T.get(x.k)).filter((t) => t?.img)) => !l.length ? none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`) : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Tenner is locked, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Unlock')) : '' : s.unseen && !s.day ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`);
+  const bare = (w, on, l = rawOf(s.svc || 'all', w).map((x) => T.get(x.k)).filter((t) => t?.img)) => !l.length ? none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`) : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Tenner is locked, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Unlock')) : '' : s.unseen && !s.day ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`);
   function dice() {
     const { k, w } = tenOf(), l = listOf(k, w), free = l.filter((x) => !seen(x.k) && x.k !== tenIs), x = free[Math.floor(Math.random() * free.length)]; if (!x) { say('Nothing left to pick from'); return; }
     if (small.matches) { go(`?t=${x.k}`); say(`How about ${x.t.title}?`); return; }
@@ -733,7 +733,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         shelf('Classic Films', pickOf('classics', had).map((t) => cardOf(t, { sub: t.year }))),
         shelf('Leaving Soon', leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).map((x) => cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
         shelf('Coming Soon', coming().slice(0, 18).map((x) => small.matches ? dated(x) : cardOf(x.t, { sub: when(x.date) })), { all: '#new' }),
-      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${few(abroad()).length ? ', worldwide trends from Trakt' : ''}. <a href="about.html">About Tenner</a> <a href="contact.html">Contact</a></p></div></main>`;
+      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${few(abroad()).length ? ', worldwide trends from Trakt' : ''}. <a href="https://tv.tenner.stream/">Tenner TV (Beta)</a> <a href="about.html">About Tenner</a> <a href="contact.html">Contact</a></p></div></main>`;
     },
     new() {
       if (!data.new) return wait('New', 'new');
@@ -1056,7 +1056,7 @@ ${all}</div>`;
     const p = parts(), open = st.account.token(), own = TABS.filter(([k]) => open ? k !== 'data' || p.data : ['you', 'look', 'titles'].includes(k)), t = own.some(([k]) => k === s.tab) ? s.tab : 'you';   // signed out, only Look and Titles are there to change
     return `<div class="sh-t"><h2>Settings</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div>
 <div class="sh-n" role="group" aria-label="Settings">${own.map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
-<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>My Tenner</h2>${p.tally}` : ''}<div class="box">${p.staff ? `<a class="li" href="staff.html"><span class="cp">Staff Portal</span>${I.next}</a>` : ''}<a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
+<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>My Tenner</h2>${p.tally}` : ''}<div class="box">${p.staff ? `<a class="li" href="staff.html"><span class="cp">Staff Portal</span>${I.next}</a>` : ''}<a class="li" href="https://tv.tenner.stream/"><span class="cp">Tenner TV<b class="bt">BETA</b></span>${I.next}</a><a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
   }
   const person = (p) => `<a class="card per" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (p.known || [])[0] || '')}</span></a>`;
   const lockOf = (on) => `<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3.5" y="8" width="11" height="7.5" rx="2"/><path d="M6 8V5.2a3 3 0 0 1 ${on ? '6 0V8' : '5.8-1'}"/></svg>`;
@@ -1123,7 +1123,7 @@ ${all}</div>`;
     if (body.scrollTop > 24 || app.classList.contains('down')) clear();
     const on = s.sheet ? 'settings' : s.view; if (on === 'settings' && drawnFor !== on) st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });
     drawnFor = on;
-    if (goal) { body.scrollTop = goal; if (Math.abs(body.scrollTop - goal) < 2) goal = 0; }
+    if (goal) { body.scrollTop = goal; if (settledData && Math.abs(body.scrollTop - goal) < 2) goal = 0; }
   }
   // Settings on phones, and a person anywhere, open over the page: real dialogs, so what's beneath can't be reached.
   // Escape, a click outside, going Back or (on phones) pulling down by the top closes them. `box` is the part that moves

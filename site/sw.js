@@ -3,7 +3,7 @@
 // last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
 // 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
 // for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.63.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.63.1', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
@@ -66,7 +66,8 @@ async function networkFirst(e) {
     return res.status >= 500 ? (await kept()) || res : res;   // the server's in trouble: the last good copy
   });
   // a slow connection (a train, a lift): after 4 seconds show the last copy, if there is one, rather than a blank page
-  const slow = new Promise((r) => setTimeout(r, 4000)).then(kept);
+  // (but never an older version's script or styles under a new version's page)
+  const v = new URL(req.url).searchParams.get('v'), slow = v && !SHELL.endsWith(`-${v}`) ? net : new Promise((r) => setTimeout(r, 4000)).then(kept);
   try {
     return await Promise.race([net, slow.then((hit) => hit || net)]);
   } catch (err) {
