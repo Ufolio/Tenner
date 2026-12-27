@@ -212,7 +212,8 @@ async function sendBatch(env, ids, fresh) {
   for (const id of ids) {
     const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s || !wants(s, 'a')) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []);
-    const hits = arrived.filter((x) => want.has(`${x.type === 'movie' ? 'm' : 't'}${x.id}`) && !seen.has(`${x.type[0]}${x.id}:${x.season || 0}`));
+    const tag = (x) => `${x.type[0]}${x.id}:${x.season || 0}:${x.service}`;   // told once for each service it arrives on
+    const hits = arrived.filter((x) => want.has(`${x.type === 'movie' ? 'm' : 't'}${x.id}`) && !seen.has(tag(x)) && !(today < '2027-01-05' && seen.has(`${x.type[0]}${x.id}:${x.season || 0}`)));   // (how it was remembered until the end of 2026)
     if (!hits.length) continue;
     if (quietNow(s.al?.quiet)) { if (fresh.generatedAt) await env.PUSH.put('meta:held', fresh.generatedAt, { expirationTtl: 2 * 86400 }); continue; }   // quiet hours: told once they're over
     const what = (x) => `${x.title}${x.season ? ` season ${x.season}` : ''}`;
@@ -221,7 +222,7 @@ async function sendBatch(env, ids, fresh) {
       : { title: `${hits.length} from your Watchlist are on now`, body: hits.slice(0, 4).map((x) => `${what(x)} (${label[x.service] || 'streaming'})`).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-watchlist' }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id); continue; }   // that browser turned alerts off
-    if (res?.ok) await told(env, id, hits.map((x) => `${x.type[0]}${x.id}:${x.season || 0}`)).catch(() => {});
+    if (res?.ok) await told(env, id, hits.map(tag)).catch(() => {});
   }
 }
 
