@@ -137,7 +137,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   records), and what's changed. Hide Watched (`s.unseen`) keeps the real chart numbers. Small icons mark a title that's in more than one service's ten. Share draws a picture on the device; nothing is uploaded.
 - **Top 10's front page** (`allCharts()`, `moves()`, `.ov-*`, at `#top10`): Home is for something to watch, Top 10 is for what the UK's watching and what's moved. The UK's No. 1, four things worth
   knowing (the day's changes first, then what's always true, so it's never empty), the first five on every service, then the worldwide chart. Under 1,180px a service is one row with its first three.
-  Each service opens its own countdown at `#top10/netflix` (`#top10/all` for the UK), with Every Service to come back. The day, Hide Watched, and Shows or Films carry over.
+  Each service opens its own countdown at `#top10/netflix` (`#top10/all` for the UK), with Back at the top left, as on titles. The day, Hide Watched, and Shows or Films carry over.
 - **Titles on computers** (`titlePage()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
   like Home's splash, with Back, Love and Share on it instead of the services; up to six facts across its foot (`.fcs`) on a strip of the picture that drifts slowly, with the big values in Playfair Display (`fonts/playfair-latin.woff2`, the owner's choice), used there, for the numbers and names on Top 10 (on its front page, only the numbers and the No. 1s' names: the rest are in the normal font so they're easier to read), for a name without a logo on Home's splash, for New (countdown, dates, Out Now names), for the Christmas page's countdown, for the big numbers on About, for the time itself in Tonight's "I've got 3 hr", for the Watchlist's hours and numbers on computers, and on computers for Browse's genres, for people's names on their popup, and nowhere else. The owner found coloured cards with drawings childish: keep titles serious and cinematic; then cards
   (`.bento`). The facts are chosen, most useful first, from what's known about that title, so the row is always
@@ -163,8 +163,8 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Before shipping anything visual:** screenshot it on phone and computer, light and dark, and look at it critically.
 
 ## How we work
-- **One release a week, and a big one** (the owner's choice, 27 December 2026): new features and design changes are saved up on a branch and go live together. Only something broken, unsafe or stuck goes out in between.
-- **Tenner comes first.** Tenner TV is a separate project, in beta: bug fixing sessions cover it, new features don't unless the owner asks for one.
+- **Tenner** goes live whenever something's ready, as often as needed.
+- **Tenner TV** is a separate project, in beta, and gets one update a week (the owner's choice, 27 December 2026). Bug fixing sessions cover it; new features don't unless the owner asks for one. Its changes wait on a branch for that update, unless it's broken or unsafe.
 - Merge and push without asking. Always `git pull --rebase` first (the site is also edited from another device).
 - Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js site-worker/index.js`. The server only lets styles and scripts be kept if their version is its own.
 - After each update: a quick code check, and remove any code that's no longer used.
