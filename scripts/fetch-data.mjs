@@ -194,6 +194,37 @@ async function buildTrending() {
   };
 }
 
+// TMDB can be days late saying where something brand new streams in the UK, and until it does, a title is in no chart at all,
+// however popular (Harry Potter, Christmas 2026). So one that's out, that the new releases list puts on a service, that has a page
+// of its own there (Wikidata), and that TMDB lists nowhere in the UK, counts as on that service until TMDB says, for 45 days at most.
+const GAP_LN = { netflix: 'nf', disney: 'dp', prime: 'pv', hbomax: 'hb', appletv: 'ap' };
+export async function findGaps() {
+  const [fresh, titles, was] = await Promise.all(['new.json', 'titles.json', 'trending.json'].map(liveCopy)), today = new Date().toISOString().slice(0, 10), ago = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+  const want = new Map((was?.gaps || []).map((g) => [g.k, g]));
+  for (const x of fresh?.items || []) {
+    const k = `${x.type === 'movie' ? 'm' : 't'}${x.id}`, t = titles?.items?.[k], ln = GAP_LN[x.service];
+    if (x.id && x.date <= today && ln && t?.ln?.[ln] && !want.has(k)) want.set(k, { k, s: x.service, since: x.date });
+  }
+  const found = await pool([...want.values()].filter((g) => g.since >= ago).slice(0, 60).map((g) => async () => {
+    const type = g.k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${g.k.slice(1)}`, { language: 'en-GB', append_to_response: 'watch/providers' }).catch(() => null);
+    const gb = d?.['watch/providers']?.results?.[REGION] || {};
+    if (!d?.poster_path || d.adult || d.vote_count < 5 || ['flatrate', 'free', 'ads', 'rent', 'buy'].some((w) => gb[w]?.length)) return null;
+    return { g, type, d: { ...d, genre_ids: (d.genres || []).map((x) => x.id) } };
+  }));
+  return found.filter(Boolean);
+}
+// into its service's chart, by the same score as everything else
+export function fillGaps(data, gaps) {
+  for (const { g, type, d } of gaps) {
+    const list = data.services.find((s) => s.key === g.s)?.[type], it = toItem(d, type); if (!list?.length || list.some((x) => x.id === it.id)) continue;
+    const at = list.findIndex((x) => x.popularity < it.popularity); if (at >= 0) list.splice(at, 0, it); else if (list.length < PER_LIST) list.push(it);
+    list.length = Math.min(list.length, PER_LIST);
+    console.log(`Not listed in the UK yet: ${it.title}, on ${g.s}, popularity ${it.popularity}, ${at >= 0 ? `No. ${at + 1}` : 'outside the ten'}`);
+  }
+  data.overall = overall(data.services);
+  if (gaps.length) data.gaps = gaps.map((x) => x.g);
+}
+
 // Combined chart: every title from every service, deduped, ranked by popularity.
 function overall(services) {
   const out = {};
@@ -771,7 +802,7 @@ export async function pool(tasks, limit = 8) {
   await Promise.all(Array.from({ length: limit }, async () => { while (next < tasks.length) { const i = next++; out[i] = await tasks[i](); } }));
   return out;
 }
-export async function buildCatalogue(ids) {
+export async function buildCatalogue(ids, gaps = []) {
   const base = { watch_region: REGION, sort_by: 'popularity.desc', include_adult: 'false', language: 'en-GB', 'vote_count.gte': '5' };
   const jobs = [];
   for (const s of SERVICES) {
@@ -782,7 +813,7 @@ export async function buildCatalogue(ids) {
   const [results, gm, gt] = await Promise.all([pool(jobs), tmdb('/genre/movie/list', { language: 'en-GB' }), tmdb('/genre/tv/list', { language: 'en-GB' })]);
 
   const byId = new Map(), more = {};
-  for (const { type, key, res } of results) for (const r of res.results || []) {
+  for (const { type, key, res } of [...results, ...gaps.map(({ g, type, d }) => ({ type, key: g.s, res: { results: [d] } }))]) for (const r of res.results || []) {
     if (!r.poster_path) continue;
     const id = `${type[0]}${r.id}`;
     let it = byId.get(id);
@@ -1074,6 +1105,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     let built = null;
     try { built = await buildTrending(); checkTrending(built.data); }
     catch (err) { warn('Chart', `TMDB failed (${err.message}), so keeping the live chart`); built = null; }
+    let gaps = [];
+    if (built) try { gaps = await findGaps(); fillGaps(built.data, gaps); } catch (err) { warn('Chart', `what TMDB hasn't placed yet couldn't be looked up (${err.message})`); }
     const live = built ? null : await liveCopy('trending.json');
     if (!built && !live) throw new Error('No chart from TMDB and no live chart to fall back on');
     const data = built ? built.data : live;
@@ -1121,7 +1154,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     let catalogue = null, newList = null;
     try {
       if (!built) throw new Error('the chart was not rebuilt this hour');
-      const { cat, more } = await buildCatalogue(built.ids), wasCat = await liveCopy('browse.json');
+      const { cat, more } = await buildCatalogue(built.ids, gaps), wasCat = await liveCopy('browse.json');
       for (const { key, label } of SERVICES) {   // a service that suddenly has nothing keeps the titles it had
         if (cat.items.some((x) => x.s.includes(key)) || !Object.keys(data.services.find((x) => x.key === key)?.kept || {}).length) continue;   // (for as long as its chart is kept)
         const lost = (wasCat?.items || []).filter((x) => x.s.includes(key)), wasMore = lost.length ? await liveCopy('browse-more.json') : null; if (!lost.length) continue;

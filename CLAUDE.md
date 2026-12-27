@@ -177,6 +177,7 @@ Run `node scripts/check-live.mjs` once the push is out. It checks tenner.stream 
 before the update is called done. A new data file or automatic job gets a line in that script.
 
 ## Runs by itself (keep it that way)
+- **New titles TMDB hasn't placed yet** (`findGaps` in `fetch-data.mjs`): one that's out, on a service in the new releases list, with its own page there (Wikidata), and listed nowhere in the UK by TMDB, counts as on that service in the charts and Browse until TMDB says (45 days at most; `gaps` in `trending.json`).
 - **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema, title details and Tenner TV's listings rebuilt and saved to `live-site`; keeps its own schedule alive.
 - **A service that disappears** from TMDB keeps its last chart for up to two weeks (`kept` in `trending.json`); `check-live.mjs` complains after two days.
 - **About's big 1** is the UK's No. 1 show, from `trending.json` (`aboutPics()` in `frame.js`), in TMDB's own crop round the star (`w600_and_h900_face`).
