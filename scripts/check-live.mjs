@@ -28,6 +28,8 @@ await Promise.all([
   part('charts', async () => {
     const d = await data('trending'); fresh('charts', d.generatedAt, 2); ok(!d.sample, 'charts are real, not sample data');
     ok(d.overall.tv.length >= 10 && d.overall.movie.length >= 10, `UK charts: ${d.overall.tv.length} shows, ${d.overall.movie.length} films`);
+    // said once, on its third day: a show can be this popular and not be out in the UK at all
+    for (const x of d.unplaced || []) { const h = hours(x.at); ok(h < 48 || h > 78, `${x.n} is as popular as the top five, but no source says where it streams in the UK (${Math.round(h)} h)`); }
     for (const s of d.services) ok((s.tv?.length ?? 0) >= 10 && ((s.movie?.length ?? 0) >= 10 || s.key === 'discovery'), `${s.label}: ${s.tv?.length ?? 0} shows, ${s.movie?.length ?? 0} films`);   // Discovery+ has hardly any films, so no film chart
     for (const s of d.services) for (const [k, t] of Object.entries(s.kept || {})) ok(hours(t) < 48, `${s.label}'s ${k === 'tv' ? 'shows' : 'films'} are ${age(hours(t))} old: TMDB has stopped listing it`);
     ok(d.services.length >= 6, `${d.services.length} services`);
@@ -58,6 +60,7 @@ await Promise.all([
     const c = await data('collections'); fresh('the collections', c.generatedAt, 50); fresh('their award winners', c.awardsAt, 240); ok(c.groups.length === 5 && c.groups.every((g) => g.items.length > 5), `collections: ${c.groups.map((g) => `${g.name} ${g.items.length}`).join(', ')}`);
     const p = await data('picks'); fresh('the day\'s picks', p.generatedAt, 50); ok(Object.values(p.rows).every((r) => r.length >= 8) && d.m.filter(Boolean).length > 10000, `picks: ${Object.entries(p.rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${p.added.length} arrivals; ${d.m.filter(Boolean).length} running times`);
     const o = p.on?.[new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' })] || []; ok(o.length && o.every((x) => p.rows[x.id]?.length >= 8), `today on Home: ${o.map((x) => `${x.name} (${p.rows[x.id]?.length || 0})`).join(', ')}`); }),
+  part('UK interest', async () => { const d = await data('uk'), l = Object.keys(d.days || {}).sort(), n = Object.keys(d.days?.[l.at(-1)] || {}).length; ok(l.length && hours(`${l.at(-1)}T23:59:59Z`) < 72, `the charts’ UK figures run to ${l.at(-1) || 'nowhere'} (at most 3 days old)`); ok(n >= 30, `${n} shows and films the UK was looking up that day`); }),
   part('Trakt', async () => { const d = await data('trakt'); if (d.off) return ok(false, 'Trakt has no key: TRAKT_CLIENT_ID is missing from the repository’s secrets'); fresh('Trakt lists', d.generatedAt, 3); ok(d.world.length >= 10 && d.want.length >= 10, `Trakt: ${d.world.length} trending here, ${d.want.length} anticipated`); }),
   part('Netflix', async () => { const d = await data('netflix-status'); ok(d.ok, `Netflix's own Top 10 read (week to ${d.week})`); fresh('Netflix Top 10', d.fetchedAt, 36); ok(hours(d.week) < 16 * 24, `it’s a recent week (${d.week})`); }),
   part('Tenner TV', async () => {

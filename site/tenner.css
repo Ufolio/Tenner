@@ -225,7 +225,7 @@ html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden
 @media(max-width:760px){.app .mob .brand{height:44px}.app .seg button{position:relative}.app .seg button:after{content:"";position:absolute;inset:-2px 0}}
 @media(max-width:340px){.app .seg button{padding:0 8px}}
 /* Row titles: big enough for SF's display cut, and clearly above the posters */
-.app .page .hd h2,.app .form .hd h3,.app .none h2{font-size:var(--t2);line-height:1.25;font-weight:700;letter-spacing:-.018em}
+.app .page .hd h2,.app .wld .hd h2,.app .form .hd h3,.app .none h2{font-size:var(--t2);line-height:1.25;font-weight:700;letter-spacing:-.018em}
 .page section>.hd{margin-bottom:12px}.page section>.hd .ico{width:26px;height:26px}
 /* Chart numbers: a frosted glass tab in the corner of the poster */
 .ps:has(.rk){position:relative}
@@ -407,7 +407,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .app .ab{max-width:none;padding:0 0 48px;container:ab/inline-size}.app .ab>*{margin-top:0}
 .cine{position:relative;height:min(100svh,64vw);min-height:600px;max-height:960px;display:grid;align-items:center;background:#000;color:#fff;overflow:hidden}
 .haze{position:absolute;inset:0;pointer-events:none}.haze canvas{display:block;width:100%;height:100%}.cine .haze{opacity:.72}
-.no1{position:absolute;right:clamp(24px,11%,190px);top:6%;height:88%;aspect-ratio:476/1040}.no1 div{position:absolute;inset:0;background:linear-gradient(#48484a,#1c1c1e);-webkit-mask:url(one.svg) 0 0/100% 100%;mask:url(one.svg) 0 0/100% 100%}.no1 img{position:absolute;left:-17.2%;top:0;width:145.6%;height:100%;object-fit:cover;filter:brightness(1.22);animation:soft .5s}@keyframes soft{from{opacity:0}}
+.no1{position:absolute;right:clamp(24px,11%,190px);top:6%;height:88%;aspect-ratio:476/1040;overflow:hidden}.no1 div{position:absolute;inset:0;overflow:hidden;background:linear-gradient(#48484a,#1c1c1e);-webkit-mask:url(one.svg) 0 0/100% 100%;mask:url(one.svg) 0 0/100% 100%}.no1 img{position:absolute;left:-17.2%;top:0;width:145.6%;height:100%;object-fit:cover;filter:brightness(1.22);animation:soft .5s}@keyframes soft{from{opacity:0}}
 .say{position:relative;padding:0 32px;width:min(62%,820px)}.app .cine h1{font-size:clamp(48px,6.1cqw,92px);line-height:1.02;font-weight:700;letter-spacing:-.04em;text-wrap:balance}.app .cine .top1{margin:26px 0 28px;font-size:19px;line-height:1.45;color:rgba(255,255,255,.78);min-height:2.9em;display:grid;align-content:start}.top1 a{color:#fff;font-weight:600}
 .app .cine .acts{margin:0}.app .cine .btn:not(.pri){background:#2c2c2e;color:#fff}
 .big8 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -700,3 +700,5 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @keyframes film{from{transform:scale(1.02)}55%{transform:translate(4%,2%) scale(1.2)}to{transform:translate(-5%,-1.500%) scale(1.34)}}
 .moves .no1{animation:aside 1s linear both paused;animation-delay:calc(var(--p,0)*-1s);will-change:transform}@keyframes aside{to{transform:translate(calc(50cqw - 6%),58%) scale(1.04)}}
 @supports(animation-timeline:view()){.moves .cine{view-timeline:--one}.moves .no1{animation:aside linear both;animation-timeline:--one;animation-range:exit 0% exit 80%}}}
+/* Top 10's worldwide chart, under the UK's */
+.ten .shelf.wld{position:relative;margin:0;padding:8px var(--m) 32px}.one .shelf.wld{margin-top:32px}
