@@ -197,13 +197,14 @@ async function ask(path) {
   }
   throw new Error('TMDB is not answering');
 }
-const idOf = (p) => p.f || p.q ? `m|${fold(p.t)}|${p.y || ''}` : `t|${fold(p.t.split(': ')[0])}`;
+const idOf = (p) => p.f || p.q ? `m|${fold(p.t)}|${p.y || ''}` : `t|${fold(p.t)}`;
 // right or nothing. A film needs its year (within one) when the listing gives it. When it doesn't, it has to fit the time it's given, and one
 // that only might be a film needs a name from its cast in the listing too, or to be well known. A show has to be British, or the only one of its name that anyone knows
-export function pick(p, l) {
-  const film = p.f || p.q, w = fold(film ? p.t : p.t.split(': ')[0]), same = (l || []).filter((x) => [x.title, x.name, x.original_title, x.original_name].some((n) => fold(n) === w)).sort((a, b) => b.vote_count - a.vote_count);
+// `name` is what was looked for: the whole title, or only what's before its colon (then "Prisoner" isn't "The Prisoner")
+export function pick(p, l, name = p.t) {
+  const film = p.f || p.q, w = fold(name), part = name !== p.t, same = (l || []).filter((x) => [x.title, x.name, x.original_title, x.original_name].some((n) => fold(n) === w) && !(part && /^the /i.test(x.name) && !/^the /i.test(name))).sort((a, b) => b.vote_count - a.vote_count);
   if (film) { const y = (x) => Math.abs((x.release_date || '').slice(0, 4) - p.y); return p.y ? same.filter((x) => y(x) <= 1).sort((a, b) => y(a) - y(b))[0] : same.filter((x) => x.vote_count >= 20).slice(0, 4); }
-  const gb = same.filter((x) => x.origin_country?.includes('GB')), big = same.filter((x) => x.vote_count >= 60); return gb[0] || (big.length === 1 ? big[0] : null);
+  const gb = same.filter((x) => x.origin_country?.includes('GB')), big = same.filter((x) => x.vote_count >= 60); return p.s > 4 && big.length === 1 && gb[0]?.vote_count < 20 ? big[0] : gb[0] || (big.length === 1 ? big[0] : null);   // (a long run, and a British show hardly anyone's heard of: the well-known one)
 }
 export function fits(p, d) {
   const slot = p.z - p.a, rt = d?.runtime || 0; if (!rt || rt > slot + 6 || rt < slot * .6) return 0;
@@ -220,7 +221,8 @@ async function match(chans, now) {
       while (todo.length && left-- > 0 && bad < 5) {
         const [k, p] = todo.shift();
         try {
-          const film = p.f || p.q, q = encodeURIComponent(film ? p.t : p.t.split(': ')[0]); let x = pick(p, (await ask(film ? `/search/movie?query=${q}&include_adult=false&language=en-GB` : `/search/tv?query=${q}&include_adult=false&language=en-GB`))?.results);
+          const film = p.f || p.q, head = p.t.split(': ')[0], look = async (n) => pick(p, (await ask(`/search/${film ? 'movie' : 'tv'}?query=${encodeURIComponent(n)}&include_adult=false&language=en-GB`))?.results, n);
+          let x = await look(p.t); if (!x && !film && head !== p.t) x = await look(head);
           const more = (y) => ask(`/${film ? 'movie' : 'tv'}/${y.id}?append_to_response=images,${film ? 'release_dates,credits' : 'content_ratings'}&include_image_language=en,null`); let d = null;
           if (Array.isArray(x)) { let top = 0; for (const y of x) { const e = await more(y), n = fits(p, e); if (n > top) { top = n; d = e; } } x = d; } else if (x) d = await more(x);
           if (!x || !d) { keep[k] = { at: now }; continue; }

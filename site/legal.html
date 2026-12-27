@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.63.1">
+  <link rel="stylesheet" href="tenner.css?v=3.64.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -48,7 +48,7 @@
             </ul>
             <p>We don’t ask for your location. The charts are for the UK as a whole. Tenner TV asks which part of the UK you live in, to show the right BBC and ITV; that stays on your device.</p>
             <p><strong>If you contact us.</strong> When you use the form on the <a href="contact.html">Contact page</a>, what you type (your name, email address and message) is emailed to us through Resend. When you write to <a href="mailto:support@tenner.stream">support@tenner.stream</a>, we receive your email address and whatever you include in your message. We use it only to read and reply to you. We don’t add you to any mailing list or share your details with anyone. Emails are kept only as long as needed to deal with your message, and you can ask us to delete them at any time. Our email provider processes messages under its own privacy policy.</p>
-            <p><strong>If you turn on Watchlist alerts.</strong> Alerts are off unless you switch them on. When you do, your browser gives Tenner a push address for this device (made by your browser’s own notification service, such as Apple’s, Google’s or Mozilla’s), and Tenner keeps it on Cloudflare together with the list of titles on your Watchlist (their TMDB numbers only), so it can tell you when one of them arrives on a service, gets a new season or episode, or is about to leave. Nothing else is kept: no name, email address or location. The list is updated when your Watchlist changes, and both are deleted when you turn alerts off, or when your browser tells us the address no longer works. Alerts are sent through your browser’s notification service and are encrypted so that only your device can read them.</p>
+            <p><strong>If you turn on Watchlist alerts.</strong> Alerts are off unless you switch them on. When you do, your browser gives Tenner a push address for this device (made by your browser’s own notification service, such as Apple’s, Google’s or Mozilla’s), and Tenner keeps it on Cloudflare together with the list of titles on your Watchlist (their TMDB numbers only), so it can tell you when one of them arrives on a service, gets a new season or episode, or is about to leave. It’s linked to your account, and kept with your alert choices, quiet hours and which alerts you’ve already had, but not with your name, email address or location. The list is updated when your Watchlist changes, and both are deleted when you turn alerts off, or when your browser tells us the address no longer works. Alerts are sent through your browser’s notification service and are encrypted so that only your device can read them.</p>
             <p><strong>If you turn on the Sunday email.</strong> It’s off unless you switch it on in Settings while signed in. Tenner then sends one email each Sunday to your account’s confirmed email address (the one you signed up with, or your Google account’s), using the Watchlist and services already kept with your account. Every email has an unsubscribe link, and switching it off in Settings works too. Emails are sent through Resend.</p>
             <p><strong>If you import from another app.</strong> When you import a Letterboxd, IMDb, Trakt or Netflix file, it’s read on your device. Only the names, years and IMDb numbers of the titles in it are sent to Tenner’s search service to find each one; the file itself is never uploaded or kept.</p>
             <p><strong>If you create an account.</strong> Accounts are optional: the charts and everything to browse work without one. You need one for a Watchlist, alerts and the Sunday email. If you make one, we keep:</p>
@@ -69,7 +69,7 @@
           <details id="device"><summary>Information Stored on Your Device</summary><div class="tx">
             <p>To make the site work better, your browser keeps a few things on your own device:</p>
             <ul class="rows">
-              <li><strong>Your theme:</strong> if you pick Auto or Light instead of Dark, and whether you’ve turned animations off or locked Tenner to U and PG titles.</li>
+              <li><strong>Your theme:</strong> if you pick Auto or Light instead of Dark, and whether you’ve turned animations off or turned on Family Mode, which only shows U and PG titles.</li>
               <li><strong>Shows, Films or Both:</strong> which charts you last chose to see.</li>
               <li><strong>An offline copy:</strong> the site’s pages, its latest charts and some recent posters, so Tenner opens quickly and still works without a connection (especially if you add it to your Home Screen).</li>
               <li><strong>Your Watchlist:</strong> the titles you save, with their names and posters. You need an account to keep one. It’s stored in your account, with a copy on this device while you’re signed in, and it’s only shown while you are.</li>
@@ -77,10 +77,10 @@
               <li><strong>My services:</strong> the streaming services you’ve told Tenner you use, if you choose them, so every page can stick to what you can watch.</li>
               <li><strong>Your settings:</strong> the choices you make on the Settings page.</li>
               <li><strong>Your progress:</strong> the season and episode you’re up to in shows you’re watching, if you set it. It stays on this device unless you’re signed in, when your account keeps it too.</li>
-              <li><strong>Discover:</strong> the titles you’ve swiped past, so they don’t come round again (up to the 3,000 most recent), whether you last chose shows, films or both, and which way you swiped (the 1,500 most recent), used only to suggest things you might like in For you.</li>
+              <li><strong>Discover:</strong> the titles you’ve swiped past, so they don’t come round again (up to the 1,500 most recent), whether you last chose shows, films or both, and which way you swiped, used only to suggest things you might like in For you.</li>
               <li><strong>Browse:</strong> whether you like posters or a list.</li>
               <li><strong>Hearts:</strong> the shows and films you’ve loved, used only to suggest things you might like in For you.</li>
-              <li><strong>Your sign-in,</strong> if you have an account: the random code that keeps this device signed in, a copy of your name, picture, email address and colour so the menu can show who’s signed in straight away, and when your Watchlist, services and settings last changed, so your devices stay in step. If you turn off Remember me as you sign in, this device also keeps a note of that and of when Tenner was last open, so it can sign you out once you’ve closed it. They’re removed when you sign out, or when you’re signed out from another device. So are your Watchlist, progress, notes, services and settings: your account keeps them, and they come back when you sign in again.</li>
+              <li><strong>Your sign-in,</strong> if you have an account: the random code that keeps this device signed in, a copy of your name, picture, email address and colour so the menu can show who’s signed in straight away, and when your Watchlist, services and settings last changed, so your devices stay in step. If you turn off Remember me as you sign in, this device also keeps a note of that and of when Tenner was last open, so it can sign you out once you’ve closed it. They’re removed when you sign out, or when you’re signed out from another device. So are your Watchlist, progress, notes, services and settings: your account keeps them, and they come back when you sign in again. If this device has changes your account hasn’t had yet, a copy of them stays here until they’re sent: for up to a month if you were signed out from another device, or two weeks (with the sign-in code) if Remember me is off.</li>
               <li><strong>Passkeys,</strong> if you add one: these are kept by your device or password manager, not by Tenner.</li>
             </ul>
             <p>Your filters and searches on Browse live only in the page’s address, so you can bookmark or share them; they aren’t saved anywhere. <strong>Move to another device</strong> (in Settings, when you’re signed in) puts your Watchlist, progress and services into a link or QR code that only you see; nothing is uploaded. Apart from Watchlist alerts and your account, if you choose them (above), none of this is ever sent to us or anyone else. You can remove it at any time by clearing your browser’s data for this site.</p>
@@ -255,8 +255,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.63.1"></script>
-  <script src="frame.js?v=3.63.1"></script>
-  <script src="legal.js?v=3.63.1"></script>
+  <script src="store.js?v=3.64.0"></script>
+  <script src="frame.js?v=3.64.0"></script>
+  <script src="legal.js?v=3.64.0"></script>
 </body>
 </html>

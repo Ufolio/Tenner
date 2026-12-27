@@ -5,7 +5,7 @@
   if (!/^[\w-]{8,24}$/.test(u)) { none('Link Not Found', 'Check it’s the whole link, or ask for it again.'); return; }
   fetch(`${window.tnStore.API}/share/${u}`).then(async (r) => {
     const lock = window.tnStore.get('tenner-lock') === '1', known = lock ? (await fetch('data/titles.json').then((x) => x.json()).catch(() => ({}))).items || {} : {};   // (locked to U and PG, here too: a title with no rating to go by stays off)
-    const d = await r.json(); if (!r.ok) { none('No List Here', d.error || 'This list isn’t shared any more.'); return; }
+    if (!r.ok && r.status !== 404) throw 0; const d = await r.json(); if (!r.ok) { none('No List Here', d.error || 'This list isn’t shared any more.'); return; }
     const l = (d.list || []).filter((x) => /^[mt]\d{1,9}$/.test(x.k) && (!lock || ['U', 'PG'].includes(known[x.k]?.c))), n = d.name || 'Someone'; document.title = `${n}’s Watchlist · Tenner`; $('#lsH').textContent = `${n}’s Watchlist`; if (!l.length) { none('No Titles', lock && d.list?.length ? 'You’ve locked Tenner to U and PG titles, and there are none on this list.' : 'Nothing on it yet.'); return; } say(`${l.length} title${l.length === 1 ? '' : 's'}`);
     $('#lsGrid').innerHTML = l.map((x) => `<a class="card" href="./?t=${x.k}"><span class="ps">${/^https:\/\/image\.tmdb\.org\//.test(x.poster || '') ? `<img src="${esc(x.poster)}" alt="" loading="lazy" data-ok>` : `<b>${esc(x.title)}</b>`}</span><span class="cap"><span class="cp"><span class="nm">${esc(x.title)}</span><span class="sb">${esc([x.type === 'movie' ? 'Film' : 'Show', x.year].filter(Boolean).join(', '))}</span></span></span></a>`).join('');
   }).catch(() => none('Can’t Load the List', 'Check your connection and try again.'));

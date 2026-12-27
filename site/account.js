@@ -148,10 +148,10 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     if (me) inside();
   }
   async function load() {
-    const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; put('tenner-account', JSON.stringify(d.user)); inside(); if (first) counted(); }
-    catch (e) { if (e.status === 401) { f.note = 'You’ve been signed out on this device. Sign in again to carry on'; draw(); } else { A.stale = true; inside(); toast('Your account didn’t load. Check your connection'); } }
+    const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; put('tenner-account', JSON.stringify(d.user)); inside(); if (first) counted(); if (A.stale) A.sync().then(() => me && inside()); }
+    catch (e) { if (e.status === 401) { f.note = 'You’ve been signed out on this device. Sign in again to carry on'; draw(); } else { A.stale = true; inside(); if (e.status === 423) return; toast('Your account didn’t load. Check your connection'); setTimeout(() => { if (A.token() === t && !me) load(); }, 15e3); } }
   }
-  const change = async (method, path, body, done) => { const d = await A.call(method, path, body); if (d.user) { me.user = d.user; put('tenner-account', JSON.stringify(d.user)); inside(); } else await load(); if (done) toast(done); };
+  const change = async (method, path, body, done) => { const d = await A.call(method, path, body); if (d.user && me) { me.user = d.user; put('tenner-account', JSON.stringify(d.user)); inside(); } else await load(); if (done) toast(done); };
   function photo() {
     const p = document.createElement('input'); p.type = 'file'; p.accept = 'image/*'; p.onchange = async () => {
       const x = p.files[0]; if (!x) return; if (x.size > 4e7) { toast('That photo is too big. Try one under 40 MB'); return; }
@@ -165,7 +165,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   const act = {
     devs: () => tip(matchMedia('(hover:hover)').matches || !$('#devs').matches(':popover-open')),
     shut() { try { sessionStorage.removeItem('tenner-want'); } catch {} if (new URLSearchParams(location.search).get('to') === 'tv') location.href = 'https://tv.tenner.stream/'; else if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.href = './'; },
-    in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; b.setAttribute('aria-checked', remember); },
+    in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; put('tenner-keep', remember ? null : '0'); b.setAttribute('aria-checked', remember); },
     async forgot() { const e = $('#em').value.trim(); if (!e) { $('#em').focus(); msg('Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },
     async passkey() { if (f.mode === 'up') { const n = $('#nm').value.trim(); if (!n) { $('#nm').focus(); msg('Add your name first'); return; } await passkeyNew(n); } else await passkeyIn().catch((e) => { throw e.status === 404 ? new Error('That passkey isn’t linked to an account. Create one instead') : e; }); },
@@ -190,9 +190,10 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   main.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') tip(!!e.target.closest('.sync')); }); main.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') tip(false); });
   main.addEventListener('focusin', (e) => { if (e.target.matches('.sync button:focus-visible')) tip(true); }); main.addEventListener('focusout', (e) => { if (e.target.matches('.sync button')) tip(false); }); main.addEventListener('scroll', () => tip(false), { passive: true });
   addEventListener('click', (e) => { if (!e.target.closest?.('.sync')) tip(false); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') tip(false); });
+  addEventListener('tn:locked', () => { if (!me && A.token() && !A.locked() && shown === 'me') load(); });
   addEventListener('tn:out', () => draw());
   addEventListener('tn:account', () => { if (me && !A.token()) { f.note ||= 'You’ve been signed out on this device'; draw(); } });   // ended on another device, or in another window
-  addEventListener('storage', (e) => { if (e.key === 'tenner-session') { me = null; draw(); } });
+  addEventListener('storage', (e) => { if (e.key === 'tenner-session' && (A.token() || shown === 'me')) { me = null; draw(); } });
 
   const draw = () => { if (A.token() && f.mode !== 'reset' && f.mode !== 'confirm') { inside(); if (!me) load(); } else { me = null; stats = ''; out(); } };
   // an account you didn't ask for: someone else's link, or a family's shared computer. Yes, or straight back out of it
@@ -209,5 +210,5 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify'), ticket: get('tenner-ticket') }).then(async (d) => {
     const asked = !A.user() && !!d.verified && get('tenner-signup') === d.verified;
     if (asked || theirs(d, d.verified || d.user.name)) await enter(d);
-  }).catch((e) => e.data?.needKey ? mode('confirm', { token: h.get('verify'), email: e.data.needKey }) : msg(A.token() && e.status === 400 ? 'That link has expired. Send a new one below' : says(e)));
+  }).catch((e) => e.data?.needKey ? mode('confirm', { token: h.get('verify'), email: e.data.needKey }) : A.token() && e.status === 400 ? A.call('GET', '/me').then((d) => msg(d.password && d.password_ok && !d.waiting ? 'Your email is already confirmed' : 'That link has expired. Send a new one below'), (x) => msg(says(x))) : msg(says(e)));
 })();

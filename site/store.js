@@ -152,7 +152,7 @@
         account.stale = false;
         if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; put(OWED, '0'); }
         return data;
-      }).catch(() => { if (get(SES) === t) account.stale = true; return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
+      }).catch(() => { if (get(SES) === t) { account.stale = true; if (get(OWED) !== '0') owed = true; } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
       return busy;
     },
   };

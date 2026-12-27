@@ -790,7 +790,7 @@ export async function buildNew() {
     .map(({ r, s }) => ({
       title: r.title,
       type: r.tmdb_type === 'movie' ? 'movie' : 'tv',
-      season: r.season_number || null,
+      season: r.tmdb_type === 'movie' ? null : r.season_number || null,
       date: r.source_release_date,
       service: s.key,
       original: r.is_original === 1,
@@ -830,7 +830,7 @@ async function buildLeaving(key, last = []) {
       if (!hit) try { const d = await getJSON(`https://api.watchmode.com/v1/title/${r.id}/details/`, head, 2); if (same(d.title, r.title) && d.tmdb_id && d.tmdb_type === type) hit = await tmdb(`/${type}/${d.tmdb_id}`, { language: 'en-GB' }); } catch { /* by name, then */ }
       if (!hit) try { hit = await matchTmdb(r.title, type, type === 'movie' ? r.year : undefined); } catch { /* the name alone will do */ }
       poster ||= hit?.poster_path ? `${IMG}/w342${hit.poster_path}` : null;
-      return { w: r.id, title: r.title, type, season: r.season || null, date, service: s.key, poster, id: hit?.id || null,
+      return { w: r.id, title: r.title, type, season: type === 'movie' ? null : r.season || null, date, service: s.key, poster, id: hit?.id || null,
         url: hit ? `https://www.themoviedb.org/${type}/${hit.id}/watch?locale=${REGION}` : null };
     }));
     return out.length ? out.sort((x, y) => x.date.localeCompare(y.date)) : still();
@@ -1333,9 +1333,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const prevTitles = await liveCopy('titles.json');
       const newKeys = new Set([...(newList?.items || []), ...(newList?.leaving || [])].map((it) => it.id && key(it.type, it.id)).filter(Boolean));
       const titles = await buildTitles(chartKeys, catalogueKeys, prevTitles, newKeys);
-      if (newList) {   // Watchmode's list is America's: a show that already streams here, but not on the service it names, isn't coming to that service
+      if (newList) {   // Watchmode's list is America's: a show that already streams here, but not on the service it names, isn't coming to that service,
+        // and nor is a season TMDB doesn't know of yet
         const home = (it) => { const x = it.id && titles.items[key(it.type, it.id)]; return new Set([...(x?.f || []), ...(x?.fr || [])].map((id) => serviceFor((titles.providers[id]?.[0] || '').replace(/ (Amazon|Apple TV) channel$/i, ''), id)?.key || 'other')); };
-        const uk = newList.items.filter((it) => { if (it.type === 'movie') return true; const s = home(it); return !s.size || s.has(it.service); });
+        const uk = newList.items.filter((it) => { if (it.type === 'movie') return true; const se = titles.items[key(it.type, it.id)]?.se; if (se && it.season > se) return false; const s = home(it); return !s.size || s.has(it.service); });
         if (uk.length < newList.items.length) { console.log(`New: ${newList.items.length - uk.length} left out, on another service here`); newList.items = uk; await write('new.json', newList); }
       }
       try {   // each title's own link on each service (see buildLinks); kept from the last run if Wikidata is down
