@@ -1,10 +1,11 @@
 // The weekly health email to the owner: is everything working, how fresh is it, how much of each allowance is used, and does
-// anything need a person. Run by the hourly job, which carries on without it. It goes out on the first run after 8am on
-// Monday; site/data/health.json remembers the week, so a missed run is made up for and nobody's told twice.
+// anything need a person. Run by the hourly job, which carries on without it. It's made on the first run after 8am on
+// Monday. This writes it to site/data/health.json, which remembers the week, so a missed run is made up for; the accounts
+// service, which holds the email key, sends it.
 import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const SITE = 'https://tenner.stream', TO = 'support@tenner.stream', DATA = new URL('../site/data/', import.meta.url), H = 36e5;
+const SITE = 'https://tenner.stream', DATA = new URL('../site/data/', import.meta.url), H = 36e5;
 const read = (n) => { try { return JSON.parse(readFileSync(new URL(`${n}.json`, DATA), 'utf8')); } catch { return {}; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const get = async (u, headers = {}) => { const r = await fetch(u, { headers, signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`${r.status}`); return r.json(); };
@@ -70,14 +71,10 @@ async function gather(now) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const now = Date.now(), week = due(now), key = process.env.RESEND_API_KEY;
-  if (read('health').week === week) console.log(`Health email: this week's has gone (${week})`);
-  else if (!key) console.log('::warning title=Health email::RESEND_API_KEY is missing from the repository’s secrets');
+  const now = Date.now(), week = due(now);
+  if (read('health').week === week) console.log(`Health email: this week's is written (${week})`);
   else {
-    const m = compose(await gather(now));
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'idempotency-key': `health-${week}` }, signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({ from: 'Tenner <account@tenner.stream>', to: [TO], subject: m.subject, html: m.html, text: m.text }) });
-    if (r.ok || r.status === 409) { writeFileSync(new URL('health.json', DATA), JSON.stringify({ week, generatedAt: new Date(now).toISOString() })); console.log(`Health email sent: ${m.subject}`); }   // 409: it went last hour, and the note of it was lost
-    else console.log(`::warning title=Health email::It wasn't sent (${r.status} ${(await r.text()).slice(0, 160)}). The next run tries again`);
+    const { subject, text, html } = compose(await gather(now));
+    writeFileSync(new URL('health.json', DATA), JSON.stringify({ week, generatedAt: new Date(now).toISOString(), subject, text, html })); console.log(`Health email written: ${subject}`);
   }
 }
