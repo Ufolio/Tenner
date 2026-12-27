@@ -445,7 +445,9 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const r = await env.DB.prepare('SELECT r.user_id, r.expires, p.email FROM resets r JOIN passwords p ON p.user_id = r.user_id WHERE r.token = ?').bind(await hashToken(String(body.token || ''))).first();
         if (!r || r.expires < now()) return fail('That reset link has expired. Ask for a new one');
         if (!validKey(key)) return fail('Something went wrong');
+        await gate(env, r.user_id);   // (before anything changes)
         await barred(env, { email: r.email }, r.user_id);
+        if (!(await env.DB.prepare('DELETE FROM resets WHERE token = ?').bind(await hashToken(String(body.token))).run()).meta.changes) return fail('That reset link has expired. Ask for a new one');   // (one use, even twice at once)
         let uid = r.user_id;
         // An address that was never confirmed may have been typed into someone else's account. Proving it's yours gives
         // you an account of your own, never theirs
@@ -602,7 +604,11 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if (p === '/me/verify' && m === 'POST') {   // send the link again
       const email = (await waiting(env, me.id))?.email || (await env.DB.prepare('SELECT email FROM passwords WHERE user_id = ?').bind(me.id).first())?.email;
-      if (email && env.RESEND_API_KEY && !await isVerified(env, email, me.id) && !await tooMuchMail(env, req)) { await env.DB.prepare('UPDATE challenges SET expires = ? WHERE id = ?').bind(now() + DAY, `pw:${me.id}`).run(); await sendVerify(env, me.id, email); }
+      if (email && env.RESEND_API_KEY && !await isVerified(env, email, me.id)) {
+        if (await tooMuchMail(env, req)) return fail(SLOW, 429);
+        await env.DB.prepare('UPDATE challenges SET expires = ? WHERE id = ?').bind(now() + DAY, `pw:${me.id}`).run();
+        if (!await sendVerify(env, me.id, email).catch(() => false)) return fail('We couldn’t send the email. Try again later', 502);
+      }
       return ok({ ok: true });
     }
     if (p === '/me/password' && m === 'DELETE') {
@@ -740,7 +746,7 @@ export async function sendMail(env, to, subject, { html, text, headers, idem, re
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', ...(idem ? { 'idempotency-key': idem } : {}) },
     body: JSON.stringify({ from: 'Tenner <account@tenner.stream>', to: [to], subject, html, text, ...(reply ? { reply_to: reply } : {}), ...(headers ? { headers } : {}) }) });
   if (!r.ok) console.log('Resend', r.status, (await r.text()).slice(0, 200));
-  return r.ok || (r.status === 400 || r.status === 422 ? null : false);   // null: it won't have this address, however often it's asked
+  return r.ok || (idem && r.status === 409) || (r.status === 400 || r.status === 422 ? null : false);   // null: it won't have this address, however often it's asked
 }
 // the mail service sends 100 a day: stop short of it, whoever's asking
 // (and everything but password resets stops sooner still, so there's always some left for those)
@@ -769,7 +775,9 @@ async function sendVerify(env, userId, email) {
   if (await over(env, `v5:${email}|${userId}`, 5, DAY) || await over(env, `v9:${email}`, 15, DAY)) return false;
   const t = rand(32);
   await env.DB.prepare('INSERT INTO verifies (token, user_id, email, created, expires) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), userId, email, now(), now() + 864e5).run();
-  return post(env, email, 'Confirm your email for Tenner', verifyMail(`${SITE}/account.html#verify=${t}`));
+  const sent = await post(env, email, 'Confirm your email for Tenner', verifyMail(`${SITE}/account.html#verify=${t}`)).catch(() => false);
+  if (!sent) await clearTries(env, `v1:${email}|${userId}`);   // (it didn't go, so asking again isn't too soon)
+  return sent;
 }
 function verifyMail(link) {
   const text = `Welcome to Tenner.\n\nConfirm this is your email address to finish making your account: ${link}\n\nThe link works for a day. If you didn't sign up, ignore this email and nothing happens.\n\nTenner · tenner.stream`;

@@ -46,7 +46,7 @@ export async function digestRun(env, force = false) {
   const { results = [] } = await env.DB.prepare(`SELECT u.id, u.name, d.data, COALESCE(v.email, CASE WHEN u.google_sub IS NOT NULL THEN u.email END) AS email
     FROM userdata d JOIN users u ON u.id = d.user_id LEFT JOIN passwords p ON p.user_id = u.id LEFT JOIN verified v ON v.email = p.email AND v.user_id = u.id
       LEFT JOIN digests g ON g.user_id = u.id
-    WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? AND (v.email IS NOT NULL OR (u.google_sub IS NOT NULL AND u.email IS NOT NULL)) ORDER BY COALESCE(g.day, ''), u.created LIMIT 400`).bind(day).all();   // whoever's waited longest goes first
+    WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? AND (v.email IS NOT NULL OR (u.google_sub IS NOT NULL AND u.email IS NOT NULL)) ORDER BY COALESCE(g.day, ''), u.created LIMIT 60`).bind(day).all();   // whoever's waited longest goes first
   let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0, later = false;
   const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) VALUES (?, ?, ?)').bind(u.id, day, s).run();
   const off = await heldIds(env);   // accounts staff have locked, suspended or banned
@@ -64,7 +64,7 @@ export async function digestRun(env, force = false) {
     if (s) { sent++; await done(u, 1); } else if (s === null) await done(u, 0); else failed++;   // (an address that's refused doesn't hold up everybody else's)
     await new Promise((r) => setTimeout(r, 300));   // gently: the mail service only takes a few a second
   }
-  if (failed || later || (results.length === 400 && sent < MAX)) return;
+  if (failed || later || (results.length === 60 && sent < MAX)) return;
   await env.PUSH.put('meta:digest', day);
   console.log(`Sunday email: ${sent} sent`);
 }
