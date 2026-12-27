@@ -28,7 +28,7 @@ export default {
   // every hour: what's run out is cleared (auth.js); Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
   // Sunday morning, the Sunday email (digest.js)
   async scheduled(event, env, ctx) {   // (one after another: two at once would write over each other's notes of who's been told)
-    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, pushRun, pushMorning, digestRun]) await (f === sweep ? f(env, ctx) : f(env)).catch((e) => console.log(f.name, e.message)); })());
+    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, healthMail, pushRun, pushMorning, digestRun]) await (f === sweep ? f(env, ctx) : f(env)).catch((e) => console.log(f.name, e.message)); })());
   },
   // whatever goes wrong, the page gets an answer it can read
   async fetch(req, env, ctx) {
@@ -51,10 +51,17 @@ async function chartsMoving(env) {
     : ['Tenner’s charts can’t be read', `The accounts service has tried ${missed} times, an hour apart, and can’t read the charts from tenner.stream. Open Tenner to see whether it’s working.`];
   if (await post(env, 'tv@tenner.stream', head, { text, html: `<p style="font:16px/1.5 -apple-system,sans-serif">${text}</p>`, reset: true })) await env.PUSH.put('meta:stuck', day);
 }
+// The weekly health email: the hourly job writes it (scripts/health.mjs) and this, which holds the email key, sends each week's once
+async function healthMail(env) {
+  if (!env.PUSH || !env.RESEND_API_KEY) return;
+  const d = await fetch(`${DATA}/data/health.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => r.json()).catch(() => null);
+  if (!/^\d{4}-\d\d-\d\d$/.test(d?.week) || !d.subject || !d.text || !d.html || !(Date.now() - Date.parse(d.generatedAt) < 6 * 864e5) || await env.PUSH.get('meta:health') >= d.week) return;
+  if (await post(env, 'support@tenner.stream', d.subject, { text: d.text, html: d.html, idem: `health-${d.week}`, reset: true })) await env.PUSH.put('meta:health', d.week);
+}
 // for check-live.mjs: when the hourly run last went, and how new the charts are as this service sees them
 let looked = [0, null];
 async function status(env) {
-  if (Date.now() - looked[0] > 6e4) looked = [Date.now(), { ran: await env.PUSH?.get('meta:ran') || null, charts: new Date(await chartsMade()).toISOString() }];
+  if (Date.now() - looked[0] > 6e4) looked = [Date.now(), { ran: await env.PUSH?.get('meta:ran') || null, health: await env.PUSH?.get('meta:health') || null, charts: new Date(await chartsMade()).toISOString() }];
   return looked[1];
 }
 const sites = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
