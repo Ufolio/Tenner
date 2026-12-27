@@ -204,7 +204,7 @@ const idOf = (p) => p.f || p.q ? `m|${fold(p.t)}|${p.y || ''}` : `t|${fold(p.t)}
 export function pick(p, l, name = p.t) {
   const film = p.f || p.q, w = fold(name), part = name !== p.t, same = (l || []).filter((x) => [x.title, x.name, x.original_title, x.original_name].some((n) => fold(n) === w) && !(part && /^the /i.test(x.name) && !/^the /i.test(name))).sort((a, b) => b.vote_count - a.vote_count);
   if (film) { const y = (x) => Math.abs((x.release_date || '').slice(0, 4) - p.y); return p.y ? same.filter((x) => y(x) <= 1).sort((a, b) => y(a) - y(b))[0] : same.filter((x) => x.vote_count >= 20).slice(0, 4); }
-  const gb = same.filter((x) => x.origin_country?.includes('GB')), big = same.filter((x) => x.vote_count >= 60); return p.s > 4 && big.length === 1 && gb[0]?.vote_count < 20 ? big[0] : gb[0] || (big.length === 1 ? big[0] : null);   // (a long run, and a British show hardly anyone's heard of: the well-known one)
+  const gb = same.filter((x) => x.origin_country?.includes('GB')), big = same.filter((x) => x.vote_count >= 60); return p.s > 4 && big.length === 1 && gb[0]?.vote_count < 20 ? big[0] : gb[0] || (big.length === 1 ? big[0] : !part && p.t.includes(': ') && same.length === 1 ? same[0] : null);   // (a spin-off's whole name, and only one has it. A long run, and a British show hardly anyone's heard of: the well-known one)
 }
 export function fits(p, d) {
   const slot = p.z - p.a, rt = d?.runtime || 0; if (!rt || rt > slot + 6 || rt < slot * .6) return 0;
