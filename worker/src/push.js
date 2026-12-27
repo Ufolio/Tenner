@@ -62,7 +62,8 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
 
 // what's been told is added to the device's entry as it is now: another run, or a Watchlist change, may have written it since
 async function told(env, id, tags) {
-  const v = await env.PUSH.get(id, 'json'); if (v) await env.PUSH.put(id, JSON.stringify({ ...v, seen: [...new Set([...(v.seen || []), ...tags])].slice(-300) }));
+  const keep = async () => { const v = await env.PUSH.get(id, 'json'); if (v) await env.PUSH.put(id, JSON.stringify({ ...v, seen: [...new Set([...(v.seen || []), ...tags])].slice(-300) })); };
+  await keep().catch(() => new Promise((r) => setTimeout(r, 1100)).then(keep));   // (one write a second to a key)
 }
 // Settings (signed in): an alert you've switched off, or quiet hours (UK time) when arrivals wait until they're over
 const wants = (s, c) => !s.al?.off?.includes(c);
@@ -99,6 +100,7 @@ export async function pushMorning(env, force = false) {
   if ((await env.PUSH.get('meta:drops', 'json').catch(() => null))?.day !== day) await priceDrops(env, day).catch(() => {});
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
+  await env.PUSH.put('meta:trying', day);   // if nothing can be written down, nobody's told: they'd be told again every hour
   let missed = false; for (let i = 0; i < ids.length; i += 10) missed = await morningBatch(env, ids.slice(i, i + 10), fresh) || missed;
   if (!missed || hour >= 12) await env.PUSH.put('meta:morning', day);   // something that couldn't be looked up or sent is tried again each hour until noon (nobody's told twice)
 }
@@ -200,7 +202,7 @@ async function morningBatch(env, ids, fresh) {
     const msg = hits.length === 1 ? { title: hits[0].title, body: hits[0].body, url: `/?t=${hits[0].k}` }
       : { title: `${hits.length} things from your Watchlist today`, body: hits.slice(0, 4).map((h) => h.short).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-morning', badge: hits.filter((h) => h.ep).length }, env).catch(() => null);
-    if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id); continue; }
+    if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id).catch(() => {}); continue; }
     if (res?.ok) await told(env, id, hits.map((h) => h.tag)).catch(() => {}); else missed = true;
   }
   return missed;
@@ -215,13 +217,13 @@ async function sendBatch(env, ids, fresh) {
     const tag = (x) => `${x.type[0]}${x.id}:${x.season || 0}:${x.service}`;   // told once for each service it arrives on
     const hits = arrived.filter((x) => want.has(`${x.type === 'movie' ? 'm' : 't'}${x.id}`) && !seen.has(tag(x)) && !(today < '2027-01-05' && seen.has(`${x.type[0]}${x.id}:${x.season || 0}`)));   // (how it was remembered until the end of 2026)
     if (!hits.length) continue;
-    if (quietNow(s.al?.quiet)) { if (fresh.generatedAt) await env.PUSH.put('meta:held', fresh.generatedAt, { expirationTtl: 2 * 86400 }); continue; }   // quiet hours: told once they're over
+    if (quietNow(s.al?.quiet)) { if (fresh.generatedAt) await env.PUSH.put('meta:held', fresh.generatedAt, { expirationTtl: 2 * 86400 }).catch(() => {}); continue; }   // quiet hours: told once they're over
     const what = (x) => `${x.title}${x.season ? ` season ${x.season}` : ''}`;
     const msg = hits.length === 1
       ? { title: `${what(hits[0])} is on ${label[hits[0].service] || 'streaming'}`, body: hits[0].season > 1 ? 'A new season from your Watchlist has landed.' : 'From your Watchlist, ready to watch now.', url: `/?t=${hits[0].type === 'movie' ? 'm' : 't'}${hits[0].id}` }
       : { title: `${hits.length} from your Watchlist are on now`, body: hits.slice(0, 4).map((x) => `${what(x)} (${label[x.service] || 'streaming'})`).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-watchlist' }, env).catch(() => null);
-    if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id); continue; }   // that browser turned alerts off
+    if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id).catch(() => {}); continue; }   // that browser turned alerts off
     if (res?.ok) await told(env, id, hits.map(tag)).catch(() => {});
   }
 }

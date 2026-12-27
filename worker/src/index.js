@@ -45,10 +45,10 @@ async function chartsMoving(env) {
   const made = await chartsMade(), old = Math.floor((Date.now() - made) / 36e5), missed = made ? 0 : (+await env.PUSH.get('meta:missed') || 0) + 1;
   if (missed || await env.PUSH.get('meta:missed')) await (missed ? env.PUSH.put('meta:missed', String(missed)) : env.PUSH.delete('meta:missed')).catch(() => {});
   if (old < 6 || missed === 1 || !env.RESEND_API_KEY) return;   // one missed look can be a passing fault: two in a row can't
-  const day = new Date().toISOString().slice(0, 10); if (await env.PUSH.get('meta:stuck') === day || (env.DB && await over(env, 'alarm', 1, 864e5))) return;
+  const day = new Date().toISOString().slice(0, 10); if (await env.PUSH.get('meta:stuck') === day || (env.DB && await over(env, 'alarm', 3, 864e5))) return;
   const [head, text] = made ? ['Tenner’s charts have stopped', `Tenner’s charts are ${old} hours old. They should be made every hour by “Hourly charts”: https://github.com/Ufolio/Tenner/actions`]
     : ['Tenner’s charts can’t be read', `The accounts service has tried ${missed} times, an hour apart, and can’t read the charts from tenner.stream. Open Tenner to see whether it’s working.`];
-  if (await post(env, 'tv@tenner.stream', head, { text, html: `<p style="font:16px/1.5 -apple-system,sans-serif">${text}</p>` })) await env.PUSH.put('meta:stuck', day);
+  if (await post(env, 'tv@tenner.stream', head, { text, html: `<p style="font:16px/1.5 -apple-system,sans-serif">${text}</p>`, reset: true })) await env.PUSH.put('meta:stuck', day);
 }
 // for check-live.mjs: when the hourly run last went, and how new the charts are as this service sees them
 let looked = [0, null];
