@@ -139,7 +139,7 @@ const text = (s) => one(one(s || '')).replace(/\s+/g, ' ').replace(/(\w)'(\w)/g,
 const mins = (s) => { const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)\d\d\s*([+-])(\d\d)(\d\d)$/.exec(s); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) / 6e4 - (m[6] === '+' ? 1 : -1) * (m[7] * 60 + +m[8]) : NaN; };
 export const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
 
-const NOT = /^(FYI Daily|Entertainment News on 5|5 News Update|.*programmes start|Close(down)?|Off Air|No Programme|To Be Announced)\b/i;
+const NOT = /^(FYI Daily|Entertainment News on 5|5 News Update|.*programmes start|Close(down)?|Off Air|No Programme|To Be Announced|Good News on GREAT|This Week Back Then)\b/i;
 // one programme, tidied: a title cut short with dots goes on in its description; "New:", "FILM:" and "6/8." are taken off
 function tidy(t, d) {
   const film = /^FILM:/i.test(t); t = t.replace(/^\*\*[^*]*\*\*\s*/, '').replace(/^(New|FILM|Live):\s*/i, '').replace(/^(New|Live):\s*/i, '');
@@ -179,7 +179,7 @@ export function build(xml, now = Date.now()) {
     for (const p of (raw.get(ids.get(c.id)) || []).sort((a, b) => a.a - b.a || a.z - b.z)) {
       const l = out.at(-1);
       if (l && p.a < l.z) { if (p.a === l.a) continue; l.z = p.a; }                                        // listed twice, or running over the next
-      if (l && l.t === p.t && l.d === p.d && l.s === p.s && l.e === p.e && p.a - l.z <= 15) { l.z = p.z; if (p.f || (l.f && l.y)) l.f = 1; else if (!l.f && !l.s && !l.e && l.z - l.a >= 75 && !SPORT.test(l.t)) l.q = 1; continue; }   // a film either side of the news
+      if (l && l.t === p.t && l.d === p.d && l.s === p.s && l.e === p.e && p.a - l.z <= 15) { l.z = p.z; const y = !l.s && !l.e && l.z - l.a >= 65 && FILMY.test(l.d) && YEAR.exec(l.d); if (y) { l.f = 1; l.y = +(y[1] || y[2]); } else if (p.f || (l.f && l.y)) l.f = 1; else if (!l.f && !l.s && !l.e && l.z - l.a >= 75 && !SPORT.test(l.t)) l.q = 1; continue; }   // a film either side of the news
       // the regional news has a name of its own in every part of England
       if (c.k === 'bbcone') p.t = p.t.replace(/ including BBC London News$/, '').replace(/^BBC London News$/, 'BBC Regional News'); if (c.k === 'itv1') p.t = p.t.replace(/^ITV News London$/, 'ITV Regional News');
       out.push(p);
@@ -204,17 +204,20 @@ const idOf = (p) => p.f || p.q ? `m|${fold(p.t)}|${p.y || ''}` : `t|${fold(p.t)}
 export function pick(p, l, name = p.t) {
   const film = p.f || p.q, w = fold(name), part = name !== p.t, same = (l || []).filter((x) => [x.title, x.name, x.original_title, x.original_name].some((n) => fold(n) === w) && !(part && /^the /i.test(x.name) && !/^the /i.test(name))).sort((a, b) => b.vote_count - a.vote_count);
   if (film) { const y = (x) => Math.abs((x.release_date || '').slice(0, 4) - p.y); return p.y ? same.filter((x) => y(x) <= 1).sort((a, b) => y(a) - y(b))[0] : same.filter((x) => x.vote_count >= 20).slice(0, 4); }
-  const gb = same.filter((x) => x.origin_country?.includes('GB')), big = same.filter((x) => x.vote_count >= 60); return p.s > 4 && big.length === 1 && gb[0]?.vote_count < 20 ? big[0] : gb[0] || (big.length === 1 ? big[0] : !part && p.t.includes(': ') && same.length === 1 ? same[0] : null);   // (a spin-off's whole name, and only one has it. A long run, and a British show hardly anyone's heard of: the well-known one)
+  const gb = same.filter((x) => x.origin_country?.includes('GB')), big = same.filter((x) => x.vote_count >= 60);
+  if (gb[1]?.vote_count >= gb[0]?.vote_count / 3) return null;   // two British shows of one name, and no telling which
+  return p.s > 4 && big.length === 1 && gb[0]?.vote_count < 20 ? big[0] : gb[0] || (big.length === 1 ? big[0] : !part && p.t.includes(': ') && same.length === 1 ? same[0] : null);   // (a spin-off's whole name, and only one has it. A long run, and a British show hardly anyone's heard of: the well-known one)
 }
 export function fits(p, d) {
   const slot = p.z - p.a, rt = d?.runtime || 0; if (!rt || rt > slot + 6 || rt < slot * .6) return 0;
   const said = [...(d.credits?.cast || []).slice(0, 12), ...(d.credits?.crew || []).filter((x) => x.job === 'Director')].filter((x) => p.d.includes(x.name)).length;
   return said ? 3 + said : p.f || d.vote_count >= 300 ? 1 + rt / slot : 0;
 }
+const MATCH = 2;   // raise it when pick() or fits() changes, so everything is asked about again
 async function match(chans, now) {
   const file = `${OUT}match.json`, had = await readFile(file, 'utf8').then(JSON.parse).catch(() => ({})), want = new Map(), keep = {};
   for (const c of chans) if (!['shop', 'news', 'music'].includes(c.g)) for (const p of c.l) if (!want.has(idOf(p))) want.set(idOf(p), p);
-  const todo = []; for (const [k, p] of want) if (had[k] && now - had[k].at < (30 + (k.length % 7)) * 864e5) keep[k] = had[k]; else todo.push([k, p]);
+  const todo = []; for (const [k, p] of want) if (had[k]?.v === MATCH && now - had[k].at < (30 + (k.length % 7)) * 864e5) keep[k] = had[k]; else todo.push([k, p]);
   if (TMDB) {
     const first = (p) => p.f ? 2 : p.q ? 1 : 0; todo.sort((a, b) => first(b[1]) - first(a[1])); let left = 1600, bad = 0;   // films first; the rest wait for the next hour
     const work = async () => {
@@ -225,11 +228,11 @@ async function match(chans, now) {
           let x = await look(p.t); if (!x && !film && head !== p.t) x = await look(head);
           const more = (y) => ask(`/${film ? 'movie' : 'tv'}/${y.id}?append_to_response=images,${film ? 'release_dates,credits' : 'content_ratings'}&include_image_language=en,null`); let d = null;
           if (Array.isArray(x)) { let top = 0; for (const y of x) { const e = await more(y), n = fits(p, e); if (n > top) { top = n; d = e; } } x = d; } else if (x) d = await more(x);
-          if (!x || !d) { keep[k] = { at: now }; continue; }
+          if (!x || !d) { keep[k] = { v: MATCH, at: now }; continue; }
           const g = (d.genres || []).map((y) => y.id);
           const cert = film ? d?.release_dates?.results?.find((y) => y.iso_3166_1 === 'GB')?.release_dates?.map((y) => y.certification).find(Boolean) : d?.content_ratings?.results?.find((y) => y.iso_3166_1 === 'GB')?.rating;
           const clean = (d?.images?.backdrops || []).filter((y) => !y.iso_639_1).sort((a, b) => b.vote_average - a.vote_average)[0], logo = (d?.images?.logos || []).filter((y) => y.iso_639_1 === 'en' && /\.png$/.test(y.file_path)).sort((a, b) => b.vote_average - a.vote_average)[0];
-          keep[k] = { at: now, k: (film ? 'm' : 't') + x.id, bd: clean?.file_path || x.backdrop_path || undefined, lg: logo?.file_path, r: x.vote_count >= 20 ? Math.round(x.vote_average * 10) / 10 : undefined, c: cert || undefined, y: film ? +(x.release_date || '').slice(0, 4) || undefined : undefined, kid: g.some((y) => y === 10751 || y === 10762) || undefined };
+          keep[k] = { v: MATCH, at: now, k: (film ? 'm' : 't') + x.id, bd: clean?.file_path || x.backdrop_path || undefined, lg: logo?.file_path, r: x.vote_count >= 20 ? Math.round(x.vote_average * 10) / 10 : undefined, c: cert || undefined, y: film ? +(x.release_date || '').slice(0, 4) || undefined : undefined, kid: g.some((y) => y === 10751 || y === 10762) || undefined };
         } catch { bad++; if (had[k]) keep[k] = had[k]; }
       }
     };
