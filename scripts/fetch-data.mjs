@@ -300,8 +300,8 @@ export function pullOf(uk, now = Date.now()) {
   days.forEach((d, i) => { for (const [k, v] of Object.entries(uk.days[d])) out[k] = (out[k] || 0) + v * (3 - i) / all; });
   return out;
 }
-// The charts, put in the UK's order: six parts what the UK is looking up to four of TMDB's popularity, and more for a place in
-// Netflix's own UK Top 10. With no UK figures it's TMDB's order, as it always was. Netflix's own chart is left as Netflix has it.
+// The charts, put in the UK's order: six parts what the UK is looking up to four of TMDB's popularity, and a nudge for a place in
+// Netflix's own UK Top 10 (only a nudge: no other service publishes one, so more than that fills the chart with Netflix). With no UK figures it's TMDB's order, as it always was. Netflix's own chart is left as Netflix has it.
 const UK_LEAST = 700;   // views a day, about where the top thousand ends
 export function rankUK(data, cands, pull, hits) {
   const nf = data.services.find((s) => s.key === 'netflix'), told = nf?.official ? nf : null, any = Object.keys(pull).length > 20;
@@ -312,7 +312,7 @@ export function rankUK(data, cands, pull, hits) {
     const of = (id) => pull[`${kind[0]}${id}`] || 0, l = [...all.values()], most = Math.log1p(Math.max(1, ...l.map((x) => x.it.popularity))), top = Math.log(Math.max(UK_LEAST * 2, ...l.map((x) => of(x.it.id))) / UK_LEAST);
     for (const x of l) {
       const at = told ? told[kind].findIndex((v) => v.id === x.it.id) : -1, p = Math.log1p(x.it.popularity) / most, u = of(x.it.id) > UK_LEAST ? Math.log(of(x.it.id) / UK_LEAST) / top : 0;
-      x.score = (any ? 0.4 * p + 0.6 * u : p) + (at >= 0 ? 0.045 * (10 - at) : 0);
+      x.score = (any ? 0.4 * p + 0.6 * u : p) + (at >= 0 ? 0.012 * (10 - at) : 0);
     }
     l.sort((a, b) => b.score - a.score);
     for (const s of data.services) if (!(s === told) && !s.kept?.[kind] && s[kind]?.length) s[kind] = l.filter((x) => x.on.has(s.key)).slice(0, PER_LIST).map((x) => ({ ...x.it }));
@@ -491,7 +491,7 @@ export function addMovement(data, prev, now = new Date()) {
   for (const t of ['tv', 'movie']) if (data.overall?.[t]?.length) charts[`all:${t}`] = data.overall[t];
   const snap = Object.fromEntries(Object.entries(charts).map(([c, list]) => [c, list.map(keyOf)]));
   const hour = now.toISOString().slice(0, 13), day = now.toISOString().slice(0, 10), age = (k) => (now - Date.parse(k.length === 13 ? `${k}:00:00Z` : `${k}T12:00:00Z`)) / 3600e3;
-  if (!h.uk) { h.uk = day; h.hours = {}; }   // the day the charts took the UK's order: places before it were on another scale, so they're not compared
+  if (h.ukv !== 2) { h.ukv = 2; h.uk = day; h.hours = {}; }   // the day the charts took the UK's order (raise the number when the weights change): places before it were on another scale, so they're not compared
   h.hours[hour] = snap; h.days[day] = snap;
   for (const k of Object.keys(h.hours)) if (age(k) > 30) delete h.hours[k];
   for (const k of Object.keys(h.days)) if (age(k) > 24 * 30) delete h.days[k];
