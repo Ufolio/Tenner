@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.4';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.64.5';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -75,7 +75,11 @@
     if (titles) { prov = { ...prov, ...titles.providers }; each(Object.entries(titles.items || {}), ([k, d]) => { if (T.has(k)) detail(k, d); }); }
     // not out yet: only what nobody streams here so far. A new season of a show you can already watch is something else
     built = today(); for (const t of T.values()) if (t.soon) t.soon = '';
-    for (const x of fresh) { const t = T.get(x.k); if (x.date > built && !t.here && !(x.season > 1)) t.soon = x.date; }
+    for (const x of fresh) {
+      const t = T.get(x.k); if (!(x.date > built) || t.here || x.season > 1) continue;
+      const at = nowOn(t.info); if (!at.length) { t.soon = x.date; continue; }
+      if (!at.includes(x.on)) t.s = t.s.filter((v) => v !== x.on); at.forEach((v) => on(t, v));
+    }
     if (more) each(Object.entries(more.items || {}), ([k, [ov, bd]]) => { if (T.has(k)) put(k, { ov, bd: file(bd) }); });
     if (data.prices) prices = data.prices.items || {};
     if (today() <= PIN.until) { const t = put(PIN.k, PIN.x); on(t, 'hbomax'); t.soon = today() < PIN.from ? PIN.from : ''; }
@@ -135,9 +139,11 @@
     fetch(API + path).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((d) => { if (!d || typeof d !== 'object') throw 0; got(path, tidy(d)); e.d = d; }).catch((err) => { e.d = null; if (err !== 404) setTimeout(() => asked.delete(path), 15e3); }).then(draw);
     return undefined;
   }
+  // the services a title's own details say it's on (Channel 4 Plus and ITVX Premium aren't the free ones)
+  const nowOn = (x) => [...(x?.f || []), ...(x?.fr || [])].map((id) => { const n = prov[id]?.[0], s = S.find((v) => v[1] === brand(n)); return s ? s[0] : FREE.has(n) ? 'free' : ''; }).filter(Boolean);
   function got(path, d) {
     const [, what, k] = path.split('/');
-    if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { const t = detail(k, x), far = t.far; for (const id of [...(x.f || []), ...(x.fr || [])]) { const b = brand(prov[id]?.[0]), s = S.find((v) => v[1] === b); on(t, s ? s[0] : FREE.has(b) ? 'free' : ''); } t.far = far; } }
+    if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { const t = detail(k, x), far = t.far; for (const v of nowOn(x)) on(t, v); t.far = far; } }
     if (path.startsWith('/search')) for (const x of d.results || []) if (x.k) put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.backdrop), ov: x.overview });
     if (what === 'more') for (const x of d.like || []) card(x);
     if (what === 'person') for (const x of [...(d.known || []), ...(d.acting || []), ...(d.crew || [])]) card(x);
@@ -667,7 +673,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   const coming = () => fresh.filter((x) => x.date > today() && yours(x)).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).sort((a, b) => a.date < b.date ? -1 : 1);
   // worldwide, from Trakt: never to be shown as a UK chart
   const abroad = () => world.map((k) => T.get(k)).filter((t) => ok(t) && !t.soon).slice(0, 18), few = (l) => l.length > 3 ? l : [];
-  const awaited = () => mine.length || s.genre ? [] : wished.filter((x) => !x.date || x.date > today()).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t) && !x.t.here && (!s.kind || x.t.type === s.kind));
+  const awaited = () => mine.length || s.genre ? [] : wished.map((x) => { const t = T.get(x.k); return { ...x, t, date: t.soon || x.date }; }).filter((x) => !x.date || x.date > today()).filter((x) => allowed(x.t) && !x.t.here && (!s.kind || x.t.type === s.kind));
   // Home's rows by genre: [Dramas We Think You'll Love, Love Drama? Try These]
   const CALL = { Drama: ['Dramas', 'Drama'], Comedy: ['Comedies', 'Comedy'], 'Action and Adventure': ['Adventures', 'Action'], 'Sci-Fi and Fantasy': ['Sci-Fi', 'Sci-Fi'], Crime: ['Crime Stories', 'Crime'], 'Mystery and Thriller': ['Suspense', 'Suspense'], Animation: ['Animation', 'Animation'], 'Family and Kids': ['Family Picks', 'Family Films'], Romance: ['Romances', 'Romance'], Horror: ['Horror', 'Horror'], Documentary: ['Documentaries', 'Documentaries'], 'Reality and Talk': ['Reality Shows', 'Reality'], 'History and War': ['History', 'History'], Music: ['Music', 'Music'], Soaps: ['Soaps', 'Soaps'], Western: ['Westerns', 'Westerns'] };
   const mainly = (t, g) => !!(hallIn.get(t.g[0])?.includes(g) || hallIn.get(t.g[1])?.includes(g));   // a title's first two genres are the ones that describe it
@@ -860,15 +866,15 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       const free = [...new Map(freeOn(t).map((p) => [p[0], p])).values()], known = (l, [n]) => l.some(([m]) => brand(m) === brand(n)), lit = mine.includes('free') && !t.soon;   // lit: Free to Watch is switched on, so the free ones come first and stand out
       const f = names(i.f).filter((p) => !known(free, p)), fr = names(i.fr).filter((p) => !known(f, p) && !known(free, p)), pay = names([...(i.re || []), ...(i.bu || [])]);
       const payL = pay.map((p) => { const r = cost(p[0], 'rent'), b = cost(p[0], 'buy'); return { p, v: Math.min(r, b), how: [Number.isFinite(r) ? `Rent from £${r.toFixed(2)}` : '', Number.isFinite(b) ? `${Number.isFinite(r) ? 'buy' : 'Buy'} from £${b.toFixed(2)}` : ''].filter(Boolean).join(', ') || 'Rent or buy' }; }).sort((a, b) => a.v - b.v || 0).slice(0, 5);
-      const plain = !f.length && !fr.length && !free.length ? t.s.filter((v) => v !== 'free').map((v) => wh([NAME[v], ''], t.soon ? `From ${when(t.soon)}` : 'Subscription')) : [];
+      const plain = !f.length && !fr.length && !free.length ? t.s.filter((v) => v !== 'free').map((v) => wh([NAME[v], ''], t.soon ? `From ${when(t.soon).replace(/^To/, 'to')}` : 'Subscription')) : [];
       const own = free.map((p) => wh(p, t.soon ? `Free, from ${when(t.soon)}` : 'Free', lit));
-      const wat = [...(lit ? own : []), ...plain, ...f.map((p) => wh(p, t.soon ? `From ${when(t.soon)}` : 'Subscription')), ...(lit ? [] : own), ...fr.map((p) => wh(p, 'Free')), ...payL.map((p) => wh(p.p, p.how))].join('');
+      const wat = [...(lit ? own : []), ...plain, ...f.map((p) => wh(p, t.soon ? `From ${when(t.soon).replace(/^To/, 'to')}` : 'Subscription')), ...(lit ? [] : own), ...fr.map((p) => wh(p, 'Free')), ...payL.map((p) => wh(p.p, p.how))].join('');
       const chs = ['all', ...S.map((v) => v[0])].map((c) => { const n = (ch[c]?.[t.type] || []).findIndex((v) => v.k === k); return n < 0 ? '' : `<div class="li">${c === 'all' ? '<img class="ico" src="icon-96.png" alt="">' : im(ico(c), 'ico')}<span class="cp">${c === 'all' ? 'All UK services' : NAME[c]}</span><span class="rt">No. ${n + 1}</span></div>`; }).join('');
       const meta = [W[t.type], t.g.join(', '), t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `${t.r.toFixed(1)} on TMDB` : ''].filter(Boolean);
       const like = (x?.like || []).map((v) => T.get(v.k)).filter(allowed), more = like.length ? like : x === undefined ? [] : [...T.values()].filter((v) => allowed(v) && v.s.length && v.k !== k && v.type === t.type && v.g[0] && v.g[0] === t.g[0]).sort((a, b) => b.pop - a.pop).slice(0, 14);
       const cast = castOf(cr);
       const inf = x?.info || {}, facts = [['Language', inf.lang], ['Made in', inf.countries?.join(', ')], ['Studio', [...new Set(inf.networks || inf.studios || [])].slice(0, 2).join(', ')], ['Released', inf.released && when(inf.released)], [inf.first > today() ? 'Starts' : 'First shown', inf.first && when(inf.first)], ['Series', x?.col?.name]].filter((v) => v[1]);
-      const on = (d) => when(d).replace(/^To/, 'to'), due = fresh.find((v) => v.k === k && v.season > 1 && v.date > today()), nx = i.nx && i.nx[0] >= today() ? `New episode ${on(i.nx[0])}` : due ? `Season ${due.season} ${on(due.date)}` : '';
+      const on = (d) => when(d).replace(/^To/, 'to'), due = fresh.find((v) => v.k === k && v.season > 1 && v.date > today()), nx = t.soon ? '' : i.nx && i.nx[0] >= today() ? `New episode ${on(i.nx[0])}` : due ? `Season ${due.season} ${on(due.date)}` : '';
       return titlePage({ t, k, d, x, w, wat, chs, meta, more, cast, facts, nx, cr });
     },
   };
@@ -952,7 +958,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
       place && { name: 'Chart', big: `No. ${place[0]}`, say: place[1] === 'all' ? 'In the UK today' : `On ${NAME[place[1]]} today`, ic: place[1] },
       t.r && P.ratings !== false && { name: 'Rating', big: t.r.toFixed(1), stars: t.r },
       t.type === 'tv' ? t.sz?.length && { name: t.sz.length === 1 ? 'Season' : 'Seasons', big: t.sz.length, say: many(t.sz.reduce((a, b) => a + b, 0), 'episode') } : t.rt && { name: 'Length', big: hm(t.rt), say: `Ends ${new Date(Math.ceil(Date.now() / 3e5) * 3e5 + t.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} if you start now` },
-      t.type === 'tv' && t.rt && { name: 'Length', big: hm(t.rt), say: 'An episode' }, t.c && { name: 'Age', big: t.c, say: 'UK rating' }, aw && { name: 'Awards', big: aw, say: aw === 1 ? 'Major win' : 'Major wins' },
+      t.type === 'tv' && t.rt && { name: 'Length', big: hm(t.rt), say: 'An episode' }, t.c && { name: 'Age', big: t.c, say: 'UK rating' }, aw && { name: 'Awards', big: aw, say: aw === 1 ? 'Major award' : 'Major awards' },
       ways.length > 1 && { name: 'Where to Watch', big: ways.length, svcs: ways }, t.year && { name: t.soon ? 'Year' : t.type === 'tv' ? 'First Shown' : 'Released', big: t.year, say: t.soon ? (t.year > +today().slice(0, 4) ? 'New next year' : 'New this year') : ((n) => n < 1 ? 'This year' : many(n, 'year') + ' ago')(new Date().getFullYear() - t.year) }].filter(Boolean).slice(0, 6);
     // the rest of what TMDB knows about it, asked for afresh each time a page opens
     const inf = x?.info || {}, by = (re) => [...new Set((cr?.crew || []).filter((c) => re.test(c.role)).map((c) => c.name))].slice(0, 2).join(', ');

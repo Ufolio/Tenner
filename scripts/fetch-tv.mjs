@@ -147,7 +147,7 @@ function tidy(t, d) {
   d = d.replace(/^(\d+\/\d+\.\s*)?((Brand )?New(?: series)?[.:]\s*)?(\d+\/\d+\.\s*)?/i, '').trim();
   return { t: t.replace(/ - /g, ' – ').replace(/\.$/, '').trim(), d: d.length > 340 ? `${d.slice(0, 330).replace(/\s+\S*$/, '')}…` : d, film };
 }
-const YEAR = /^\((19[2-9]\d|20[0-3]\d)\)|\b(19[2-9]\d|20[0-3]\d)(?=[.,)]|$| (?:film|movie|drama|comedy|thriller|western|romance|adventure|musical|horror))/;
+const YEAR = /^\((19[2-9]\d|20[0-3]\d)\)|(?<!\b(?:in|to|since|until|january|february|march|april|may|june|july|august|september|october|november|december) )\b(19[2-9]\d|20[0-3]\d)(?=[.,)]|$| (?:film|movie|drama|comedy|thriller|western|romance|adventure|musical|horror))/i;   // not a year in the story ("In 1925, a country house…")
 const FILMY = /\b(films?|movies?|western|thriller|starring|stars?|biopic|rom-?com|romcom|sci-fi|musical|remake|sequel)\b/i;
 const SPORT = /\b(match of the day|football|premier league|fa cup|carabao|champions league|europa|efl|wsl|women.s super league|cricket|the ashes|test match|rugby|six nations|super league|snooker|darts|tennis|wimbledon|golf|ryder cup|boxing|fight night|ufc|wwe|wrestling|nfl|nba|cycling|tour de france|athletics|swimming championships|racing|formula 1|f1|grand prix|motogp|btcc|touring cars|rally|speedway|gymnastics|figure skating|ice hockey|ski sunday|bowls|horse of the year|olympics?|paralympics?|commonwealth games|world cup|euros?|sport(s|scene)?|marathon|triathlon|rowing|badminton|netball|hockey|boat race|show ?jumping)\b/i;
 const NOSPORT = /\b(film|drama|comedy|sitcom|movie|sports day|bargain|antiques|quiz|murder|detective|cars?|garage|engineer|auction|racing pigeons)\b/i;
@@ -214,7 +214,9 @@ export function fits(p, d) {
   if (rt > slot + (said ? 6 : 0)) return 0;
   return said ? 3 + said : /\b[Ss]tarring [A-Z]/.test(p.d) ? 0 : p.f || d.vote_count >= 300 ? 1 + rt / slot : 0;
 }
-const MATCH = 3;   // raise it when pick() or fits() changes, so everything is asked about again
+// names TMDB only knows as something else: never these
+const WRONG = { 'harry potter wizards of baking': 224377, 'paranormal caught on camera': 106590, mammals: 212512, 'lost world': 896, 'titanic a dead reckoning': 39016 };
+const MATCH = 4;   // raise it when pick() or fits() changes, so everything is asked about again
 async function match(chans, now) {
   const file = `${OUT}match.json`, had = await readFile(file, 'utf8').then(JSON.parse).catch(() => ({})), want = new Map(), keep = {};
   for (const c of chans) if (!['shop', 'news', 'music'].includes(c.g)) for (const p of c.l) if (!want.has(idOf(p))) want.set(idOf(p), p);
@@ -225,7 +227,7 @@ async function match(chans, now) {
       while (todo.length && left-- > 0 && bad < 5) {
         const [k, p] = todo.shift();
         try {
-          const film = p.f || p.q, head = p.t.split(': ')[0], look = async (n) => pick(p, (await ask(`/search/${film ? 'movie' : 'tv'}?query=${encodeURIComponent(n)}&include_adult=false&language=en-GB`))?.results, n);
+          const film = p.f || p.q, head = p.t.split(': ')[0], look = async (n) => pick(p, (await ask(`/search/${film ? 'movie' : 'tv'}?query=${encodeURIComponent(n)}&include_adult=false&language=en-GB`))?.results?.filter((r) => WRONG[fold(p.t)] !== r.id), n);
           let x = await look(p.t); if (!x && !film && head !== p.t) x = await look(head);
           const more = (y) => ask(`/${film ? 'movie' : 'tv'}/${y.id}?append_to_response=images,${film ? 'release_dates,credits' : 'content_ratings'}&include_image_language=en,null`); let d = null;
           if (Array.isArray(x)) { let top = 0; for (const y of x) { const e = await more(y), n = fits(p, e); if (n > top) { top = n; d = e; } } x = d; } else if (x) d = await more(x);
@@ -278,7 +280,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const soon = (a, b) => a.a - b.a; films.sort(soon); sport.sort(soon); kids.sort(soon);
   await write('films', films); await write('sport', sport); await write('kids', kids);
-  await write('find', [...find.values()].map(([t, f, l]) => [t, f, l.sort((a, b) => a[1] - b[1]).slice(0, 16)]));
+  await write('find', [...find.values()].map(([t, f, l]) => [t, f, l.sort((a, b) => a[1] - b[1])]));
   await write('onair', { generatedAt: new Date(now).toISOString(), titles: Object.fromEntries([...onair].map(([k, l]) => [k, l.sort((a, b) => a[1] - b[1]).slice(0, 3)])) });
   const links = await watch(chans);
   await write('index', { generatedAt: new Date(now).toISOString(), groups: GROUPS, ch: chans.map((c) => ({ k: c.k, n: c.n, g: c.g, at: c.at || undefined, lg: logos.has(c.k.replace(/^(bbcone|bbctwo|itv1)[snw]$/, '$1')) ? c.k.replace(/^(bbcone|bbctwo|itv1)[snw]$/, '$1') : undefined, w: links.get(c.k), on: c.l.filter((p) => p.z > at && p.a < at + 720).map((p) => [p.a, p.z, p.t]) })) });

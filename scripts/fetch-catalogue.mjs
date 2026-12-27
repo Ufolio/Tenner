@@ -62,15 +62,8 @@ const long = (type, from, to) => pool(Array.from({ length: to - from + 1 }, (_, 
 await long('movie', 20, 200); await long('tv', 5, 120);
 console.log(`running times after ${secs().toFixed(0)}s`);
 
-// age ratings: films by asking for each rating in turn, shows one at a time (new ones first, then the oldest answers), as time allows
+// age ratings: films by asking for each rating in turn, shows one at a time, with their length (new ones first, then the oldest answers), as time allows
 for (const c of CERTS) for (const r of await whole('movie', { with_watch_providers: every, certification_country: 'GB', certification: c })) { const x = all.get(`m${r.id}`); if (x) x.c = c; }
-const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filter((x) => !had[x.k] || today - had[x.k][1] > 60).sort((a, b) => (had[a.k]?.[1] || 0) - (had[b.k]?.[1] || 0) || b.p - a.p);
-let asked = 0;
-await pool(due.map((x) => async () => {
-  if (secs() > 270) return;
-  try { const l = (await tmdb(`/tv/${x.k.slice(1)}/content_ratings`)).results || []; had[x.k] = [l.find((r) => r.iso_3166_1 === 'GB')?.rating || '', today]; asked++; } catch { /* next time */ }
-}), BUSY);
-for (const x of shows) x.c = had[x.k]?.[0] || '';
 // a film's own length: the search above also finds it by the longer cuts shown elsewhere. Asked for once, for the films Tonight can offer
 let timed = 0; const untimed = [...all.values()].filter((x) => x.k[0] === 'm' && x.r >= 63 && x.v >= 100 && !len[x.k]).sort((a, b) => b.p - a.p);
 await pool(untimed.map((x) => async () => {
@@ -79,6 +72,13 @@ await pool(untimed.map((x) => async () => {
 }), BUSY);
 console.log(`${timed} of ${untimed.length} film lengths asked for, ${secs().toFixed(0)}s`);
 for (const k of Object.keys(len)) if (all.has(k)) all.get(k).m = len[k]; else delete len[k];
+const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filter((x) => !had[x.k] || had[x.k].length < 3 || today - had[x.k][1] > 60).sort((a, b) => (had[a.k]?.[1] || 0) - (had[b.k]?.[1] || 0) || b.p - a.p);
+let asked = 0;
+await pool(due.map((x) => async () => {
+  if (secs() > 270) return;
+  try { const d = await tmdb(`/tv/${x.k.slice(1)}`, { append_to_response: 'content_ratings' }); had[x.k] = [d.content_ratings?.results?.find((r) => r.iso_3166_1 === 'GB')?.rating || '', today, d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || 0]; asked++; } catch { /* next time */ }
+}), BUSY);
+for (const x of shows) { x.c = had[x.k]?.[0] || ''; x.m = had[x.k]?.[2] || x.m; }
 for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];
 
 const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p), was = old?.t?.length || 0;
@@ -109,7 +109,7 @@ const choose = (fits, xmas = false) => {
 };
 const rows = {
   gems: choose((x) => !known.has(x) && x.r >= 73 && x.v >= 100 && x.v <= 1500 && x.d > 19900000),
-  short: choose((x) => film(x) && x.m >= 60 && x.m <= 90 && x.r >= 66 && x.v >= 400),
+  short: choose((x) => film(x) && x.m >= 60 && x.m < 90 && x.r >= 66 && x.v >= 400),
   classics: choose((x) => film(x) && x.d && x.d < 19900000 && x.r >= 73 && x.v >= 800),
   recent: l.filter((x) => x.d >= ymd(45) && x.d <= ymd(0) && !x.g.some((g) => g === 10763 || g === 10767)).slice(0, 60),
 };
