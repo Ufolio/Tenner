@@ -44,7 +44,7 @@
           if (confirm(`That Google account is linked to ${o.name ? `“${o.name}”` : 'another Tenner account'}, made ${day(o.created)}${+o.titles ? `, with ${many(+o.titles, 'title')} on its Watchlist` : ''}. Delete that account and link Google to this one instead? This can’t be undone.`)) go(true).catch(bad);
         }
       } });
-      el.innerHTML = ''; window.google.accounts.id.renderButton(el, { type: 'standard', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(400, el.clientWidth || 300) });
+      el.innerHTML = ''; window.google.accounts.id.renderButton(el, { type: 'standard', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(400, Math.floor((el.clientWidth || 300) / 1.1)) });   // (Google's is 40 tall: the styles bring it up to 44, like the rest)
       const or = $('.or'); if (or) or.hidden = false;
     }).catch(() => {});
   }
@@ -65,7 +65,7 @@
 
   { const w = asked(); if (w && !A.token()) f.note = w.list ? 'Sign in to see your Watchlist' : w.take ? 'Sign in to bring your Watchlist to this device' : `Sign in to add ${w.save?.title || 'this'} to your Watchlist`; }
   // the page is drawn inside `hold`, so the posters behind it keep drifting; it fades in only when it's a different page
-  main.innerHTML = '<div class="scene"></div><div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
+  main.innerHTML = '<div class="scene"><div></div></div><div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
   const putIn = (name, html) => {   // drawn again after every change: where you were, and a new password half typed, stay put
     const e = hold.contains(document.activeElement) ? document.activeElement : null, at = e?.id ? '#' + e.id : e?.dataset.a ? `[data-a="${e.dataset.a}"]${e.dataset.v ? `[data-v="${CSS.escape(e.dataset.v)}"]` : ''}` : '', typed = shown === name ? ['wEm', 'wPw'].map((id) => [id, $('#' + id)?.value]) : [];
     hold.classList.toggle('same', shown === name); hold.classList.toggle('turn', shown !== name && name !== 'me' && !!hold.querySelector('.way')); const same = shown === name; shown = name; hold.innerHTML = html;
@@ -75,26 +75,44 @@
   data('trending').then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20); if (l.length) $('.wall').outerHTML = wall(l); });
 
   // ---------- signed out ----------
-  // the picture behind signing in: one of today's most watched films, a different one each day
-  let lit = false;
+  // the picture behind signing in: today's trending titles, one melting into the next. A sharp screen gets the original (4K, for most), and a
+  // title whose picture is too small for a big window is passed over. The first shows at a lighter size, then sharpens
+  let lit = false, typedAt = 0; addEventListener('input', () => { typedAt = Date.now(); });
   const scene = async () => {
-    if (lit) return; lit = true; const d = await data('trending'), all = ['movie', 'tv'].map((k) => (d?.overall?.[k] || []).filter((x) => /\/[\w-]+\.(jpg|png)$/.test(x.backdrop || ''))), l = all[0].filter((x) => +x.rating >= 7.5), pick = l.length ? l : all.flat(); if (!pick.length) return;
-    const x = pick[Math.floor(Date.now() / 864e5) % pick.length], i = new Image(); i.alt = ''; i.src = `https://image.tmdb.org/t/p/${innerWidth > 760 ? 'w1920_and_h1080_multi_faces' : 'w1280'}${x.backdrop.match(/\/[\w-]+\.(?:jpg|png)$/)[0]}`;
-    await i.decode().catch(() => {}); if (!i.naturalWidth) return; const e = $('.scene'); e.replaceChildren(i); e.insertAdjacentHTML('beforeend', `<p><span>Trending today</span>${esc(x.title)}</p>`);
+    if (lit) return; lit = true; const d = await data('trending'), of = (k) => (d?.overall?.[k] || []).filter((x) => /\/[\w-]+\.(jpg|png)$/.test(x.backdrop || '')), [m, v] = [of('movie'), of('tv')], l = [];
+    for (let i = 0; i < 10; i++) for (const x of [m[i], v[i]]) if (x && !l.some((y) => y.title === x.title)) l.push(x); if (!l.length) { lit = false; return; }
+    const lite = navigator.connection?.saveData, big = innerWidth > 760, sharp = big && !lite && innerWidth * devicePixelRatio > 2000, still = window.tnFrame.still, e = $('.scene');
+    const get = async (x, size) => { const i = new Image(); i.alt = ''; i.src = `https://image.tmdb.org/t/p/${size}${x.backdrop.match(/\/[\w-]+\.(?:jpg|png)$/)[0]}`; await i.decode().catch(() => {}); return i.naturalWidth ? i : null; }, usual = lite ? 'w1280' : 'w1920_and_h1080_multi_faces';
+    const lay = (x, i) => {   // on top of the last one, which goes once it's covered
+      const was = [...e.firstChild.children, ...e.querySelectorAll('p')], n = document.createElement('div'), p = document.createElement('p'); n.append(i); p.innerHTML = `<span>Trending today</span>${esc(x.title)}`; e.firstChild.append(n); e.append(p);
+      was.forEach((o) => { if (o.nodeName === 'P') o.classList.add('off'); }); setTimeout(() => was.forEach((o) => o.remove()), was.length && !still() ? 1400 : 0); return n;
+    };
+    let at = Math.floor(Math.random() * l.length), first = null; for (let i = 0; i < l.length && !first; i++) { first = await get(l[at], usual); if (!first) at = (at + 1) % l.length; } if (!first) return;
+    const n = lay(l[at], first); if (sharp) get(l[at], 'original').then((i) => { if (i && i.naturalWidth > 1920 && n.isConnected) n.replaceChildren(i); });
+    let next = null, busy = false; setInterval(async () => {
+      if (busy || still() || lite || l.length < 2 || document.hidden || !$('.way') || Date.now() - typedAt < 6000) return; busy = true;
+      if (next) { lay(l[at], next); next = null; } else { const k = (at + 1) % l.length, i = await get(l[k], sharp ? 'original' : usual); at = k; if (i && (!sharp || i.naturalWidth >= 1900)) next = i; } busy = false;
+    }, 4500);   // (fetched on one beat and shown on the next: nine seconds each)
   };
-  const field = (id, type, auto, label, x = '') => `<input class="in" id="${id}" type="${type}" autocomplete="${auto}" placeholder="${label}" aria-label="${label}" ${x}>`;
+  const field = (id, type, auto, label, x = '') => `<div class="fl"><input class="in" id="${id}" type="${type}" autocomplete="${auto}" placeholder=" " ${x}><label for="${id}">${label}</label>${id === 'pw' ? `<button type="button" class="eye" data-a="peek" aria-pressed="false" aria-label="Show password" title="Show password">${I.eye}</button>` : ''}</div>`;
   function out() {
     const up = f.mode === 'up', set = f.mode === 'reset' || f.mode === 'confirm', now = f.mode === 'in' || f.mode === 'confirm', T = { in: ['Sign In', 'Your Watchlist and settings on every device.'], up: ['Create Account', 'Free, and it keeps every device in step.'], check: ['Check Your Inbox', f.fresh ? `We’ve sent a link to ${f.email}. Tap it to confirm your email and finish making your account.` : `${f.email} isn’t confirmed yet. Tap the link we emailed you, or have it sent again.`], confirm: ['Confirm Your Email', `Enter your Tenner password to confirm ${f.email}. If you didn’t ask for this, close this page and nothing changes.`], reset: ['Choose a New Password', 'Then you’re straight back in.'] }[f.mode];
     const go = (b) => `<button class="btn pri">${b}</button>`, to = (a, l, ask) => `<p class="alt">${ask ? `${ask} ` : ''}<button type="button" class="link" data-a="${a}">${l}</button></p>`, key = !!window.PublicKeyCredential;
     const form = f.mode === 'check' ? '<button type="button" class="btn pri" data-a="resend">Resend the Email</button><p class="msg" role="status"></p>'
-      : `<form novalidate>${up ? field('nm', 'text', 'given-name', 'Your name', 'maxlength="40"') : ''}${field('em', 'email', up ? 'email' : 'username', 'Email', `value="${esc(f.email)}" ${set ? 'readonly' : ''}`)}${field('pw', 'password', now ? 'current-password' : 'new-password', now ? 'Password' : 'Password (8 or more characters)')}
-${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch" aria-checked="${remember}" data-a="remember"><span class="sw"></span>Remember me</button>${up ? '' : '<button type="button" class="link" data-a="forgot">Forgot password?</button>'}</div>`}${go({ in: 'Sign In', up: 'Create Account', reset: 'Save Password', confirm: 'Confirm Email' }[f.mode])}<p class="msg" role="status"></p></form>${set ? '' : `<p class="or"${key ? '' : ' hidden'}>or</p>${key ? `<button type="button" class="btn" data-a="passkey">${I.key}Use a Passkey</button>` : ''}<div class="gbtn"></div><p class="agree">By making an account you agree to our <a class="link" href="legal.html#terms" target="_blank" rel="noopener">Terms</a> and <a class="link" href="legal.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>. You need to be 13 or over.</p>`}`;
+      : `<form novalidate><div class="fls">${up ? field('nm', 'text', 'given-name', 'Your name', 'maxlength="40"') : ''}${field('em', 'email', up ? 'email' : 'username', 'Email', `value="${esc(f.email)}" ${set ? 'readonly' : ''}`)}${field('pw', 'password', now ? 'current-password' : 'new-password', now ? 'Password' : 'Password (8 or more characters)', 'autocapitalize="none" autocorrect="off" spellcheck="false"')}</div>
+${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch" aria-checked="${remember}" data-a="remember"><span class="sw"></span>Remember me</button>${up ? '' : '<button type="button" class="link" data-a="forgot">Forgot password?</button>'}</div>`}${go({ in: 'Sign In', up: 'Create Account', reset: 'Save Password', confirm: 'Confirm Email' }[f.mode])}<p class="msg" id="msg" role="status"></p></form>${set ? '' : `<p class="or"${key ? '' : ' hidden'}>or</p>${key ? `<button type="button" class="btn" data-a="passkey">${I.key}Use a Passkey</button>` : ''}<div class="gbtn"></div><p class="agree">By making an account you agree to our <a class="link" href="legal.html#terms" target="_blank" rel="noopener">Terms</a> and <a class="link" href="legal.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>. You need to be 13 or over.</p>`}`;
     // a full page of its own: today's picture melting into the form, with nothing else to press but the way back
     $('.app').classList.add('way-in'); scene();
     putIn(f.mode, `<main class="way"><header>${brand}<button type="button" class="btn sq" data-a="shut" aria-label="Close" title="Close">${I.x}</button></header><section class="enter${set || f.mode === 'check' ? ' few' : ''}"><h1>${T[0]}</h1><p class="say">${esc(f.note || T[1])}</p>${form}${f.mode === 'in' ? to('up', 'Create an Account', 'New to Tenner?') : up ? to('in', 'Sign In', 'Already have an account?') : to('in', 'Back to Sign In')}</section></main>`);
     f.note = ''; const g = $('.gbtn'); if (g) google(g, () => {}, (e) => msg(says(e)));
   }
-  const msg = (m) => { const e = $('.msg'); if (e) e.textContent = m; else toast(m); };
+  const wrong = (e, m) => { e.setAttribute('aria-invalid', 'true'); e.setAttribute('aria-describedby', 'msg'); msg(m); e.focus(); };   // marked till you type in it
+  main.addEventListener('input', (e) => { if (e.target.ariaInvalid) { e.target.removeAttribute('aria-invalid'); e.target.removeAttribute('aria-describedby'); msg(''); } });
+  main.addEventListener('mousedown', (e) => { if (e.target.closest('.eye')) e.preventDefault(); });   // you stay in the box, at the letter you were on
+  const msg = (m) => {   // on computers the form is centred: a longer message pushes down what's under it, never the boxes up
+    const e = $('.msg'), s = $('.enter'); if (!e) { toast(m); return; }
+    s.style.marginBottom = e.textContent = ''; const h = s.offsetHeight; e.textContent = m; if (innerWidth > 760) s.style.marginBottom = `${h - s.offsetHeight}px`;
+  };
   const mode = (m, x = {}) => { if (A.token() && (m === 'in' || m === 'up')) { f = { mode: 'in', email: '' }; draw(); return; } f = { email: $('#em')?.value.trim() || f.email, ...x, mode: m }; out(); [...document.querySelectorAll('.in:not([readonly])')].find((e) => !e.value)?.focus(); };
   main.addEventListener('submit', async (ev) => {
     ev.preventDefault(); const em = $('#em'), pw = $('#pw'), nm = $('#nm'), b = ev.target.querySelector('.pri');
@@ -103,15 +121,16 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
       try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); load(); } catch (x) { toast(says(x)); } return;
     }
     try { room(); } catch (x) { msg(x.message); return; }
-    if (nm && !nm.value.trim()) { nm.focus(); msg('Add your name first'); return; } if (!em.value.trim()) { em.focus(); msg('Enter your email address'); return; }
-    if (f.mode !== 'in' && f.mode !== 'confirm' && pw.value.length < 8) { pw.focus(); msg('Use 8 or more characters for your password'); return; } if (!pw.value) { pw.focus(); return; }
+    if (nm && !nm.value.trim()) { wrong(nm, 'Add your name first'); return; } if (!em.value.trim()) { wrong(em, 'Enter your email address'); return; }
+    if (f.mode !== 'in' && f.mode !== 'confirm' && pw.value.length < 8) { wrong(pw, 'Use 8 or more characters for your password'); return; } if (!pw.value) { wrong(pw, 'Enter your password'); return; }
+    if (pw.type !== 'password') $('.eye').click();   // (hidden again first, so it's saved as a password)
     b.disabled = true; msg(f.mode === 'up' ? 'Making your account…' : f.mode === 'reset' ? 'Saving…' : f.mode === 'confirm' ? 'Confirming…' : 'Signing you in…');
     try {
       const email = em.value.trim(), key = await pwKey(email, pw.value), d = f.mode === 'up' ? await A.call('POST', '/auth/password/signup', { email, name: nm.value.trim(), key }) : f.mode === 'reset' ? await A.call('POST', '/auth/password/reset', { token: f.token, key }) : f.mode === 'confirm' ? await A.call('POST', '/auth/password/verify', { token: f.token, key }) : await A.call('POST', '/auth/password/login', { email, key });
       // a link someone else sent opens their account, not yours: unless this device asked for it, check before anything goes in
       if (f.mode === 'reset' && !(d.reset && d.reset === get('tenner-forgot')) && !theirs(d, d.user.name || 'another account')) { mode('in', { email: '' }); return; }
       if (d.verify) { try { put('tenner-want', sessionStorage.getItem('tenner-want')); } catch {} put('tenner-signup', d.verify); put('tenner-ticket', d.ticket || null); mode('check', { email: d.verify, fresh: true }); } else await enter(d);
-    } catch (e) { if (e.data?.unverified) { put('tenner-signup', e.data.unverified); put('tenner-ticket', e.data.ticket || null); mode('check', { email: e.data.unverified }); } else { b.disabled = false; msg(says(e)); } }
+    } catch (e) { if (e.data?.unverified) { put('tenner-signup', e.data.unverified); put('tenner-ticket', e.data.ticket || null); mode('check', { email: e.data.unverified }); } else { b.disabled = false; msg(says(e)); if (document.activeElement === document.body) b.focus({ preventScroll: true }); } }
   });
 
   // ---------- signed in ----------
@@ -172,11 +191,12 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   }
   const act = {
     devs: () => tip(matchMedia('(hover:hover)').matches || !$('#devs').matches(':popover-open')),
+    peek(_, b) { const i = $('#pw'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); b.title = on ? 'Hide password' : 'Show password'; b.innerHTML = on ? I.shut : I.eye; },
     shut() { try { sessionStorage.removeItem('tenner-want'); } catch {} if (new URLSearchParams(location.search).get('to') === 'tv') location.href = 'https://tv.tenner.stream/'; else if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.href = './'; },
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; put('tenner-keep', remember ? null : '0'); b.setAttribute('aria-checked', remember); },
-    async forgot() { const e = $('#em').value.trim(); if (!e) { $('#em').focus(); msg('Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
+    async forgot() { const e = $('#em').value.trim(); if (!e) { wrong($('#em'), 'Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },
-    async passkey() { room(); if (f.mode === 'up') { const n = $('#nm').value.trim(); if (!n) { $('#nm').focus(); msg('Add your name first'); return; } await passkeyNew(n); } else await passkeyIn().catch((e) => { throw e.status === 404 ? new Error('That passkey isn’t linked to an account. Create one instead') : e; }); },
+    async passkey() { room(); if (f.mode === 'up') { const n = $('#nm').value.trim(); if (!n) { wrong($('#nm'), 'Add your name first'); return; } await passkeyNew(n); } else await passkeyIn().catch((e) => { throw e.status === 404 ? new Error('That passkey isn’t linked to an account. Create one instead') : e; }); },
     hue: (v) => change('PATCH', '/me', { hue: +v }), photo, photoOff: () => change('DELETE', '/me/photo', undefined, 'Photo removed'),
     async share(_, b) {
       const on = b.getAttribute('aria-checked') !== 'true', job = A.call('POST', '/me/share', { on }), { share_id: id } = await (on ? wait(I.watchlist, 'Please wait, activating your Watchlist link', job) : job);
