@@ -165,7 +165,7 @@ Run `node scripts/check-live.mjs` once the push is out. It checks tenner.stream 
 before the update is called done. A new data file or automatic job gets a line in that script.
 
 ## Runs by itself (keep it that way)
-- **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema, title details and Tenner TV's listings rebuilt and saved to `live-site`; keeps its own schedule alive.
+- **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema and title details rebuilt and saved to `live-site`; keeps its own schedule alive.
   GitHub skips many scheduled runs, so it's asked three times an hour and a try that finds the live chart under 40 minutes
   old stops at once (runs by hand always build).
   It also writes a small page per title (`site/t/<key>/`, not in git) whose tags give shared links that title's artwork and
@@ -187,18 +187,11 @@ before the update is called done. A new data file or automatic job gets a line i
   `/auth/password/verify` answers 403 with `needKey` when the link isn't enough by itself. Changing the password signs other
   devices out. `PUT /me/data` never loses a change made on another device at the same moment (409 "Busy" if it can't get in).
   It makes its own small tables (`tries`, `pushses`, `gone`, `photos`, `digests`) when it first needs them.
-- **Tenner TV** (tv.tenner.stream, a beta; a route on tenner-site in the Cloudflare dashboard): one page, `site/tv.html`, `tv.js`, `tv.css`
-  (only what a guide adds to `tenner.css`) and `tv-sw.js`, at every address on that host (`site-worker/index.js`). It goes out with the site and
-  has the same version. Paths are a channel's key (`/bbcone`, `?at=` its start in minutes, base 36) or a page (`/films`).
-  - Listings: `scripts/fetch-tv.mjs`, a step of the hourly charts job, from the open Freeview EPG feed into `site/data/tv/`: `index.json`, a file for
-    each channel, films, sport, kids, `find.json`, `onair.json` (for Watchlist alerts) and `match.json` (TMDB matches, kept a month). If
-    the feed's down the last files stay up. A new channel is added by itself under More Channels; `LIST` gives it a name, a logo (`site/ch/`) and a Watch link.
-  - Signing in goes through tenner.stream (`account.html?to=tv`, `/me/handoff`) and comes back with `#signin=`, taken only if this tab asked. Stars
-    and reminders are kept in the account's data as `tv` (merged in `auth.js`). Stars changed on a device wait in `tenner-tv-ops` and go on top of the account's list.
-  - Send Feedback posts to `/feedback` on the accounts Worker, which emails tv@tenner.stream; if it can't, the box offers email instead.
+- **Tenner TV is closed** (the owner's decision, 28 December 2026: all the effort goes into Tenner). tv.tenner.stream stays up as a notice saying it'll be back (`site/tv.html`, at every address there, by `site-worker/index.js`), which also clears what the guide kept on people's devices. Its code, with how to bring it back, is on the branch `tenner-tv-archive`.
+  The accounts Worker still has its parts (`/me/handoff`, `/feedback` without `contact`, the `tv` data, On Freeview alerts), which do nothing now: take them out with its next update, and move the charts alarm from tv@ to support@tenner.stream.
 - **Alerts and the Sunday email** (the search/accounts Worker's hourly cron): Watchlist alerts for arrivals each hour; from
-  9am UK time a morning pass for new episodes out today, titles leaving within three days, Watchlist titles on Freeview
-  later that day and ones that got cheaper to rent or buy (`push.js`); on Sunday mornings
+  9am UK time a morning pass for new episodes out today, titles leaving within three days
+  and ones that got cheaper to rent or buy (`push.js`); on Sunday mornings
   the opt-in Sunday email through Resend, with a signed unsubscribe link (`digest.js`).
 - **The daily check** (a job in `charts.yml`): runs `check-live.mjs` each morning, and fails a fortnight before tenner.stream's
   registration runs out (from its public RDAP record). A failed run makes GitHub email the owner.
