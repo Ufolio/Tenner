@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.67.1';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.67.2';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -910,10 +910,10 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
   // what it has won, and how long it has been No. 1 (data/honours.json, made by the hourly job; only what's on record)
   // Each: [icon, what, more about it, and how its badge puts it: name, when]
   function wins(k) {
-    const h = data.honours?.items?.[k] || {}, l = (h.aw || []).map(([name, cat, year]) => [I.cup, `Won ${name}`, [cat, year || ''].filter(Boolean).join(', '), name.replace(/^(an?|the) | Award$/g, '').replace('Screen Actors Guild', 'SAG'), year ? `Winner ${year}` : 'Winner']);
-    if (h.n) l.push([I.top10, `No. 1 for ${many(h.n, 'Week')}`, 'On Netflix in the UK', 'No. 1', `For ${many(h.n, 'week')}`]);
-    if (h.w > 1) l.push([I.top10, `${many(h.w, 'Week')} in the Top 10`, 'On Netflix in the UK', 'Top 10', `For ${many(h.w, 'week')}`]);
-    if (h.o && !(h.n && h.o[1] === 'netflix')) l.push([I.top10, `No. 1 for ${many(h.o[0], 'Day')}`, h.o[1] === 'all' ? 'Across UK streaming' : `On ${NAME[h.o[1]] || 'its service'}`, 'No. 1', `For ${many(h.o[0], 'day')}`]);
+    const h = data.honours?.items?.[k] || {}, l = (h.aw || []).map(([name, cat, year]) => [I.cup, `Won ${name}`, [cat, year || ''].filter(Boolean).join(', '), name.replace(/^(an?|the) | Award$/g, '').replace('Screen Actors Guild', 'SAG'), year || 'Winner']);
+    if (h.n) l.push([I.top10, `No. 1 for ${many(h.n, 'Week')}`, 'On Netflix in the UK', 'No. 1', many(h.n, 'week')]);
+    if (h.w > 1) l.push([I.top10, `${many(h.w, 'Week')} in the Top 10`, 'On Netflix in the UK', 'Top 10', many(h.w, 'week')]);
+    if (h.o && !(h.n && h.o[1] === 'netflix')) l.push([I.top10, `No. 1 for ${many(h.o[0], 'Day')}`, h.o[1] === 'all' ? 'Across UK streaming' : `On ${NAME[h.o[1]] || 'its service'}`, 'No. 1', many(h.o[0], 'day')]);
     return l;
   }
   // its achievements, pinned on its picture between laurels, as on a film's poster. A tap says the rest

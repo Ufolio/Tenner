@@ -100,7 +100,7 @@
 }
 @media(max-width:360px){.beta p b{display:none}}
 .toast[popover]{position:fixed;inset:auto auto 32px 50%;margin:0;border:0;color:var(--ink);overflow:visible}
-.app .hd .kid{margin-left:auto}.app .page>.hd>h1+.btn{margin-left:auto}.li .rt :is(.btn,.pop,.seg button){color:var(--ink)}
+.app .hd .kid{margin-left:auto}.app .page>.hd>h1+.btn{margin-left:auto}.li .rt :is(.btn,.pop){color:var(--ink)}
 @media(min-width:761px){.app .kid{display:none}}
 @media(max-width:760px){.app .tabs a{position:relative}.app .tabs .cnt{position:absolute;top:0;left:calc(50% + 6px);margin:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--acc);color:#fff;font-size:11px;font-weight:600;line-height:16px;text-align:center}}
 @media(prefers-reduced-motion:reduce){.tv *,.tv :before,.tv :after{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
@@ -120,3 +120,6 @@
 .fbd{overflow-y:auto}
 @media(forced-colors:active){.tvd{border:1px solid CanvasText}}
 .tvd-b{grid-template-columns:minmax(0,1fr)}
+/* Settings: Tenner's own page. Only the preview's channel logos and times are different */
+.mini .ct{width:46px;height:28px;padding:5px 6px;border-radius:6px}.mini .ct img{max-height:16px}.mini .me div{white-space:nowrap;overflow:hidden}.mini .me span{flex:none;width:56px;font-variant-numeric:tabular-nums}.app .set .from{display:block;max-width:640px;margin:32px auto 0;text-align:center}.app .set .from+.foot-note{margin-top:12px}
+@media(max-width:760px){.app .set .glance{grid-template-columns:minmax(0,1fr);grid-template-areas:"cards"}.set .glance aside{display:none}.app .set .wall{top:calc(var(--bh) + 56px)}.app .set>.you{margin-top:72px}}
