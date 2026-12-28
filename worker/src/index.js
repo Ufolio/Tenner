@@ -39,7 +39,7 @@ export default {
   },
 };
 // The charts are made by GitHub, which can't say so if it stops altogether. This runs somewhere else, so it can: an email a day while they're over six hours old
-const chartsMade = () => fetch(`${DATA}/data/trending.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => r.json()).then((d) => Date.parse(d.generatedAt) || 0).catch(() => 0);
+const chartsMade = () => fetch(`${DATA}/data/trending.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }).then((r) => r.json()).then((d) => Date.parse(d.generatedAt) || 0).catch(() => 0);
 async function chartsMoving(env) {
   if (!env.PUSH) return;
   await env.PUSH.put('meta:ran', new Date().toISOString()).catch(() => {});   // (notes that can't be kept don't stop the look)
@@ -54,7 +54,7 @@ async function chartsMoving(env) {
 // The weekly health email: the hourly job writes it (scripts/health.mjs) and this, which holds the email key, sends each week's once
 async function healthMail(env) {
   if (!env.PUSH || !env.RESEND_API_KEY) return;
-  const d = await fetch(`${DATA}/data/health.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => r.json()).catch(() => null);
+  const d = await fetch(`${DATA}/data/health.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }).then((r) => r.json()).catch(() => null);
   if (!/^\d{4}-\d\d-\d\d$/.test(d?.week) || !d.subject || !d.text || !d.html || !(Date.now() - Date.parse(d.generatedAt) < 6 * 864e5) || await env.PUSH.get('meta:health') >= d.week) return;
   if (await post(env, 'support@tenner.stream', d.subject, { text: d.text, html: d.html, idem: `health-${d.week}`, reset: true })) await env.PUSH.put('meta:health', d.week);
 }
@@ -125,7 +125,7 @@ async function answer(req, env, ctx) {
   const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v9' : 'v8'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
   let hit = await cache.match(key);
   if (!hit) {
-    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
+    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
     if (!r.ok) return json({ error: `TMDB ${r.status}` }, r.status === 404 ? 404 : 502, cors);
     const raw = await r.json(); let body = shape(raw);
     if (fix) body = await fix(body).catch(() => body);
@@ -138,7 +138,7 @@ async function answer(req, env, ctx) {
   return out;
 }
 
-const tmdb = (env, path, params) => fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const tmdb = (env, path, params) => fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const json = (o, status, headers) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', ...headers } });
 
 function searchShape(d) {

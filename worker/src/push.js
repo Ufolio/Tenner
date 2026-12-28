@@ -73,7 +73,7 @@ export const quietNow = (q, hour = ukNow().hour) => !!q && (q[0] > q[1] ? hour >
 // ---------- the hourly run ----------
 export async function pushRun(env, force = false) {
   if (!ready(env)) return;
-  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
+  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) });
   if (!r.ok) return;
   const fresh = await r.json();
   if (!force && fresh.generatedAt && (await env.PUSH.get('meta:new')) === fresh.generatedAt && (await env.PUSH.get('meta:held')) !== fresh.generatedAt) return;   // nothing new since last time
@@ -92,23 +92,34 @@ export const ukNow = () => {
     .formatToParts(new Date()).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
 };
+// Today's look-ups, kept in KV and shared by everyone and by each hour's run (Cloudflare allows fifty requests a run, and its cache
+// does nothing at this address), and the devices finished with for the day. Whoever's left is carried on with the next hour
+const LAST = 20;   // the hour the day's alerts stop trying
+let book = { day: '', n: {}, f: {}, done: [] };
+export async function openBook(env) {
+  const { day } = ukNow(), b = await env.PUSH.get('meta:book', 'json').catch(() => null), today = b?.day === day; let f = b?.f || {}; if (Object.keys(f).length > 3000) f = {};
+  book = { day, n: (today && b.n) || {}, f, done: (today && b.done) || [] };
+}
+export const saveBook = (env) => env.PUSH.put('meta:book', JSON.stringify(book)).catch(() => {});
 export async function pushMorning(env, force = false) {
   if (!ready(env) || !env.TMDB_TOKEN) return;
   const { day, hour } = ukNow();
   if (!force && (hour < 9 || (await env.PUSH.get('meta:morning')) === day)) return;
-  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } }), fresh = r.ok ? await r.json() : {};   // no answer at all: the next hour tries again
+  const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }), fresh = r.ok ? await r.json().catch(() => ({})) : {};   // no answer at all: the next hour tries again
   if (!r.ok && hour < 12) return;
   if ((await env.PUSH.get('meta:drops', 'json').catch(() => null))?.day !== day) await priceDrops(env, day).catch(() => {});
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
   await env.PUSH.put('meta:trying', day);   // if nothing can be written down, nobody's told: they'd be told again every hour
-  let missed = false; for (let i = 0; i < ids.length; i += 10) missed = await morningBatch(env, ids.slice(i, i + 10), fresh) || missed;
-  if (!missed || hour >= 12) await env.PUSH.put('meta:morning', day);   // something that couldn't be looked up or sent is tried again each hour until noon (nobody's told twice)
+  await openBook(env); const was = new Set(force ? [] : book.done), left = ids.filter((x) => !was.has(x));
+  let missed = false; for (let i = 0; i < left.length; i += 10) missed = await morningBatch(env, left.slice(i, i + 10), fresh, hour) || missed;
+  await saveBook(env);
+  if (!missed || hour >= LAST) await env.PUSH.put('meta:morning', day);   // something that couldn't be looked up or sent is tried again each hour until the evening (nobody's told twice)
 }
 // Cheaper to rent or buy: the site's prices (data/prices.json: popular new films to buy or rent) against the
 // day before's. A drop of a tenth or more is kept for the day's batches (meta:drops); today's prices are remembered.
 async function priceDrops(env, day) {
-  const r = await fetch(`${DATA}/data/prices.json?v=${Date.now()}`, { cf: { cacheTtl: 0 } });
+  const r = await fetch(`${DATA}/data/prices.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) });
   if (!r.ok) return;
   const items = (await r.json())?.items || {}, was = (await env.PUSH.get('meta:prices', 'json')) || {}, now = {}, drops = [];
   for (const [k, x] of Object.entries(items)) {
@@ -125,11 +136,13 @@ async function priceDrops(env, day) {
 }
 // a film's name (for matching it in the TV listings), looked up once a week and shared through the edge cache
 async function filmName(env, id) {
+  if (book.f[id]) return book.f[id];
   const key = new Request(`https://tenner-cache/film/${id}`), hit = await caches.default.match(key);
   if (hit) return hit.text();
-  const r = await fetch(`https://api.themoviedb.org/3/movie/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
+  const r = await fetch(`https://api.themoviedb.org/3/movie/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+  if (r.status === 404) return (book.f[id] = ' ');   // TMDB has taken it down
   if (!r.ok) return '';
-  const t = (await r.json()).title || '';
+  const t = (await r.json()).title || ''; if (t) book.f[id] = t;
   await caches.default.put(key, new Response(t, { headers: { 'cache-control': 'public, max-age=604800' } }));
   return t;
 }
@@ -140,14 +153,16 @@ const ukTime = (t) => {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
 };
 export async function nextEpisode(env, id) {
-  const { day } = ukNow(), key = new Request(`https://tenner-cache/next3/${day}/${id}`), hit = await caches.default.match(key);
-  if (hit) return hit.json();
-  const r = await fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' } });
+  const { day } = ukNow(); if (book.day === day && book.n[id]) return book.n[id];
+  const key = new Request(`https://tenner-cache/next3/${day}/${id}`), hit = await caches.default.match(key);
+  if (hit) { const e = await hit.json(); if (book.day === day) book.n[id] = e; return e; }
+  const r = await fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
   if (!r.ok) return r.status === 404 ? { title: '', nx: null } : null;
   const d = await r.json(), { nx, us, e: n } = ukNext(d, day);   // the UK's day, not America's
   const lastSeason = n && n.season_number === Math.max(0, ...(d.seasons || []).map((x) => x.season_number));
   const ending = /Ended|Canceled/.test(d.status || '') || d.in_production === false || /\bfinal\b/i.test((d.seasons || []).find((x) => x.season_number === n?.season_number)?.name || '');
   const out = { title: d.name || '', nx: nx || null, us, fin: !!(n?.episode_type === 'finale' && lastSeason && ending) };   // fin: the very last episode
+  if (book.day === day) book.n[id] = out;
   await caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'cache-control': 'public, max-age=43200' } }));
   return out;
 }
@@ -156,15 +171,16 @@ const dayName = (iso, today) => {
   const gap = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
   return gap <= 0 ? 'today' : gap === 1 ? 'tomorrow' : `on ${new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}`;
 };
-async function morningBatch(env, ids, fresh) {
+async function morningBatch(env, ids, fresh, hour) {
   const { day } = ukNow(), last = new Date(Date.parse(day) + 3 * 864e5).toISOString().slice(0, 10);
   const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
   const leaving = (fresh.leaving || []).filter((x) => x.id && x.date >= day && x.date <= last);
   // On Freeview today (Tenner TV's list, rebuilt every hour), and what's got cheaper (pushMorning)
-  const air = await fetch('https://tenner.stream/data/tv/onair.json', { cf: { cacheTtl: 900 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const air = await fetch('https://tenner.stream/data/tv/onair.json', { cf: { cacheTtl: 900 }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const drops = await env.PUSH.get('meta:drops', 'json').then((d) => (d?.day === day ? d.drops : [])).catch(() => []);
-  const money = (n) => `£${n.toFixed(2)}`; let missed = false;
+  const money = (n) => `£${n.toFixed(2)}`; const noAir = !air && hour < 12; let missed = false;
   for (const id of ids) {
+    let bad = noAir;   // something of theirs couldn't be looked up, so they're not finished with
     const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []); let hits = [];
     for (const x of leaving) {
@@ -173,16 +189,16 @@ async function morningBatch(env, ids, fresh) {
         title: `${x.title} leaves ${label[x.service] || 'its service'} ${dayName(x.date, day)}`, body: 'From your Watchlist. There’s still time to watch it.' });
     }
     const names = {};
-    for (const k of [...want].filter((k) => k[0] === 't').slice(0, 60)) {
+    for (const k of [...want].filter((k) => k[0] === 't')) {
       const e = await nextEpisode(env, k.slice(1)).catch(() => null);
-      if (!e) missed = true; if (e?.title) names[k] = e.title;
+      if (!e) bad = true; if (e?.title) names[k] = e.title;
       if (!e?.nx || e.nx[0] !== day) continue;
       const tag = `e${k}:${e.nx[1]}:${e.nx[2]}`;
       if (!seen.has(tag)) hits.push({ tag, k, ep: 1, short: `${e.title} S${e.nx[1]} E${e.nx[2]}${e.fin ? ' (the finale)' : ''}`,
         title: e.us ? `New episode of ${e.title} in the US` : e.fin ? `The series finale of ${e.title} is out today` : `New episode of ${e.title} today`, body: e.us ? `Season ${e.nx[1]}, episode ${e.nx[2]}${e.fin ? ', the very last one,' : ''} has just been shown there. It may take longer to reach the UK.` : e.fin ? `Season ${e.nx[1]}, episode ${e.nx[2]}: the very last one.` : `Season ${e.nx[1]}, episode ${e.nx[2]} is out today.` });
     }
     if (air?.titles) {
-      for (const k of [...want].filter((k) => k[0] === 'm').slice(0, 60)) names[k] = await filmName(env, k.slice(1)).catch(() => '');
+      for (const k of [...want].filter((k) => k[0] === 'm')) if (!(names[k] = await filmName(env, k.slice(1)).catch(() => ''))) bad = true;
       const later = Date.now();
       for (const [k, name] of Object.entries(names)) {
         const x = (air.titles[fold(name)] || []).find((s) => s[2] === (k[0] === 'm' ? 1 : 0) && (!s[4] || s[4] === k) && s[1] > later && ukDayOf(s[1]) === day);
@@ -195,16 +211,18 @@ async function morningBatch(env, ids, fresh) {
       const tag = `p${x.k}:${x.kind}:${x.price}`;
       if (!want.has(x.k) || seen.has(tag)) continue;
       const name = names[x.k] || (x.k[0] === 'm' ? await filmName(env, x.k.slice(1)).catch(() => '') : '');
-      if (name) hits.push({ tag, k: x.k, short: `${name} (${money(x.price)} to ${x.kind})`,
+      if (name.trim()) hits.push({ tag, k: x.k, short: `${name} (${money(x.price)} to ${x.kind})`,
         title: `${name} is cheaper to ${x.kind}`, body: `${money(x.price)} on ${x.on}, down from ${money(x.was)}.` });
     }
     hits = hits.filter((h) => wants(s, h.tag[0]));
-    if (!hits.length) continue;
+    if (bad) missed = true;
+    if (bad && hour < LAST) continue;   // one alert when everything's known, not several
+    if (!hits.length) { if (!bad) book.done.push(id); continue; }
     const msg = hits.length === 1 ? { title: hits[0].title, body: hits[0].body, url: `/?t=${hits[0].k}` }
       : { title: `${hits.length} things from your Watchlist today`, body: hits.slice(0, 4).map((h) => h.short).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-morning', badge: hits.filter((h) => h.ep).length }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id).catch(() => {}); continue; }
-    if (res?.ok) await told(env, id, hits.map((h) => h.tag)).catch(() => {}); else missed = true;
+    if (res?.ok) { await told(env, id, hits.map((h) => h.tag)).catch(() => {}); if (!bad) book.done.push(id); } else missed = true;
   }
   return missed;
 }
@@ -235,7 +253,7 @@ async function send(sub, payload, env) {
   const jwt = await sign({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:support@tenner.stream' }, j);
   const body = await encrypt(sub.keys, enc.encode(JSON.stringify(payload))).catch(() => null);
   if (!body) return new Response(null, { status: 410 });   // keys nothing can be locked with: never a real device
-  return fetch(sub.endpoint, { method: 'POST', body, headers: {
+  return fetch(sub.endpoint, { method: 'POST', signal: AbortSignal.timeout(10000), body, headers: {
     TTL: '172800', Urgency: 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
     Authorization: `vapid t=${jwt}, k=${publicKey(j)}`, Topic: (payload.tag || 'tenner').slice(0, 32) } });
 }

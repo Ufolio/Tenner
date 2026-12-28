@@ -5,7 +5,7 @@
 // Google account's). Every email has a one-tap unsubscribe link (and the List-Unsubscribe header mail apps show).
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
 import { othersFull, over, sendMail } from './auth.js';
-import { DATA, nextEpisode, ukNow } from './push.js';
+import { DATA, nextEpisode, openBook, saveBook, ukNow } from './push.js';
 import { heldIds } from './staff.js';
 
 const SITE = 'https://tenner.stream', API = 'https://tenner-api.danseacroft.workers.dev';
@@ -38,7 +38,7 @@ export async function digestRun(env, force = false) {
   if (!env.DB || !env.RESEND_API_KEY || !env.PUSH) return;
   const { day, hour } = ukNow(), sunday = new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
   if (!force && (!sunday || hour < 9 || (await env.PUSH.get('meta:digest')) === day)) return;
-  const get = (p) => fetch(`${DATA}/data/${p}?v=${Date.now()}`, { cf: { cacheTtl: 0 } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const get = (p) => fetch(`${DATA}/data/${p}?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [fresh, week] = await Promise.all([get('new.json'), get('week.json')]);
   if (!fresh) return;   // the site didn't answer: the next hour tries again
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS digests (user_id TEXT PRIMARY KEY, day TEXT NOT NULL, sent INTEGER NOT NULL)').run();
@@ -50,20 +50,22 @@ export async function digestRun(env, force = false) {
   let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0, later = false;
   const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) VALUES (?, ?, ?)').bind(u.id, day, s).run();
   const off = await heldIds(env);   // accounts staff have locked, suspended or banned
+  await openBook(env);   // today's look-ups, shared with the morning alerts
   for (const u of results) {
     if (off.has(u.id)) { await done(u, 0); continue; }
     if (sent >= MAX) break;
-    if (failed >= 3) return;   // the mail service is down: the next hour carries on from here
+    if (failed >= 3) { await saveBook(env); return; }   // the mail service is down: the next hour carries on from here
     let d; try { d = JSON.parse(u.data); } catch { continue; }
     if (d.settings?.digest !== true || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.email || '')) continue;
     const mail = await build(env, u, d, fresh, week, day);
-    if (mail === undefined) { later = true; continue; }
+    if (mail === undefined) { later = true; continue; }   // (what was found is kept, so the next hour starts further on)
     if (!mail) { await done(u, 0); continue; }
     if (await othersFull(env) || await over(env, 'mail', 95, 864e5)) break;   // counted with the day's other post, leaving some for people's accounts
     const s = await sendMail(env, u.email, mail.subject, { ...mail, idem: `digest/${day}/${u.id}` }).catch(() => false);
     if (s) { sent++; await done(u, 1); } else if (s === null) await done(u, 0); else failed++;   // (an address that's refused doesn't hold up everybody else's)
     await new Promise((r) => setTimeout(r, 300));   // gently: the mail service only takes a few a second
   }
+  await saveBook(env);
   if (failed || later || (results.length === 60 && sent < MAX)) return;
   await env.PUSH.put('meta:digest', day);
   console.log(`Sunday email: ${sent} sent`);
@@ -74,7 +76,7 @@ async function build(env, u, d, fresh, week, day) {
   const key = (x) => `${x.type === 'movie' ? 'm' : 't'}${x.id}`, end = new Date(Date.parse(day) + 7 * 864e5).toISOString().slice(0, 10), since = new Date(Date.parse(day) - 7 * 864e5).toISOString().slice(0, 10);
   const when = (iso) => { const g = Math.round((Date.parse(iso) - Date.parse(day)) / 864e5); return g <= 0 ? 'today' : g === 1 ? 'tomorrow' : new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); };
   const eps = []; let missed = false;
-  for (const x of wl.filter((x) => x.k[0] === 't').slice(0, 60)) {
+  for (const x of wl.filter((x) => x.k[0] === 't')) {
     const e = await nextEpisode(env, x.k.slice(1)).catch(() => null); if (!e) missed = true;
     if (e?.nx && e.nx[0] >= day && e.nx[0] < end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${when(e.nx[0])}${e.us ? ' (US date, the UK may be later)' : ''}`, at: e.nx[0] });
   }
@@ -88,6 +90,7 @@ async function build(env, u, d, fresh, week, day) {
   const climb = c ? [{ k: c.k, line: `${week.items[c.k].title}, up ${c.by} to No. ${c.to} on ${week.labels?.[c.c.split(':')[0]] || LABEL[c.c.split(':')[0]] || 'the charts'}` }] : [];
   const parts = [['New episodes this week', eps.slice(0, 8)], ['Arrived from your Watchlist', arrived.slice(0, 6)], ['Leaving soon', leaving.slice(0, 6)], ['Biggest climber', climb]].filter(([, l]) => l.length);
   if (!eps.length && !arrived.length && !leaving.length) return missed ? undefined : null;   // nothing of theirs this week: no email
+  if (missed && ukNow().hour < 20) return undefined;   // an episode couldn't be looked up: the next hour tries again
   const off = `${API}/digest/off?u=${encodeURIComponent(u.id)}&s=${await sign(env, u.id)}`;
   const hi = u.name ? `Morning, ${u.name.split(' ')[0]}.` : 'Morning.';
   const subject = eps.length ? `This week: ${eps.length} new episode${eps.length > 1 ? 's' : ''} from your Watchlist` : leaving.length ? `${leaving.length} from your Watchlist leaving soon` : 'Your week on Tenner';
