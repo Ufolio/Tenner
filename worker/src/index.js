@@ -17,7 +17,7 @@
 // titles barely touch TMDB: searches for a day, titles for six hours.
 import { ukNext } from '../../scripts/uk-day.mjs';
 import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
-import { feedback, authRoute, photoGet, caller, over, sweep, post } from './auth.js';
+import { feedback, noteSent, authRoute, photoGet, caller, over, sweep, post } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
 import { staffRoute } from './staff.js';
@@ -83,6 +83,7 @@ async function answer(req, env, ctx) {
   if (url.pathname.startsWith('/push/')) return pushRoute(req, env, ctx, url, json, cors);
   if (/^\/(auth|me|share)(\/|$)/.test(url.pathname)) return authRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);
   if (url.pathname.startsWith('/staff/')) return staffRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);   // the staff page (staff.js)
+  if (url.pathname === '/contact/confirm' && req.method === 'POST') return noteSent(req, env, json, cors);   // the link in the Contact form's email (auth.js)
   if (url.pathname === '/feedback' && req.method === 'POST') return feedback(req, env, json, cors);   // Tenner TV's Send Feedback (auth.js)
   if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
   if (url.pathname === '/status') return json(await status(env), 200, cors);

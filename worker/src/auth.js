@@ -283,8 +283,8 @@ async function tooMany(env, req, email) {
 // what's run out and will never be used: hourly, with the alerts
 export async function sweep(env, ctx) {
   if (!env.DB) return;
-  await triesTable(env);
-  const t = now(), old = [['tries', 'at', t - 864e5], ['challenges', 'expires', t], ['resets', 'expires', t], ['verifies', 'expires', t], ['sessions', 'seen', t - SESSION_IDLE]];
+  await triesTable(env); await notesTable(env); await goneTable(env);
+  const t = now(), old = [['notes', 'expires', t], ['gone', 'at', t - SESSION_IDLE], ['tries', 'at', t - 864e5], ['challenges', 'expires', t], ['resets', 'expires', t], ['verifies', 'expires', t], ['sessions', 'seen', t - SESSION_IDLE]];
   await env.DB.batch(old.map(([table, col, before]) => env.DB.prepare(`DELETE FROM ${table} WHERE ${col} < ?`).bind(before)));
   await tidy(env);   // the staff page's own (staff.js)
   // a sign-up nobody ever confirmed, and so nobody could ever use, goes after a month: the address may be somebody else's
@@ -755,18 +755,47 @@ export const post = async (env, to, subject, m) => !(!m.reset && await othersFul
 // emails asked for from one connection, and from one network
 const tooMuchMail = async (env, req) => await over(env, `ml:${caller(req)}`, 12, DAY) || await over(env, `mn:${network(req)}`, 30, DAY);
 // Send Feedback on Tenner TV: what was typed, and the page it was typed on, emailed to us. Nothing about who sent it, and nothing's kept.
-// The Contact page's form comes here too, and goes to support, with Reply going to whoever wrote it.
+// The Contact page's form comes here too, and goes to support once they've confirmed their address, with Reply going to whoever wrote it.
 // Five a day from one connection, and twenty-five in all, so there's always post left for people's accounts
 export async function feedback(req, env, json, cors) {
   const b = await capped(req, 8000), text = typeof b?.text === 'string' ? b.text.trim().slice(0, 1000) : '';
   if (!text) return json({ error: 'Write something first' }, 400, cors);
   if (await over(env, `fb|${caller(req)}`, 5, DAY) || await over(env, `fn|${network(req)}`, 10, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
   if (await over(env, 'fb', 25, DAY)) return json({ error: 'Try again tomorrow' }, 503, cors);
-  const page = typeof b.page === 'string' && /^\/[\w-]{0,30}$/.test(b.page) ? b.page : '/', e = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const page = typeof b.page === 'string' && /^\/[\w-]{0,30}$/.test(b.page) ? b.page : '/';
   const c = page === '/contact', w = c && b.contact && typeof b.contact === 'object' ? b.contact : {}, line = (v, n) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').trim().slice(0, n) : '';
-  const name = line(w.name, 50), at = line(w.email, 200), reply = normEmail(at), body = (typeof w.text === 'string' && w.text.trim().slice(0, 1000)) || text, from = c ? `Sent from tenner.stream/contact${name || at ? ` by ${[name, at].filter(Boolean).join(', ')}` : ''}` : `Sent from tv.tenner.stream${page}`;
-  const sent = await post(env, c ? 'support@tenner.stream' : 'tv@tenner.stream', c ? `Tenner contact form${name ? `: ${name}` : ''}` : 'Tenner TV feedback', { reply, text: `${body}\n\n${from}`, html: `<p style="font:16px/1.5 -apple-system,sans-serif;white-space:pre-wrap">${e(body)}</p><p style="font:13px -apple-system,sans-serif;color:#6e6e73">${e(from)}</p>` });
-  return sent ? json({ ok: true }, 200, cors) : json({ error: 'That didn’t send. Try again later' }, 502, cors);
+  const name = line(w.name, 50), at = line(w.email, 200), reply = normEmail(at), body = (typeof w.text === 'string' && w.text.trim().slice(0, 1000)) || text;
+  if (!c) return await mailUs(env, 'tv@tenner.stream', 'Tenner TV feedback', body, `Sent from tv.tenner.stream${page}`) ? json({ ok: true }, 200, cors) : json({ error: 'That didn’t send. Try again later' }, 502, cors);
+  if (!reply) return json({ error: 'Check your email address' }, 400, cors);
+  // signed in, with the address their account has already confirmed: it goes straight away. Otherwise it waits, for a day,
+  // until the link in an email to that address is tapped, so nobody can write to us as somebody else
+  const me = req.headers.get('authorization') ? await sessionUser(req, env).catch(() => null) : null;
+  if (me && await env.DB.prepare('SELECT 1 FROM verified WHERE email = ?1 AND user_id = ?2 UNION SELECT 1 FROM users WHERE id = ?2 AND google_sub IS NOT NULL AND lower(email) = ?1').bind(reply, me.id).first()) return await mailNote(env, { name, email: reply, text: body }) ? json({ ok: true }, 200, cors) : json({ error: 'That didn’t send. Try again later' }, 502, cors);
+  if (await over(env, `cn:${reply}`, 3, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
+  await notesTable(env); const t = rand(32), h = await hashToken(t);
+  await env.DB.prepare('INSERT INTO notes (token, name, email, text, expires) VALUES (?, ?, ?, ?, ?)').bind(h, name, reply, body, now() + DAY).run();
+  const sent = await post(env, reply, 'Confirm your message to Tenner', noteMail(`${SITE}/contact.html#confirm=${t}`)).catch(() => false);   // (none of what was typed is in it: it could be going to anyone)
+  if (sent) return json({ ok: true, check: true }, 200, cors);
+  await env.DB.prepare('DELETE FROM notes WHERE token = ?').bind(h).run(); return json({ error: 'That didn’t send. Try again later' }, 502, cors);
+}
+const notesTable = once('CREATE TABLE IF NOT EXISTS notes (token TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, text TEXT NOT NULL, expires INTEGER NOT NULL)');
+const mailUs = (env, to, subject, body, from, reply) => { const e = (s) => s.replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
+  return post(env, to, subject, { reply, text: `${body}\n\n${from}`, html: `<p style="font:16px/1.5 -apple-system,sans-serif;white-space:pre-wrap">${e(body)}</p><p style="font:13px -apple-system,sans-serif;color:#6e6e73">${e(from)}</p>` }).catch(() => false); };
+const mailNote = (env, n) => mailUs(env, 'support@tenner.stream', `Tenner contact form${n.name ? `: ${n.name}` : ''}`, n.text, `Sent from tenner.stream/contact by ${[n.name, n.email].filter(Boolean).join(', ')} (email confirmed)`, n.email);
+function noteMail(link) {
+  const lede = 'Someone (hopefully you) used the Contact page on Tenner with this email address. Tap below to confirm it’s yours, and we’ll get your message.', fine = 'The link works for a day. If it wasn’t you, ignore this email: we won’t get the message, and it’ll be deleted.';
+  return { text: `${lede.replace('Tap below', 'Open the link below')}\n\n${link}\n\n${fine}\n\nTenner · tenner.stream`, html: mailShell('Confirm your message', lede, link, 'Send my message', fine) };
+}
+// the link was tapped: the message comes to us and isn't kept. If it can't be sent just then it goes back, for another try
+export async function noteSent(req, env, json, cors) {
+  const t = String((await capped(req, 2000))?.token || '');
+  if (await over(env, `nc:${caller(req)}`, 40, DAY)) return json({ error: 'That’s a lot of tries. Try again tomorrow' }, 429, cors);
+  await notesTable(env);
+  const n = /^[\w-]{20,64}$/.test(t) ? await env.DB.prepare('DELETE FROM notes WHERE token = ? AND expires > ? RETURNING *').bind(await hashToken(t), now()).first() : null;
+  if (!n) return json({ error: 'That link has been used or has run out' }, 410, cors);
+  if (await mailNote(env, n)) return json({ ok: true }, 200, cors);
+  await env.DB.prepare('INSERT OR IGNORE INTO notes (token, name, email, text, expires) VALUES (?, ?, ?, ?, ?)').bind(n.token, n.name, n.email, n.text, n.expires).run();
+  return json({ error: 'That didn’t send. Try again in a while' }, 502, cors);
 }
 const isVerified = async (env, email, userId) => !!(await env.DB.prepare('SELECT 1 FROM verified WHERE email = ? AND user_id = ?').bind(email, userId).first());
 // whether it went: the welcome email with its "Confirm your email" link (a day to use it; at most one a minute and five a day for an account)

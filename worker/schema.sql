@@ -110,3 +110,10 @@ CREATE TABLE IF NOT EXISTS gone (       -- sessions of deleted accounts, so thei
   token TEXT PRIMARY KEY,
   at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS notes (      -- messages from the Contact page, until the link emailed to whoever wrote one is tapped: a day at most (auth.js makes this too)
+  token TEXT PRIMARY KEY,               -- a hash of the token in the link
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  text TEXT NOT NULL,
+  expires INTEGER NOT NULL
+);
