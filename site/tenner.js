@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.73.1';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.73.2';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const { fold, foldName, hit } = window.tnFind;   // (search.js)
@@ -361,7 +361,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
   }
   const arm = () => { clearInterval(timer); timer = setInterval(turn, 7000); };
   function turn() {
-    if (s.view !== 'home' || s.sheet || s.still || calm() || held || swipe || document.hidden || heroes.length < 2 || body.scrollTop > 300) return;
+    if (s.view !== 'home' || s.sheet || s.still || calm() || held || swipe || document.hidden || window.tnFind.on || heroes.length < 2 || body.scrollTop > 300) return;
     for (let i = 1; i < heroes.length; i++) { const n = (hi + i) % heroes.length, p = fetchPic(heroes[n]); if (p.ok === 1) { s.hero = n; dragged = Date.now(); draw(); warm(); return; } if (!p.ok) return; }
   }
   function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); warm(); } }); }
@@ -906,10 +906,10 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
   const deskTop = (r = '') => `<div class="ends"><button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button><div class="r">${r}</div></div>`;
   const deskWait = (k) => `<main class="home deep" data-k="${esc(k)}"><section class="hero gh">${deskTop()}</section></main>`;
   const deskHero = (pic, top, tx) => `<section class="hero${pic?.bd ? '' : ' bare'}">${pic?.bd ? `<div class="art" aria-hidden="true">${backdrop(pic)}<div class="shade"></div></div>` : ''}${top}<div class="tx">${tx}</div></section>`;
-  // the facts across the foot of the picture, side by side on a strip of the sidebar's glass, with the picture mirrored in it.
-  // Each is { name, big, say, ic: a service's icon, stars: out of ten, svcs: services, k: a title it opens }; bd is that picture
+  // the facts across the foot of the picture, side by side on a strip of the sidebar's grey.
+  // Each is { name, big, say, ic: a service's icon, stars: out of ten, svcs: services, k: a title it opens }
   const stars = (r) => `<span class="str" style="--r:${Math.max(0, Math.min(10, r)) * 10}%" aria-hidden="true">★★★★★</span>`;
-  const tiles = (l, bd) => l.length ? `<div class="fcs">${bd ? `<i aria-hidden="true" style="background-image:url(${IMG}w300${bd})"></i>` : ''}${l.map((f, i) => { const g = f.k && T.get(f.k), n = g ? 'a' : 'div'; return `<${n} class="fc" style="--i:${i}" data-k="f-${f.name}"${g ? ` href="?t=${esc(f.k)}" ${act('go', '?t=' + f.k)}` : ''}><span class="dim">${f.name}</span><b>${f.ic ? im(f.ic === 'all' ? 'icon-96.png' : ico(f.ic), 'ico') : ''}${esc(f.big)}</b><span class="dim">${f.stars ? stars(f.stars) : f.svcs ? f.svcs.slice(0, 5).map((k) => im(ico(k), 'ico')).join('') : `<span>${esc(f.say)}</span>`}</span></${n}>`; }).join('')}</div>` : '';
+  const tiles = (l) => l.length ? `<div class="fcs">${l.map((f, i) => { const g = f.k && T.get(f.k), n = g ? 'a' : 'div'; return `<${n} class="fc" style="--i:${i}" data-k="f-${f.name}"${g ? ` href="?t=${esc(f.k)}" ${act('go', '?t=' + f.k)}` : ''}><span class="dim">${f.name}</span><b>${f.ic ? im(f.ic === 'all' ? 'icon-96.png' : ico(f.ic), 'ico') : ''}${esc(f.big)}</b><span class="dim">${f.stars ? stars(f.stars) : f.svcs ? f.svcs.slice(0, 5).map((k) => im(ico(k), 'ico')).join('') : `<span>${esc(f.say)}</span>`}</span></${n}>`; }).join('')}</div>` : '';
   const cardBox = (id, name, html, c = '') => html ? `<section class="box ${c}" data-k="${id}"><h2>${name}</h2>${html}</section>` : '';
   const factRows = (l) => l.map(([a, b]) => `<div class="li"><span class="dim">${a}</span><span class="fv">${esc(b)}</span></div>`).join('');
   const face = (p) => `<a class="li mate" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="cp"><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || '')}</span></span></a>`;
@@ -1001,7 +1001,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
     return `<main class="home deep" data-k="t-${k}">${deskHero(t, deskTop(endsOf(k)) + (!t.bd && t.img ? `<div class="alone" aria-hidden="true">${ps(t, 'w500')}</div>` : ''),   // a title with no wide picture shows its poster
 `<h1 aria-label="${esc(t.title)}">${t.bd ? nameOf(t) : esc(t.title)}</h1><div class="meta">${meta.filter((m) => !/on TMDB$/.test(m)).map((m) => `<span>${esc(m)}</span>`).join('')}${nx ? `<span class="nx">${esc(nx)}</span>` : ''}</div>${t.tl ? `<p class="tline">${esc(t.tl)}</p>` : ''}${t.ov ? `<p class="blurb${clip ? ' clip' : ''}">${esc(t.ov)}</p>${clip ? `<button type="button" class="link" ${act('long')}>Read More</button>` : ''}` : ''}
 <div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', `${savedSet.has(k) ? I.tick : I.plus}${t.soon && !savedSet.has(k) ? 'Remind Me' : 'Watchlist'}`, { v: k, al: savedSet.has(k) ? 'In Watchlist' : t.soon ? 'Remind Me' : 'Add to Watchlist', c: !w?.href ? 'pri' : '' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<div class="rel"><button type="button" class="btn sq" ${act('menu')} aria-expanded="${!!s.menu}" aria-label="More" title="More">${I.more}</button>${s.menu ? `<button type="button" class="veil" ${act('menu')} aria-label="Close menu" tabindex="-1"></button><div class="menu ${s.menu}">${menu.map(([a, n]) => `<button type="button" ${act(a, k)}>${n}</button>`).join('')}</div>` : ''}</div></div>${pins(wins(k))}`)}
-<div class="page">${tiles(four, t.bd)}
+<div class="page">${tiles(four)}
 ${cards}
 ${shelf('Collections', (setsWith.get(k) || []).filter((c) => free4() || sizeOf(c)).slice(0, 12).map(setCard), { id: `sets-${k}`, c: 'sets' })}
 ${shelf('More Like This', more.map((v) => cardOf(v, { sub: [W[v.type], v.year].filter(Boolean).join(', ') })), { id: `like-${k}` })}
@@ -1032,7 +1032,7 @@ ${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></
     const best1 = l(d.known).map(({ t }) => t).filter((t) => t.r && allowed(t)).sort((a, b) => b.r - a.r)[0], early = [...every.values()].map(({ t }) => t).find((t) => t.type === 'movie' && +t.year === first && t.img), turns = b && !d.died ? b.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' }) : '';
     const four = [now.length && { name: 'Streaming Now', big: now.length, say: now.length === 1 ? 'Title to watch' : 'Titles to watch' }, films && { name: 'Films', big: films, say: 'So far' }, shows && { name: 'Shows', big: shows, say: 'So far' },
       age && !d.died && { name: 'Age', big: age, say: d.born.slice(5) === today().slice(5) ? 'Birthday today' : `Birthday ${turns}` }, best1 && P.ratings !== false && { name: 'Best Rated', big: best1.r.toFixed(1), say: best1.title, k: best1.k }, first && { name: 'First Film', big: first, say: early?.title || 'On screen', k: early?.k }].filter(Boolean).slice(0, 6);
-    return `<div class="page">${head}${tiles(four, pic?.bd)}
+    return `<div class="page">${head}${tiles(four)}
 ${shelf('Ready to Watch', now.slice(0, 20).map(wide), { id: `ready-${s.face}` })}
 <div class="bento"><div>${cardBox('roles', 'Best-Known Roles', roles.map(({ t, x }) => `<a class="li" data-k="r${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}><span class="cp"><span class="nm">${esc(x.role)}</span></span><span class="fv dim">${esc([t.title, t.year].filter(Boolean).join(', '))}</span></a>`).join(''))}${bio ? cardBox('bio', 'About', about) : ''}</div><div>${cardBox('info', 'Details', factRows(info))}</div></div>
 ${all}</div>`;
@@ -1186,7 +1186,7 @@ ${all}</div>`;
     window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
     if (!s.menu) menuOff(); remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = ((v) => v.startsWith('collection') ? 'browse' : v)(deep ? history.state?.tab || 'home' : s.view);
     app.classList.toggle('still', calm());
-    if (small.matches) {   // what shows through a phone's bars. On a computer the sidebar reflects the page (frame.js)
+    if (small.matches) {   // what shows through a phone's bars. A computer's sidebar is plain grey
       const lit = home ? layers(h.k) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map(({ k, id }) => `<div class="glow" data-k="${id}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     }
     glide(sideOf(tab));
@@ -1510,7 +1510,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   addEventListener('pageshow', (e) => { if (e.persisted) draw(); });
   // what the search panel (search.js) looks through: every title here, whatever services and filters are on
   window.tnFind.source = {
-    titles: () => T.values(), get: (k) => T.get(k), ok: allowed, start() { loadSets(); loadFull(); },
+    size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), ok: allowed, start() { loadSets(); }, more: loadFull,
     take: (d) => { got('/search', d); return d.results.map((x) => T.get(x?.k)).filter(Boolean); },
     sets: () => [...setOf.values()].map((c) => ({ id: c.id, name: c.name, pic: setPic(c), n: c.k.length })),
     tabs: () => [['hot', 'Trending', [...Array(10).keys()].flatMap((i) => ['tv', 'movie'].map((w) => T.get(ch.all?.[w]?.[i]?.k)))], ['new', 'New This Week', fresh.filter((x) => x.date <= today()).sort((a, b) => a.date < b.date ? 1 : -1).map((x) => T.get(x.k))], ['gone', 'Leaving Soon', leaving.map((x) => T.get(x.k))]],

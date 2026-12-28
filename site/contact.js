@@ -8,7 +8,6 @@
   let about = 'Question'; box.placeholder = ASK[about];
   form.querySelector('.seg').addEventListener('click', (e) => { const t = e.target.closest('button'); if (!t) return; about = t.textContent; for (const x of t.parentNode.children) x.setAttribute('aria-pressed', x === t); box.placeholder = ASK[about]; });
   $('#cName').value = window.tnStore.account.user()?.name || '';
-  try { const pic = localStorage.getItem('tenner-behind') || ''; if (/^\/[\w-]+\.(jpg|png)$/.test(pic)) $('.fcs>i').style.backgroundImage = `url(https://image.tmdb.org/t/p/w300${pic})`; } catch { /* storage off */ }
   // a line that needs something says so, until it's put right
   const wrong = (el, t) => { el.setAttribute('aria-invalid', 'true'); say.textContent = t; el.focus(); };
   form.addEventListener('input', (e) => { if (e.target.getAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); say.textContent = calm; } const n = 750 - box.value.length; left.textContent = n < 150 ? `${n} left` : ''; });

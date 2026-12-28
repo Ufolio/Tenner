@@ -9,7 +9,10 @@
   // how well a title's name answers what's typed: 4 the same, 3 it starts with it, 2 a word does, 1 it's in there somewhere
   const hit = (name, q) => { const n = foldName(name); return !n.includes(q) ? 0 : n === q ? 4 : n.startsWith(q) ? 3 : ` ${n}`.includes(` ${q}`) ? 2 : 1; };
   const W = { tv: 'Show', movie: 'Film' }, file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp))$/i.exec(u || ''); return m ? '/' + m[1] : ''; }, small = matchMedia('(max-width:760px)');
-  const find = window.tnFind = { fold, foldName, hit, source: null, open, shut: () => el?.open && leave(), fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
+  const find = window.tnFind = { fold, foldName, hit, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
+
+  // Kept light: one blur, on the glass alone; the page behind stops moving while it's open; every title (a big file) is only fetched once
+  // you type; each letter looks through what the last one found; and posters off the edge wait until they're near
 
   // ---------- titles for the pages of their own ----------
   function files() {
@@ -18,7 +21,7 @@
     const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: String(x.title || ''), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
     let sets = [], hot = [], fresh = [], began = 0, asOf = 0, lock, no18, hid;   // (read again now and then, not for every title)
     return {
-      titles: () => T.values(), get: (k) => T.get(k), sets: () => sets,
+      size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets,
       ok: (t) => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } return !!t?.img && !hid[t.k]?.[0] && !(no18 && ['18', 'R18', '', undefined].includes(t.c)) && (!lock || t.c === 'U' || t.c === 'PG'); },
       take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: String(x.title || ''), year: +x.year || null, img: file(x.poster) })),
       tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
@@ -27,7 +30,9 @@
         get('trending').then((d) => { const o = d?.overall || {}; for (const s of l(d?.services)) for (const w of ['tv', 'movie']) for (const x of l(s[w])) if (x.id) { const t = card({ ...x, type: w }); if (!t.s.includes(s.key)) t.s = [...t.s, s.key]; } hot = [...Array(10).keys()].flatMap((i) => [['tv', l(o.tv)[i]], ['movie', l(o.movie)[i]]]).filter(([, x]) => x?.id).map(([type, x]) => card({ ...x, type })); find.fresh(); });
         get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
         get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items)).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, name: String(c.name || ''), pic: file(`/${st.get('tenner-lock') === '1' ? c.f || '' : c.b}.jpg`), n: c.k.length })); find.fresh(); });
-        get('all').then((d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n)) return;
+      },
+      more() {
+        if (began > 1) return; began = 2; get('all').then((d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n)) return;
           for (let i = 0; i < n; i++) { const id = d.t[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: String(d.n[i] || ''), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; t.s = d.sk.filter((x, j) => d.s[i] & 1 << j); t.pop = 1 - i / n; } find.fresh(); });
       },
       all: (q) => { location.href = `./#q=${encodeURIComponent(q)}`; },
@@ -42,8 +47,8 @@
   }
 
   // ---------- what's in it ----------
-  let el, pane, box, row, src, tab = '', q = '', settled = '', typing = 0, due = 0, drawn = '', nearFor = '', near = [], size = 0;
-  const MOST = 40, art = (p, w = 'w342') => p ? `<img src="${IMG}${w}${esc(p)}" alt="" decoding="async">` : '';
+  let el, pane, box, row, src, tab = '', q = '', settled = '', typing = 0, due = 0, drawn = '', nearFor = ['', 0], near = [], size = 0;
+  const MOST = 24, art = (p, w = 'w342') => p ? `<img src="${IMG}${w}${esc(p)}" alt="" decoding="async" loading="lazy">` : '';
   const tile = (key, to, pic, name, sub, ico = '') => [key, `<a class="sk" href="./${to}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic || `<b>${esc(name)}</b>`}</span><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span></span></a>`];
   const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0]; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : ''); };
   const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' ? p.dept : p.known?.[0] || p.dept || '');
@@ -55,8 +60,8 @@
       const l = [...src.tabs(), ['saved', 'Watchlist', saved]].map(([id, n, x]) => [id, n, x.filter(src.ok)]).filter((x) => x[2].length), on = l.find((x) => x[0] === tab) || l[0];
       return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on };
     }
-    let n = 0; for (const t of src.titles()) n++;   // (more titles have come since these were found)
-    if (nearFor !== `${now}|${n}`) { nearFor = `${now}|${n}`; const got = [[], [], [], []]; for (const t of src.titles()) { const h = hit(t.title, now); if (h) got[h - 1].push(t); } near = got.reverse().flatMap((g) => g.sort((a, b) => (b.pop || 0) - (a.pop || 0))); }
+    src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come)
+    if (was !== now || had !== n) { const from = was && had === n && now.startsWith(was) ? near : src.titles(); nearFor = [now, n]; const got = [[], [], [], []]; for (const t of from) { const h = hit(t.title, now); if (h) got[h - 1].push(t); } near = got.reverse().flatMap((g) => g.sort((a, b) => (b.pop || 0) - (a.pop || 0))); }
     let l = near.filter(src.ok), people = [], busy = now.length > 1, failed = false;
     if (busy && settled === q) {
       const path = `/search?q=${encodeURIComponent(q.trim())}`, r = ask(path), p = ask(`/people?q=${encodeURIComponent(q.trim())}`); busy = r === undefined || p === undefined; failed = r === null;
@@ -144,12 +149,12 @@
     if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; if (!el) make(); src ||= find.source || files(); src.start();
     const inp = pane.querySelector('input'); if (el.open && !going) { inp.focus(); inp.select(); return; }
     clearTimeout(closing); going = false; el.classList.remove('bye'); q = settled = inp.value = words; tab = ''; if (!el.open) { drawn = ''; row._h = ''; box.replaceChildren(); glass.w.x = .34; glass.h.x = 0; glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; opening = true; el.showModal(); if (!still()) pane.firstChild.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 70, easing: 'ease-out', fill: 'backwards' }); }
-    glass.h.k = 210; glass.h.c = 21; outline(); inp.focus({ preventScroll: true }); if (words) inp.select(); show();
+    document.documentElement.classList.add('finding'); glass.h.k = 210; glass.h.c = 21; outline(); inp.focus({ preventScroll: true }); if (words) inp.select(); show();
   }
   function leave() {   // back up into the edge it came from
     if (!el.open || going) return; if (still()) { end(); return; } going = true; el.classList.add('bye'); glass.h.to = -40; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; flow(); closing = setTimeout(end, 600);   // (and closed by then, even on a slow device)
   }
-  function end() { clearTimeout(closing); cancelAnimationFrame(tick); tick = 0; el.close(); going = false; opening = false; el.classList.remove('bye'); clearTimeout(typing); }
+  function end() { clearTimeout(closing); cancelAnimationFrame(tick); tick = 0; el.close(); document.documentElement.classList.remove('finding'); going = false; opening = false; el.classList.remove('bye'); clearTimeout(typing); }
 
   addEventListener('click', (e) => { const b = e.target.closest?.('[data-find]'); if (b && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); open(b.dataset.find); } });
   addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(); if ((k === 'k' && mod) || (k === '/' && !mod && !e.target.closest?.('input,textarea,select'))) { if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; e.preventDefault(); open(); } });

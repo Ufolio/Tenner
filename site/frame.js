@@ -48,7 +48,7 @@
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if ([...document.querySelectorAll('.hint')].some((x) => x.offsetWidth) && !document.hidden && !still()) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
-  const side = (now) => `${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}${HINT}<b aria-hidden="true">Search</b></button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
+  const side = (now) => `${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span>Search</span></button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
@@ -60,7 +60,7 @@
     return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
-  window.tnFrame = { esc, I, hint: HINT, NAV, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
+  window.tnFrame = { esc, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab,.tv')) addEventListener('load', () => setTimeout(async () => {
@@ -178,51 +178,9 @@
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   // a page change can overtake the last one's fade, which the browser then drops: nothing to report
   for (const n of ['pageswap', 'pagereveal']) addEventListener(n, (e) => { for (const k of ['ready', 'finished']) e.viewTransition?.[k].catch(() => {}); });
-  // ---------- the sidebar's glass: a reflection of the page beside it ----------
-  // The pictures nearest the sidebar are drawn again underneath it, turned round at its edge like a mirror and frosted by the styles. It follows
-  // the page as it scrolls and changes. Everything's drawn at a quarter of the size and enlarged, so it costs next to nothing
-  const mirror = (g, body) => {
-    const wide = matchMedia('(min-width:761px)'), seen = new Map(), SQ = 2;   // SQ: how much of the page is squeezed in, twice the sidebar's width
-    let ref = null, roll = null, due = 0, last = 0, kept = '';
-    const url = (el) => { const u = el.tagName === 'IMG' ? (el.complete && el.naturalWidth ? el.currentSrc || el.src : '') : (el.style.backgroundImage.match(/url\(["']?([^"')]+)/) || [])[1] || ''; return /^https:\/\/image\.tmdb\.org\/t\/p\/[\w-]+\/[\w-]+\.(jpg|png|webp)$/.test(u) ? u : ''; };
-    const lit = (el) => { for (let x = el; x && x !== body; x = x.parentElement) if (+getComputedStyle(x).opacity < .05) return false; return true; };
-    const move = () => { if (roll) roll.style.transform = `translateY(${-body.scrollTop / 4}px)`; };
-    const drop = (k, d) => { seen.delete(k); d.classList.add('off'); setTimeout(() => d.remove(), 500); };
-    const look = () => {
-      due = 0; last = Date.now();
-      if (!wide.matches) { if (ref) { ref.remove(); ref = roll = null; seen.clear(); } return; }
-      if (document.hidden) return;
-      if (!ref) { ref = document.createElement('div'); ref.className = 'ref'; ref.innerHTML = '<div></div>'; roll = ref.firstChild; g.append(ref); g.classList.add('on'); }
-      const at = body.getBoundingClientRect(), sw = at.left, H = innerHeight, y0 = body.scrollTop - at.top, now = new Set(), add = []; let big = null;
-      for (const el of body.querySelectorAll('img,[style*="background-image"]')) {
-        if (el.checkVisibility && !el.checkVisibility({ contentVisibilityAuto: true })) continue;   // far off the screen, and not laid out yet: leave it so
-        const r = el.getBoundingClientRect(); if (r.width < 40 || r.height < 40 || r.top > H + 200 || r.bottom < -200 || r.right < sw + 8 || r.left > sw * (1 + SQ)) continue;
-        const u = url(el); if (!u || !lit(el)) continue;
-        const wall = r.width > 420, box = wall ? [-60, r.top + y0, sw + 120, r.height] : [sw - (r.left - sw + r.width) / SQ, r.top + y0, r.width / SQ, r.height], small = wall ? u.replace(/\/t\/p\/[\w-]+\//, '/t/p/w300/') : u, k = `${small} ${wall ? '' : Math.round(r.left / 40)} ${Math.round(box[1] / 8)}`;
-        if (now.has(k)) continue; now.add(k); if (wall && (!big || r.height > big[0])) big = [r.height, small];
-        if (seen.has(k)) continue;
-        const d = document.createElement('i'); if (wall) d.className = 'wide'; d.style.cssText = `background-image:url(${small});left:${box[0] / 4}px;top:${box[1] / 4}px;width:${box[2] / 4}px;height:${box[3] / 4}px`; seen.set(k, d); add.push(d);
-      }
-      roll.append(...add); for (const [k, d] of [...seen]) if (!now.has(k)) drop(k, d);
-      if (now.size) g.querySelectorAll('.glow').forEach((x) => { x.classList.add('off'); setTimeout(() => x.remove(), 800); });   // (it waits under the reflection until that's come up, so the glass never dips)
-      move(); const p = big?.[1].split('/w300')[1]; if (p && p !== kept) { kept = p; try { localStorage.setItem('tenner-behind', p); } catch { /* storage off */ } }
-    };
-    const soon = () => { due ||= setTimeout(look, Math.max(60, 180 - (Date.now() - last))); };
-    new MutationObserver(soon).observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'src'] });
-    body.addEventListener('scroll', (e) => { if (e.target === body) move(); soon(); }, { capture: true, passive: true });
-    body.addEventListener('load', soon, true); body.addEventListener('transitionend', soon, { passive: true }); addEventListener('resize', soon); addEventListener('visibilitychange', soon); addEventListener('pageshow', soon); wide.addEventListener('change', soon); soon();
-  };
-  // until there's something to reflect, the picture it last showed
-  const glass = (g) => {
-    let pic = ''; try { pic = localStorage.getItem('tenner-behind') || ''; } catch { /* storage off */ } if (innerWidth < 761 || !/^\/[\w-]+\.(jpg|png)$/.test(pic)) return;
-    const i = document.createElement('div'); i.className = 'glow'; i.style.backgroundImage = `url(https://image.tmdb.org/t/p/w300${pic})`; g.append(i); g.classList.add('on');
-  };
-  const home = document.querySelector('.glows:empty:not(.own)'); if (home) { glass(home); mirror(home, document.querySelector('.body')); }
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app'); app.classList.toggle('still', still());   // Settings → Animations, here too
   const page = { account: 'account', about: 'about', contact: 'contact' }[document.body.dataset.page] || 'settings';
-  // the same frosted sidebar as the main site
-  const g = document.createElement('div'); g.className = 'glows on own'; g.setAttribute('aria-hidden', 'true'); glass(g); app.querySelector('.side').before(g); mirror(g, app.querySelector('.body'));
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
