@@ -15,7 +15,7 @@
 //   /staff/…          the staff page, for one account only (staff.js)
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
-import { ukNext } from '../../scripts/uk-day.mjs';
+import { ukNext, usual } from '../../scripts/uk-day.mjs';
 import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
 import { feedback, noteSent, authRoute, photoGet, caller, over, sweep, post } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
@@ -118,7 +118,7 @@ async function answer(req, env, ctx) {
     const m = url.pathname.match(/^\/title\/([mt])(\d{1,9})$/);
     if (!m) return json({ error: 'Not found' }, 404, cors);
     const type = m[1] === 'm' ? 'movie' : 'tv';
-    path = `/${type}/${m[2]}`; params = { language: 'en-GB', append_to_response: `watch/providers,videos,images,${type === 'movie' ? 'release_dates' : 'content_ratings,external_ids'}`, include_image_language: 'en,null' };
+    path = `/${type}/${m[2]}`; params = { language: 'en-GB', append_to_response: `watch/providers,videos,images,${type === 'movie' ? 'release_dates' : 'content_ratings,external_ids,season/1'}`, include_image_language: 'en,null' };
     shape = (d) => titleShape(d, type, m[1] + m[2]); ttl = 21600; links = true;
   }
 
@@ -169,7 +169,7 @@ function titleShape(d, type, k) {
     : (d.content_ratings?.results || []).find((r) => r.iso_3166_1 === REGION)?.rating;
   const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type));
   const trailer = (vids.find((v) => v.type === 'Trailer' && v.official) || vids.find((v) => v.type === 'Trailer') || vids[0])?.key;
-  const runtime = type === 'movie' ? d.runtime : (d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || null);
+  const runtime = type === 'movie' ? d.runtime : usual(d);
   const nx = type === 'tv' ? ukNext(d, new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' })) : {};   // the UK's day, not America's
   const item = Object.fromEntries(Object.entries({
     nx: nx.nx, us: nx.us, dl: type === 'tv' ? nx.dl || 0 : undefined,
@@ -236,7 +236,7 @@ function moreShape(d, type) {
   if (type === 'movie' && d.belongs_to_collection?.id) out.col = { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name };
   if (type === 'tv') out.seasons = (d.seasons || []).filter((s) => s.episode_count > 0)
     .sort((a, b) => (a.season_number === 0) - (b.season_number === 0) || a.season_number - b.season_number)
-    .map((s) => ({ n: s.season_number, name: s.name || (s.season_number ? `Season ${s.season_number}` : 'Specials'), eps: s.episode_count, year: (s.air_date || '').slice(0, 4) || null }));
+    .map((s) => ({ n: s.season_number, name: s.name || (s.season_number ? `Season ${s.season_number}` : 'Specials'), eps: s.episode_count, year: (s.air_date || '').slice(0, 4) || null, date: s.air_date || null }));
   return out;
 }
 function seasonShape(d) {
@@ -290,7 +290,7 @@ function personShape(p) {
     const e = x.episode_count || 1; return e >= 20 ? 1 : e >= 8 ? 0.75 : e >= 3 ? 0.35 : 0.05;
   };
   const NOT_KNOWN = new Set([10767, 10763, 10764]);   // talk shows, news, reality: appearances, not work
-  const all = (list, role) => (list || []).filter((x) => x.media_type === 'movie' || x.media_type === 'tv').map((x) => ({
+  const all = (list, role) => (list || []).filter((x) => !x.adult && (x.media_type === 'movie' || x.media_type === 'tv')).map((x) => ({
     k: `${x.media_type === 'movie' ? 'm' : 't'}${x.id}`, type: x.media_type, title: x.title || x.name, year: yearOf(x),
     poster: x.poster_path ? `${IMG}/w342${x.poster_path}` : null, bd: x.backdrop_path ? `${IMG}/w1280${x.backdrop_path}` : null, pop: Math.round(x.popularity || 0), votes: x.vote_count || 0,
     role: role === 'cast' ? x.character || '' : x.job || '', eps: x.episode_count || null,

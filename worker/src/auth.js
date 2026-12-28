@@ -216,6 +216,7 @@ function cleanMarks(o, note, max = 1200) {
 function clean(d) {
   const str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : null);
   const back = new Map((Array.isArray(d?.watchlist) ? d.watchlist : []).map((x) => [x?.k, +x?.at || 0]));   // put back after it was removed
+  // (again: when Start Again was pressed. Just before now at the latest, so skips made since, dated now, still count)
   return {
     watchlist: (Array.isArray(d?.watchlist) ? d.watchlist : []).filter((x) => /^[mt]\d{1,9}$/.test(x?.k)).sort(newest((x) => +x.at || 0)).slice(0, 600)
       .map((x) => ({ k: x.k, type: x.type === 'movie' ? 'movie' : 'tv', title: str(x.title, 200) || '', year: str(String(x.year ?? ''), 4) || null, poster: /^https:\/\/image\.tmdb\.org\//.test(x.poster || '') ? x.poster.slice(0, 200) : null, at: at(x.at) })),
@@ -227,7 +228,7 @@ function clean(d) {
     swipes: Object.fromEntries(Object.entries(d?.swipes && typeof d.swipes === 'object' ? d.swipes : {})
       .filter(([k, v]) => /^[mt]\d{1,9}$/.test(k) && Array.isArray(v) && +v[1]).sort(newest((x) => +x[1][1])).slice(0, 2000).map(([k, v]) => [k, [v[0] ? 1 : 0, at(v[1])]])),
     services: (Array.isArray(d?.services) ? d.services : []).filter((k) => /^[a-z+]{2,20}$/.test(k)).slice(0, 20), sat: at(d?.sat),
-    settings: Object.fromEntries(Object.entries(d?.settings && typeof d.settings === 'object' ? d.settings : {}).filter(([k, v]) => /^[a-z0-9]{1,20}$/i.test(k) && ['string', 'boolean', 'number'].includes(typeof v)).slice(0, 40).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 200) : v])), pfat: at(d?.pfat), dat: at(d?.dat),
+    settings: Object.fromEntries(Object.entries(d?.settings && typeof d.settings === 'object' ? d.settings : {}).filter(([k, v]) => /^[a-z0-9]{1,20}$/i.test(k) && ['string', 'boolean', 'number'].includes(typeof v)).slice(0, 40).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 200) : k === 'again' ? Math.min(+v, now() - 1) : v])), pfat: at(d?.pfat), dat: at(d?.dat),
     pt: Object.fromEntries(Object.entries(d?.pt && typeof d.pt === 'object' ? d.pt : {}).filter(([k, t]) => /^[a-z0-9]{1,20}$/i.test(k) && +t).slice(0, 40).map(([k, t]) => [k, at(t)])),
     tv: cleanTv(d?.tv),
     seen: cleanMarks(d?.seen, false, 3200), hidden: cleanMarks(d?.hidden), notes: cleanMarks(d?.notes, true),
@@ -265,9 +266,11 @@ export async function over(env, id, max, ms) {
   await triesTable(env);
   const k = b64u(await sha(`tries|${new Date().toISOString().slice(0, 10)}|${id}`)).slice(0, 22), t = now();
   const row = await env.DB.prepare(`INSERT INTO tries (id, n, at) VALUES (?1, 1, ?2) ON CONFLICT(id) DO UPDATE SET
-    n = CASE WHEN at < ?3 THEN 1 ELSE n + 1 END, at = CASE WHEN at < ?3 THEN ?2 ELSE at END RETURNING n`).bind(k, t, t - ms).first();
-  return row.n > max;
+    n = CASE WHEN at < ?3 THEN 1 ELSE n + 1 END, at = CASE WHEN at < ?3 THEN ?2 ELSE at END WHERE n <= ?4 OR at < ?3 RETURNING n`).bind(k, t, t - ms, max).first();
+  return !row || row.n > max;   // (already over: nothing's written, so nothing comes back)
 }
+// changes to the alerts store: it takes 1,000 a day, so some are always left for the hourly jobs
+export const alertsFull = async (env, who) => await over(env, `kw:${who}`, 150, DAY) || await over(env, 'kw', 600, DAY);
 // whose connection it is: one address, or for IPv6 the block a home or phone is given
 const clearTries = async (env, id) => env.DB.prepare('DELETE FROM tries WHERE id = ?').bind(b64u(await sha(`tries|${new Date().toISOString().slice(0, 10)}|${id}`)).slice(0, 22)).run();
 export const caller = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? block(ip, 4) : ip; };
@@ -523,6 +526,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         ...await (async () => { const pw = (await env.DB.prepare('SELECT email FROM passwords WHERE user_id = ?').bind(me.id).first())?.email || null;
           return { password: pw, password_ok: !pw || !env.RESEND_API_KEY || await isVerified(env, pw, me.id), waiting: (await waiting(env, me.id))?.email || null }; })() });
     }
+    if (((p === '/me' && m === 'PATCH') || p === '/me/photo' || p === '/me/share') && await over(env, `ch:${me.id}`, 100, 36e5)) return fail(SLOW, 429);
     if (p === '/me' && m === 'PATCH') {
       const name = typeof body.name === 'string' ? body.name.trim().slice(0, 40) : null, hue = typeof body.hue === 'number' && Number.isFinite(body.hue) ? ((Math.round(body.hue) % 360) + 360) % 360 : null;
       if (name !== null && !name) return fail('Your name can’t be empty');
@@ -855,6 +859,7 @@ async function syncAlerts(env, userId, watch, al) {
     const v = await env.PUSH.get(sub_key, 'json');
     if (!v) { await unlinkAlerts(env, sub_key); continue; }
     if (v.watch?.length === watch.length && v.watch.every((k, i) => k === watch[i]) && JSON.stringify(v.al || null) === JSON.stringify(al)) continue;
+    if (await alertsFull(env, userId)) return;   // (tomorrow's first save puts it right)
     await env.PUSH.put(sub_key, JSON.stringify({ ...v, watch, al })); await stillLinked(env, sub_key);
   }
 }

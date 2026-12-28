@@ -12,7 +12,7 @@
 // The hourly run works through subscribers in batches of ten.
 
 import { ukNext } from '../../scripts/uk-day.mjs';
-import { linkAlerts, unlinkAlerts, stillLinked, over, caller, network, sessionUser, capped } from './auth.js';
+import { linkAlerts, unlinkAlerts, stillLinked, over, alertsFull, caller, network, sessionUser, capped } from './auth.js';
 
 // the site's data, by its domain: Cloudflare won't let one Worker fetch another's workers.dev address in the same account
 export const DATA = 'https://tenner.stream';
@@ -36,7 +36,9 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
   if (+req.headers.get('content-length') > 2e4) return json({ error: 'Bad request' }, 413, cors);
   const body = await capped(req, 2e4);
   if (url.pathname === '/push/unsubscribe') {
-    if (typeof body?.endpoint === 'string') { const id = `sub:${await sha(body.endpoint)}`; await env.PUSH.delete(id); if (env.DB) await unlinkAlerts(env, id); }
+    if (typeof body?.endpoint === 'string') { const id = `sub:${await sha(body.endpoint)}`;
+      if (!env.DB || await env.PUSH.get(id) !== null || !await over(env, `pu:${caller(req)}`, 10, 864e5)) await env.PUSH.delete(id);   // (one we don't know: only a few, as the store allows so many a day)
+      if (env.DB) await unlinkAlerts(env, id); }
     return json({ ok: true }, 200, cors);
   }
   if (url.pathname === '/push/subscribe') {
@@ -56,6 +58,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
     if (acct === 'no') return json({ error: 'Something went wrong. Try again' }, 500, cors);   // (never kept without whose it is, or it couldn't be found to delete)
     if (acct) watch = acct.watch;
     const entry = { sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, watch, ...(acct ? { al: acct.al } : {}) }, same = ['sub', 'watch', 'al'].every((k) => JSON.stringify(old?.[k]) === JSON.stringify(entry[k]));
+    if (!same && env.DB && await alertsFull(env, caller(req))) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
     if (!same) await env.PUSH.put(id, JSON.stringify({ ...entry, seen: old?.seen || [], at: Date.now() }));
     if (env.DB && req.headers.get('authorization') && !await stillLinked(env, id)) return json({ error: 'Signed out' }, 401, cors);
     return json({ ok: true }, 200, cors);
@@ -114,7 +117,9 @@ export async function pushMorning(env, force = false) {
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
   await env.PUSH.put('meta:trying', day);   // if nothing can be written down, nobody's told: they'd be told again every hour
   await openBook(env); const was = new Set(force ? [] : book.done), left = ids.filter((x) => !was.has(x));
-  let missed = false; for (let i = 0; i < left.length; i += 10) missed = await morningBatch(env, left.slice(i, i + 10), fresh, hour) || missed;
+  const long = [];   // whoever has a lot still to look up goes last, or one long Watchlist would use up every hour's requests
+  let missed = false; for (let i = 0; i < left.length; i += 10) missed = await morningBatch(env, left.slice(i, i + 10), fresh, hour, long) || missed;
+  if (long.length) missed = await morningBatch(env, long, fresh, hour) || missed;
   await saveBook(env);
   if (!missed || hour >= LAST) await env.PUSH.put('meta:morning', day);   // something that couldn't be looked up or sent is tried again each hour until the evening (nobody's told twice)
 }
@@ -159,7 +164,7 @@ export async function nextEpisode(env, id) {
   const key = new Request(`https://tenner-cache/next3/${day}/${id}`), hit = await caches.default.match(key);
   if (hit) { const e = await hit.json(); if (book.day === day) book.n[id] = e; return e; }
   const r = await fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
-  if (!r.ok) return r.status === 404 ? { title: '', nx: null } : null;
+  if (!r.ok) { if (r.status !== 404) return null; const none = { title: '', nx: null }; if (book.day === day) book.n[id] = none; return none; }   // TMDB has taken it down
   const d = await r.json(), { nx, us, e: n } = ukNext(d, day);   // the UK's day, not America's
   const lastSeason = n && n.season_number === Math.max(0, ...(d.seasons || []).map((x) => x.season_number));
   const ending = /Ended|Canceled/.test(d.status || '') || d.in_production === false || /\bfinal\b/i.test((d.seasons || []).find((x) => x.season_number === n?.season_number)?.name || '');
@@ -173,7 +178,7 @@ const dayName = (iso, today) => {
   const gap = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
   return gap <= 0 ? 'today' : gap === 1 ? 'tomorrow' : `on ${new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}`;
 };
-async function morningBatch(env, ids, fresh, hour) {
+async function morningBatch(env, ids, fresh, hour, long) {
   const { day } = ukNow(), last = new Date(Date.parse(day) + 3 * 864e5).toISOString().slice(0, 10);
   const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
   const leaving = (fresh.leaving || []).filter((x) => x.id && x.date >= day && x.date <= last);
@@ -185,6 +190,7 @@ async function morningBatch(env, ids, fresh, hour) {
     let bad = noAir;   // something of theirs couldn't be looked up, so they're not finished with
     const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []); let hits = [];
+    if (long && [...want].filter((k) => !book[k[0] === 't' ? 'n' : 'f'][k.slice(1)]).length > 25) { long.push(id); continue; }
     for (const x of leaving) {
       const k = `${x.type === 'movie' ? 'm' : 't'}${x.id}`, tag = `l${k}:${x.date}`;
       if (want.has(k) && !seen.has(tag)) hits.push({ tag, k, short: `${x.title} (leaving ${dayName(x.date, day)})`,
@@ -203,7 +209,7 @@ async function morningBatch(env, ids, fresh, hour) {
       for (const k of [...want].filter((k) => k[0] === 'm')) if (!(names[k] = await filmName(env, k.slice(1)).catch(() => ''))) bad = true;
       const later = Date.now();
       for (const [k, name] of Object.entries(names)) {
-        const x = (air.titles[fold(name)] || []).find((s) => s[2] === (k[0] === 'm' ? 1 : 0) && (!s[4] || s[4] === k) && s[1] > later && ukDayOf(s[1]) === day);
+        const x = (Object.hasOwn(air.titles, fold(name)) ? air.titles[fold(name)] : []).find((s) => s[2] === (k[0] === 'm' ? 1 : 0) && (!s[4] || s[4] === k) && s[1] > later && ukDayOf(s[1]) === day);
         const tag = `v${k}:${day}`;
         if (x && !seen.has(tag)) hits.push({ tag, k, short: `${name} (${x[0]}, ${ukTime(x[1])})`,
           title: `${name} is on ${x[0]} at ${ukTime(x[1])}`, body: 'From your Watchlist, on Freeview today.' });
