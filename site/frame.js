@@ -136,7 +136,7 @@
       [I.heart, 'Picks chosen for you', 'From what you watch and star'],
       [I.gear, 'Your stars, notes and settings', 'Kept safe, and the same everywhere'],
     ].map(([i, h, t]) => `<li>${i}<span class="cp">${h}<span class="dim nt">${t}</span></span></li>`).join('')}</ul><p class="q">Would you like to keep your account?</p><p class="dim" role="status"></p><div class="both"><button type="button" class="btn pri" data-p="stay">Yes, Keep My Account</button><button type="button" class="btn red" data-p="go">No, I’d Still Like to Delete It</button></div>`);
-    d.className = 'ask part'; d.setAttribute('aria-describedby', 'noteP'); let busy = false; const say = (m) => { d.querySelector('[role=status]').textContent = m; d.scrollTop = 1e4; };
+    d.className = 'ask part'; d.setAttribute('aria-describedby', 'noteP'); let busy = false; const say = (m) => { d.querySelector('[role=status]').textContent = m; };
     // while it's deleting it stays put: a second Escape (or Android's Back) closes a dialog whatever 'cancel' says, so it comes straight back
     d.addEventListener('cancel', (e) => { if (busy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     d.addEventListener('close', (e) => { if (busy) { e.stopImmediatePropagation(); d.style.animation = 'none'; d.showModal(); d.focus(); } }, true);
