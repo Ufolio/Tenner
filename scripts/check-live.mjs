@@ -40,7 +40,8 @@ await Promise.all([
     for (const s of d.services) for (const [k, t] of Object.entries(s.kept || {})) ok(hours(t) < 48, `${s.label}'s ${k === 'tv' ? 'shows' : 'films'} are ${age(hours(t))} old, as TMDB has stopped listing it`);
     for (const s of d.services) if (s.gone) ok(false, `TMDB no longer has number ${s.gone.join(' or ')}, which is part of ${s.label}: its titles are missing until its new number is written in`);
     ok(d.services.length >= 6, `${d.services.length} services`);
-    ok((await text(`${SITE}/t/t${d.overall.tv[0].id}/`)).includes('og:title'), 'share page for the No. 1 show');
+    const r = await fetch(`${SITE}/t/t${d.overall.tv[0].id}/`, { signal: AbortSignal.timeout(30000) }), t = await r.text(), its = createHash('sha256').update(t.match(/<script>([\s\S]*?)<\/script>/)?.[1] || '').digest('base64');
+    ok(t.includes('og:title') && r.headers.get('content-security-policy')?.includes(its), 'share page for the No. 1 show, and it may send people on');
   }),
   part('Browse', async () => { const d = await data('browse'); fresh('Browse', d.generatedAt, 2); ok(d.items.length >= 100, `Browse has ${d.items.length} titles`); 
     const m = Object.values((await data('browse-more')).items); ok(m.filter((x) => x[1]).length >= m.length * .9, `wide pictures for ${m.filter((x) => x[1]).length} of ${m.length} Browse titles`); }),

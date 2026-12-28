@@ -24,7 +24,7 @@
   }
   function dial() {
     const m = age(), h = Math.floor(m / 60);
-    if (!made) face(60, 60, 'minutes'); else if (m < 60) face(m, m, m === 1 ? 'minute old' : 'minutes old'); else face(60, h, h === 1 ? 'hour old' : 'hours old');
+    if (!made) face(60, 60, 'minutes'); else if (m < 60) face(m, m, m === 1 ? 'minute old' : 'minutes old'); else if (h < 48) face(60, h, h === 1 ? 'hour old' : 'hours old'); else face(60, Math.round(h / 24), 'days old');
   }
   dial(); setInterval(() => { if (!document.hidden && !busy) dial(); }, 30000);
 
@@ -36,7 +36,8 @@
   // today's No. 1, inside the big 1: TMDB crops the picture round its star, who stands in the number's stem
   function top({ one, screen, haze }) {
     if (!screen) return;
-    if (one) { const a = document.createElement('a'), p = $('.top1'); a.href = `./?t=t${+one.id}`; a.textContent = one.title; const l = document.createElement('span'), m = document.createElement('span'); l.append(a, ' is the No. 1 show today.'); m.textContent = 'Tomorrow, it could be anything.'; p.replaceChildren(l, m); }
+    if (one) { const a = document.createElement('a'), p = $('.top1'); a.href = `./?t=t${+one.id}`; a.textContent = one.title; const l = document.createElement('span'), m = document.createElement('span'); const old = Date.now() - made > 864e5;   // (no newer chart to be had: it says which day this one's from)
+      l.append(a, old ? ` was the No. 1 show on ${new Date(made).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' }).replace(' ', '\u00a0')}.` : ' is the No. 1 show today.'); m.textContent = `${old ? 'Today' : 'Tomorrow'}, it could be anything.`; p.replaceChildren(l, m); }
     const big = pic(screen); unpack(big).then(() => { if (big.naturalWidth) $('.no1 div').append(big); });
     const small = new Image(); small.crossOrigin = 'anonymous'; small.onload = () => { for (const g of document.querySelectorAll('.haze')) try { g.replaceChildren(blurred(small, g)); } catch { /* the room stays dark */ } }; small.src = haze;
   }

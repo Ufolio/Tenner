@@ -2,7 +2,7 @@
 // with / or Command K. The main site gives it its own titles (tnFind.source, in tenner.js); the pages of their own read the
 // same hourly files here. Its glass is one shape, drawn from a few springs: see pour()
 (() => {
-  const st = window.tnStore, { API } = st, { esc, I, still } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', app = document.querySelector('.app');
+  const st = window.tnStore, { API } = st, { esc, curl, I, still } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', app = document.querySelector('.app');
   const ODD = { æ: 'ae', Æ: 'ae', ø: 'o', Ø: 'o', ı: 'i' }, plainly = (s) => /^[ -~]*$/.test(s) ? s : s.replace(/[¼-¾⅐-⅞]/g, ' $&').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[æÆøØı]/g, (c) => ODD[c]);   // (most names have no accents to take off. Alien³ is alien3)
   const fold = (s) => plainly(String(s || '')).toLowerCase().replace(/&/g, ' and ').replace(/['’‘]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const folded = new Map(), foldName = (s) => { let f = folded.get(s); if (f === undefined) folded.set(s, f = fold(s)); return f; };   // every title's name is compared as you type
@@ -20,7 +20,8 @@
   };
   // a name with a number after it: dune 2021 is the year, stranger things season 5 (or just 5) the season, harry potter 2 the film in its series
   let endFor = '', tail = {}; const ending = (q) => { if (q !== endFor) { endFor = q; const m = /^(.+?)(?: (season|series|part|film|movie|episode|chapter))? (\w+)$/.exec(q), n = m ? +(SAME[m[3]] || m[3]) : 0; tail = !n ? {} : n > 1900 && n < 2100 ? { name: m[1], year: n } : n <= 40 ? { name: m[1], n, season: /^se/.test(m[2]) } : {}; } return tail; };
-  const answers = (t, q) => { const h = hit(t.title, q), e = h ? {} : ending(q); return h || !e.name || !(e.year ? Math.abs(t.year - e.year) < 2 : t.type === 'tv' && known(t)) || hit(t.title, e.name) < 3.5 ? h : 3.2; };
+  const answers = (t, q) => { const h = hit(t.title, q), e = !h || (h < 3.5 && h > 2 && t.type === 'movie') ? ending(q) : {}; if (h) return e.n && !e.season && !/\d/.test(sameName(t.title)[sameAs(q).length]) ? 3.3 : h;   // (star trek 2 is Star Trek II: The Wrath of Khan before it's a second season)
+    return !e.name || !(e.year ? Math.abs(t.year - e.year) < 2 : t.type === 'tv' && known(t)) || hit(t.title, e.name) < 3.5 ? h : 3.2; };
   // the titles that answer it, best first; the most popular of each kind first
   const sift = (from, q) => {
     const l = [], sort = () => l.sort((a, b) => b[1] - a[1] || (b[0].pop || 0) - (a[0].pop || 0)); for (const t of from) { const h = answers(t, q); if (h) l.push([t, h]); } sort();
@@ -33,7 +34,8 @@
   // near: what sift found. said: the search service's answer, best first (none until it comes). The names here that are what's typed, or start with it, then the rest of its answer.
   // Its first leads when nothing here is called that, or only something few have heard of is (endgame, no way home)
   function merge(near, said, q) {
-    const h = (t) => answers(t, q), on = near.filter((t) => known(t) && h(t) > 2), named = on.filter((t) => h(t) > 3), t = said[0], n = t ? h(t) : 0, sure = (x) => known(x) || h(x) > 2 || x.r > 0;   // (the service only gives a score with twenty votes behind it)
+    const h = (t) => answers(t, q); if (ending(q).year) said = [...said].sort((a, b) => (h(b) > 3) - (h(a) > 3));   // (dune 1984: the one from that year)
+    const on = near.filter((t) => known(t) && h(t) > 2), named = on.filter((t) => h(t) > 3), t = said[0], n = t ? h(t) : 0, sure = (x) => known(x) || h(x) > 2 || x.r > 0;   // (the service only gives a score with twenty votes behind it)
     const lead = !known(t || { s: [] }) ? n > 3 && named.every((x) => !(x.pop > .9) && h(x) <= n) : n > 1 && (!named.length || (n === 2 && q.length > 3 && t.pop > 1 && named.every((x) => !(x.pop > 1))));
     return [...new Set([...lead ? [t] : [], ...on, ...said.filter(sure), ...said, ...near])];
   }
@@ -60,22 +62,25 @@
     return slipped = l.sort((x, y) => x[1] - y[1] || (y[0].pop || 0) - (x[0].pop || 0)).filter((x) => x[1] < l[0][1] + 2).slice(0, 6).map((x) => x[0]);
   }
   const W = { tv: 'Show', movie: 'Film' }, file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp))$/i.exec(u || ''); return m ? '/' + m[1] : ''; }, small = matchMedia('(max-width:760px)');
-  const find = window.tnFind = { fold, foldName, sameName, hit, sift, merge, series, slips, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
+  // 502: TMDB was too busy for it. That passes in a moment, so it's asked twice more before anyone's told
+  const reach = (path, waits = [700, 1500]) => fetch(API + path, { signal: AbortSignal.timeout?.(15e3) }).then((r) => r.ok ? r.json()
+    : r.status === 502 && waits.length ? new Promise((y) => { setTimeout(y, waits[0]); }).then(() => reach(path, waits.slice(1))) : Promise.reject(r.status));
+  const find = window.tnFind = { fold, foldName, sameName, hit, sift, merge, series, slips, reach, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
 
   // Kept light: one blur, on the glass alone; the page behind stops moving while it's open; every title (a big file) is only fetched once
   // you type; each letter looks through what the last one found; and posters off the edge wait until they're near
 
   // ---------- titles for the pages of their own ----------
   function files() {
-    const T = new Map(), get = (n) => fetch(`data/${n}.json`).then((r) => r.ok ? r.json() : null).catch(() => null), day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), today = day.format(new Date()), l = (x) => Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [];
+    const T = new Map(), get = (n) => fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }).then((r) => r.ok ? r.json() : null).catch(() => null), day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), today = day.format(new Date()), l = (x) => Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [];
     const put = (k, x) => { const t = T.get(k); if (!t) T.set(k, { k, type: k[0] === 'm' ? 'movie' : 'tv', s: [], ...x }); else for (const f in x) if (x[f] && !(Array.isArray(x[f]) ? t[f]?.length : t[f])) t[f] = x[f]; return T.get(k); };
-    const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: window.tnFrame.curl(String(x.title || '')), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
+    const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: curl(String(x.title || '')), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
     let sets = [], hot = [], fresh = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid;
     const rules = () => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } };   // (read again now and then, not for every title)
     const self = {
       size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets, ready: () => ready, busy: () => began === 2 && !full,   // busy: every title is still on its way
       ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && ['18', 'R18', '', undefined].includes(t.c)) && (!lock || t.c === 'U' || t.c === 'PG'); },
-      take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: window.tnFrame.curl(String(x.title || '')), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
+      take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: curl(String(x.title || '')), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
       tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
       start() {
         if (began) return; began = 1;
@@ -89,7 +94,7 @@
         if (began > 1) return; began = 2; get('all').then(async (d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n) || !Array.isArray(d.ck) || !Array.isArray(d.sk)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
           const on = new Map(); let at = performance.now();
           for (let i = 0; i < n; i++) { if (i % 64 === 63 && performance.now() - at > 8) { await new Promise((r) => setTimeout(r)); at = performance.now(); }   // a little at a time, so typing never sticks
-            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: window.tnFrame.curl(String(d.n[i] || '')), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; t.v = +d.v?.[i] || 0; sameName(t.title); } full = true; find.fresh(); });
+            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: curl(String(d.n[i] || '')), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; t.v = +d.v?.[i] || 0; sameName(t.title); } full = true; find.fresh(); });
       },
       all: (q) => { location.href = `./#q=${encodeURIComponent(q)}`; },
     };
@@ -100,7 +105,7 @@
   const asked = new Map();
   function ask(path) {   // undefined: on its way. null: it couldn't answer, and it's asked again in a while
     if (asked.has(path)) return asked.get(path).d; const e = { d: undefined }; asked.set(path, e);
-    fetch(API + path, { signal: AbortSignal.timeout?.(15e3) }).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((d) => { if (!Array.isArray(d?.results)) throw 0; d.results = d.results.filter((x) => x && typeof x === 'object'); e.d = d; if (path.startsWith('/search')) e.l = src.take(d); }).catch(() => { e.d = null; setTimeout(() => asked.delete(path), 15e3); }).then(find.fresh);
+    reach(path).then((d) => { if (!Array.isArray(d?.results)) throw 0; d.results = d.results.filter((x) => x && typeof x === 'object'); e.d = d; if (path.startsWith('/search')) e.l = src.take(d); }).catch(() => { e.d = null; setTimeout(() => asked.delete(path), 15e3); }).then(find.fresh);
   }
 
   // ---------- what's in it ----------
@@ -115,7 +120,7 @@
     if (!now) {
       const seen = st.seen.map(), off = st.prefs.get().seenoff !== false, saved = st.saved.all().filter((x) => !off || !seen[x.k]?.[0]).map((x) => src.get(x.k) || { k: x.k, type: x.type, title: x.title, year: x.year, img: file(x.poster), s: [] });
       const l = [...src.tabs(), ['saved', 'Watchlist', saved]].map(([id, n, x]) => [id, n, x.filter(src.ok)]).filter((x) => x[2].length), on = l.find((x) => x[0] === tab) || l[0];
-      return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && st.get('tenner-lock') !== '1' };
+      return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && !src.tabs().some((x) => x[2].some(Boolean)) };   // (with Family Mode on, there may be plenty and none of it shown)
     }
     src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come, or it now means something else: seve, seven, 7)
     if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n]; near = sift(was && had === n && !ending(now).name && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); }
@@ -125,7 +130,7 @@
       const said = (asked.get(path)?.l || []).filter(src.ok); l = merge(l, said, now); if (!busy) l = [...new Set([...slips(src.titles(), n, now, l).filter(src.ok), ...l])];
       people = (p?.results || []).filter((x) => file(x.photo) && x.pop > 1).slice(0, 12);
     }
-    if (now.length > 1) l = series(l, src.sets(), (k) => { const t = src.get(k); return src.ok(t) ? t : null; }, now); const sets = now.length > 1 ? src.sets().filter((c) => hit(c.name, now) && c.n).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
+    if (now.length > 1) l = series(l, src.sets(), (k) => { const t = src.get(k); return src.ok(t) ? t : null; }, now); const sets = now.length > 1 ? src.sets().filter((c) => hit(c.name, now) > 1 && c.n).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
     const lead = l.slice(0, star(people[0], l, now) ? 0 : 6), top = l.some((t) => known(t) && hit(t.title, now) >= 3.5) ? [] : sets.filter((c) => c.in !== 'series' && hit(c.name, now) >= 3.5).slice(0, 1), by = { all: () => [...(lead.length ? top : []).map(set), ...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).filter((c) => !lead.length || !top.includes(c)).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
     const tabs = [['all', 'All', l.length + people.length + sets.length], ['tv', 'Shows', tv.length], ['movie', 'Films', films.length], ['people', 'People', people.length], ['sets', 'Collections', sets.length]].filter((x) => x[2]), on = tabs.some((x) => x[0] === tab) ? tab : 'all';
     return { tabs, on, tiles: tabs.length ? by[on]() : [], wait: (busy || src.busy()) && !tabs.length, failed };
@@ -189,25 +194,25 @@
   // On a phone it's a step of its own, so Back closes it and leaves you on the page. The step remembers what you'd looked for (find), so coming back to it, or a reload, brings it back
   let held = ''; const hold = () => { if (small.matches && !history.state?.find) history.pushState({ ...history.state, n: (history.state?.n || 0) + 1, find: {} }, ''); held = history.state?.find ? location.href : ''; };
   const from = (f) => ({ q: '', tab: '', x: 0, y: 0, ...f, n: history.state.n, at: location.href }), back = () => { const f = history.state?.find; if (f && !el?.open) { came = from(f); again(); } };
-  const keep = () => { came = { n: history.state?.n || 0, at: location.href, q, tab, y: box.scrollTop, x: box.scrollLeft }; if (held) history.replaceState({ ...history.state, find: { q, tab, y: came.y, x: came.x } }, ''); held = ''; };
+  const mark = () => { if (held) history.replaceState({ ...history.state, find: { q, tab, y: box.scrollTop, x: box.scrollLeft } }, ''); }, keep = () => { came = { n: history.state?.n || 0, at: location.href, q, tab, y: box.scrollTop, x: box.scrollLeft }; mark(); held = ''; };
   addEventListener('popstate', (e) => { const f = history.state?.find, at = held; held = ''; if (f) { came = from(f); if (!el) setTimeout(back); } else if (at === location.href) { e.stopImmediatePropagation(); find.shut(); } });   // (first to hear of it: the page under it hasn't changed)
   addEventListener('pageshow', () => setTimeout(back));
   function make() {
     el = document.createElement('dialog'); el.className = 'seek'; el.setAttribute('aria-label', 'Search');
     el.innerHTML = `<div class="fi"><div class="fi-in"><div class="fi-q">${I.find}<input type="search" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="80">${window.tnFrame.hint}<button type="button" class="every">Return for all results</button><button type="button" class="esc"><span>Esc to close</span><span>Cancel</span></button></div><div class="fi-b"><div class="fi-t" role="group" aria-label="Show"></div><div class="arr"><button type="button" class="btn sq" aria-label="Scroll back">${I.prev}</button><button type="button" class="btn sq" aria-label="Scroll forward">${I.next}</button></div></div><div class="fi-r"></div><p role="status"></p></div><svg class="rim" aria-hidden="true"><path/></svg></div>`;
-    app.append(el); pane = el.firstChild; box = pane.querySelector('.fi-r'); row = pane.querySelector('.fi-t'); rim = pane.querySelector('.rim path'); const inp = pane.querySelector('input'), all = () => { if (q.trim()) { const k = row.querySelector('[aria-pressed=true]')?.dataset.t; went = true; if (held) keep(); src.all([...q.trim()].slice(0, 80).join(''), k); leave(); } };
-    inp.addEventListener('input', () => { q = inp.value; clearTimeout(typing); typing = setTimeout(() => { settled = q; show(); }, 220); show(); });
+    app.append(el); pane = el.firstChild; box = pane.querySelector('.fi-r'); row = pane.querySelector('.fi-t'); rim = pane.querySelector('.rim path'); const inp = pane.querySelector('input'), all = () => { if (q.trim()) { const k = row.querySelector('[aria-pressed=true]')?.dataset.t; went = true; if (held) keep(); src.all([...q.trim()].slice(0, 80).join(''), k); done(); } };
+    inp.addEventListener('input', () => { q = inp.value; clearTimeout(typing); typing = setTimeout(() => { settled = q; mark(); show(); }, 220); show(); });
     inp.addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) return;   // still choosing characters (Safari only says so with 229)
       if (e.key === 'Enter') { e.preventDefault(); all(); } else if (e.key === 'ArrowDown') { e.preventDefault(); box.querySelector('a')?.focus(); } });
     box.addEventListener('keydown', (e) => { const a = e.target.closest('.sk'), by = small.matches ? 3 : 1, l = [...box.querySelectorAll('a')], i = l.indexOf(a), to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: small.matches ? i + by : i, ArrowUp: small.matches ? i - by : -1 }[e.key]; if (i < 0 || to === undefined) return; e.preventDefault(); if (to < 0) inp.focus(); else l[to]?.focus(); });
     box.addEventListener('click', (e) => { if (e.target.closest('.none .btn')) { asked.clear(); src.again(); inp.focus(); show(); } });
-    row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; show(); } });
+    row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; mark(); show(); } });
     pane.querySelector('.esc').addEventListener('click', (e) => { e.preventDefault(); leave(); }); pane.querySelector('.every').addEventListener('click', (e) => { e.preventDefault(); all(); });
     pane.querySelectorAll('.arr button').forEach((b, i) => b.addEventListener('click', () => box.scrollBy({ left: (i ? 1 : -1) * box.clientWidth * .8, behavior: still() ? 'auto' : 'smooth' })));
     box.addEventListener('scroll', arrows, { passive: true }); box.addEventListener('touchmove', () => inp.blur(), { passive: true });   // the keyboard makes room as you scroll
     box.addEventListener('wheel', (e) => { if (small.matches || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || box.scrollWidth <= box.clientWidth) return; e.preventDefault(); box.scrollLeft += e.deltaY; }, { passive: false });
     box.addEventListener('load', (e) => { e.target.dataset.ok = ''; }, true); box.addEventListener('error', (e) => { const i = e.target, p = i.closest?.('.ps'); if (p) p.innerHTML = `<b>${esc(p.nextElementSibling?.textContent || '')}</b>`; }, true);
-    let out = false; el.addEventListener('pointerdown', (e) => { out = e.target === el; }); el.addEventListener('click', (e) => { if (e.target === el && out) leave(); else if (e.target.closest('.sk[href]') && !(e.metaKey || e.ctrlKey || e.shiftKey)) { went = true; keep(); setTimeout(() => { if (location.href === came?.at) { came = null; if (find.source) went = !history.state?.find; } leave(); }); } });
+    let out = false; el.addEventListener('pointerdown', (e) => { out = e.target === el; }); el.addEventListener('click', (e) => { if (e.target === el && out) leave(); else if (e.target.closest('.sk[href]') && !(e.metaKey || e.ctrlKey || e.shiftKey)) { went = true; keep(); setTimeout(done); } });
     el.addEventListener('cancel', (e) => { e.preventDefault(); leave(); }); el.addEventListener('close', () => { if (!el.open) end(); });   // (closed by something else, such as the card for a locked account)
     addEventListener('resize', () => { if (el.open) show(); }); small.addEventListener('change', () => { if (el.open) { row._h = ''; show(); } });   // (a phone's buttons sit elsewhere)
     window.visualViewport?.addEventListener('resize', () => { if (el.open) fit(); }); addEventListener('popstate', () => { find.shut(); if (came && came.at === location.href && came.n === (history.state?.n || 0)) again(); }); addEventListener('pageshow', (e) => { if (e.persisted && el.open) end(); });
@@ -222,6 +227,7 @@
     const c = came, d = document.querySelector('dialog[open]:not(.seek)'); came = null; if (d) { d.addEventListener('close', () => setTimeout(() => { if (location.href === c.at) { came = c; again(); } }), { once: true }); return; }
     open(c.q); if (!el.open) return; tab = c.tab; show(); box.scrollTo(c.x, c.y); if (small.matches) pane.querySelector('input').blur();   // (a phone's keyboard stays away)
   }
+  const done = () => { if (location.href === came?.at) { came = null; if (find.source) went = !history.state?.find; } leave(); };   // (it found the page you're already on: there's nothing to go Back from)
   function leave() {   // back up into the edge it came from
     if (!el.open || going) return; if (!went && history.state?.find) history.back(); if (still()) { end(); return; } going = true; window.tnFrame.bye(el, pane.firstChild); glass.h.to = -40; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; flow(); closing = setTimeout(end, 600);   // (and closed by then, even on a slow device)
   }

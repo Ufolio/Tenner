@@ -18,7 +18,7 @@
     const token = new URLSearchParams(location.hash.slice(1)).get('confirm'); if (!token) return; history.replaceState(null, '', location.pathname);
     done('Sending Your Message', 'One moment…', 'mail');
     const r = await fetch(`${API}/contact/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }), signal: AbortSignal.timeout(15000) }).catch(() => null);
-    if (r?.ok) return done('Message Sent', 'Thank you. Your email is confirmed and we’ve got your message. We’ll reply, usually within 24 hours.');
+    if (r?.ok && (await r.json().catch(() => null))?.ok) return done('Message Sent', 'Thank you. Your email is confirmed and we’ve got your message. We’ll reply, usually within 24 hours.');
     if (r?.status === 410) return done('That Link Doesn’t Work Any More', 'It may have run out, or your message has already reached us. If you haven’t heard back in a day or two, write to us again.', 'mail', '<a class="btn" href="contact.html">Write Again</a>');
     done('That Didn’t Send', 'Your message is still waiting. Check your connection, then try again.', 'mail', '<button type="button" class="btn pri">Try Again</button>'); $('#write .btn').onclick = () => { location.hash = `confirm=${token}`; };
   };
@@ -33,7 +33,8 @@
     const all = `Contact form\nName: ${name}\nEmail: ${mail}\nAbout: ${about}\n\n${text}`;   // the service takes 1,000 characters: the boxes' own limits keep it under
     try {
       const t = window.tnStore.account.token?.(), r = await fetch(`${API}/feedback`, { method: 'POST', headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: JSON.stringify({ text: all, page: '/contact', contact: { name, email: mail, text: `About: ${about}\n\n${text}` } }), signal: AbortSignal.timeout(15000) }); if (!r.ok) throw r;
-      if ((await r.json().catch(() => ({}))).check) done('Check Your Inbox', `We’ve emailed ${esc(mail)}. Tap the link within a day to confirm it’s you and send your message. We’ll reply to that address.`, 'mail');
+      const d = await r.json(); if (!d.ok) throw 0;   // (not our service's own answer: it can't be said to have gone)
+      if (d.check) done('Check Your Inbox', `We’ve emailed ${esc(mail)}. Tap the link within a day to confirm it’s you and send your message. We’ll reply to that address.`, 'mail');
       else done('Message Sent', `Thank you, ${esc(name)}. We’ll reply to ${esc(mail)}, usually within 24 hours.`);
     } catch (x) {
       b.disabled = false; if (x?.status === 400) return wrong($('#cMail'), 'Check your email address.');

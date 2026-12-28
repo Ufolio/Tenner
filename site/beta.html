@@ -8,8 +8,9 @@
   <!-- the beta home page is now Tenner's home page -->
   <link rel="canonical" href="https://tenner.stream/">
   <meta http-equiv="refresh" content="0; url=./">
-  <script>location.replace('./' + location.search + location.hash);</script>
   <style>html{background:#000;color-scheme:dark}</style>
+  <script>try{const t=localStorage.getItem('tenner-theme');if(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.style.cssText='background:#fff;color-scheme:light'}catch{}
+    location.replace('./' + location.search + location.hash);</script>
 </head>
 <body><p><a href="./">Tenner has moved to its home page</a></p></body>
 </html>

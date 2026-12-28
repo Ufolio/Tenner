@@ -1,5 +1,5 @@
 // Backups, lists brought in from Letterboxd, IMDb, Trakt and Netflix, and moving to another device with a link or a
-// code. Fetched by tenner.js the first time it's needed. Files are read on the device: only titles' names, years and
+// code. Fetched by tenner.js the first time it's needed. Files are read on the device: only titles' names or
 // IMDb numbers go to Tenner's search service, to find each one.
 window.tnTransfer = (say) => {
   const { API, saved, progress, services, prefs, stars, account, obj } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';

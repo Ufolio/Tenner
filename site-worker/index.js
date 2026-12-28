@@ -1,7 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
 const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
-const VERSION = '3.86.0';   // the same as the pages' own (?v=)
+const VERSION = '3.87.0';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -14,6 +14,9 @@ async function prints(html) {
   const all = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
   return (await Promise.all(all)).map((d) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(d)))}'`).join(' ');
 }
+// a title's own page is white from the start for people using Day, then sends you on (made by scripts/fetch-data.mjs: change both together). The second is how it was until 3.87.0, for pages the hourly job hasn't made again yet
+const LIGHT = `try{const t=localStorage.getItem('tenner-theme');if(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.style.cssText='background:#fff;color-scheme:light'}catch{}`;
+const sendsOn = (k) => [LIGHT, ''].map((day) => `<script>${day}location.replace('../../?t=${k}')</script>`).join('');
 async function rules(html, google) {
   const g = google ? ` ${GOOGLE}` : '';
   return [`default-src 'self'`, `script-src 'self' ${await prints(html)}${g}`, `style-src 'self' 'unsafe-inline'${g}`, `connect-src 'self' ${API}${g}`,
@@ -37,7 +40,7 @@ export default {
     // a trailer's picture, passed on from YouTube, so that nobody's browser asks YouTube for anything until they press play
     const still = url.pathname.match(/^\/still\/([\w-]{11})\.jpg$/);
     if (still) {
-      const pic = await fetch(`https://i.ytimg.com/vi/${still[1]}/mqdefault.jpg`, { cf: { cacheEverything: true, cacheTtl: 604800 } }).catch(() => null);
+      const pic = await fetch(`https://i.ytimg.com/vi/${still[1]}/mqdefault.jpg`, { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 604800, '300-599': 0 } } }).catch(() => null);
       if (!pic?.ok || !pic.headers.get('content-type')?.startsWith('image/')) return new Response('Not found', { status: 404, headers: EVERY });
       return new Response(pic.body, { headers: { ...EVERY, 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=604800' } });
     }
@@ -53,7 +56,7 @@ export default {
     if (html) for (const [k, v] of Object.entries(PAGE)) h.set(k, v);
     if (html && tv) h.set('clear-site-data', '"storage"');   // what the guide kept on people's devices, its sign-in too
     if (url.pathname === '/staff') h.set('x-robots-tag', 'noindex, nofollow');
-    if (text !== null) h.set('content-security-policy', await rules(url.pathname.startsWith('/t/') && got.ok ? `<script>location.replace('../../?t=${share?.[1]}')</script>` : text, url.pathname === '/account'));
+    if (text !== null) h.set('content-security-policy', await rules(url.pathname.startsWith('/t/') && got.ok ? sendsOn(share?.[1]) : text, url.pathname === '/account'));
     // Tenner promises no tracking and no cookies. no-transform stops Cloudflare adding its visitor analytics, and the bot
     // check that sets a cookie, to the pages on their way out. A 304 has no type, and must carry it too
     if (html || got.status === 304) {

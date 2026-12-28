@@ -133,8 +133,9 @@
       await Promise.race([alerts.disable(), new Promise((r) => setTimeout(r, 1500))]); put(LEFT, null); if (get(SES)) account.forget();
     },
     async call(method, path, body) {
-      const t = get(SES), r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
-      const d = await r.json().catch(() => ({}));
+      const t = get(SES), lost = () => { throw new TypeError('No answer'); };   // (too slow, dropped half way, or not our service's own answer: all the same as no connection)
+      const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout?.(method === 'PUT' ? 6e4 : 3e4) }).catch(lost);
+      const d = await r.json().catch(() => r.ok ? lost() : {});
       if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) { if (owed && !d.deleted && !leaving && account.user()) put(LEFT, JSON.stringify({ who: account.user().created, at: Date.now(), data: account.local() })); account.forget(); if (d.deleted && !dropping) say('tn:gone'); }   // (a wrong password isn't the end of a session)
       if (t && get(SES) === t) { if (r.status === 423) account.lock(true); else if (r.ok && path.startsWith('/me')) account.lock(false); }
       if (r.status === 403 && d.prove && account.prove) {   // it has to be sure it's you first: the account page asks (account.js), then this is tried again
