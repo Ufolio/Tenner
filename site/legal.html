@@ -23,7 +23,7 @@
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
   <style>@view-transition{navigation:auto}</style><link rel="expect" href="#drawn" blocking="render"><!-- the page you came from stays up until this one is drawn -->
-  <link rel="stylesheet" href="tenner.css?v=3.67.4">
+  <link rel="stylesheet" href="tenner.css?v=3.68.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -35,148 +35,168 @@
       <div class="you"><span class="av" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2l5.500 2v4.300c0 3.600-2.300 6.300-5.500 7.700-3.200-1.400-5.500-4.100-5.500-7.700V4zM6.500 9l1.800 1.800 3.300-3.500"/></svg></span><h1>Privacy and Terms</h1><p>What Tenner keeps, and what it doesn’t.</p></div>
       <div class="small-print">
         <div class="docs">
-        <section class="box faq" id="privacy"><div class="hd"><h2>Privacy Policy</h2><span class="r dim">Updated 25 December 2026</span></div>
-          <details open><summary>Overview</summary><div class="tx">
-            <p>Tenner (“we”, “us”, “our”) is a website that shows the UK’s most popular shows and films on Netflix, Disney+, Prime Video, HBO Max, Paramount+, Apple TV, NOW and more, updated every hour. This policy explains what information is involved when you visit the site and what choices you have.</p>
-            <p>The short version: unless you choose to create an account, we don’t collect or store any personal information about you. There’s no advertising and no tracking. Accounts are optional, and so are emails to us and Watchlist alerts; each is explained below.</p>
+        <section class="box faq" id="privacy"><div class="hd"><h2>Privacy Policy</h2><span class="r dim">Updated 28 December 2026</span></div>
+          <p class="lead dim">You can browse Tenner without telling us who you are. There are no adverts, no tracking and no analytics, and we never sell your information. If you make an account, we keep only what it needs to work, and you can delete it whenever you like.</p>
+          <details><summary>Who We Are</summary><div class="tx">
+            <p>Tenner is an independent website made in the UK, at tenner.stream, with Tenner TV at tv.tenner.stream. In this policy “we”, “us” and “Tenner” mean the person who runs it, who decides how your information is used (in data protection law, the “controller”).</p>
+            <p>For anything about your information, email <a href="mailto:support@tenner.stream">support@tenner.stream</a> or use the <a href="contact.html">Contact page</a>.</p>
           </div></details>
-          <details id="collect"><summary>Information We Collect</summary><div class="tx">
-            <p>We don’t collect personal information when you visit the site. In particular, the site does not use:</p>
-            <ul>
-              <li>analytics or visitor-tracking tools;</li>
-              <li>advertising or advertising networks;</li>
-              <li>cookies of any kind, including for accounts (see <a href="#cookies">Cookies</a>).</li>
-            </ul>
-            <p>We don’t ask for your location. The charts are for the UK as a whole. Tenner TV asks which part of the UK you live in, to show the right BBC and ITV; that stays on your device.</p>
-            <p><strong>If you contact us.</strong> When you use the form on the <a href="contact.html">Contact page</a>, what you type (your name, email address and message) is emailed to us through Resend. When you write to <a href="mailto:support@tenner.stream">support@tenner.stream</a>, we receive your email address and whatever you include in your message. We use it only to read and reply to you. We don’t add you to any mailing list or share your details with anyone. Emails are kept only as long as needed to deal with your message, and you can ask us to delete them at any time. Our email provider processes messages under its own privacy policy.</p>
-            <p><strong>If you turn on Watchlist alerts.</strong> Alerts are off unless you switch them on. When you do, your browser gives Tenner a push address for this device (made by your browser’s own notification service, such as Apple’s, Google’s or Mozilla’s), and Tenner keeps it on Cloudflare together with the list of titles on your Watchlist (their TMDB numbers only), so it can tell you when one of them arrives on a service, gets a new season or episode, or is about to leave. It’s linked to your account, and kept with your alert choices, quiet hours and which alerts you’ve already had, but not with your name, email address or location. The list is updated when your Watchlist changes, and both are deleted when you turn alerts off, or when your browser tells us the address no longer works. Alerts are sent through your browser’s notification service and are encrypted so that only your device can read them.</p>
-            <p><strong>If you turn on the Sunday email.</strong> It’s off unless you switch it on in Settings while signed in. Tenner then sends one email each Sunday to your account’s confirmed email address (the one you signed up with, or your Google account’s), using the Watchlist and services already kept with your account. Every email has an unsubscribe link, and switching it off in Settings works too. Emails are sent through Resend.</p>
-            <p><strong>If you import from another app.</strong> When you import a Letterboxd, IMDb, Trakt or Netflix file, it’s read on your device. Only the names, years and IMDb numbers of the titles in it are sent to Tenner’s search service to find each one; the file itself is never uploaded or kept.</p>
-            <p><strong>If you create an account.</strong> Accounts are optional: the charts and everything to browse work without one. You need one for a Watchlist, alerts and the Sunday email. If you make one, we keep:</p>
-            <ul class="rows">
-              <li><strong>Your name</strong>, as you typed it (or your first name from Google), and the colour you choose for your initial;</li>
-              <li><strong>How you sign in:</strong> the public half of each passkey you add (the private half never leaves your device or password manager); if you use Google, Google’s number for your account, your email address and your profile picture’s address; if you use an email and password, your email address and a scrambled copy of your password (it’s scrambled on your device before it’s sent, and again by us, so we never see or keep the password itself). We keep these only to recognise you, show which accounts are linked and, if you ask, email you a link to reset your password;</li>
-              <li><strong>Your photo,</strong> if you add one. It has a long random address, and anyone who has that address can open it. It’s deleted when you change it, remove it or delete your account, though copies already loaded can take up to a week to disappear;</li>
-              <li><strong>What you keep in Tenner:</strong> your Watchlist, the titles you’ve loved, which way you swiped titles in Discover, where you’re up to in shows, what you’ve marked as watched or not interested, your notes on titles (only you can see them), your services and your settings, and the channels you star and reminders you set on Tenner TV, so they’re the same on every device you sign in on;</li>
-              <li><strong>Where you’re signed in:</strong> the kind of device (such as “iPhone”), when you signed in and when it was last used. The sign-in itself is a random code kept on your device; we store only a scrambled copy of it;</li>
-              <li><strong>A count of tries,</strong> so nobody can guess passwords or flood an inbox: when you sign up, sign in, ask us for an email or send us a message, a scrambled form of your connection’s address (and of the email address typed) is kept for up to a day and then deleted;</li>
-              <li><strong>Your shared list link</strong>, if you turn sharing on. Anyone with the link can see your name, picture and Watchlist until you turn it off.</li>
-            </ul>
-            <p><strong>Who can see your account.</strong> Only the person who runs Tenner, and only to help you or to keep Tenner safe. They can see your name, email address and whether it’s confirmed, how you sign in, when you joined and were last active, the kinds of device you’re signed in on and whether your Watchlist is shared. The page they use never shows what’s on your Watchlist, your notes, your password or your passkeys. They can send you a password reset, sign you out, or lock, suspend, ban or delete an account. What they do, the account’s name and the reason are written in a record that’s kept for a year, even if the account is deleted. If an account is banned, a scrambled copy of its email address (and Google’s number for it) is kept until the ban is lifted, so it can’t be used to sign up again. If you think a decision about your account is wrong, <a href="mailto:support@tenner.stream">email us</a>.</p>
-            <p>This is kept in a database run by Cloudflare. We use it only to run your account. You can see it on the Account page, sign out of any device, and <a href="account.html">delete your account</a> there at any time, which removes everything above straight away, apart from that record and any ban. Accounts don’t use cookies: how this device stays signed in is explained in <a href="#device">Information Stored on Your Device</a>.</p>
-
-            <p><strong>Feedback.</strong> What you write in Send Feedback on Tenner TV is emailed to us with the page you were on, and nothing about who you are. (Messages are counted, as described above, so nobody can flood us with them.)</p>
+          <details id="collect"><summary>What We Collect</summary><div class="tx">
+            <p><strong>If you only browse,</strong> we don’t ask for or build up anything about you. Your connection’s address (IP address) reaches the companies that deliver the site, as it does with every website, and we count requests for a short time to stop abuse. Both are explained below.</p>
+            <p><strong>If you make an account,</strong> we keep:</p>
+            <ul class="rows"><li><strong>Your name and picture</strong><br>The name you type, or your name from Google, the colour of your initial, and a photo if you add one. A photo has a long random address, and anyone who has that address can open it.</li><li><strong>How you sign in</strong><br>With a password: your email address, whether you’ve confirmed it, and a scrambled copy of your password. It’s scrambled on your device before it’s sent and again by us, so we never see the password itself. With Google: your email address, your picture’s address and Google’s number for your account. With a passkey: its public half and a label. The private half, and your face or fingerprint, never leave your device or password manager.</li><li><strong>What you save</strong><br>Your Watchlist, the titles you love, swipe past, mark as watched or hide, where you’re up to in shows, your notes, your streaming services and your settings. From Tenner TV: your starred channels and reminders.</li><li><strong>Where you’re signed in</strong><br>The kind of device, such as “iPhone”, when you signed in and when it was last used, with a scrambled copy of the code that keeps it signed in.</li><li><strong>Your shared list</strong><br>A private link, if you turn sharing on. Anyone with the link can see your name, picture and Watchlist until you turn it off.</li></ul>
+            <p><strong>If you turn on alerts,</strong> we keep the address your browser gives us for sending notifications to that device, the titles on your Watchlist (as numbers), your alert choices and quiet hours, and which alerts you’ve had. Alerts are encrypted so only your device can read them.</p>
+            <p><strong>If you turn on the Sunday email,</strong> we use your confirmed email address, Watchlist and services to write it, and note the last one we sent. Every one has an unsubscribe link.</p>
+            <p><strong>If you contact us,</strong> we get your name, your email address and what you write. We may first email you a link to check the address is yours: your message waits until you tap it, and is deleted after a day if you don’t. Send Feedback on Tenner TV sends only your words and the page you were on.</p>
+            <p><strong>If you import a file</strong> from Letterboxd, IMDb, Trakt or Netflix, it’s read on your device and never uploaded. Only the titles, years and IMDb numbers in it are sent to our search service, to find each one.</p>
+            <p><strong>To keep Tenner safe,</strong> we count sign-ins, sign-ups, emails and messages. For some of these we keep a scrambled form of the connection’s address, or of the email address typed, for about a day.</p>
+            <p>We don’t ask for your date of birth, address, phone number, payment details or exact location, or for sensitive information such as your health or beliefs. Please don’t put any in your notes or messages.</p>
           </div></details>
-          <details id="device"><summary>Information Stored on Your Device</summary><div class="tx">
-            <p>To make the site work better, your browser keeps a few things on your own device:</p>
-            <ul class="rows">
-              <li><strong>Your theme:</strong> if you pick Auto or Light instead of Dark, and whether you’ve turned animations off or turned on Family Mode, which only shows U and PG titles.</li>
-              <li><strong>Shows, Films or Both:</strong> which charts you last chose to see.</li>
-              <li><strong>An offline copy:</strong> the site’s pages, its latest charts and some recent posters, so Tenner opens quickly and still works without a connection (especially if you add it to your Home Screen).</li>
-              <li><strong>Your Watchlist:</strong> the titles you save, with their names and posters. You need an account to keep one. It’s stored in your account, with a copy on this device while you’re signed in, and it’s only shown while you are.</li>
-              <li><strong>Tenner TV:</strong> your starred channels, your reminders, the part of the UK you chose and the last channel you looked at.</li>
-              <li><strong>My services:</strong> the streaming services you’ve told Tenner you use, if you choose them, so every page can stick to what you can watch.</li>
-              <li><strong>Your settings:</strong> the choices you make on the Settings page.</li>
-              <li><strong>Your progress:</strong> the season and episode you’re up to in shows you’re watching, if you set it. It stays on this device unless you’re signed in, when your account keeps it too.</li>
-              <li><strong>Discover:</strong> the titles you’ve swiped past, so they don’t come round again (up to the 1,500 most recent), whether you last chose shows, films or both, and which way you swiped, used only to suggest things you might like in For you.</li>
-              <li><strong>Browse:</strong> whether you like posters or a list.</li>
-              <li><strong>Hearts:</strong> the shows and films you’ve loved, used only to suggest things you might like in For you.</li>
-              <li><strong>Your sign-in,</strong> if you have an account: the random code that keeps this device signed in, a copy of your name, picture, email address and colour so the menu can show who’s signed in straight away, and when your Watchlist, services and settings last changed, so your devices stay in step. If you turn off Remember me as you sign in, this device also keeps a note of that and of when Tenner was last open, so it can sign you out once you’ve closed it. They’re removed when you sign out, or when you’re signed out from another device. So are your Watchlist, progress, notes, services and settings: your account keeps them, and they come back when you sign in again. If this device has changes your account hasn’t had yet, a copy of them stays here until they’re sent: for up to a month if you were signed out from another device, or two weeks (with the sign-in code) if Remember me is off.</li>
-              <li><strong>Passkeys,</strong> if you add one: these are kept by your device or password manager, not by Tenner.</li>
-            </ul>
-            <p>Your filters and searches on Browse live only in the page’s address, so you can bookmark or share them; they aren’t saved anywhere. <strong>Move to another device</strong> (in Settings, when you’re signed in) puts your Watchlist, progress and services into a link or QR code that only you see; nothing is uploaded. Apart from Watchlist alerts and your account, if you choose them (above), none of this is ever sent to us or anyone else. You can remove it at any time by clearing your browser’s data for this site.</p>
+          <details><summary>Where It Comes From</summary><div class="tx">
+            <p>Nearly all of it comes from you or your device. If you use Sign in with Google, Google gives us your name, email address, picture and account number. We don’t buy information about you or gather it from anywhere else.</p>
           </div></details>
-          <details id="services"><summary>Third-Party Services</summary><div class="tx">
-            <p>Like every website, Tenner relies on a few outside services. When your browser connects to them, they receive the technical details that any web request carries, such as your IP address and browser type. Each handles that information under its own privacy policy:</p>
-            <ul class="rows">
-              <li><strong>Cloudflare</strong> hosts the website and its hourly charts, and runs Tenner’s search service. Cloudflare may log visitors’ IP addresses for security, to keep the service running and to turn away automated traffic. When you search all films, shows and people, or open a cast list, what you typed or opened is passed to TMDB to find the answer. If TMDB finds no good match, the words you typed are also sent to Wikipedia, to work out what you meant; nothing that identifies you goes with them. The search service also keeps the push address and Watchlist of anyone who turns on alerts, and holds accounts for anyone who makes one (see <a href="#collect">Information We Collect</a>). Nothing else is stored against you. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s Privacy Policy</a>.</li>
-              <li><strong>GitHub</strong> runs the automated process that gathers the charts every hour. Your browser doesn’t contact GitHub while you use Tenner. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">GitHub’s Privacy Statement</a>.</li>
-              <li><strong>TMDB</strong> (The Movie Database) supplies the posters, artwork and service logos, which your browser loads directly from TMDB’s image servers. See <a href="https://www.themoviedb.org/privacy-policy" target="_blank" rel="noopener">TMDB’s Privacy Policy</a>.</li>
-              <li><strong>Sky</strong> supplies some programme pictures on Tenner TV, which your browser loads directly from its image server.</li>
-              <li><strong>Google</strong> provides Sign in with Google. Its button loads from Google only on the Account page, and only Google’s sign-in is involved: if you use it, Google tells us your account number, name, email address and picture. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>.</li>
-              <li><strong>Resend</strong> sends our emails (the link to confirm your email address when you sign up with a password, the link to reset your password, a note when either is changed, and the Sunday email if you turn it on), and passes on what you write in Send Feedback or on the Contact page: it receives that email and the address it goes to or came from. See <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend’s Privacy Policy</a>.</li>
-              <li><strong>YouTube</strong> plays trailers, and only when you press Trailer or open Trailer Reel, where they play one after another as you move through them. Tenner uses YouTube’s privacy-enhanced mode (youtube-nocookie.com), and nothing loads from YouTube before that. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>.</li>
-            </ul>
-            <p>The charts and where-to-watch details are gathered by our own automated process from TMDB (with where-to-watch data from JustWatch), FlixPatrol, Netflix’s published Top 10, Watchmode, Trakt, Wikidata and Wikipedia’s daily figures for its most viewed pages in the UK, which say nothing about any one reader. Your browser doesn’t contact JustWatch, FlixPatrol, Netflix, Watchmode, Trakt, Wikidata or Wikipedia while you use Tenner. Watchmode also supplies the Coming soon and Leaving soon dates and the rent and buy prices. If you follow a link to Netflix, TMDB or another site, that site’s own policies apply.</p>
+          <details><summary>Why We Use It, and Our Legal Reasons</summary><div class="tx">
+            <p>UK law says we need a reason, called a lawful basis, for each use of your information:</p>
+            <ul class="rows"><li><strong>To run your account</strong><br>Signing you in, keeping your devices in step, and sending the emails an account needs, such as a password reset. Reason: it’s needed for the service you asked for (contract).</li><li><strong>To send alerts and the Sunday email</strong><br>Only if you switch them on. Reason: your consent. You can withdraw it at any time by switching them off.</li><li><strong>To answer you</strong><br>Reading and replying to messages and feedback. Reason: our legitimate interest in helping people and improving Tenner.</li><li><strong>To keep Tenner safe and working</strong><br>Stopping password guessing, spam and overload, dealing with misuse, and keeping a record of what staff do. Reason: our legitimate interest in protecting Tenner and the people who use it.</li><li><strong>To meet the law</strong><br>If the law requires us to keep or hand over something. Reason: legal obligation.</li></ul>
+            <p>You don’t have to give us anything to browse. Without a name and a way to sign in, though, we can’t give you an account.</p>
+            <p>Tenner’s suggestions come from what you’ve loved and swiped. No computer makes decisions about you that have a legal or similarly serious effect, and we don’t use your information to train AI.</p>
           </div></details>
-          <details><summary>Cookies</summary><div class="tx">
-            <p>Tenner doesn’t set any cookies. The full details are on <a href="#cookies">Cookies</a>.</p>
+          <details id="services"><summary>Who We Share It With</summary><div class="tx">
+            <p>We don’t sell or rent your information, or share it for advertising. These companies handle some of it so Tenner can work:</p>
+            <ul class="rows"><li><strong><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare</a></strong><br>Delivers the site, runs our search, account and alert services, and stores account information. It sees your IP address, and may use it for security.</li><li><strong><a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend</a></strong><br>Sends our emails, and passes on messages from the Contact page and Send Feedback. It handles the email and the address it goes to.</li><li><strong>Our email provider</strong><br>Holds the messages you send us and our replies.</li><li><strong><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google</a></strong><br>Only if you use Sign in with Google, play a trailer (YouTube), or have alerts on in a browser that uses Google’s notification service.</li><li><strong>Your browser’s notification service</strong><br>If alerts are on, Apple, Google, Microsoft or Mozilla delivers them. They can’t read them.</li></ul>
+            <p>Your browser also loads things straight from these, which means they see your IP address and browser type, as any website does:</p>
+            <ul class="rows"><li><strong><a href="https://www.themoviedb.org/privacy-policy" target="_blank" rel="noopener">TMDB</a></strong><br>Posters, artwork and logos.</li><li><strong>Sky</strong><br>Some programme pictures on Tenner TV.</li><li><strong>YouTube</strong><br>Trailers, in its privacy-enhanced mode, and only once you press Trailer or open Trailer Reel.</li></ul>
+            <p>When you search or open a title, what you typed or opened is passed to TMDB, and sometimes to Wikipedia or Wikidata, to find the answer. Those requests come from us, with nothing that says who you are.</p>
+            <p>Our charts come from other companies too (see <a href="#credits">Credits</a>). We send them nothing about you. GitHub runs the job that gathers the charts, and your browser never contacts it.</p>
+            <p>We’d only share information beyond this if the law required it, to protect someone from harm, or if Tenner changed hands. If it changed hands, we’d tell account holders first.</p>
           </div></details>
-          <details><summary>Links to Other Websites</summary><div class="tx">
-            <p>Tenner links to other websites, such as Netflix and TMDB, so you can watch or read more about a title. We aren’t responsible for the content or privacy practices of those sites; please check their own privacy policies.</p>
+          <details><summary>Who Can See Your Account</summary><div class="tx">
+            <p>Only the person who runs Tenner, and only to help you or keep Tenner safe. The staff page shows your name, email address and whether it’s confirmed, how you sign in, when you joined and were last active, the kinds of device you’re signed in on and whether your list is shared.</p>
+            <p>It never shows your Watchlist, notes, password or passkeys. Your account is stored in a database that we run, though, so please don’t keep anything secret in your notes.</p>
+            <p>Staff can send you a password reset, sign you out, or lock, suspend, ban or delete an account. Each action is written down with the reason.</p>
           </div></details>
-          <details><summary>Children</summary><div class="tx">
-            <p>Tenner is a general-audience site. We don’t collect personal information from visitors, including children; only people who choose to make an account, turn on alerts or contact us share anything with us (<a href="#collect">Information We Collect</a>). Some of the titles shown may not be suitable for younger viewers; check each service’s age ratings, and switch on Hide titles rated 18 in <a href="settings.html">Settings</a> if you’d rather not see them.</p>
+          <details><summary>Information Sent Outside the UK</summary><div class="tx">
+            <p>Some of these companies, including Cloudflare, Resend and Google, are based in the United States, and your information may be stored or handled there or in other countries.</p>
+            <p>When that happens it’s protected by safeguards UK law recognises: the UK Extension to the EU–US Data Privacy Framework (the “UK–US data bridge”), or standard contract terms for moving personal data. Email us if you’d like to know more about them.</p>
+          </div></details>
+          <details><summary>How Long We Keep It</summary><div class="tx">
+            <ul class="rows"><li><strong>Your account and what’s in it</strong><br>Until you delete it.</li><li><strong>A sign-up that’s never confirmed or used</strong><br>About a month.</li><li><strong>A device you don’t use</strong><br>Signed out after six months.</li><li><strong>Links we email you</strong><br>Password reset: one hour. Confirming your email: one day.</li><li><strong>Counts that stop abuse</strong><br>About a day.</li><li><strong>A message waiting for you to confirm your email</strong><br>A day.</li><li><strong>Alerts</strong><br>Until you turn them off, or your browser tells us the address has stopped working.</li><li><strong>The record of staff actions</strong><br>A year, even if the account is deleted. It holds the account’s name, the action and the reason.</li><li><strong>A ban</strong><br>Until it’s lifted. We keep a scrambled copy of the email address or Google number, so it can’t be used to sign up again.</li><li><strong>Messages to us</strong><br>As long as we need them to deal with your question. Ask, and we’ll delete them sooner.</li><li><strong>Emails sent through Resend</strong><br>About 30 days in Resend’s own records.</li></ul>
+            <p>When you delete your account, everything in it goes from our live database straight away. Three things take longer: Cloudflare’s automatic backups can hold a copy for up to 30 days, a photo someone has already loaded can take up to a week to disappear, and scrambled sign-in codes are kept for up to six months so your other devices know to sign out.</p>
+          </div></details>
+          <details><summary>How We Protect It</summary><div class="tx">
+            <ul><li>Everything travels over an encrypted connection.</li><li>Passwords and sign-in codes are only ever stored scrambled, in a form that can’t be turned back.</li><li>Passkeys are offered, which can’t be guessed or phished.</li><li>Repeated sign-in attempts are slowed down and stopped.</li><li>You can see every device you’re signed in on, and sign any of them out.</li></ul>
+            <p>No website can promise perfect security. If something went wrong that put you at serious risk, we’d tell you and the Information Commissioner’s Office as the law requires.</p>
+          </div></details>
+          <details id="device"><summary>What’s Kept on Your Device</summary><div class="tx">
+            <p>Tenner keeps some things in your browser’s own storage so it opens quickly and remembers your choices:</p>
+            <ul class="rows"><li><strong>How Tenner looks and works</strong><br>Day, Night or Auto, animations, whether you last chose shows or films, posters or a list, your trailer sound, tips you’ve seen, and the lock that shows only U and PG titles.</li><li><strong>An offline copy</strong><br>Tenner’s pages, the latest charts and recent posters, so it works without a connection.</li><li><strong>What you’ve chosen or saved</strong><br>Your services, settings, Watchlist, progress, hearts, swipes and notes, and recent finds from search. If you’re signed in, your account keeps the main copy.</li><li><strong>Tenner TV</strong><br>Your starred channels, reminders, the last channel you looked at, and the part of the UK you chose, which never leaves your device.</li><li><strong>Your sign-in</strong><br>The code that keeps you signed in, with your name, picture, email address and colour so the menu can show them.</li></ul>
+            <p>Signing out removes your sign-in, Watchlist, progress, notes, services and settings from the device. If it has changes your account hasn’t had yet, a copy stays until they’re sent: for up to a month if you were signed out from another device, or two weeks if Remember Me is off.</p>
+            <p>Move to Another Device puts your list into a link or code that only you see. We don’t receive it. You can clear everything at any time by clearing your browser’s data for Tenner.</p>
           </div></details>
           <details id="rights"><summary>Your Rights</summary><div class="tx">
-            <p>Under UK data protection law (the UK GDPR and the Data Protection Act 2018), you have rights over any personal data we hold about you, including the right to see it, correct it, take a copy or have it deleted. This applies to your account, if you make one (you can see it, change your name and delete it on the Account page), the push address kept for Watchlist alerts, and emails you send us. Otherwise we don’t hold personal data about you. If you have concerns, you can also contact the <a href="https://ico.org.uk" target="_blank" rel="noopener">Information Commissioner’s Office</a>.</p>
+            <p>Under UK data protection law you can ask us to:</p>
+            <ul><li>tell you what we hold about you and give you a copy;</li><li>correct anything that’s wrong;</li><li>delete it;</li><li>limit how we use it, or stop, where we rely on our legitimate interests;</li><li>give you what you’ve saved in a file you can take elsewhere;</li><li>stop doing something you’d agreed to. This doesn’t affect what happened before.</li></ul>
+            <p>You can do most of this yourself. The <a href="account.html">Account page</a> shows and changes your details, signs out devices and deletes your account. Backup, in <a href="settings.html">Settings</a>, saves your Watchlist, progress, notes and settings to a file.</p>
+            <p>For anything else, email <a href="mailto:support@tenner.stream">support@tenner.stream</a>. It’s free, and we’ll reply within one month. We may need to check it’s really you first, usually by asking you to write from your account’s email address.</p>
+          </div></details>
+          <details id="complain"><summary>How to Complain</summary><div class="tx">
+            <p>If you’re unhappy with how we’ve handled your information, tell us first if you can: email <a href="mailto:support@tenner.stream">support@tenner.stream</a> with “Data complaint” in the subject. We’ll confirm we’ve got it within 30 days, look into it without undue delay, keep you informed and tell you the outcome.</p>
+            <p>You can also complain to the <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener">Information Commissioner’s Office</a>, the UK’s data protection regulator, on 0303 123 1113.</p>
+          </div></details>
+          <details><summary>Children</summary><div class="tx">
+            <p>Anyone can browse Tenner, but you need to be 13 or over to make an account. If you think a younger child has made one, email us and we’ll delete it.</p>
+            <p>If you’re under 18: your notes are only for you, your list is private unless you share it, and it’s best not to use your full name or a photo of yourself if you do share it.</p>
           </div></details>
           <details><summary>Changes to This Policy</summary><div class="tx">
-            <p>If we change how Tenner handles information, we’ll update this policy and the date at the top before the change takes effect.</p>
-          </div></details>
-          <details><summary>Contact</summary><div class="tx">
-            <p>Questions about this policy? Email us at <a href="mailto:support@tenner.stream">support@tenner.stream</a>.</p>
+            <p>We’ll update this page and the date at the top before we change how we use your information. If it’s an important change, we’ll also tell account holders by email or in Tenner.</p>
           </div></details>
         </section>
-        <section class="box faq" id="cookies"><div class="hd"><h2>Cookies</h2><span class="r dim">Updated 17 November 2026</span></div>
-          <details><summary>The Short Version</summary><div class="tx">
-            <p>Tenner doesn’t set any cookies, and doesn’t use any third-party cookies for tracking or advertising, so there’s nothing to accept or turn off. The things listed in <a href="#device">Information Stored on Your Device</a> are kept in your browser’s own storage on this device, not in cookies.</p>
+        <section class="box faq" id="cookies"><div class="hd"><h2>Cookies</h2><span class="r dim">Updated 28 December 2026</span></div>
+          <p class="lead dim">Tenner doesn’t set any cookies, so there’s nothing to accept or turn off.</p>
+          <details><summary>What We Use Instead</summary><div class="tx">
+            <p>Tenner keeps your choices, and your sign-in if you have an account, in your browser’s own storage. It’s there to give you what you asked for, never to follow you or show you adverts, and it can’t be read by other websites. The full list is under <a href="#device">What’s Kept on Your Device</a>.</p>
           </div></details>
-          <details><summary>Accounts</summary><div class="tx">
-            <p>Accounts don’t use cookies either. When you sign in, this device is given a random code that’s kept in your browser’s storage and sent with Tenner’s own requests to its account service, so it knows it’s you; we store only a scrambled copy of it. It isn’t shared with anyone and can’t follow you to other websites. Signing out, or signing a device out from the Account page, makes it stop working straight away.</p>
+          <details><summary>Cookies From Other Companies</summary><div class="tx">
+            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
+            <p>We can’t read any of these. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s</a> and <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s</a> privacy policies.</p>
           </div></details>
-          <details><summary>Sign in with Google</summary><div class="tx">
-            <p>Google’s button only loads on the Account page. Google may use its own cookies, on its own site, to know whether you’re signed in to Google and to keep its sign-in secure. Those are Google’s, under <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>; Tenner can’t read them. If you sign in with a passkey or an email and password, Google isn’t involved.</p>
-          </div></details>
-          <details><summary>Trailers</summary><div class="tx">
-            <p>Trailers play in YouTube’s privacy-enhanced mode, which doesn’t set cookies until a trailer plays, and nothing loads from YouTube until you press Trailer or open Trailer Reel.</p>
-          </div></details>
-          <details><summary>Cloudflare</summary><div class="tx">
-            <p>Cloudflare, which hosts Tenner, may set a strictly necessary security cookie of its own if it needs to check a visit is from a person rather than an automated program. It isn’t used for tracking or advertising.</p>
-            <p>Apart from your account and Watchlist alerts, if you choose them, what Tenner keeps on your device never leaves it.</p>
+          <details><summary>Turning Them Off</summary><div class="tx">
+            <p>Your browser’s settings let you block or clear cookies and stored data. Tenner’s charts will still work, but it won’t remember your choices, and you’ll need to sign in again.</p>
           </div></details>
         </section>
-        <section class="box faq" id="terms"><div class="hd"><h2>Terms of Service</h2><span class="r dim">Updated 17 November 2026</span></div>
-          <details><summary>Acceptance of Terms</summary><div class="tx">
-            <p>By using Tenner, you agree to these terms. If you don’t agree, please don’t use the site.</p>
+        <section class="box faq" id="terms"><div class="hd"><h2>Terms of Service</h2><span class="r dim">Updated 28 December 2026</span></div>
+          <p class="lead dim">Tenner is free and for your own personal use. We work hard to keep it right, but check a service’s own site before you pay for anything. Be fair to other people and to Tenner.</p>
+          <details><summary>About These Terms</summary><div class="tx">
+            <p>These terms are between you and the person who runs Tenner (“we”, “us”), an independent website made in the UK. They cover tenner.stream, tv.tenner.stream and our emails and alerts. You can reach us at <a href="mailto:support@tenner.stream">support@tenner.stream</a>.</p>
+            <p>By using Tenner you agree to them. If you don’t agree, please don’t use it. Our <a href="#privacy">Privacy Policy</a> explains how we use your information.</p>
           </div></details>
           <details><summary>What Tenner Is</summary><div class="tx">
-            <p>Tenner is a free, independent website that shows which shows and films are most popular in the UK on Netflix, Disney+, Prime Video, HBO Max, Paramount+, Apple TV, NOW and more. It is for general information only.</p>
-            <p>Tenner isn’t connected to, endorsed by or sponsored by Netflix, Disney+, Amazon Prime Video, HBO Max, Paramount+, Apple TV, NOW, Discovery+, Tubi, Sky or any other service it mentions. Their names, logos and trademarks belong to their owners and are used only to identify where titles are available.</p>
+            <p>Tenner shows what’s popular on streaming services in the UK, what’s new, and where to watch it. Tenner TV is a guide to Freeview channels.</p>
+            <p>Tenner doesn’t stream or sell shows or films. To watch something you’ll use the service it’s on, and you may need to pay that service. Tenner is made for people in the UK; if you’re somewhere else, the charts, dates, prices and availability may not match where you are.</p>
           </div></details>
-          <details><summary>Where the Charts Come From</summary><div class="tx">
-            <p>Popularity, posters, artwork and where-to-watch information come from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, with streaming availability from JustWatch. Services’ own daily UK Top 10s come from <a href="https://flixpatrol.com/" target="_blank" rel="noopener">FlixPatrol</a>, with permission, for the services it covers. If there isn’t a recent one for Netflix, we show the Top 10 Netflix publishes each week. New releases come from <a href="https://www.watchmode.com/" target="_blank" rel="noopener">Watchmode</a>. See <a href="#credits">Credits and data sources</a>.</p>
-            <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+          <details><summary>We’re Independent</summary><div class="tx">
+            <p>Tenner isn’t connected to, endorsed by or sponsored by Netflix, Disney+, Prime Video, HBO Max, Paramount+, Apple TV, NOW, Discovery+, Tubi, Sky, Freeview, the BBC, ITV, Channel 4, 5 or any other company it mentions. Their names and logos belong to them, and are used only to show where things are available.</p>
+            <p>Nobody pays to be in our charts or higher up them. Titles we choose to highlight on Home are our own choice.</p>
           </div></details>
-          <details><summary>Accuracy</summary><div class="tx">
-            <p>The charts update automatically every hour, but they can be delayed, incomplete or occasionally wrong, and what’s available on each service can change at any time. Charts credited to FlixPatrol are the services’ own Top 10s as it reports them. The others, and the All UK chart, are our own ranking, not official viewing figures. Prices and dates are a guide. Please check the service itself before you subscribe, rent or buy anything.</p>
+          <details><summary>What It Costs</summary><div class="tx">
+            <p>Nothing. Tenner has no charges and never asks for card details. If we ever offered something paid, it would be your choice, with the price and its own terms shown before you agreed. If anyone asks you to pay for Tenner, it isn’t us: please tell us.</p>
+            <p>Your internet or mobile provider may charge you for data.</p>
           </div></details>
           <details><summary>Your Account</summary><div class="tx">
-            <p>Accounts are optional and free. Keep your sign-in safe, and tell us if you think someone else has used it. You can delete your account at any time. We may suspend an account that’s used to break these terms or disrupt Tenner.</p>
+            <p>An account is optional. If you make one:</p>
+            <ul><li>you need to be 13 or over;</li><li>use an email address that’s yours, and don’t pretend to be someone else;</li><li>keep your password and devices safe, and tell us if you think someone else has got in;</li><li>it’s for you, so please don’t sell it or hand it on.</li></ul>
+            <p>You can delete it at any time on the <a href="account.html">Account page</a>. Save a backup in <a href="settings.html">Settings</a> first if you want to keep your list.</p>
           </div></details>
-          <details><summary>Acceptable Use</summary><div class="tx">
-            <p>Please use Tenner lawfully and don’t try to disrupt it, overload it, scrape it in bulk or access it in ways it isn’t designed for. You’re welcome to share links to Tenner and its charts.</p>
+          <details><summary>What You Add</summary><div class="tx">
+            <p>Your name, photo, notes and lists stay yours. You let us store and show them only so far as Tenner needs to, such as keeping them on your devices and showing your name, picture and Watchlist to people you share your link with.</p>
+            <p>Only add things you have the right to use, and nothing illegal, hateful, sexual, threatening or meant to mislead, especially in a name or photo that others can see. We may remove anything that breaks this.</p>
+            <p>If you see something on a shared list that shouldn’t be there, send the link to <a href="mailto:support@tenner.stream">support@tenner.stream</a> and we’ll look at it quickly.</p>
+            <p>If you send us an idea, we may use it without owing you anything.</p>
           </div></details>
-          <details><summary>Intellectual Property</summary><div class="tx">
-            <p>The Tenner name, logo and design belong to us. Posters, artwork and title information belong to their respective owners and are provided through TMDB. Service names and logos are the trademarks of their owners. Netflix’s Top 10 information belongs to Netflix. See <a href="#copyright">Copyright and trademarks</a>.</p>
+          <details><summary>Using Tenner Fairly</summary><div class="tx">
+            <p>You’re welcome to share links to Tenner and talk about its charts. Please don’t:</p>
+            <ul><li>break the law with it, or harm or harass anyone;</li><li>try to get into accounts or parts of Tenner that aren’t yours;</li><li>overload it, disrupt it or get round its limits;</li><li>copy its charts or data in bulk, or use robots to collect them, without asking us first;</li><li>sell Tenner or pass it off as your own.</li></ul>
+            <p>Found a security problem? Please tell us privately at <a href="mailto:support@tenner.stream">support@tenner.stream</a> and give us time to fix it. We’ll be grateful.</p>
           </div></details>
-          <details><summary>No Warranty</summary><div class="tx">
-            <p>Tenner is provided “as is” and “as available”, without warranties of any kind, to the fullest extent the law allows.</p>
+          <details><summary>If an Account Is Misused</summary><div class="tx">
+            <p>If an account breaks these terms or puts people or Tenner at risk, we may lock, suspend, ban or delete it. We’ll try to be fair and do no more than we need to, and we’ll tell you why if you ask, unless the law or someone’s safety prevents it.</p>
+            <p>Think we’ve got it wrong? Email <a href="mailto:support@tenner.stream">support@tenner.stream</a> and we’ll look at it again.</p>
           </div></details>
-          <details><summary>Limitation of Liability</summary><div class="tx">
-            <p>To the fullest extent the law allows, we aren’t liable for any loss or damage arising from your use of Tenner, or from relying on its charts. Nothing in these terms limits liability that can’t be limited by law, or your rights as a consumer.</p>
+          <details><summary>Charts, Dates and Prices</summary><div class="tx">
+            <p>Our charts update by themselves, usually every hour. Charts credited to FlixPatrol are the services’ own Top 10s as FlixPatrol reports them. The others, including the All UK chart, are our own ranking from several sources, not official viewing figures.</p>
+            <p>We take care over release dates, what’s leaving, TV times, prices, ratings and awards, but they come from other companies, they change, and they’re sometimes wrong. Please check with the service or channel before you subscribe, rent, buy or plan around them.</p>
+            <p>This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="#credits">Credits</a> lists everything we use.</p>
           </div></details>
-          <details><summary>Links to Other Websites</summary><div class="tx">
-            <p>Tenner links to other websites, such as streaming services and TMDB. We aren’t responsible for their content, availability or practices.</p>
+          <details><summary>Age Ratings and Children</summary><div class="tx">
+            <p>Tenner lists titles for all ages. The 18 lock and the setting that hides titles rated 18 are there to help, but they rely on ratings from others, which can be missing or wrong, and anyone using the device can switch them off. They don’t control what plays on a streaming service. Use that service’s own parental controls too.</p>
           </div></details>
-          <details><summary>Changes and Availability</summary><div class="tx">
-            <p>We may change, pause or stop any part of Tenner, or update these terms, at any time. If we change the terms, we’ll update the date at the top.</p>
+          <details><summary>Alerts, Reminders and Emails</summary><div class="tx">
+            <p>These are a helping hand. They can arrive late or not at all, because of your browser, your device, your connection or a change of schedule, so please don’t rely on them for anything important.</p>
           </div></details>
-          <details><summary>Governing Law</summary><div class="tx">
-            <p>These terms are governed by the law of England and Wales, and the courts of England and Wales have jurisdiction.</p>
+          <details><summary>Tenner TV Is a Beta</summary><div class="tx">
+            <p>Tenner TV is still being built. It may change, stop for a while or have mistakes in it, and we’d love your feedback.</p>
           </div></details>
-          <details><summary>Contact</summary><div class="tx">
-            <p>Questions about these terms? Email us at <a href="mailto:support@tenner.stream">support@tenner.stream</a>.</p>
+          <details><summary>Other Websites</summary><div class="tx">
+            <p>Tenner links to streaming services and other sites, and plays trailers from YouTube. They have their own terms and privacy policies, and anything you buy is between you and them. We don’t control them and aren’t responsible for them. By playing a trailer you’re also using YouTube under <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">its terms</a>.</p>
+          </div></details>
+          <details><summary>Who Owns What</summary><div class="tx">
+            <p>Tenner’s name, logo, design, writing and code belong to us. You may use Tenner for yourself, but these terms don’t give you any other rights in it. Posters, artwork, trailers and logos belong to their owners. See <a href="#copyright">Copyright</a>.</p>
+          </div></details>
+          <details><summary>Changes to Tenner</summary><div class="tx">
+            <p>We may add, change or remove parts of Tenner, and it may sometimes be down for repairs. If we ever decide to close it, we’ll try to give account holders enough notice to save their lists.</p>
+          </div></details>
+          <details><summary>What We’re Responsible For</summary><div class="tx">
+            <p><strong>We never limit</strong> our responsibility for death or injury caused by our negligence, for fraud, or for anything else the law says we can’t limit. You keep all your rights as a consumer.</p>
+            <p>Because Tenner is free, we provide it as it is, and can’t promise that it will always be available, complete or free of mistakes. As far as the law allows, we aren’t responsible for:</p>
+            <ul><li>loss that neither of us could reasonably have expected when you started using Tenner;</li><li>money you spend with a streaming service because of something you saw here;</li><li>loss you could have avoided by taking reasonable care, such as checking a price or date, or saving a backup;</li><li>business losses, as Tenner is for personal use;</li><li>things outside our control, such as another company’s service failing.</li></ul>
+          </div></details>
+          <details><summary>Changes to These Terms</summary><div class="tx">
+            <p>We may update these terms, for example when Tenner or the law changes. We’ll change the date at the top, and tell account holders beforehand if it’s an important change. If you don’t agree with the new terms, you can stop using Tenner and delete your account.</p>
+          </div></details>
+          <details><summary>The Law and Disagreements</summary><div class="tx">
+            <p>If something’s gone wrong, email <a href="mailto:support@tenner.stream">support@tenner.stream</a> first. Most things can be sorted out quickly.</p>
+            <p>The law of England and Wales applies to these terms, and its courts can deal with any dispute. If you live in Scotland or Northern Ireland, you can also use the courts there. If you’re a consumer in another country, you keep any protection its law says you must have.</p>
+            <p>If a court finds that part of these terms can’t be used, the rest still applies. If we don’t act on something straight away, we can still act on it later.</p>
           </div></details>
         </section>
         <section class="box faq" id="copyright"><div class="hd"><h2>Copyright</h2></div>
@@ -257,9 +277,9 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.67.4"></script>
-  <script src="frame.js?v=3.67.4"></script>
-  <script src="legal.js?v=3.67.4"></script>
+  <script src="store.js?v=3.68.0"></script>
+  <script src="frame.js?v=3.68.0"></script>
+  <script src="legal.js?v=3.68.0"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>
