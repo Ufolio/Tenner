@@ -49,7 +49,7 @@ async function wikiGuess(q, fetcher) {
 }
 // when nothing TMDB found covers the whole search, try better spellings and its longest words
 export async function smarter(body, q, ask, fetcher = fetch) {
-  const name = (x) => x.title || x.name || '', list = body?.results || [];
+  const name = (x) => x.title || x.name || '', id = (x) => x.k || x.id, list = body?.results || [];
   if (list.some((x) => fits(name(x), q) === 1)) return body;
   const qw = words(q), need = qw.length > 1 ? (qw.length - 1) / qw.length : 1;
   const wiki = await wikiGuess(q, fetcher);
@@ -61,13 +61,13 @@ export async function smarter(body, q, ask, fetcher = fetch) {
   const seen = new Set(), found = [];
   answers.forEach((a, n) => (a?.results || []).forEach((x, i) => {
     const f = fits(name(x), q);
-    if (f >= tries[n][1] && f > 0 && !seen.has(x.k)) {
-      seen.add(x.k);
+    if (f >= tries[n][1] && f > 0 && !seen.has(id(x))) {
+      seen.add(id(x));
       found.push([x, f, n, i]);
     }
   }));
   if (!found.length) return body;
   found.sort((a, b) => b[1] - a[1] || a[2] - b[2] || a[3] - b[3]);
-  const best = found.map(([x]) => x), keep = best.concat(list.filter((x) => !seen.has(x.k))).slice(0, Math.max(20, list.length));
+  const best = found.map(([x]) => x), keep = best.concat(list.filter((x) => !seen.has(id(x)))).slice(0, Math.max(20, list.length));
   return { ...body, results: keep };
 }

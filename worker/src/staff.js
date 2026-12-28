@@ -163,7 +163,12 @@ async function act(env, ctx, who, id, action, body) {
     await dropAlerts(env, id);
   } else if (action === 'lift') {
     if (!u.kind) throw new Say('There’s nothing to lift');
-    await env.DB.batch([db('DELETE FROM holds WHERE user_id = ?', id), db('DELETE FROM bans WHERE user_id = ?', id), log(u.kind)]);
+    // an address another banned account shares stays banned, for that account
+    const own = new Set((await all(db('SELECT id FROM bans WHERE user_id = ?', id))).map((b) => b.id)), kept = [];
+    if (own.size) for (const r of await all(db(`SELECT h.user_id AS id, v.email AS pmail, u.google_sub AS g, u.email AS gmail FROM holds h JOIN users u ON u.id = h.user_id LEFT JOIN passwords p ON p.user_id = u.id
+      LEFT JOIN verified v ON v.email = p.email AND v.user_id = u.id WHERE h.kind = 'ban' AND h.user_id != ? ORDER BY h.at DESC LIMIT 1000`, id)))
+      for (const b of await Promise.all([r.pmail && banId('email', r.pmail), r.g && r.gmail && banId('email', r.gmail), r.g && banId('google', r.g)].filter(Boolean))) if (own.has(b)) kept.push([b, r.id]);
+    await env.DB.batch([db('DELETE FROM holds WHERE user_id = ?', id), db('DELETE FROM bans WHERE user_id = ?', id), ...kept.map(([b, who2]) => db('INSERT OR IGNORE INTO bans (id, user_id, at) VALUES (?, ?, ?)', b, who2, t)), log(u.kind)]);
   } else if (action === 'delete') {
     if (String(body.confirm || '').trim().toLowerCase() !== 'delete') throw new Say('Type the word delete to confirm');
     await log().run();   // written down first, so it can't go without a record
