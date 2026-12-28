@@ -37,13 +37,14 @@ const THEMES = [
   ['fifties', 'The Fifties and Before', { fits: years(1900, 1959) }], ['sixties', 'The Sixties', { fits: years(1960, 1969) }], ['seventies', 'The Seventies', { fits: years(1970, 1979) }], ['eighties', 'The Eighties', { fits: years(1980, 1989) }], ['nineties', 'The Nineties', { fits: years(1990, 1999) }], ['noughties', 'The Noughties', { fits: years(2000, 2009) }],
 ];
 
-// all: every title, by key; whole, filed: the catalogue's own searches; spare(): true while there's time left; dir: site/data/
-export async function buildCollections({ all, whole, filed, base, spare, dir, today }) {
+// all: every title, by key; whole, filed: the catalogue's own searches; unknown: filled in with the names below that TMDB or Wikidata no longer knows; spare(): true while there's time left; dir: site/data/
+export async function buildCollections({ all, whole, filed, base, spare, dir, today, unknown }) {
   const memo = await readFile(new URL('series.json', dir), 'utf8').then(JSON.parse).catch(() => ({})), films = memo.films || {}, sets = memo.sets || {};
   const l = [...all.values()].sort((a, b) => b.p - a.p), rank = new Map(l.map((x, i) => [x.k, i])), byPop = (a, b) => rank.get(a.k) - rank.get(b.k), groups = [], fold = (v) => v.toLowerCase().replace(/[^a-z0-9]+/g, '');
   const titles = (keys) => [...new Set(keys)].map((k) => all.get(k)).filter(Boolean), group = (id, name) => { const g = { id, name, items: [] }; groups.push(g); return g; };
   const add = (g, id, name, list, min = 5) => { if (list.length >= min) g.items.push({ id, name, l: list }); else console.log(`  ${name}: only ${list.length}`); };
-  const each = async (list, g, f) => { for (const x of list) try { await f(x, g); } catch (e) { warn('Collections', `no ${Array.isArray(x) ? x[1] : x} (${e.message})`); } };
+  const each = async (list, g, f) => { for (const x of list) try { await f(x, g); } catch (e) { warn('Collections', `no ${Array.isArray(x) ? x[1] : x} (${e.message})`); if (e.unknown || /^404\b/.test(e.message)) unknown.add(Array.isArray(x) ? x[1] : x); } };
+  const nobody = (why) => Object.assign(new Error(why), { unknown: true });
 
   // ---------- film series: which one a film belongs to comes one film at a time, so the answers are kept ----------
   const ask = l.filter((x) => film(x) && x.v >= 400 && !(today - films[x.k]?.[1] < 120)).sort((a, b) => (films[a.k]?.[1] || 0) - (films[b.k]?.[1] || 0) || b.v - a.v);
@@ -51,7 +52,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   const ids = [...new Set(Object.values(films).map((f) => f[0]).filter(Boolean))], due = ids.filter((id) => !(today - sets[id]?.at < 30));
   await pool(due.map((id) => async () => { if (!spare()) return; try { const c = await tmdb(`/collection/${id}`, { language: 'en-GB' }); sets[id] = { n: c.name, k: (c.parts || []).filter((p) => p.release_date && Date.parse(p.release_date) < Date.now() && !p.adult).sort((a, b) => a.release_date < b.release_date ? -1 : 1).map((p) => `m${p.id}`), at: today }; } catch { /* next time */ } }), 24);
   const series = { id: 'series', name: 'Film Series', items: [] };
-  for (const [id, c] of Object.entries(sets)) { const t = titles(c.k); if (t.length >= 3) series.items.push({ id: `s${id}`, name: CALLED[id] || c.n.replace(/\s*(\(.*\)|collection|film series|saga)\s*$/i, '').replace(/\s*(collection)\s*$/i, '') || c.n, l: t, of: c.k.length }); }
+  for (const [id, c] of Object.entries(sets)) { const t = titles(c.k); if (t.length >= 3) series.items.push({ id: `s${id}`, name: CALLED[id] || c.n.replace(/\s*(\(.*\)|collection|film series|saga|- collezione)\s*$/i, '').replace(/\s*(collection)\s*$/i, '') || c.n, l: t, of: c.k.length }); }
   series.items.sort((a, b) => b.l.reduce((n, x) => n + x.v, 0) - a.l.reduce((n, x) => n + x.v, 0));
   console.log(`series: ${asked} of ${ask.length} films asked about, ${due.length} series due, ${series.items.length} to show`);
 
@@ -62,7 +63,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
     const got = await ask2(`SELECT ?a ?l ?m ?t WHERE { VALUES ?a { ${AWARDS.flatMap((a) => a.slice(2)).map(([q]) => `wd:${q}`).join(' ')} } ?a rdfs:label ?l . FILTER(LANG(?l) = "en") ?x wdt:P166 ?a . OPTIONAL { ?x wdt:P4947 ?m } OPTIONAL { ?x wdt:P4983 ?t } FILTER(BOUND(?m) || BOUND(?t)) }`);
     if (!got.length) throw new Error('an empty answer');
     for (const [id, name, ...from] of AWARDS) {
-      const ok = from.filter(([q, label]) => { const b = got.find((x) => x.a.value.endsWith(`/${q}`)); if (b && fold(b.l.value) !== fold(label)) { warn('Collections', `${q} is ${b.l.value}, not ${label}`); return false; } return b; }).map(([q]) => q);
+      const ok = from.filter(([q, label]) => { const b = got.find((x) => x.a.value.endsWith(`/${q}`)); const right = b && fold(b.l.value) === fold(label); if (!right) { warn('Collections', `${q} is ${b?.l.value || 'nothing'}, not ${label}`); unknown.add(label); } return right; }).map(([q]) => q);
       add(awards, id, name, titles(got.filter((x) => ok.some((q) => x.a.value.endsWith(`/${q}`))).flatMap((x) => [x.m && `m${x.m.value}`, x.t && `t${x.t.value}`]).filter(Boolean)).filter((x) => x.v >= 20).sort((a, b) => b.d - a.d));
     }
   } catch (e) { warn('Collections', `no awards today (${e.message}); the last ones stay`); awards.keep = true; }
@@ -72,12 +73,12 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   // ---------- studios, directors and themes ----------
   const inAll = async (q, types = ['movie', 'tv']) => { const out = []; for (const type of types) for (const r of await whole(type, { ...base, ...q })) out.push(type[0] + r.id); return titles(out).sort(byPop); };
   await each(STUDIOS, group('studios', 'Studios'), async ([id, name, num], g) => {
-    if (typeof num === 'string') { const f = (await tmdb('/search/company', { query: num })).results?.filter((c) => fold(c.name) === fold(num)).map((c) => c.id); if (!f?.length) throw new Error('TMDB doesn’t know it'); return add(g, id, name, (await inAll({ with_companies: f.join('|') })).filter((x) => x.v >= 20).slice(0, 200)); }
-    const c = await tmdb(`/company/${num}`); if (!fold(c.name).includes(fold(name).slice(0, 8)) && !fold(name).includes(fold(c.name).slice(0, 8))) throw new Error(`company ${num} is ${c.name}`);
+    if (typeof num === 'string') { const f = (await tmdb('/search/company', { query: num })).results?.filter((c) => fold(c.name) === fold(num)).map((c) => c.id); if (!f?.length) throw nobody('TMDB doesn’t know it'); return add(g, id, name, (await inAll({ with_companies: f.join('|') })).filter((x) => x.v >= 20).slice(0, 200)); }
+    const c = await tmdb(`/company/${num}`); if (!fold(c.name).includes(fold(name).slice(0, 8)) && !fold(name).includes(fold(c.name).slice(0, 8))) throw nobody(`company ${num} is ${c.name}`);
     add(g, id, name, (await inAll({ with_companies: num })).filter((x) => x.v >= 20).slice(0, 200));
   });
   await each(DIRECTORS, group('directors', 'Directors'), async (name, g) => {
-    const p = (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name) && x.known_for_department === 'Directing') || (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name)); if (!p) throw new Error('TMDB doesn’t know them');
+    const p = (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name) && x.known_for_department === 'Directing') || (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name)); if (!p) throw nobody('TMDB doesn’t know them');
     const c = await tmdb(`/person/${p.id}/movie_credits`); add(g, `d${p.id}`, name === 'Joel Coen' ? 'The Coen Brothers' : name, titles((c.crew || []).filter((x) => x.job === 'Director').map((x) => `m${x.id}`)).filter((x) => x.v >= 50 && x.n !== 'The Tragedy of Macbeth' && !has(x, 'documentary', 'music')).sort(byPop), 4);
   });
   await each(THEMES, group('themes', 'Themes and Eras'), async ([id, name, o], g) => {
@@ -100,5 +101,5 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   const live = new Set(Object.values(films).map((f) => String(f[0]))); for (const id of Object.keys(sets)) if (!live.has(id)) delete sets[id];
   await writeFile(new URL('series.json', dir), JSON.stringify({ films, sets }));
   if (out.length < 3) throw new Error('hardly any');
-  await writeFile(new URL('collections.json', dir), JSON.stringify({ generatedAt: new Date().toISOString(), awardsAt, groups: out }));
+  await writeFile(new URL('collections.json', dir), JSON.stringify({ generatedAt: new Date().toISOString(), awardsAt, groups: out, unknown: Object.fromEntries([...unknown].map((x) => [x, last?.unknown?.[x] || new Date().toISOString()])) }));
 }

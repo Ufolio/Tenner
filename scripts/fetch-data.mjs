@@ -187,7 +187,8 @@ async function buildTrending() {
       warn('Chart', `${s.label}: only ${now[k].length} ${k}, so keeping its last chart`); now[k] = was[k]; kept[k] = since;
     }
     for (const k of ['tv', 'movie']) if (now[k].length < 3) now[k] = [];   // one or two titles aren't a chart (Discovery+ has hardly any films)
-    return { key: s.key, label: s.label, logo: logoOf(s), providerIds, ...now, ...(Object.keys(kept).length ? { kept } : {}) };
+    const gone = (s.ids || []).filter((id) => !seen[id]);   // a number written down here that TMDB no longer has: the other free channels would hide it
+    return { key: s.key, label: s.label, logo: logoOf(s), providerIds, ...now, ...(gone.length ? { gone } : {}), ...(Object.keys(kept).length ? { kept } : {}) };
   }));
 
   // 3. Films to buy or rent: the most popular with a UK digital release in the last six months. Tenner sticks to streaming,
@@ -1070,7 +1071,7 @@ function sampleCatalogue() {
 
 // ---------- At the cinema (TMDB): what's showing in UK cinemas, and what's coming in the next three months ----------
 // UK release dates and certificates come from each film's own release list (theatrical first, then limited).
-const CINEMA_V = 1;
+const CINEMA_V = 2;
 export async function buildCinema() {
   const prev = await liveCopy('cinema.json');
   if (prev?.v === CINEMA_V && hoursOld(prev) < 12) { console.log('Reusing live cinema.json from', prev.generatedAt); return prev; }
@@ -1089,6 +1090,7 @@ export async function buildCinema() {
       const by = gb.filter((x) => x.type === 3 || x.type === 2).sort((a, b) => b.type - a.type || a.release_date.localeCompare(b.release_date));
       const pick = (by[0]?.release_date.slice(0, 10) < day(-365) && by.find((x) => x.release_date.slice(0, 10) >= day(-42))) || by[0];
       date = pick?.release_date?.slice(0, 10) || null; cert = ageOf(d, 'movie') || null; r = { ...r, backdrop_path: wideOf(d) };
+      if (Date.parse(date) - Date.parse(d.release_date) > 400 * 864e5) r.release_date = d.release_date;   // back in cinemas: its year is its first, not the UK's (Lust, Caution: 2007)
     } catch {}
     const it = toItem(r, 'movie');
     return { id: it.id, title: it.title, year: it.year, date: date || r.release_date || null, cert, overview: it.overview, rating: it.rating,
@@ -1223,7 +1225,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const sd = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), sf = (i, n) => ({ id: 9000 + i, title: `Sample Film ${i + 1}`, year: Number(sd(n).slice(0, 4)),
       date: sd(n), cert: ['PG', '12A', '15', 'U'][i % 4], overview: 'Fictional sample film.', rating: null, popularity: 100 - i, poster: null, backdrop: null });
     await write('trakt.json', { v: TRAKT_V, generatedAt: new Date().toISOString(), sample: true, off: true, want: [] });
-    await write('cinema.json', { v: 1, generatedAt: new Date().toISOString(), sample: true, now: Array.from({ length: 8 }, (_, i) => sf(i, -3 * i - 1)), soon: Array.from({ length: 8 }, (_, i) => sf(i + 8, 4 * i + 2)) });
+    await write('cinema.json', { v: CINEMA_V, generatedAt: new Date().toISOString(), sample: true, now: Array.from({ length: 8 }, (_, i) => sf(i, -3 * i - 1)), soon: Array.from({ length: 8 }, (_, i) => sf(i + 8, 4 * i + 2)) });
     // sample title details: a few made-up services and runtimes, so the title sheet can be tried without keys
     const sp = { 8: ['Netflix', ''], 337: ['Disney Plus', ''], 9: ['Amazon Prime Video', ''], 2: ['Apple TV', ''], 130: ['Sky Store', ''], 1899: ['HBO Max', ''] };
     const sItems = {};

@@ -78,13 +78,15 @@ console.log(`running times after ${secs().toFixed(0)}s`);
 const twice = new Set();
 for (const c of AGES) for (const r of await whole('movie', { with_watch_providers: every, certification_country: 'GB', certification: c })) { const x = all.get(`m${r.id}`); if (x) { if (x.c) twice.add(x); x.c = c; } }
 // a film rated more than once comes up under each (the strictest stands until it's known): which one is newest is in the hourly details, or asked for, and again after 60 days
-let aged = 0; const unsure = [...twice].filter((x) => !hourly[x.k] && !(today - films[x.k]?.[1] <= 60));
+// (but nothing found under a 12 or over today is let into Family Mode by an older answer that says U or PG: Jaws was, for a day)
+const young = (c) => AGES.indexOf(c) < 2, behind = (x, c) => young(c) && !young(x.c), of = (x) => hourly[x.k]?.c || (today - films[x.k]?.[1] <= 60 ? films[x.k][0] : '');
+let aged = 0; const unsure = [...twice].filter((x) => !of(x) || behind(x, of(x)));
 await pool(unsure.map((x) => async () => {
   if (secs() > 270) return;
   try { films[x.k] = [ageOf({ release_dates: await tmdb(`/movie/${x.k.slice(1)}/release_dates`) }, 'movie') || x.c, today]; aged++; } catch { /* next time */ }
 }), BUSY);
 console.log(`${twice.size} films rated more than once, ${aged} of ${unsure.length} asked about`);
-for (const k of Object.keys(films)) if (!all.has(k)) delete films[k]; for (const x of twice) x.c = films[x.k]?.[0] || x.c;
+for (const k of Object.keys(films)) if (!all.has(k)) delete films[k]; for (const x of twice) if (films[x.k] && !behind(x, films[x.k][0])) x.c = films[x.k][0] || x.c;
 // a film's own length: the search above also finds it by the longer cuts shown elsewhere. Asked for once, for the films Tonight can offer
 let timed = 0; const untimed = [...all.values()].filter((x) => x.k[0] === 'm' && x.r >= 63 && x.v >= 100 && !len[x.k]).sort((a, b) => b.p - a.p);
 await pool(untimed.map((x) => async () => {
@@ -101,7 +103,7 @@ await pool(due.map((x) => async () => {
 }), BUSY);
 for (const x of shows) { x.c = had[x.k]?.[0] || ''; x.m = had[x.k]?.[2] || x.m; }
 for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];
-for (const x of all.values()) if (hourly[x.k]) x.c = hourly[x.k].c || '';   // what the hourly files know is newer, and the two never differ
+for (const x of all.values()) if (hourly[x.k] && (x.k[0] === 't' || !behind(x, hourly[x.k].c))) x.c = hourly[x.k].c || '';   // what the hourly files say, so the two agree
 
 const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p);
 // the services each title was on yesterday, by name, so taking one out or adding one can't mix the rest up
@@ -111,7 +113,7 @@ const was = [...before.values()].filter(Boolean), per = SERVICES.map((s, bit) =>
 console.log(`${l.length} titles, ${cut} left out, ${asked} of ${due.length} show ratings asked for, ${l.filter((x) => x.c).length} with an age rating, ${l.filter((x) => x.m).length} with a running time, ${secs().toFixed(0)}s`, per.map(([s, n]) => `${s} ${n}`).join(', '));
 // how far it has fallen since last time, counting only the services Tenner still has, so taking one out isn't a fall. From day to day it moves by one in a hundred,
 // so a twelfth of it gone, or a fifth of one service, is a slip for the first three days, and the last one stays. After that it's the truth (a service that has closed or merged), and check-live.mjs says so
-const fell = [...(l.length < was.length * .92 ? [['Everything', l.length, was.length]] : []), ...per.filter(([, n, w]) => n < Math.max(100, w * .8))].map(([s, n, w]) => `${s} from ${w} to ${n}`);
+const fell = [...(l.length < was.length * .92 ? [['Everything', l.length, was.length]] : []), ...per.filter(([, n, w]) => n < w * .8)].map(([s, n, w]) => `${s} from ${w} to ${n}`);
 if (l.length < 15000 || (age < 72 && fell.length)) throw new Error(`only ${l.length} titles. ${fell.join(', ')}`);
 const gi = [...new Set(l.flatMap((x) => x.g))].sort((a, b) => a - b), ck = ['', ...new Set(l.map((x) => x.c).filter(Boolean))], ABC = '0123456789abcdefghijklmnopqrstuvwxyz';
 if (gi.length > ABC.length) throw new Error('more genres than letters');
@@ -124,9 +126,10 @@ await writeFile(new URL('all.json', OUT), JSON.stringify(pack(l)));
 // today's picks: 14 for each service from the best 150 that qualify, shuffled by the date, taking turns so every service has some near the front
 const mix = (x) => Math.imul(+x.k.slice(1) ^ today * 7919, 2654435761) >>> 0, score = (x) => (x.r * x.v + 63 * 300) / (x.v + 300), ymd = (days) => +new Date(Date.now() - days * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
 const film = (x) => x.k[0] === 'm', dull = new Set([99, 10402, 10763, 10764, 10767, 10770]), known = new Set(l.slice(0, 1200));   // dull: documentaries, concerts, news, reality, chat and TV films, which score high with few votes
-// everything TMDB files under these words
+// everything TMDB files under these words. unknown: whatever's named in occasions.mjs and collections.mjs that nobody knows any more, for check-live.mjs
+const unknown = new Set();
 const filed = async (words) => {
-  const nums = (await Promise.all(words.map(async (w) => { const f = (await tmdb('/search/keyword', { query: w })).results?.find((x) => x.name.toLowerCase() === w); if (!f) console.log(`  no keyword "${w}"`); return f?.id; }))).filter(Boolean), out = new Set();
+  const nums = (await Promise.all(words.map(async (w) => { const f = (await tmdb('/search/keyword', { query: w })).results?.find((x) => x.name.toLowerCase() === w); if (!f) console.log(`  no keyword "${w}"`); return f?.id; }))).filter(Boolean), out = new Set(); if (!nums.length) unknown.add(`“${words.join('” or “')}”`);
   if (nums.length) for (const type of ['tv', 'movie']) for (const r of await whole(type, { with_watch_providers: every, with_keywords: nums.join('|') })) out.add(type[0] + r.id); return out;
 };
 const festive = await filed(['christmas']);
@@ -162,5 +165,5 @@ await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length, ...(fe
 await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, films, left, len }));
 
 // last, so nothing here can hold up the rest: if it fails, or takes too long, yesterday's collections stay
-try { await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), Math.max(3e4, 48e4 - secs() * 1e3))), buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today })]); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }
+try { await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), Math.max(3e4, 48e4 - secs() * 1e3))), buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today, unknown })]); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }
 process.exit(0);
