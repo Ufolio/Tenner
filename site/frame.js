@@ -46,8 +46,9 @@
   const nav = (now) => { const c = count(); return pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join('') + `<a href="https://tv.tenner.stream/">${I.tv}Tenner TV<b class="bt">BETA</b></a>`; };
   // the search box's last word changes every few seconds: not while you're in it, out of sight, or with animations off
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
-  setInterval(() => { const box = document.querySelector('.side .hint'); if (box?.offsetWidth && !document.hidden && !still() && !box.parentElement.contains(document.activeElement)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
-  const side = (now, q = '') => `${brand}<label class="find">${I.find}<input type="search" data-i="q" value="${esc(q)}" placeholder=" " aria-label="Search shows, films and people" autocomplete="off"><span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span></label><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
+  setInterval(() => { if ([...document.querySelectorAll('.hint')].some((x) => x.offsetWidth) && !document.hidden && !still()) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
+  const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
+  const side = (now) => `${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}${HINT}<b aria-hidden="true">Search</b></button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
@@ -59,7 +60,7 @@
     return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
-  window.tnFrame = { esc, I, NAV, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
+  window.tnFrame = { esc, I, hint: HINT, NAV, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab,.tv')) addEventListener('load', () => setTimeout(async () => {
@@ -223,15 +224,7 @@
   // the same frosted sidebar as the main site
   const g = document.createElement('div'); g.className = 'glows on own'; g.setAttribute('aria-hidden', 'true'); glass(g); app.querySelector('.side').before(g); mirror(g, app.querySelector('.body'));
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
-  app.querySelector('.top').innerHTML = `<div class="mob">${brand}<a class="btn sq" href="./#search" aria-label="Search">${I.find}</a><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
+  app.querySelector('.top').innerHTML = `<div class="mob">${brand}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   for (const n of ['tn:account', 'tn:saved']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
-  // the search box works as it does on Home: results as you type (they're on the main page, which carries on from here), or at once with Return. / and Command K go to it
-  let typing = 0; const box = app.querySelector('.side input'), seek = () => { const q = box.value.trim(); if (!q) return; try { sessionStorage.setItem('tenner-find', '1'); } catch { /* storage off */ } location.href = `./#q=${encodeURIComponent(q)}`; };
-  box.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(seek, 350); }); box.addEventListener('keydown', (e) => { if (e.key === 'Enter') seek(); });
-  addEventListener('keydown', (e) => {
-    const key = e.key.toLowerCase(), mod = e.metaKey || e.ctrlKey; if (!(key === 'k' && mod) && !(key === '/' && !mod && !e.target.closest?.('input,textarea,select'))) return;
-    if (document.querySelector('dialog[open]') || app.classList.contains('way-in')) return; e.preventDefault(); if (box.offsetWidth) { box.focus(); box.select(); } else location.href = './#search';
-  });
-  addEventListener('pageshow', (e) => { if (e.persisted) box.value = ''; });
 })();

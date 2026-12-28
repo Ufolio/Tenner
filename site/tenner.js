@@ -2,12 +2,10 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.72.0';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.73.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
-  const fold = (s) => plainly(String(s || '')).toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
-  const folded = new Map(), foldName = (s) => { let f = folded.get(s); if (f === undefined) folded.set(s, f = fold(s)); return f; };   // every title's name is compared as you type
+  const { fold, foldName, hit } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
   const file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp|svg))$/i.exec(u || ''); return m ? '/' + m[1] : ''; };
   const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['tubi', 'Tubi'], ['free', 'Free to Watch']];
@@ -179,7 +177,7 @@
     if (h.startsWith('collection/')) { s.view = 'collection'; s.set = h.slice(11); return; }
     if (h === 'collections') { s.view = h; return; }
     if (h.startsWith('q=')) { s.view = 'browse'; s.q = cut80(h.slice(2).replace(/\+/g, ' ')); return; }
-    if (h === 'search') { s.view = 'browse'; setTimeout(focusFind, 60); return; }
+    if (h === 'search') { s.view = 'home'; history.replaceState(history.state, '', base()); setTimeout(() => window.tnFind.open(), 60); return; }
     if (h === 'discover') { s.view = 'tonight'; s.mode = 'deck'; return; }
     if (h.startsWith('top10/')) { const k = h.slice(6) === 'all' || S.some(([k]) => k === h.slice(6)) ? h.slice(6) : ''; if (k !== s.svc) s.spot = ''; s.view = 'top10'; s.svc = k; setTimeout(() => inStrip(true)); return; }
     if (h === 'top10') s.svc = '';
@@ -204,14 +202,12 @@
     if (s.filt) { s.filt = false; plain(); place(); draw(); return; }
     if ((s.sheet || s.cine) && location.href === under) { s.sheet = false; s.cine = ''; draw(); return; }   // the page beneath hasn't moved
     const same = route(); if (s.cine) under = ''; if (s.sheet || s.cine || same) { draw(); return; }
-    settled = s.q; s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
+    s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
     unslide(); reslide(history.state?.rows);
     land(history.state?.at);
-    document.querySelectorAll('[data-i=q]').forEach((i) => { i.value = s.q; });
   });
   narrow.addEventListener('change', () => draw());
   small.addEventListener('change', () => { if (location.hash === '#settings') { under = ''; route(); } draw(); });
-  const focusFind = () => { const f = [...document.querySelectorAll('.wide-f input, .find input')].sort((a, b) => !!b.closest('.wide-f') - !!a.closest('.wide-f')).find((x) => x.offsetWidth); if (f) { f.focus(); f.select(); } };
 
   // ---------- which titles count ----------
   // the genres: TMDB files shows and films differently ("Science Fiction", "Sci-Fi and Fantasy"), so ones that belong together share a name
@@ -819,17 +815,16 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       if (!data.browse) return wait('Browse', 'browse');
       loadFull(); const q = fold(s.q) || s.q.trim().toLowerCase(); let l = everything(), people = [], busy = false, failed = false;
       if (q) {
-        const hit = (t) => { const n = foldName(t.title); return !n.includes(q) ? 0 : n === q ? 4 : n.startsWith(q) ? 3 : ` ${n}`.includes(` ${q}`) ? 2 : 1; };
         const id = `${popId(s.genre)}|${full}|${q}`;
         if (id !== nearKey) {   // kept: the same words are drawn again as the search service answers
-          nearKey = id; near = []; const got = [[], [], [], []]; for (const t of T.values()) { const h = hit(t); if (h && okAny(t)) got[h - 1].push(t); }
+          nearKey = id; near = []; const got = [[], [], [], []]; for (const t of T.values()) { const h = hit(t.title, q); if (h && okAny(t)) got[h - 1].push(t); }
           for (const g of got.reverse()) near.push(...g.sort((a, b) => (b.pop || 0) - (a.pop || 0)));
         }
-        if (q.length > 1 && settled === s.q) {
+        if (q.length > 1) {
           const r = ask(`/search?q=${encodeURIComponent(s.q.trim())}`), p = ask(`/people?q=${encodeURIComponent(s.q.trim())}`); busy = r === undefined; failed = r === null;
-          const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = [...new Set([...near.filter((t) => hit(t) > 2), ...more, ...near])];
+          const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = [...new Set([...near.filter((t) => hit(t.title, q) > 2), ...more, ...near])];
           people = (p?.results || []).filter((x) => x.photo && x.pop > 1).slice(0, 8);
-        } else { l = near; busy = q.length > 1; }
+        } else l = near;
         const g = [...hallIn.keys(), ...Object.values(genres)].some((x) => foldName(x) === q) ? everything().filter((t) => t.g.some((x) => foldName(x) === q)) : []; if (g.length) l = [...new Set([...l, ...g])];
       }
       if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
@@ -838,7 +833,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : none('No Matches', locked ? 'Family Mode only shows titles rated U or PG.' : q ? 'Check the spelling, or clear the filters.' : 'Nothing fits those services and filters.', btn('clear', 'Clear Filters'));
       const n = busy && !l.length ? 'Searching…' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
       if (pic) return hallPage(pic, n, lucky + tools, got);
-      const find = `<label class="find wide-f">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" placeholder="Shows, Films and People" aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off"></label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
+      const find = `<button type="button" class="find wide-f" data-find="${esc(s.q)}" aria-label="Search shows, films and people">${I.find}<span${s.q ? '' : ' class="dim"'}>${esc(s.q || 'Shows, Films and People')}</span></button>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
       const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => foldName(c.name).includes(q) && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
       // on phones the choices are in Filter, and the genres are a row of pictures to tap
       if (small.matches) return `<main class="page" data-k="br"><div class="hd"><h1>${q ? 'Results' : s.genre ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>${find}${q ? '' : genreRow()}${q ? '' : band()}${q || s.genre ? '' : setRow()}<p class="dim count-l" role="status">${n}</p>${folk}${named}${got}</main>`;
@@ -1186,17 +1181,17 @@ ${all}</div>`;
     c.animate([{ opacity: at.opacity }, { opacity: 0, transform: 'scale(.96)' }], { duration: 140, easing: 'ease-out' }).finished.finally(() => c.remove());
   }
   function paintAll() {
-    if (lift) return;   // a row's being moved: settle() draws once it's down
+    window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
     if (!s.menu) menuOff(); remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = ((v) => v.startsWith('collection') ? 'browse' : v)(deep ? history.state?.tab || 'home' : s.view);
     app.classList.toggle('still', calm());
     if (small.matches) {   // what shows through a phone's bars. On a computer the sidebar reflects the page (frame.js)
       const lit = home ? layers(h.k) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map(({ k, id }) => `<div class="glow" data-k="${id}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     }
-    glide(sideOf(tab, s.q));
+    glide(sideOf(tab));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd : asked.get(`/title/${s.id}`)?.d !== null);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'new' && !!data.new && !!premiere()) || !!hallPic() || (s.view === 'collection' && !small.matches && setOf.has(s.set) && !!setPic(setOf.get(s.set))) || (s.view === 'home' && !data.trending && !lost.has('trending')));
     topEl.classList.toggle('slim', deep || one);
-    paint(topEl, `<div class="mob">${deep || (one && s.svc) ? `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>` : ''}<a class="brand" href="./" ${act('go', '')}><img src="icon-96.png" alt="">${deep ? '' : 'Tenner'}</a>${deep ? (it?.title ? endsOf(s.id) : '') : `${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}${btn('find', I.find, { c: 'sq', al: 'Search' })}<a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${s.view === 'settings' || one || deep ? '' : `<div class="tool"><div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Streaming services. Choose one or more"><button type="button" class="svc all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services" title="All services">${I.all}</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} aria-pressed="${mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div><div class="end">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}</div>${btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' })}${s.view === 'home' ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
+    paint(topEl, `<div class="mob">${deep || (one && s.svc) ? `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>` : ''}<a class="brand" href="./" ${act('go', '')}><img src="icon-96.png" alt="">${deep ? '' : 'Tenner'}</a>${deep ? (it?.title ? endsOf(s.id) : '') : `${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${s.view === 'settings' || one || deep ? '' : `<div class="tool"><div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Streaming services. Choose one or more"><button type="button" class="svc all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services" title="All services">${I.all}</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} aria-pressed="${mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div><div class="end">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}</div>${btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' })}${s.view === 'home' ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
     const f = body.contains(document.activeElement) && document.activeElement !== body && document.activeElement;
     const tx = !calm() && layOn === s.view && $('.hero .tx:not(.bye)', body), off = tx && getComputedStyle(tx).opacity, main = body.firstElementChild;
     const moved = s.view === 'watchlist' && drawnFor === s.view && !calm() ? flow('.qr,.grid>.card,.due', true) : null;
@@ -1312,7 +1307,6 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   const A = {
     reel(k) { go('#trailers'); history.replaceState({ ...history.state, reel: k }, ''); }, reelOf(v) { history.replaceState({ ...history.state, reel: '' }, '', `${base()}#trailers${v === 'soon' ? '/soon' : ''}`); route(); draw(); }, reelOut() { s.kind = s.genre = ''; mine = []; st.services.set([]); draw(); },
     pin: (v) => say(v), short(v) { s.time = 90; s.mode = 'time'; s.who = 'me'; go(v); }, go: (v) => go(v), back, mate(id) { if (id === s.face) return; history.replaceState({ ...history.state, py: 0 }, '', `${base()}?p=${id}`); route(); draw(); },   // in place, so closing still closes
-    find: () => { if (s.view !== 'browse') go('#browse'); setTimeout(focusFind, 50); },
     spot(k) { if (tenIs === k) go(`?t=${k}`); else { s.spot = k; now(); } },
     top(v) { const [k, w] = v.split(' '); s.show = w; s.spot = s.day = ''; go(`#top10/${k}`); }, show(v) { s.show = v; s.spot = ''; now(); toTop(); },
     lock() { locked = !locked; st.put('tenner-lock', locked ? '1' : null); pics.clear(); if (s.view === 'home') refilter(); else draw(); say(locked ? 'Family Mode is on. Showing U and PG only' : 'Family Mode is off. Showing every rating'); },
@@ -1378,19 +1372,13 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
   });
   app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'quiet') st.prefs.set('quiet', v); else { s[k] = v; if (k === 'genre') { if (s.view === 'browse' && !s.q && !small.matches) go(v ? `#browse/${slug(v)}` : '#browse'); else refilter(); return; } s.max = STEP; if (k === 'sort' || k === 'min') { soften(now); if (small.matches) toTop(); return; } } draw(); });
-  let settled = '', typing = 0, noting = 0, timing = 0;
+  let noting = 0, timing = 0;
   app.addEventListener('input', (e) => {
     const k = e.target.dataset?.i, v = e.target.value;
     if (k === 'time') {   // the slider and its time keep up with your finger; the reel and the titles follow when it rests
       const t = mins(s.time = +v); e.target.setAttribute('aria-valuetext', t); e.target.style.setProperty('--v', `${(s.time - 20) / 1.8}%`); $('.time .big b', body).textContent = t; clearTimeout(timing); timing = setTimeout(draw, 110);
     }
     if (k === 'note') { const t = T.get(e.target.dataset.v); clearTimeout(noting); noting = setTimeout(() => { noting = 0; if (t && st.account.token()) st.notes.set(asSaved(t), v.trim().slice(0, 280)); }, 500); }
-    if (k === 'q') {
-      const to = v ? `#q=${encodeURIComponent(v)}` : '#browse';
-      if (s.view !== 'browse' || s.hall) { place(); history.pushState({ n: (history.state?.n || 0) + 1, y: 0 }, '', base() + to); } else history.replaceState(history.state, '', base() + to);
-      if (s.hall || (small.matches && !s.q)) { s.genre = ''; s.hall = false; }   // a search looks through everything
-      s.view = 'browse'; s.id = null; s.q = v; s.max = STEP; draw(); toTop(); clearTimeout(typing); typing = setTimeout(() => { settled = s.q; draw(); }, 260);
-    }
   });
   for (const ev of ['pointerover', 'pointermove', 'pointerleave']) body.addEventListener(ev, (e) => {
     const el = ev !== 'pointerleave' && e.pointerType === 'mouse' && !app.classList.contains('still') && e.target.closest?.('.hall'); if (!el && !leans.size) return;
@@ -1493,7 +1481,6 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     if (e.key === 'Escape') { if (s.menu) { s.menu = ''; toMenu(); draw(); } else if (!typed && !$('dialog[open]') && s.view === 'title') back(); return; }
     const rung = e.target.closest?.('.ten-l button'); if (rung && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const n = rung[e.key === 'ArrowUp' ? 'previousElementSibling' : 'nextElementSibling']; if (n?.matches('button')) { n.focus(); A.pickOut(n.dataset.v); } return; }
     if (!typed && !$('dialog[open]') && s.view === 'tonight' && s.mode === 'deck' && !e.metaKey && !e.altKey && !e.target.closest('.seg') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const t = deckOf()[0]; if (t) { e.preventDefault(); toss(t.k, e.key === 'ArrowRight'); } return; }
-    if (!$('dialog[open]') && ((e.key === '/' && !typed && !e.metaKey && !e.ctrlKey) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); if ($('.find', side)?.offsetWidth) focusFind(); else A.find(); }
   });
   ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:marks', 'tn:swiped', 'tn:account'].forEach((n) => addEventListener(n, draw));
   addEventListener('tn:account', wanted); wanted();
@@ -1510,7 +1497,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     history.replaceState(null, '', base());
     const own = text.match(/tenner\.stream\S*(?:[?&]t=|\/t\/)([mt]\d{1,9})/), tm = text.match(/themoviedb\.org\/(movie|tv)\/(\d{1,9})/), tt = text.match(/imdb\.com\/(?:[a-z]{2}\/)?title\/(tt\d{1,10})/);
     let k = own ? own[1] : tm ? tm[1][0] + tm[2] : ''; if (!k && tt) k = (await fetch(`${API}/find/${tt[1]}`).then((r) => r.ok ? r.json() : null).catch(() => null))?.k || '';
-    if (k) go(`?t=${k}`); else { const q = cut80(String(p.get('title') || p.get('text') || '').replace(/https?:\/\/\S+/g, '').trim()); if (q) { settled = q; go(`#q=${encodeURIComponent(q)}`); } else say('Tenner couldn’t find that title'); }
+    if (k) go(`?t=${k}`); else { const q = cut80(String(p.get('title') || p.get('text') || '').replace(/https?:\/\/\S+/g, '').trim()); if (q) go(`#q=${encodeURIComponent(q)}`); else say('Tenner couldn’t find that title'); }
   }
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   setInterval(() => { if (built && built !== today()) { build(); draw(); } }, 1e4);   // midnight: what arrives today has arrived
@@ -1519,7 +1506,13 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   setInterval(() => { if ((s.view === 'christmas' || s.view === 'new') && !document.hidden) draw(); }, 2e4);   // the countdowns
   // just signed in on the account page, and back here
   addEventListener('pageshow', (e) => { if (e.persisted) draw(); });
-  route(); settled = s.q; s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; rowsGoal = history.state?.rows; now(); arm(); shared(); loadAll();
-  // a search begun on About, Contact or another page of its own carries on here, with the cursor where it was
-  try { if (sessionStorage.getItem('tenner-find')) { sessionStorage.removeItem('tenner-find'); const f = $('.find input', side); if (f?.offsetWidth) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } } } catch { /* storage off */ }
+  // what the search panel (search.js) looks through: every title here, whatever services and filters are on
+  window.tnFind.source = {
+    titles: () => T.values(), get: (k) => T.get(k), ok: allowed, start() { loadSets(); loadFull(); },
+    take: (d) => { got('/search', d); return d.results.map((x) => T.get(x?.k)).filter(Boolean); },
+    sets: () => [...setOf.values()].map((c) => ({ id: c.id, name: c.name, pic: setPic(c), n: c.k.length })),
+    tabs: () => [['hot', 'Trending', [...Array(10).keys()].flatMap((i) => ['tv', 'movie'].map((w) => T.get(ch.all?.[w]?.[i]?.k)))], ['new', 'New This Week', fresh.filter((x) => x.date <= today()).sort((a, b) => a.date < b.date ? 1 : -1).map((x) => T.get(x.k))], ['gone', 'Leaving Soon', leaving.map((x) => T.get(x.k))]],
+    all(q, kind) { s.kind = W[kind] ? kind : ''; s.genre = ''; s.hall = false; go(`#q=${encodeURIComponent(cut80(q))}`); },
+  };
+  route(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; rowsGoal = history.state?.rows; now(); arm(); shared(); loadAll();
 })();
