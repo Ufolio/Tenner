@@ -143,8 +143,8 @@
       [I.watchlist, 'Your Watchlist', n ? `${many(n, 'title')}, on every device` : 'Save anything, and see it on every device'],
       [I.tv, 'Your place in every show', far ? `You’re following ${many(far, 'show')}` : 'Pick up where you left off'],
       [I.bell, 'Alerts worth having', 'New episodes, new arrivals and what’s leaving soon'],
-      [I.heart, 'Picks chosen for you', 'From what you watch and star'],
-      [I.gear, 'Your stars, notes and settings', 'Kept safe, and the same everywhere'],
+      [I.heart, 'Picks chosen for you', 'From what you watch and love'],
+      [I.gear, 'Your hearts, notes and settings', 'Kept safe, and the same everywhere'],
     ].map(([i, h, t]) => `<li>${i}<span class="cp">${h}<span class="dim nt">${t}</span></span></li>`).join('')}</ul><p class="q">Would you like to keep your account?</p><p class="dim" role="status"></p><div class="both"><button type="button" class="btn pri" data-p="stay">Yes, Keep My Account</button><button type="button" class="btn red" data-p="go">No, I’d Still Like to Delete It</button></div>`, () => !busy);
     d.className = 'ask part'; d.setAttribute('aria-describedby', 'noteP'); const say = (m) => { d.querySelector('[role=status]').textContent = m; };
     // while it's deleting it stays put: a second Escape (or Android's Back) closes a dialog whatever 'cancel' says, so it comes straight back
@@ -189,7 +189,7 @@
   for (const n of ['pageswap', 'pagereveal']) addEventListener(n, (e) => { for (const k of ['ready', 'finished']) e.viewTransition?.[k].catch(() => {}); });
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app'); app.classList.toggle('still', still());   // Settings → Animations, here too
-  const page = { account: 'account', about: 'about', contact: 'contact' }[document.body.dataset.page] || 'settings';
+  const on = document.body.dataset.page, page = on === 'legal' ? 'settings' : on;   // what's lit in the menu: Privacy and Terms are part of Settings, and somebody else's list is nowhere in it
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });

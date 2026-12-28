@@ -1175,7 +1175,7 @@ export async function buildTitlePages() {
     const url = `https://tenner.stream/t/${k}/`, img = /^https:\/\/image\.tmdb\.org\//.test(t.art || '') ? t.art : 'https://tenner.stream/og.jpg?v=2';
     const html = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(t.title)} | Tenner</title>
+<title>${esc(t.title)} · Tenner</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">

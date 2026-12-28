@@ -5,6 +5,7 @@
 import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { mailHead, mailLine, mailPage } from './mail.mjs';
 const SITE = 'https://tenner.stream', DATA = new URL('../site/data/', import.meta.url), H = 36e5;
 const read = (n) => { try { return JSON.parse(readFileSync(new URL(`${n}.json`, DATA), 'utf8')); } catch { return {}; } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -44,15 +45,11 @@ export function compose(f) {
   const wrong = [...new Set([...f.fails, ...rows.filter((r) => !r[3]).map((r) => `${r[0]} needs a look: ${r[2][0].toLowerCase()}${r[2].slice(1)}`), ...use.filter((u) => !u[1]).map((u) => u[2])])];
   const well = !wrong.length, subject = well ? 'Tenner is healthy' : `Tenner: ${many(wrong.length, 'thing')} to look at`;
   const lead = well ? `All ${num(f.passed)} checks passed. There’s nothing you need to do.` : `${num(f.passed)} checks passed, and ${wrong.length === 1 ? 'one thing needs' : `${wrong.length} things need`} a look. Ask Claude to look into ${wrong.length === 1 ? 'it' : 'them'}, and paste in what’s below.`;
-  const text = `${subject}\n\n${lead}\n${well ? '' : `\nWhat needs a look\n${wrong.map((x) => `- ${x}`).join('\n')}\n`}\nWhere Tenner gets its information\n${rows.map((r) => `- ${r[0]} (${r[1]}): ${r[2]}`).join('\n')}\n\nAllowances and renewals\n${use.map((u) => `- ${u[0]}`).join('\n')}\n\nSent every Monday by Tenner itself. If one doesn't arrive, the daily check will say so.`;
-  const h2 = (t) => `<h2 style="font-size:17px;font-weight:600;margin:28px 0 6px">${t}</h2>`, line = 'padding:10px 0;border-bottom:1px solid #e5e5ea;font-size:15px;line-height:1.4';
-  const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#1c1c1e">
-    <img src="${SITE}/apple-touch-icon.png?v=2" width="56" height="56" alt="Tenner" style="border-radius:13px">
-    <h1 style="font-size:24px;font-weight:600;margin:24px 0 6px">${esc(subject)}</h1><p style="font-size:16px;line-height:1.5;color:#3a3a3c;margin:0">${esc(lead)}</p>
-    ${well ? '' : `${h2('What Needs a Look')}${wrong.map((x) => `<div style="${line}">${esc(x)}</div>`).join('')}`}
-    ${h2('Where Tenner Gets Its Information')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows.map((r) => `<tr><td style="${line};padding-right:12px">${esc(r[0])}<br><span style="font-size:13px;color:#6e6e73">${esc(r[1])}</span></td><td align="right" style="${line};white-space:nowrap;color:${r[3] ? '#3a3a3c' : '#c9340a'}">${r[3] ? '' : '<b>Needs a look</b><br>'}${esc(r[2])}</td></tr>`).join('')}</table>
-    ${h2('Allowances and Renewals')}${use.map((u) => `<div style="${line}">${esc(u[0])}</div>`).join('')}
-    <p style="font-size:13px;line-height:1.5;color:#6e6e73;margin-top:32px">Sent every Monday by Tenner itself. If one doesn’t arrive, the daily check will say so.<br><a href="${SITE}" style="color:#6e6e73">tenner.stream</a></p></div>`;
+  const text = `${subject}\n\n${lead}\n${well ? '' : `\nWhat needs a look\n${wrong.map((x) => `- ${x}`).join('\n')}\n`}\nWhere Tenner gets its information\n${rows.map((r) => `- ${r[0]} (${r[1]}): ${r[2]}`).join('\n')}\n\nAllowances and renewals\n${use.map((u) => `- ${u[0]}`).join('\n')}\n\nSent every Monday by Tenner itself. If one doesn’t arrive, the daily check will say so.`;
+  const list = (l) => l.map((x) => `<div style="${mailLine}">${esc(x)}</div>`).join('');
+  const html = mailPage(esc(subject), esc(lead), `${well ? '' : `${mailHead('What Needs a Look')}${list(wrong)}`}
+    ${mailHead('Where Tenner Gets Its Information')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;color:inherit">${rows.map((r) => `<tr><td width="54%" style="${mailLine};padding-right:12px">${esc(r[0])}<br><span class="d" style="font-size:13px;color:#66666b">${esc(r[1])}</span></td><td align="right" class="${r[3] ? 'd' : 'w'}" style="${mailLine};color:${r[3] ? '#3a3a3c' : '#c9340a'}">${r[3] ? '' : '<b>Needs a look</b><br>'}${esc(r[2])}</td></tr>`).join('')}</table>
+    ${mailHead('Allowances and Renewals')}${list(use.map((u) => u[0]))}`, 'Sent every Monday by Tenner itself. If one doesn’t arrive, the daily check will say so.');
   return { subject, text, html, wrong };
 }
 

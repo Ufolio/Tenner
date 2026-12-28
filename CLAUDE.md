@@ -270,6 +270,7 @@ before the update is called done. A new data file or automatic job gets a line i
 - **The weekly health email** (`scripts/health.mjs`, a step in `charts.yml`): from 8am on Mondays the hourly job runs `check-live.mjs`, reads
   each source's age, Watchmode's allowance and the domain's renewal, and writes the email in plain English to
   `data/health.json`, which remembers the week, so a missed Monday is made up for. The accounts service sends it (it holds the email key). A new source gets a row in `compose()`.
+- **How emails look** is one page, `scripts/mail.mjs`, used by the accounts service and the health email: Day's colours on each part, Night's at the top for mail apps that follow it. A new email goes through `mailPage()`.
 - Anything new should follow the same pattern: no step that needs a person, a fallback when a source is down, and a check
   in `check-live.mjs`.
 

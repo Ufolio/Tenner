@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.81.0';
+  const st = window.tnStore, { API } = st, { esc, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.82.0';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, hit } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -65,7 +65,7 @@
     if (data.new) {
       const day = today(); fresh = [];
       each(data.new.items, (x) => { const t = !x.un && chartItem(x); if (!t) return; on(t, x.service, 1); if (!fresh.some((f) => f.k === t.k)) fresh.push({ k: t.k, date: x.date, on: x.service, season: x.season }); });
-      leaving = each(data.new.leaving, (x) => { const t = x.date >= day && chartItem(x); if (t) on(t, x.service); return t && { k: t.k, date: x.date }; });
+      leaving = each(data.new.leaving, (x) => { const t = x.date >= day && chartItem(x); if (t) on(t, x.service); return t && { k: t.k, date: x.date, season: x.season }; });
     }
     if (data.cinema) for (const w of ['now', 'soon']) cinema[w] = each(data.cinema[w], (x) => { const t = chartItem({ ...x, type: 'movie' }); if (t) { put(t.k, { c: x.cert, date: x.date }); t.cin = x.date; } return t?.k; });
     if (data.trakt) {   // Trakt's worldwide lists: the order is theirs, the rest is TMDB's
@@ -428,7 +428,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   }
   const chip = (d) => `<span class="dchip"><b>${+d.slice(8)}</b>${MONTH.format(new Date(d + 'T12:00Z'))}</span>`;
   const landed = (x) => `<a class="lnd" data-k="${esc(x.k)}" href="?t=${esc(x.k)}" ${act('go', '?t=' + x.k)}>${x.t.bd || x.t.img ? im(`${IMG}w780${x.t.bd || x.t.img}`) : ''}<span class="cp"><b>${esc(x.t.title)}</b><span>${marks(x.t)}<span>${esc([when(x.date), x.season > 1 ? `Season ${x.season}` : x.t.g[0]].filter(Boolean).join(', '))}</span></span></span></a>`;
-  const dated = (x) => `<div class="due">${cardOf(x.t, { sub: x.season > 1 ? `Season ${x.season}` : x.t.g[0] || W[x.t.type] })}${chip(x.date)}</div>`;
+  const dated = (x) => `<div class="due">${cardOf(x.t, { sub: x.season > (x.gone ? 0 : 1) ? `Season ${x.season}` : x.t.g[0] || W[x.t.type] })}${chip(x.date)}</div>`;
   // one row that See All opens out into every title
   const opens = (id, name, l, face) => { if (!l.length) return ''; const all = s.whole.includes(id), more = `<button type="button" class="link" ${act('whole', id)} aria-expanded="${all}">${all ? 'Show Less' : 'See All'}</button>`;
     return all ? `<section data-k="${id}-all"><div class="hd"><h2>${name}</h2><div class="r">${more}</div></div><div class="grid ${id}">${l.map(face).join('')}</div></section>`
@@ -437,7 +437,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     const p = premiere(), t = p.t, soon = p.date > today(), w = !soon && watch(t), name = nameOf(t);
     const left = Math.max(0, Date.parse(p.date + 'T00:00Z') - UKNOW()), n = untilOf(left);
     return `<main class="home prem" data-k="new"><section class="hero" aria-label="${soon ? 'Next big arrival' : 'Newest arrival'}"><div class="art" aria-hidden="true">${layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}</div>
-<div class="tx" data-k="nx-${t.k}"><p class="on">${badge(t)}${esc(soon ? `${p.season > 1 ? `Season ${p.season}, ` : ''}${p.date.endsWith('-12-25') ? 'Christmas Day' : when(p.date)} on ${NAME[p.on]}` : `New on ${NAME[p.on]}`)}</p><h1 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h1><p class="ln">${esc(t.ov || (t.k === PIN.k ? PIN.ov : ''))}</p>
+<div class="tx" data-k="nx-${t.k}"><p class="on">${badge(t)}${esc(soon ? `${p.season > 1 ? `Season ${p.season}, ` : ''}${p.date.endsWith('-12-25') ? 'Christmas Day' : when(p.date)} on ${NAME[p.on]}` : `${p.season > 1 ? `Season ${p.season}, new` : 'New'} on ${NAME[p.on]}`)}</p><h1 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h1><p class="ln">${esc(t.ov || (t.k === PIN.k ? PIN.ov : ''))}</p>
 ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, u.toLowerCase())).join(', ')} to go">${n.map(([v, u]) => `<span><b>${v}</b>${u}${v === 1 ? '' : 's'}</span>`).join('')}</div>` : ''}
 <div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : btn('save', savedSet.has(t.k) ? `${I.tick}Watchlist` : soon ? 'Remind Me' : 'Watchlist', { c: savedSet.has(t.k) ? '' : 'pri', v: t.k, al: savedSet.has(t.k) ? 'In Watchlist' : soon ? `Remind me about ${t.title}` : 'Add to Watchlist' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div></section>
 <div class="page">${opens('out-now', 'Out Now', byDay(arrived().filter((x) => x.k !== p.k), false), landed)}${opens('coming-up', 'Coming Up', byDay(coming().filter((x) => x.k !== p.k), true), dated)}${rest}</div></main>`;
@@ -538,11 +538,12 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     const p = strip.firstElementChild, w = p.offsetWidth, step = p.nextElementSibling ? p.nextElementSibling.offsetLeft - p.offsetLeft : w;
     let cur = s.at || (-new DOMMatrixReadOnly(getComputedStyle(strip).transform).m41 - w / 2) / step; cur = N / 2 + ((cur - N / 2) % N + N) % N;
     const to = Math.round(cur) + N + 5 + Math.floor(Math.random() * 5); reel[to % N] = t.k; if (t.bd) new Image().src = `${IMG}w300${t.bd}`;
-    const land = () => { s.at = to; s.pick = t.k; s.spin = 0; draw(); };
+    const glide = (f) => { const then = !calm() && flow('.ton>.acts,.ton~*', true); f(); if (then) then(); };   // what's under the words moves over for them
+    const land = () => { s.at = to; s.pick = t.k; s.spin = 0; glide(now); };
     if (calm()) { land(); return; }
-    const y = body.scrollTop; s.pick = ''; s.spin = to; now(); body.scrollTop = y;
+    glide(() => { const y = body.scrollTop; s.pick = ''; s.spin = to; now(); body.scrollTop = y; });
     const at = (i) => `translateX(${-i * step - w / 2}px)`, a = strip.animate([{ transform: at(cur), easing: 'cubic-bezier(.3,.25,.35,1)' }, { transform: at(to + .16), offset: .86, easing: 'ease-in-out' }, { transform: at(to) }], { duration: 2200 });
-    a.finished.then(() => { land(); if (s.view === 'tonight' && s.mode === 'time') party($('.reel', body)); }, () => { s.spin = 0; draw(); });
+    a.finished.then(() => { land(); if (s.pick && s.view === 'tonight' && s.mode === 'time') party($('.reel', body)); }, () => { s.spin = 0; draw(); });
   }
   // a short burst in the colours of the logo when the reel lands or a title is saved from the deck
   function party(el) {
@@ -556,7 +557,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   const RING = ['#ff453a', '#ff7a1a', '#ffd60a', '#30d158', '#22cfc3', '#2f9bff', '#7d7aff', '#d05cf5'];
   let throwing = false;
   function toss(k, yes, from = '') {
-    if (throwing) return; const c = $('.dc.c0', body), done = () => { throwing = false; if (c) c.style.cssText = ''; if (yes && !savedSet.has(k) && !st.account.token()) { save(k); draw(); return; }   // asked to sign in first: it's still there if they'd rather not
+    if (throwing) return; const c = $('.dc.c0', body), done = () => { throwing = false; if (c) c.style.cssText = ''; if (yes && !savedSet.has(k) && !st.account.token()) { c?.getAnimations().forEach((a) => a.cancel()); save(k); draw(); return; }   // asked to sign in first: it's still there if they'd rather not
       st.swipes.set(k, yes); mixed = full > 1; if (yes && !savedSet.has(k)) save(k); draw(); };
     if (!c || c.dataset.k !== k || calm()) { done(); return; }
     throwing = true; c.style.transition = 'none'; c.style.setProperty(yes ? '--yes' : '--nope', 1); const d = yes ? 1 : -1; if (yes) party(c);
@@ -603,6 +604,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   }
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.6 7.7A15.7 15.7 0 0 0 3 12s3.5 6 9 6a9.3 9.3 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>', MIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c2 0 3.3-1.600 4.4-3.5M13.600 9.500C14.600 8 15.800 7 17.500 7H21M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg>';
   const days = () => pop('day', s.day, [['', 'Today'], ['week', 'This Week'], ...dayList().filter((d) => d < today() && Object.values(data.ten.days[d]).flat().every((k) => k[0] === 'x' || T.has(k))).reverse().map((d) => [d, when(d)])], 'Which day’s chart');
+  const tenName = (k, w) => `Top 10 ${k === 'free' ? 'Free ' : ''}${W[w]}s${k === 'all' ? ' in the UK' : k === 'free' ? '' : ` on ${NAME[k]}`}`;
   const tools = (one = true) => `<div class="tens">${days()}<button type="button" class="btn" ${act('unseen')} aria-pressed="${!!s.unseen}">${EYE}Hide Watched</button>${one ? `${btn('dice', `${MIX}Pick for Me`)}${btn('chartCard', I.share, { c: 'sq', al: 'Share This Chart' })}` : ''}</div>`;
   // FlixPatrol's Top 10s are shown with their permission, credited with a link wherever they appear
   const FLIX = 'https://flixpatrol.com/top10/', FLIXES = { netflix: 'netflix', disney: 'disney', prime: 'amazon-prime', hbomax: 'hbo-max', paramount: 'paramount-plus' };
@@ -625,7 +627,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     if (bg) { const h = 620, z = Math.max(W1 / bg.width, h / bg.height); g.drawImage(bg, (W1 - bg.width * z) / 2, 0, bg.width * z, bg.height * z); const f = g.createLinearGradient(0, 0, 0, h); [[0, .5], [.25, .15], [.55, .55], [1, 1]].forEach(([a, o]) => f.addColorStop(a, `rgba(0,0,0,${o})`)); g.fillStyle = f; g.fillRect(0, 0, W1, h); g.fillStyle = '#000'; g.fillRect(0, h, W1, H1); }
     const text = (str, x, y, font, col = '#fff', max = 0) => { g.font = font; g.fillStyle = col; let v = str; while (max && v.length > 1 && g.measureText(v).width > max) v = v.slice(0, -2).trimEnd() + '…'; g.fillText(v, x, y); };
     if (logo) g.drawImage(logo, 64, 56, 72, 72); text('Tenner', 156, 105, `600 38px ${sans}`);
-    text(`Top 10 ${W[w]}s ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`, 64, 372, `700 58px ${sans}`, '#fff', 952);
+    text(tenName(k, w), 64, 372, `700 58px ${sans}`, '#fff', 952);
     text(s.day === 'week' ? 'This week' : new Date((s.day || today()) + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }), 64, 424, `400 30px ${sans}`, 'rgba(255,255,255,.8)');
     l.forEach((x, i) => { const y = 520 + i * 76; g.textAlign = 'center'; text(String(x.n), 100, y - 2, `700 42px ${sans}`); g.textAlign = 'left'; text(x.t.title, 172, y - 4, '600 38px Playfair', '#fff', 844); });
     text(`tenner.stream${flixed(k, w) ? `. ${k === 'all' ? 'Services’ Top 10s' : 'Chart'} from FlixPatrol` : ''}`, 64, 1300, `500 28px ${sans}`, 'rgba(255,255,255,.7)');
@@ -660,7 +662,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   function allCharts() {
     tenDays(); const w = s.show || s.kind || 'tv', brief = narrow.matches, uk = listOf('all', w)[0], what = moves(w), GO = '<svg class="go" viewBox="0 0 9 14" aria-hidden="true"><path d="m1.500 1.500 6 5.500-6 5.500"/></svg>';
     const block = (k) => {
-      const l = listOf(k, w).slice(0, brief ? 3 : 5), [a, ...rest] = l, n = k === 'free' ? 'Free to Watch' : NAME[k], none = `<p class="dim">${s.unseen && rawOf(k, w).some((x) => allowed(T.get(x.k))) ? 'You’ve watched them all.' : `No ${W[w]}s to show ${s.day ? 'for this day' : 'right now'}.`}</p>`;
+      const l = listOf(k, w).slice(0, brief ? 3 : 5), [a, ...rest] = l, n = k === 'free' ? 'Free to Watch' : NAME[k], none = `<p class="dim">${s.unseen && rawOf(k, w).some((x) => allowed(T.get(x.k))) ? 'You’ve watched them all.' : `No ${W[w].toLowerCase()}s to show ${s.day ? 'for this day' : 'right now'}.`}</p>`;
       if (brief) return a ? `<a class="ov-r" data-k="${k}" ${chartTo(k)} aria-label="${esc(`${n}’s Top 10. No. ${l.map((x) => `${x.n}, ${x.t.title}`).join('. ')}`)}">${im(ico(k), 'ico')}${im(wd(a.t, 'w300'), 'ph')}<span class="cp"><span class="nm">${esc(a.t.title)}</span>${rest.map((x) => `<span class="sb"><i>${x.n}</i>${esc(x.t.title)}</span>`).join('')}</span>${GO}</a>` : `<div class="ov-r" data-k="${k}">${im(ico(k), 'ico')}${none}</div>`;
       return `<section class="ov-s" data-k="${k}" aria-label="${esc(n)}"><a class="ov-h" ${chartTo(k)} title="${esc(n)}’s Top 10">${im(ico(k), 'ico')}<h3>${esc(n)}</h3>${GO}</a>${a ? `<a class="ov-1" data-k="${w}${a.k}" ${toOf(a.t)}>${im(wd(a.t))}<b>${a.n}</b><span class="nm">${esc(a.t.title)}</span></a>${rest.map((x) => `<a class="ov-l" data-k="${w}${x.k}" ${toOf(x.t)}><b>${x.n}</b><span class="nm">${esc(x.t.title)}</span>${move(x.mv)}</a>`).join('')}` : none}</section>`;
     };
@@ -678,7 +680,7 @@ ${changes(what)}</div>` : bare(w, 'in the UK')}
     const from = (t) => { const [c, ...more] = everyOn(t); return k !== 'all' || !c ? '' : `${im(ico(c), 'ico')}<span>${c === 'free' ? 'Free' : NAME[c]}${more.length ? ` and ${more.length} more` : ''}</span>`; };
     return `<main class="page one" data-k="one"><div class="hd"><h1>Top 10</h1>${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Chart options, on' : 'Chart options' })}</div>
 ${picks(k)}
-<section data-k="${k}${w}" aria-label="Top ${W[w]}s ${on}">${a ? `<a class="topone" href="?t=${a.k}" ${act('go', '?t=' + a.k)}>${im(`${IMG}w780${a.t.bd}`).replace('loading="lazy" ', '')}<b>${a.n}</b><span class="cp"><span class="sb">${k === 'free' ? `No. ${a.n} Free ${W[w]}` : `${k === 'all' ? 'The UK' : NAME[k]}’s No. ${a.n} ${W[w]}`}${day}</span><span class="nm">${esc(a.t.title)}</span></span></a>` : ''}${l.length ? `<div class="cols"><div>${l.slice(a ? 1 : 0).map((x) => row(x.t, { ...x, sub: from(x.t) })).join('')}</div></div><p class="dim src">${stamp()}${byFlix(k, w)}</p>` : bare(w, on)}</section>${changes(moves(w, k === 'all' ? '' : k))}${wide(k, w)}</main>`;
+<section data-k="${k}${w}" aria-label="${tenName(k, w)}">${a ? `<a class="topone" href="?t=${a.k}" ${act('go', '?t=' + a.k)}>${im(`${IMG}w780${a.t.bd}`).replace('loading="lazy" ', '')}<b>${a.n}</b><span class="cp"><span class="sb">${k === 'free' ? `No. ${a.n} Free ${W[w]}` : `${k === 'all' ? 'The UK' : NAME[k]}’s No. ${a.n} ${W[w]}`}${day}</span><span class="nm">${esc(a.t.title)}</span></span></a>` : ''}${l.length ? `<div class="cols"><div>${l.slice(a ? 1 : 0).map((x) => row(x.t, { ...x, sub: from(x.t) })).join('')}</div></div><p class="dim src">${stamp()}${byFlix(k, w)}</p>` : bare(w, on)}</section>${changes(moves(w, k === 'all' ? '' : k))}${wide(k, w)}</main>`;
   }
   // Top 10 on a computer: the ten down the left, and whichever one is picked filling the page behind them
   let tenWas = '', tenIs = '';
@@ -690,11 +692,11 @@ ${picks(k)}
     tenDays(); const { k, w, l, at } = tenOf(), x = l[at], t = x?.t, on = k === 'all' ? 'in the UK' : `on ${NAME[k]}`;
     if (t?.k !== tenIs) { tenWas = tenIs; tenIs = t?.k || ''; }
     const go = t && watch(t, k), more = t && (!t.ov || !t.c) ? ask(`/title/${t.k}`) : null;
-    const name = t && nameOf(t), won = t ? [[I.top10, `No. ${x.n} ${s.day === 'week' ? 'This Week' : s.day ? 'That Day' : 'Today'}`, k === 'all' ? 'In the UK' : `On ${NAME[k]}`], ...wins(t.k)].slice(0, 3) : [];
+    const name = t && nameOf(t), won = t ? [[I.top10, `No. ${x.n} ${s.day === 'week' ? 'This Week' : s.day ? 'That Day' : 'Today'}`, where(k)], ...wins(t.k)].slice(0, 3) : [];
     const facts = t ? [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean) : [];
     return `<main class="ten" data-k="ten"><div class="ten-p" aria-hidden="true"><div>${t ? [tenWas, tenIs].filter((v, i, a) => v && a.indexOf(v) === i).map((v) => backdrop(T.get(v))).join('') : ''}</div></div>
-<div class="ten-h"><h1 class="ten-s">Top 10 ${W[w]}s ${on}</h1><button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>${picks(k)}${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}</div><div class="ten-b">${news(k, w)}${tools()}</div>
-${t ? `<div class="ten-g"><section class="ten-l" aria-label="Top ${W[w]}s ${on}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${alsoOn(v)}${move(mv)}</button>`).join('')}<p class="dim src">${stamp()}${byFlix(k, w)}</p></section>
+<div class="ten-h"><h1 class="ten-s">${tenName(k, w)}</h1><button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>${picks(k)}${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}</div><div class="ten-b">${news(k, w)}${tools()}</div>
+${t ? `<div class="ten-g"><section class="ten-l" aria-label="${tenName(k, w)}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${alsoOn(v)}${move(mv)}</button>`).join('')}<p class="dim src">${stamp()}${byFlix(k, w)}</p></section>
 <section class="ten-d" data-k="d-${t.k}" aria-label="${esc(t.title)}"><h2 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h2><div class="meta">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}${t.c ? `<span class="age">${esc(t.c)}</span>` : ''}</div>
 ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="gh" style="height:63px"></div>' : ''}<ul>${won.map(([i, a, b]) => `<li>${i}<span class="cp"><span class="nm">${esc(a)}</span><span class="sb"><span>${esc(b)}</span></span></span></li>`).join('')}</ul>${s.day ? '' : trail(t, k)}
 <div class="acts">${go?.href ? `<a class="btn pri" href="${esc(go.href)}" target="_blank" rel="noopener" aria-label="${esc(go.label)}" title="${esc(go.label)}">${go.face}</a>` : ''}${btn('save', `${savedSet.has(t.k) ? I.tick : I.plus}Watchlist`, { v: t.k, al: savedSet.has(t.k) ? 'In Watchlist' : 'Add to Watchlist' })}<a class="btn" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)} aria-label="More Info: ${esc(t.title)}">More Info</a></div></section></div>` : bare(w, on)}${wide(k, w)}</main>`;
@@ -773,7 +775,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         shelf('Under 90 Minutes', short.map((t) => cardOf(t, { sub: mins(t.rt) })), { all: '#tonight', do: 'short' }),
         you,
         shelf('Classic Films', pickOf('classics', had).map((t) => cardOf(t, { sub: t.year }))),
-        shelf('Leaving Soon', leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).map((x) => cardOf(x.t, { sub: [x.season > 1 && `Season ${x.season}`, when(x.date)].filter(Boolean).join(', ') })), { all: '#new' }),
+        shelf('Leaving Soon', leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).map((x) => cardOf(x.t, { sub: [x.season && `Season ${x.season}`, when(x.date)].filter(Boolean).join(', ') })), { all: '#new' }),
         shelf('Coming Soon', coming().slice(0, 18).map((x) => small.matches ? dated(x) : cardOf(x.t, { sub: [x.season > 1 && `Season ${x.season}`, when(x.date)].filter(Boolean).join(', ') })), { all: '#new' }),
       ].join('')}<p class="dim credit">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${Object.keys(flix).length ? `, services’ Top 10s from <a href="${FLIX}streaming/united-kingdom/" target="_blank" rel="noopener">FlixPatrol</a>` : ''}${few(abroad()).length ? ', worldwide trends from Trakt' : ''}.</p></div></main>`;
     },
@@ -781,8 +783,8 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       if (!data.new) return wait('New', 'new');
       const d = today(), w = (new Date(d + 'T12:00Z').getUTCDay() + 6) % 7, sun = plus(6 - w), nx = plus(13 - w), c = coming();
       const g = (name, l, date) => l.length ? `<section data-k="${name}"><div class="hd"><h2>${name}</h2></div><div class="grid">${l.map((x) => cardOf(x.t, date ? { sub: when(x.date) } : {})).join('')}</div></section>` : '';
-      const cin = s.genre || mine.length || s.kind === 'tv' ? [] : ['now', 'soon'].map((k) => cinema[k].map((x) => T.get(x)).filter((t) => t && t.img && allowed(t)));
-      const gone = leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t));
+      const cin = s.genre || mine.length || s.kind === 'tv' ? [] : ['now', 'soon'].map((k) => [...cinema.now, ...cinema.soon].map((x) => T.get(x)).filter((t) => t && t.img && allowed(t) && (t.cin > d) === (k === 'soon')));   // (by the date, as one can open before the list is made again)
+      const gone = leaving.map((x) => ({ ...x, gone: true, t: T.get(x.k) })).filter((x) => ok(x.t));
       const films = cin[0] ? shelf('In Cinemas Now', cin[0].map((t) => cardOf(t, { sub: t.c ? `Rated ${t.c}` : 'In cinemas' }))) + shelf('Coming to Cinemas', cin[1].map((t) => cardOf(t, { sub: t.cin ? when(t.cin) : '' }))) : '';
       const just = new Set(arrived().map((x) => x.k)), also = few(added.filter((x) => !just.has(x.k)).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t) && !x.t.soon).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.t.pop - a.t.pop)); also.forEach((x) => just.add(x.k));
       const more = opens('came', 'Also Just Added', also, (x) => cardOf(x.t, { sub: [W[x.t.type], x.t.year].filter(Boolean).join(', ') })) + opens('recent', 'Recently Released', pickOf('recent', just).filter((t) => !(ukDay(t.date, t.info) > d)), (t) => cardOf(t, { sub: t.info?.us ? '' : when(ukDay(t.date, t.info)) }));
@@ -803,7 +805,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         return `<main class="page" data-k="ton">${head}<section class="ton${won ? ' won' : ''}${s.spin ? ' go' : ''}">${glow?.bd ? `<div class="aura" data-k="au-${glow.k}" style="background-image:url(${IMG}w300${glow.bd})"></div>` : ''}
 <div class="time" data-k="time"><p class="big">I’ve got <b>${mins(s.time)}</b></p><input class="rng" type="range" min="20" max="200" step="10" value="${s.time}" data-i="time" aria-label="How long have you got?" aria-valuetext="${mins(s.time)}" style="--v:${(s.time - 20) / 1.8}%">${seg('who', s.who, [['me', 'Just Me'], ['two', 'Two of Us'], ['fam', 'Family']], 'Who is watching')}</div>
 ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="strip${at ? ' on' : ''}" style="--i:${at || 0}">${rl.map((k, i) => `<span class="rp${won && i === at ? ' win' : ''}" data-k="r${i}"><img src="${IMG}w342${T.get(k).img}" alt="" draggable="false"></span>`).join('')}</div></div>
-<div class="res" data-k="res" role="status">${won ? `<h2 data-k="w-${won.k}">${esc(won.title)}</h2><p class="sb" data-k="s-${won.k}">${marks(won)}${esc([mins(won.rt) + (won.type === 'tv' ? ' an episode' : ''), won.g[0], won.r && P.ratings !== false ? `★ ${won.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="dim">Start now and finish at ${new Date(Date.now() + won.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>` : `<h2 data-k="ask">${s.spin ? 'Here We Go…' : 'Can’t Decide?'}</h2><p class="dim">${s.spin ? 'Finding tonight’s pick' : `${many(f.length, 'title')} ${{ me: 'fit', two: 'fit, all scoring 7.5 or higher', fam: 'fit, all rated U or PG' }[s.who]}. Let Tenner choose.`}</p>`}</div>
+<div class="res" data-k="res" role="status">${won ? `<h2 data-k="w-${won.k}">${esc(won.title)}</h2><p class="sb" data-k="s-${won.k}">${marks(won)}${esc([mins(won.rt) + (won.type === 'tv' ? ' an episode' : ''), won.g[0], won.r && P.ratings !== false ? `★ ${won.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="dim">Start now and finish at ${new Date(Date.now() + won.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>` : `<h2 data-k="ask">${s.spin ? 'Here We Go…' : 'Can’t Decide?'}</h2><p class="dim">${s.spin ? 'Finding tonight’s pick' : `${many(f.length, 'title')} ${f.length === 1 ? 'fits' : 'fit'}${{ me: '', two: ', scoring 7.5 or higher', fam: ', rated U or PG' }[s.who]}. Let Tenner choose.`}</p>`}</div>
 <div class="acts" data-k="acts">${won && w?.href ? `<a class="btn pri" data-k="watch" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a><a class="btn" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : won ? `<a class="btn pri" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : ''}<button type="button" class="btn${won ? '' : ' pri'}" data-k="spin" ${act('spin')} aria-disabled="${!!s.spin}">${won ? 'Spin Again' : 'Pick for Me'}</button></div></section>
 ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></div><div class="grid">${f.slice(0, s.max).map((t) => cardOf(t, { sub: small.matches ? mins(t.rt).replace(' hr', 'h').replace(' min', 'm') : `${mins(t.rt)}${t.type === 'tv' ? ' an episode' : ''}` })).join('')}</div>${f.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : ''}</section>` : `${none('Nothing Fits', 'Try a little longer, or change who’s watching.')}</section>${band()}`}</main>`;
       }
@@ -862,7 +864,8 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const all = s.wl === 'seen' ? st.seen.list() : st.saved.all().filter((x) => P.seenoff === false || !seen(x.k));
       const every = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: x.title, year: x.year, img: file(x.poster) }), x }), l = every.filter(({ t }) => fits(t) && (!s.kind || t.type === s.kind) && inGenre(t) && (!mine.length || (!t.info && !t.s.length) || t.s.some((k) => mine.includes(k))));
       (locked ? every : l).filter(({ t }) => !t.info && !t.s.length).slice(0, 24).forEach(({ t }) => ask(`/title/${t.k}`));   // not in the hourly lists: where it's streaming is looked up
-      const sub = (t) => { if (s.wl === 'seen') return 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${n[0]} E${n[1]}` : `Season ${n[0]}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `New ${when(nx[0]).replace(/^(\d+ \w{3})\w*/, '$1')}${t.info.us ? ' (US)' : ''}` : undefined; };
+      const day = (d) => when(d).replace(/^(\d+ \w{3})\w*/, '$1').replace(small.matches ? /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\w*$/ : /$^/, '$1');   // short enough for a phone's three posters
+      const sub = (t) => { if (s.wl === 'seen') return t.year || 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${n[0]} E${n[1]}` : `Season ${n[0]}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `New ${day(nx[0])}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : undefined; };
       if (l.length && s.wl === 'todo' && !small.matches) return queue(l.map(({ t }) => t));
       return `<main class="page" data-k="wl">${listHead()}${l.length ? `<div class="grid">${l.map(({ t }) => cardOf(t, { sub: sub(t) })).join('')}</div>` : none(all.length ? 'No Matches' : 'No Titles', all.length ? 'Nothing here matches the services or filters above.' : s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', all.length ? btn('clear', 'Clear Filters') : `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
     },
@@ -917,6 +920,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
   };
   // ---------- a title, and a person on computers: everything at a glance ----------
   // The picture melts into the page as Home's does, the facts sit across its foot, and the rest is in cards.
+  const saveFace = (t) => savedSet.has(t.k) ? `${I.tick}Watchlist` : t.soon ? 'Remind Me' : `${I.plus}Watchlist`;
   const endsOf = (k) => `<button type="button" class="btn sq${st.stars.has(k) ? ' on-h' : ''}" ${act('star', k)} aria-pressed="${st.stars.has(k)}" aria-label="Love" title="Love">${I.heart}</button>${btn('share', I.share, { v: k, c: 'sq', al: 'Share' })}`;
   const deskTop = (r = '') => `<div class="ends"><button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button><div class="r">${r}</div></div>`;
   const deskWait = (k) => `<main class="home deep" data-k="${esc(k)}"><section class="hero gh">${deskTop()}</section></main>`;
@@ -927,7 +931,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
   const tiles = (l) => l.length ? `<div class="fcs">${l.map((f, i) => { const g = f.k && T.get(f.k), n = g ? 'a' : 'div'; return `<${n} class="fc" style="--i:${i}" data-k="f-${f.name}"${g ? ` href="?t=${esc(f.k)}" ${act('go', '?t=' + f.k)}` : ''}><span class="dim">${f.name}</span><b>${f.ic ? im(f.ic === 'all' ? 'icon-96.png' : ico(f.ic), 'ico') : ''}${esc(f.big)}</b><span class="dim">${f.stars ? stars(f.stars) : f.svcs ? f.svcs.slice(0, 5).map((k) => im(ico(k), 'ico')).join('') : `<span>${esc(f.say)}</span>`}</span></${n}>`; }).join('')}</div>` : '';
   const cardBox = (id, name, html, c = '') => html ? `<section class="box ${c}" data-k="${id}"><h2>${name}</h2>${html}</section>` : '';
   const factRows = (l) => l.map(([a, b]) => `<div class="li"><span class="dim">${a}</span><span class="fv">${esc(b)}</span></div>`).join('');
-  const face = (p) => `<a class="li mate" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="cp"><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || '')}</span></span></a>`;
+  const face = (p) => `<a class="li mate" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}>${headOf(p, 'w185')}<span class="cp"><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || '')}</span></span></a>`;
   const showAll = (id, n) => btn('full', s.full.includes(id) ? 'Show Less' : 'Show All', { v: id, al: s.full.includes(id) ? 'Show fewer' : `Show all ${n}` });
   // what it has won, and how long it has been No. 1 (data/honours.json, made by the hourly job; only what's on record)
   // Each: [icon, what, more about it, and how its badge puts it: name, when]
@@ -935,12 +939,12 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
     const h = data.honours?.items?.[k] || {}, l = (h.aw || []).map(([name, cat, year]) => [I.cup, `Won ${name}`, [cat, year || ''].filter(Boolean).join(', '), name.replace(/^(an?|the) | Award$/g, '').replace('Screen Actors Guild', 'SAG'), year || 'Winner']);
     if (h.n) l.push([I.top10, `No. 1 for ${many(h.n, 'Week')}`, 'On Netflix in the UK', 'No. 1', many(h.n, 'week')]);
     if (h.w > 1) l.push([I.top10, `${many(h.w, 'Week')} in the Top 10`, 'On Netflix in the UK', 'Top 10', many(h.w, 'week')]);
-    if (h.o && !(h.n && h.o[1] === 'netflix')) l.push([I.top10, `No. 1 for ${many(h.o[0], 'Day')}`, h.o[1] === 'all' ? 'Across UK streaming' : `On ${NAME[h.o[1]] || 'its service'}`, 'No. 1', many(h.o[0], 'day')]);
+    if (h.o && !(h.n && h.o[1] === 'netflix')) l.push([I.top10, `No. 1 for ${many(h.o[0], 'Day')}`, h.o[1] === 'all' ? 'Across UK streaming' : where(h.o[1]), 'No. 1', many(h.o[0], 'day')]);
     return l;
   }
   // its achievements, pinned on its picture between laurels, as on a film's poster. A tap says the rest
   const LAUREL = '<svg class="lau" viewBox="0 0 32 52" aria-hidden="true"><path d="M20.8 48.7q.4 -6 -6.2 -7.9q.2 6.8 6.2 7.9zM20.8 48.7q-4.4 -2.5 -8.3 1.8q5.3 2.4 8.3 -1.8zM13.6 44.2q2.3 -5.2 -2.9 -9q-2 6.1 2.9 9zM13.6 44.2q-3.1 -3.7 -8 -1.1q3.9 3.8 8 1.1zM8.4 37.5q3.7 -3.9 .3 -9q-3.8 4.8 -.3 9zM8.4 37.5q-1.6 -4.3 -6.8 -3.6q2.3 4.7 6.8 3.6zM5.7 29.4q4.6 -2.3 3.2 -7.9q-4.9 3.1 -3.2 7.9zM5.7 29.4q0 -4.3 -4.8 -5.4q.5 4.9 4.8 5.4zM6 20.9q4.8 -.5 5.4 -5.9q-5.3 1.1 -5.4 5.9zM6 20.9q1.4 -3.9 -2.5 -6.3q-1.1 4.5 2.5 6.3zM9.2 13q4.4 1.1 6.6 -3.5q-5.1 -.7 -6.6 3.5zM9.2 13q2.4 -3 -.2 -6.4q-2.4 3.6 .2 6.4zM14.9 6.7q3.5 2.3 6.9 -1q-4.2 -2.2 -6.9 1z"/></svg>';
-  const pins = (l) => l.length ? `<div class="pins" data-k="pins" role="group" aria-label="Achievements">${l.map(([, a, b, big, sub]) => `<button type="button" class="pin" ${act('pin', `${a}: ${b}`)} title="${esc(b)}" aria-label="${esc(`${a}. ${b}`)}">${LAUREL}<span><b${big.length > 7 ? ' class="sm2"' : ''}>${esc(big)}</b><i>${esc(sub)}</i></span>${LAUREL}</button>`).join('')}</div>` : '';
+  const pins = (l) => l.length ? `<div class="pins" data-k="pins" role="group" aria-label="Achievements">${l.map(([, a, b, big, sub]) => `<button type="button" class="pin" ${act('pin', `${a}: ${b}`)} title="${esc(b)}" aria-label="${esc(`${a}. ${b}`)}">${LAUREL}<span><b${/[a-z]{6}/i.test(big) || big.length > 7 ? ' class="sm2"' : ''}>${esc(big)}</b><i>${esc(sub)}</i></span>${LAUREL}</button>`).join('')}</div>` : '';
   // each season folds away, and all of them start closed
   // when a season came out: New's own UK date if it's there, else its first episode's. Only the year, if that's all there is
   function outOn(t, no, n) {
@@ -968,7 +972,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
     const news = t.soon ? [I.new, `${when(t.soon)} on ${NAME[best(t)] || 'streaming'}`] : place ? [I.top10, `No. ${place[0]} ${place[1] === 'all' ? 'in the UK' : `on ${NAME[place[1]]}`} today`] : null;
     return `<div class="pk-a">${pic ? im(`${IMG}${t.bd ? 'w780' : 'w342'}${pic}`) : ''}</div><div class="pk-b"><h3>${esc(t.title)}</h3><p class="dim">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}${t.c ? `<span class="age">${esc(t.c)}</span>` : ''}${t.r && P.ratings !== false ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</p>
 ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="gh"></div>' : ''}${news || won ? `<ul>${news ? `<li>${news[0]}${esc(news[1])}</li>` : ''}${won ? `<li>${won[0]}${esc(won[1])}${won[2] ? `<span class="dim">${esc(won[2])}</span>` : ''}</li>` : ''}</ul>` : ''}
-<div class="acts">${w?.href ? `<a class="btn pri" tabindex="-1" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', `${savedSet.has(k) ? I.tick : I.plus}${t.soon && !savedSet.has(k) ? 'Remind Me' : 'Watchlist'}`, { v: k })}</div></div>`;
+<div class="acts">${w?.href ? `<a class="btn pri" tabindex="-1" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', saveFace(t), { v: k })}</div></div>`;
   }
   function peekShow(a, k) {
     if (!a.isConnected || !T.get(k)?.title || [...document.querySelectorAll('dialog[open]')].some((d) => !d.contains(a))) { peekHide(); return; }
@@ -989,7 +993,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
   }
   // which column each box goes in, so the two end up about the same length. From what's in them, never by measuring, so nothing jumps
   function sides({ cast, eps, vids, long, wat, chs, about, out, note }) {
-    const w = body.clientWidth - 64, l = w - 16 - Math.max(320, Math.min(400, (w - 32) / 3)) - 40, cols = Math.max(1, Math.floor((l + 24) / 224)), box = (n, each, x = 0) => n ? 74 + n * each + x : 0, across = innerWidth > 1300 ? 4 : 2;
+    const w = body.clientWidth - 64, l = w - 16 - Math.max(328, Math.min(400, (w - 32) / 3)) - 40, cols = Math.max(1, Math.floor((l + 24) / 224)), box = (n, each, x = 0) => n ? 74 + n * each + x : 0, across = innerWidth > 1300 ? 4 : 2;
     const left = [box(Math.min(eps, 7), 49), box(Math.ceil(cast / cols), 68)], right = [box(wat, 54.5, -16), box(chs, 48), note ? 170 : 0], add = (a) => a.reduce((x, v) => x + v, 0);
     const clips = box(vids > 1 && !long ? Math.ceil(Math.min(vids, 8) / across) : 0, (l - 16 * (across - 1)) / across * 9 / 16 + 64), end = out ? 48 : 0, facts = [box(about, 48, end), box(Math.ceil(about / 2), 48, end), 0];   // the facts go on the right, on the left or underneath
     return [0, 1, 2].flatMap((i) => [[i, 0], [i, 1]]).filter(([i, v]) => (!i || about) && (!v || clips)).map(([i, v]) => ({ info: i, clips: v, gap: Math.abs(add(left) + (v ? 0 : clips) + (i === 1 ? facts[1] : 0) - add(right) - (i ? 0 : facts[0])) })).sort((a, b) => a.gap + (!!a.info + a.clips) * 60 - b.gap - (!!b.info + b.clips) * 60)[0];
@@ -1004,7 +1008,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
       t.soon && t.soon > today() && ((n) => ({ name: 'Countdown', big: n, say: n === 1 ? 'Day to go' : 'Days to go' }))(Math.round((Date.parse(t.soon) - Date.parse(today())) / 864e5)),
       place && { name: 'Chart', big: `No. ${place[0]}`, say: place[1] === 'all' ? 'In the UK today' : `On ${NAME[place[1]]} today`, ic: place[1] },
       t.r && P.ratings !== false && { name: 'Rating', big: t.r.toFixed(1), stars: t.r },
-      t.type === 'tv' ? t.sz?.length && { name: t.sz.length === 1 ? 'Season' : 'Seasons', big: t.sz.length, say: many(t.sz.reduce((a, b) => a + b, 0), 'episode') } : t.rt && { name: 'Length', big: hm(t.rt), say: t.soon ? '' : `Now until ${new Date(Math.ceil(Date.now() / 3e5) * 3e5 + t.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` },
+      t.type === 'tv' ? t.sz?.length && { name: t.sz.length === 1 ? 'Season' : 'Seasons', big: t.sz.length, say: many(t.sz.reduce((a, b) => a + b, 0), 'episode') } : t.rt && { name: 'Length', big: hm(t.rt), say: !w?.href ? '' : `Now until ${new Date(Math.ceil(Date.now() / 3e5) * 3e5 + t.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` },
       t.type === 'tv' && t.rt && { name: 'Length', big: hm(t.rt), say: 'An episode' }, t.c && { name: 'Age', big: t.c, say: 'UK rating' },
       ways.length > 1 && { name: 'Where to Watch', big: ways.length, svcs: ways }, t.year && { name: ahead ? 'Year' : t.type === 'tv' ? 'First Shown' : 'Released', big: t.year, say: ahead ? (t.year > +today().slice(0, 4) ? 'New next year' : 'New this year') : ((n) => n < 1 ? 'This year' : n < 2 ? 'Last year' : n + ' years ago')(today().slice(0, 4) - t.year) }].filter(Boolean).slice(0, 6);
     // the rest of what TMDB knows about it, asked for afresh each time a page opens
@@ -1020,7 +1024,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
 <div>${where}${charts}${put.info ? '' : info}${note}</div></div>${under ? extras : ''}${put.info === 2 ? info : ''}`;
     return `<main class="home deep" data-k="t-${k}">${deskHero(t, deskTop(endsOf(k)) + (!t.bd && t.img ? `<div class="alone" aria-hidden="true">${ps(t, 'w500')}</div>` : ''),   // a title with no wide picture shows its poster
 `<h1 aria-label="${esc(t.title)}">${t.bd ? nameOf(t) : esc(t.title)}</h1><div class="meta">${meta.filter((m) => !/on TMDB$/.test(m)).map((m) => `<span>${esc(m)}</span>`).join('')}${nx ? `<span class="nx">${esc(nx)}</span>` : ''}</div>${t.tl ? `<p class="tline">${esc(t.tl)}</p>` : ''}${t.ov ? `<p class="blurb${clip ? ' clip' : ''}">${esc(t.ov)}</p>${clip ? `<button type="button" class="link" ${act('long')}>Read More</button>` : ''}` : ''}
-<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', `${savedSet.has(k) ? I.tick : I.plus}${t.soon && !savedSet.has(k) ? 'Remind Me' : 'Watchlist'}`, { v: k, al: savedSet.has(k) ? 'In Watchlist' : t.soon ? 'Remind Me' : 'Add to Watchlist', c: !w?.href ? 'pri' : '' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<div class="rel"><button type="button" class="btn sq" ${act('menu')} aria-expanded="${!!s.menu}" aria-label="More" title="More">${I.more}</button>${s.menu ? `<button type="button" class="veil" ${act('menu')} aria-label="Close menu" tabindex="-1"></button><div class="menu ${s.menu}">${menu.map(([a, n]) => `<button type="button" ${act(a, k)}>${n}</button>`).join('')}</div>` : ''}</div></div>${pins(wins(k))}`)}
+<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', saveFace(t), { v: k, al: savedSet.has(k) ? 'In Watchlist' : t.soon ? 'Remind Me' : 'Add to Watchlist', c: !w?.href ? 'pri' : '' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<div class="rel"><button type="button" class="btn sq" ${act('menu')} aria-expanded="${!!s.menu}" aria-label="More" title="More">${I.more}</button>${s.menu ? `<button type="button" class="veil" ${act('menu')} aria-label="Close menu" tabindex="-1"></button><div class="menu ${s.menu}">${menu.map(([a, n]) => `<button type="button" ${act(a, k)}>${n}</button>`).join('')}</div>` : ''}</div></div>${pins(wins(k))}`)}
 <div class="page">${tiles(four)}
 ${cards}
 ${shelf('Collections', (setsWith.get(k) || []).filter((c) => free4() || sizeOf(c)).slice(0, 12).map(setCard), { id: `sets-${k}`, c: 'sets' })}
@@ -1113,7 +1117,7 @@ ${all}</div>`;
 <div class="sh-n" role="group" aria-label="Settings">${own.map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
 <div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>My Tenner</h2>${p.tally}` : ''}<div class="box">${p.staff ? `<a class="li" href="staff.html"><span class="cp">Staff Portal</span>${I.next}</a>` : ''}<a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a><a class="li" href="contact.html"><span class="cp">Contact Us</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
   }
-  const person = (p) => `<a class="card per" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}><span class="ph">${file(p.photo) ? im(`${IMG}w185${file(p.photo)}`) : `<b>${esc(String(p.name || '?')[0])}</b>`}</span><span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (locked || P.no18 ? p.dept : p.known?.[0]) || '')}</span></a>`;
+  const person = (p) => `<a class="card per" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}>${headOf(p, 'w185')}<span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (locked || P.no18 ? p.dept : p.known?.[0]) || '')}</span></a>`;
   const noMatch = () => `<main class="page" data-k="none">${none('No Matches', locked ? 'Family Mode only shows titles rated U or PG, and none fit those services and filters.' : 'Nothing fits those services and filters.', btn('clear', 'Clear Filters'), 1)}</main>`;
   const wait = (h, n) => lost.has(n) ? `<main class="page" data-k="wait">${none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again'), 1)}</main>` : `<main class="page" data-k="wait"><div class="hd"><h1>${h}</h1></div><div class="grid" aria-hidden="true">${'<span class="card"><span class="ps gh"></span></span>'.repeat(12)}</div></main>`;
   const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 6e4)); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 1440 ? `${many(Math.round(m / 60), 'hour')} ago` : many(Math.round(m / 1440), 'day') + ' ago'; };
@@ -1528,7 +1532,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     const typed = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if (e.key === 'Escape') { if (s.menu) { s.menu = ''; toMenu(); draw(); } else if (!typed && !$('dialog[open]') && s.view === 'title') back(); return; }
     const rung = e.target.closest?.('.ten-l button'); if (rung && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const n = rung[e.key === 'ArrowUp' ? 'previousElementSibling' : 'nextElementSibling']; if (n?.matches('button')) { n.focus(); A.pickOut(n.dataset.v); } return; }
-    if (!typed && !$('dialog[open]') && s.view === 'tonight' && s.mode === 'deck' && !e.metaKey && !e.altKey && !e.target.closest('.seg') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const t = deckOf()[0]; if (t) { e.preventDefault(); toss(t.k, e.key === 'ArrowRight'); } return; }
+    if (!typed && !$('dialog[open]') && s.view === 'tonight' && s.mode === 'deck' && !e.metaKey && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const t = deckOf()[0]; if (t) { e.preventDefault(); toss(t.k, e.key === 'ArrowRight'); } return; }
   });
   ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:marks', 'tn:swiped', 'tn:account'].forEach((n) => addEventListener(n, draw));
   addEventListener('tn:account', wanted); wanted();
