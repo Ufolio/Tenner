@@ -719,10 +719,15 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 
 /* Contact */
 .ctc .you p{text-wrap:balance}
-.app .ctc .box{padding-bottom:20px}.ctc form{display:grid;gap:16px;margin-top:16px}.ctc label{display:grid;gap:6px;font-size:14px;font-weight:500}.app .ctc .in{height:44px;width:100%;font-size:16px;font-weight:400}.app .ctc .note{min-height:160px;background:var(--ctl);box-shadow:none;font-size:16px;font-weight:400}
-.ctc form .acts{display:flex;align-items:center;gap:16px;margin:0}.ctc form .acts p{flex:1;min-width:0;font-size:13px}.ctc aside p{margin-top:8px;font-size:15px;line-height:1.5}
-.ctc .pairs{list-style:none;margin:4px 0 -12px;padding:0;font-size:15px}.ctc .pairs li{min-height:44px;align-items:center}.ctc .pairs li+li{border-top:1px solid var(--sep)}.ctc .pairs span{color:var(--dim)}.ctc .pairs b{font-weight:500}.app .ctc .pairs a{color:var(--accink);display:inline-flex;align-items:center;min-height:44px}
-@media(max-width:1000px){.app .ctc aside .box:first-child{order:0}}
+/* the form is a sheet you write on, like a new email: lines with hairlines between them, then the page */
+.app .ctc>:is(.mail,.fcs,.who-we){max-width:760px;margin-left:auto;margin-right:auto}.app .ctc>.mail{margin-top:32px;padding:4px 24px 16px}.app .ctc>.fcs{margin-top:16px}
+.mln{display:flex;align-items:center;gap:16px;min-height:56px;border-bottom:1px solid var(--sep);transition:border-color .2s}.mln>span{flex:none;width:52px;color:var(--dim);font-size:15px}.mln:focus-within:not(:has(.seg)){border-color:var(--acc)}.mln:has([aria-invalid]){border-color:#ff453a}
+.app .mail :is(input,textarea){display:block;width:100%;min-width:0;border:0;padding:0;background:none;color:inherit;font:400 16px/1.5 var(--font);outline:none;caret-color:var(--acc)}.app .mail input{height:55px;font-weight:500}.mail ::placeholder{color:var(--dim);opacity:.8;font-weight:400}
+.app .mail textarea{min-height:232px;max-height:60vh;padding:18px 0;resize:none;field-sizing:content}.mail .mln .seg{flex:1;max-width:420px}.app .mail .seg button{flex:1 1 auto;padding:0 6px}
+.mail .acts{display:flex;align-items:center;gap:16px;margin:0;padding-top:16px;border-top:1px solid var(--sep)}.mail .acts p{flex:1;min-width:0;font-size:13px}.mail .left{font-size:13px;font-variant-numeric:tabular-nums}
+.app .mail.sent{display:grid;justify-items:center;align-content:center;gap:8px;min-height:320px;padding:32px 24px;text-align:center;animation:fade .4s ease}.mail.sent .ok{display:grid;place-items:center;width:64px;height:64px;margin-bottom:8px;border-radius:50%;background:#30b352;color:#fff;animation:pop .45s cubic-bezier(.2,1.3,.4,1)}.mail.sent .ok svg{width:32px;height:32px}.app .mail.sent h2{outline:none}.mail.sent p{overflow-wrap:anywhere}
+.app .ctc>.who-we{margin-top:24px;padding:0 24px;text-align:center;font-size:14px;line-height:1.55;text-wrap:pretty}.app .who-we .link{position:relative;display:inline-block;padding:0;margin:0;min-height:0}.app .who-we .link:after{content:"";position:absolute;inset:-12px 0}
+@media(max-width:760px){.app .ctc>.mail{padding:4px 16px 16px}.app .mail textarea{min-height:176px}.mln:has(.seg)>span{display:none}.mail .mln .seg{max-width:none}.app .ctc>.who-we{padding:0}}
 
 /* A title's services: the first the size of an app, the rest tucked behind it until you hover (or tap, on a phone) */
 .svs{isolation:isolate;flex:0 1 auto;display:flex;min-width:0;padding:1px;--z:36px;--by:8px}.svs i{position:relative;flex:0 1 auto;width:var(--by);min-width:0;height:var(--z);transition:width .42s cubic-bezier(.2,.8,.2,1)}.svs i:first-child{flex:none;width:var(--z)}
