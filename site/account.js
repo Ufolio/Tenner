@@ -9,7 +9,7 @@
   const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
   const day = (t) => { const at = (x) => new Date(x).setHours(12, 0, 0, 0), d = Math.round((at(Date.now()) - at(t)) / 864e5); return isNaN(d) ? 'a while ago' : d < 1 ? 'today' : d < 2 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d > 300 ? { year: 'numeric' } : {}) }); };
   const says = (e) => e?.name === 'NotAllowedError' ? 'Cancelled' : e?.name === 'InvalidStateError' ? 'This device already has a passkey for your account' : e instanceof TypeError ? (navigator.onLine ? 'Couldn’t reach Tenner. Check your connection and try again' : 'You’re offline. Try again when you’re back online') : e?.message || 'Something went wrong';
-  const NAME = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to Watch' };
+  const NAME = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', free: 'Free to Watch' };
   let tt = 0;
   const toast = (m) => { clearTimeout(tt); live.innerHTML = `<div class="toast">${esc(m)}</div>`; tt = setTimeout(() => { live.innerHTML = ''; }, 4000); };
 

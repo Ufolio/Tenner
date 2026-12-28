@@ -42,7 +42,6 @@ export const SERVICES = [
   // new ones go at the end. Eleven is the most there can be until the accounts service keeps more than ten choices (worker/src/auth.js)
   { key: 'now',       label: 'NOW',         match: /^now( tv.*)?$/ },
   { key: 'discovery', label: 'Discovery+',  match: /^discovery ?plus/ },
-  { key: 'tubi',      label: 'Tubi',        match: /^tubi/ },
 ];
 const RESELLER = /\b(amazon|apple tv|roku premium|roku) channel\b/;
 
@@ -349,7 +348,7 @@ export function rankUK(data, cands, pull, hits) {
       x.score = (any ? 0.4 * p + 0.6 * u : p) + 0.012 * (10 - at);
     }
     // With most services' own Top 10s in from FlixPatrol, those count most: four parts a title's best place, to three and a half of what the UK
-    // is looking up and two and a half of popularity. (Look-ups still tell a big No. 1 from a small one.) The free channels, NOW, Discovery+ and Tubi have no Top 10 there, so
+    // is looking up and two and a half of popularity. (Look-ups still tell a big No. 1 from a small one.) The free channels, NOW and Discovery+ have no Top 10 there, so
     // a title the UK is looking up gets six tenths of what its place in Tenner's own ranking for them would be worth, or the BBC and ITV would never be in it.
     if (any && data.services.filter((s) => s.flix?.of.includes(kind)).length >= 3) {
       const place = (l, x) => { const i = l.indexOf(x); return i < 0 ? 0 : (10 - i) / 10; }, best = new Map(), inOrder = [...l].sort((a, b) => b.score - a.score);

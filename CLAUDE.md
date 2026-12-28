@@ -220,7 +220,7 @@ before the update is called done. A new data file or automatic job gets a line i
   They're built afresh each run, so a title that's gone leaves no page behind; the site worker sends its old link to `/?t=<key>`.
   All the asking in one run stops after eight minutes and the last good copies carry on. A service that comes back empty keeps
   its last chart and titles. Watchmode's list is America's, so a show already streaming here on another service is left out of New.
-- **Services**: ten (the owner took Crunchyroll out), in `SERVICES` (`scripts/fetch-data.mjs`). To add one: a line at the end there, `S` and `TINT` in `tenner.js`, `NAME` in
+- **Services**: nine (the owner took out Crunchyroll, then Tubi), in `SERVICES` (`scripts/fetch-data.mjs`). To add one: a line at the end there, `S` and `TINT` in `tenner.js`, `NAME` in
   `account.js`, `KEYS` in `transfer.js`, `links.js`, a 160px icon in `site/svc/` (and in `sw.js`), and About's box. The accounts service keeps ten
   choices at most, so from a twelfth on that needs raising first, or someone who turns one off loses another.
 - **The full catalogue** (`scripts/fetch-catalogue.mjs`, `data/all.json`, once a day): everything on Tenner's services that five people have
