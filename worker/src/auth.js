@@ -238,7 +238,7 @@ function clean(d) {
 async function jwks(url) {
   const cache = caches.default, key = new Request(`https://tenner-cache/jwks/${encodeURIComponent(url)}`);
   let r = await cache.match(key);
-  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('Google sign-in couldn’t be checked. Try again'); r = new Response(await r.text(), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } }); await cache.put(key, r.clone()); }
+  if (!r) { r = await fetch(url, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error('Google sign-in couldn’t be checked. Try again'); r = new Response(await r.text(), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } }); await cache.put(key, r.clone()); }
   return (await r.json()).keys || [];
 }
 async function verifyIdToken(token, { keys, iss, aud, who }) {
@@ -482,7 +482,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const uid = rand(16), salt = rand(16);
         await env.DB.batch([env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(uid, name, startHue(), now()),
           env.DB.prepare('INSERT INTO passwords (user_id, email, salt, hash, created) VALUES (?, ?, ?, ?, ?)').bind(uid, email, salt, await pwHash(salt, key), now())]);
-        if (env.RESEND_API_KEY) { if (await mayMail()) ctx.waitUntil(sendVerify(env, uid, email).catch(() => {})); return ok({ verify: email, ticket: await ticket(env, uid) }); }   // signed in once they've clicked the link
+        if (env.RESEND_API_KEY) { return await mayMail() && await sendVerify(env, uid, email).catch(() => false) ? ok({ verify: email, ticket: await ticket(env, uid) }) : fail('Your account’s made, but we can’t send its email just now. Sign in tomorrow and tap Resend the Email', 503); }   // signed in once they've clicked the link
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         return ok({ token: await newSession(env, uid, req), user: publicUser(u) });
       }
@@ -743,7 +743,7 @@ const validKey = (k) => /^[\w-]{43}$/.test(k);   // 32 bytes, base64url
 const pwHash = async (salt, key) => b64u(await sha(`${salt}|${key}`));
 // email through Resend (RESEND_API_KEY, a Worker secret), from Tenner's own address
 export async function sendMail(env, to, subject, { html, text, headers, idem, reply }) {
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', ...(idem ? { 'idempotency-key': idem } : {}) },
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', ...(idem ? { 'idempotency-key': idem } : {}) },
     body: JSON.stringify({ from: 'Tenner <account@tenner.stream>', to: [to], subject, html, text, ...(reply ? { reply_to: reply } : {}), ...(headers ? { headers } : {}) }) });
   if (!r.ok) console.log('Resend', r.status, (await r.text()).slice(0, 200));
   return r.ok || (idem && r.status === 409) || (r.status === 400 || r.status === 422 ? null : false);   // null: it won't have this address, however often it's asked
