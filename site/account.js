@@ -64,7 +64,7 @@
   main.innerHTML = '<div class="scene"></div><div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
   const putIn = (name, html) => {   // drawn again after every change: where you were, and a new password half typed, stay put
     const e = hold.contains(document.activeElement) ? document.activeElement : null, at = e?.id ? '#' + e.id : e?.dataset.a ? `[data-a="${e.dataset.a}"]${e.dataset.v ? `[data-v="${CSS.escape(e.dataset.v)}"]` : ''}` : '', typed = shown === name ? ['wEm', 'wPw'].map((id) => [id, $('#' + id)?.value]) : [];
-    hold.classList.toggle('same', shown === name); const same = shown === name; shown = name; hold.innerHTML = html;
+    hold.classList.toggle('same', shown === name); hold.classList.toggle('turn', shown !== name && name !== 'me' && !!hold.querySelector('.way')); const same = shown === name; shown = name; hold.innerHTML = html;
     for (const [id, v] of typed) if (v && $('#' + id)) $('#' + id).value = v; if (same && at) (hold.querySelector(at) || main).focus({ preventScroll: true });
   };
   const data = (n) => fetch(`data/${n}.json`).then((r) => r.ok ? r.json() : null).catch(() => null);

@@ -140,13 +140,13 @@
     app.append(d); const f = $('form', d), go2 = $('[type=submit]', f), err = $('.err', f), id = u.id; let busy = false;
     const can = () => { go2.disabled = busy || (must && !f.reason.value.trim()) || (a === 'delete' && f.confirm.value.trim().toLowerCase() !== 'delete'); };
     f.addEventListener('input', can); can();
-    $('[data-x]', d).onclick = () => d.close(); d.addEventListener('close', () => d.remove()); d.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
-    d.addEventListener('click', (e) => { if (e.target === d && !busy && !f.reason.value) d.close(); });
+    d.addEventListener('close', () => d.remove()); d.addEventListener('cancel', (e) => { if (busy) { e.preventDefault(); e.stopImmediatePropagation(); } }); const shut = window.tnFrame.soft(d); $('[data-x]', d).onclick = shut;
+    d.addEventListener('click', (e) => { if (e.target === d && !busy && !f.reason.value) shut(); });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); if (busy || go2.disabled) return; busy = true; can(); err.textContent = '';
       try {
         const r = await ask('POST', `/account/${encodeURIComponent(id)}/${a}`, { reason: f.reason.value, ...(a === 'suspend' ? { days: +f.days.value } : {}), ...(a === 'delete' ? { confirm: f.confirm.value } : {}) });
-        d.close(); toast({ reset: 'Password reset sent', signout: 'Signed out everywhere', lock: 'Account locked', suspend: 'Account suspended', ban: 'Account banned', delete: 'Account deleted', lift: u.kind === 'lock' ? 'Account unlocked' : u.kind === 'ban' ? 'Ban lifted' : 'Suspension lifted' }[a]);
+        shut(); toast({ reset: 'Password reset sent', signout: 'Signed out everywhere', lock: 'Account locked', suspend: 'Account suspended', ban: 'Account banned', delete: 'Account deleted', lift: u.kind === 'lock' ? 'Account unlocked' : u.kind === 'ban' ? 'Ban lifted' : 'Suspension lifted' }[a]);
         s.found = null; if (r.gone) { s.q = ''; if (s.id === id) location.hash = s.view; else load(); return; }
         if (s.id === id) { s.acc = r.account; put('#det', detail()); } load(); if (s.q) search();
       } catch (x) { busy = false; if (shut(x)) return; err.textContent = x.status ? x.message : 'No connection. Try again'; can(); }

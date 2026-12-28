@@ -87,10 +87,30 @@
   }, true);
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
   // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
+  // something folding away: what's below it glides to its new place, from wherever it is now, while what's opened fades in. `at` is the
+  // part that folds, `turn` opens or shuts it, and what it returns is what's just been shown
+  window.tnFrame.fold = (at, turn) => {
+    if (still()) { turn(); return; }
+    const below = []; for (let n = at; n && !n.matches('main'); n = n.parentElement) for (let x = n.nextElementSibling; x; x = x.nextElementSibling) below.push([x, x.getBoundingClientRect().top]);
+    const shown = turn(); for (const [x] of below) x.getAnimations().forEach((a) => { if (a.id === 'fold') a.cancel(); });
+    const now = below.map(([x]) => x.getBoundingClientRect().top);
+    below.forEach(([x, was], i) => { const d = Math.max(-innerHeight, Math.min(innerHeight, was - now[i])); if (Math.abs(d) > 1 && Math.min(was, now[i]) < innerHeight) x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { id: 'fold', duration: shown ? 300 : 240, easing: shown ? 'cubic-bezier(.4,0,.2,1)' : 'cubic-bezier(.3,.8,.3,1)' }); });
+    if (shown) shown.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 100, fill: 'backwards', easing: 'ease-out' });
+  };
+  addEventListener('click', (e) => { const d = !e.defaultPrevented && e.target.closest?.('summary')?.parentElement; if (!d) return; e.preventDefault(); window.tnFrame.fold(d, () => { d.open = !d.open; return d.open && d.querySelector(':scope>:not(summary)'); }); });
+  // a dialog goes as softly as it came (.bye in the styles), by its buttons, a click outside or Escape
+  // closed while it's still arriving, it turns round from where it's got to: its entrance is held there first. `box` is the part that moves
+  const bye = window.tnFrame.bye = (d, box = d) => {
+    const { transform, opacity } = getComputedStyle(box); Object.assign(box.style, { animation: 'none', transition: 'none', transform, opacity }); box.getBoundingClientRect();
+    box.style.transition = box.style.transform = box.style.opacity = ''; d.classList.add('bye');
+  };
+  const soft = window.tnFrame.soft = (d) => {
+    d.shut = () => { if (d.classList.contains('bye')) return; bye(d); setTimeout(() => d.close(), still() ? 0 : 200); };
+    d.addEventListener('cancel', (e) => { if (e.target === d) { e.preventDefault(); d.shut(); } }); return d.shut;
+  };
   const note = (html) => {
     document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
-    const shut = () => { if (d.classList.contains('bye')) return; d.classList.add('bye'); setTimeout(() => d.close(), 200); };
-    d.addEventListener('close', () => d.remove()); d.addEventListener('cancel', (e) => { e.preventDefault(); shut(); });
+    const shut = soft(d); d.addEventListener('close', () => d.remove());
     document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); return [d, shut];   // the card has the focus, so its X isn't outlined until Tab is pressed
   };
   const card = (h, t) => {
@@ -152,7 +172,7 @@
         const d = document.createElement('i'); if (wall) d.className = 'wide'; d.style.cssText = `background-image:url(${small});left:${box[0] / 4}px;top:${box[1] / 4}px;width:${box[2] / 4}px;height:${box[3] / 4}px`; seen.set(k, d); add.push(d);
       }
       roll.append(...add); for (const [k, d] of [...seen]) if (!now.has(k)) drop(k, d);
-      if (now.size) g.querySelectorAll('.glow').forEach((x) => { x.classList.add('off'); setTimeout(() => x.remove(), 500); });
+      if (now.size) g.querySelectorAll('.glow').forEach((x) => { x.classList.add('off'); setTimeout(() => x.remove(), 800); });   // (it waits under the reflection until that's come up, so the glass never dips)
       move(); const p = big?.[1].split('/w300')[1]; if (p && p !== kept) { kept = p; try { localStorage.setItem('tenner-behind', p); } catch { /* storage off */ } }
     };
     const soon = () => { due ||= setTimeout(look, Math.max(60, 180 - (Date.now() - last))); };

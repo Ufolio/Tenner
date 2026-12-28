@@ -16,9 +16,9 @@ window.tnReel = (x) => {
 
   // ---------- what a trailer looks like ----------
   const words = (t) => {
-    const w = x.watch(t), kept = x.kept(t.k), save = t.soon ? 'Remind Me' : 'Watchlist';
+    const w = x.watch(t), kept = x.kept(t.k), save = t.soon && !kept ? 'Remind Me' : `${kept ? I.tick : I.plus}Watchlist`;
     return `<div class="rl-i"><p class="on">${x.badge(t)}${esc(x.claim(t))}</p><h2>${esc(t.title)}</h2><p class="meta">${[t.year, t.g[0], t.c && `Rated ${t.c}`, t.r && !t.soon && window.tnStore.prefs.get().ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean).map((v) => `<span>${esc(v)}</span>`).join('')}</p>${t.ov ? `<p class="ln">${esc(t.ov)}</p>` : ''}</div>
-<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', `${kept ? I.tick : I.plus}${save}`, { c: w?.href ? '' : 'pri', v: t.k, al: kept ? 'In Watchlist' : t.soon ? `Remind me about ${t.title}` : 'Add to Watchlist' })}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div>`;
+<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', save, { c: w?.href ? '' : 'pri', v: t.k, al: kept ? 'In Watchlist' : t.soon ? `Remind me about ${t.title}` : 'Add to Watchlist' })}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div>`;
   };
   const slide = (t) => `<section class="rl-s" aria-label="${esc(t.title)}"><div class="rl-f"><img src="${wide(t, 'w1280')}" alt="" loading="lazy" decoding="async"><button type="button" class="rl-p" data-r="play" aria-label="Play trailer">${I.play}</button><p class="rl-m"></p></div><div class="rl-t">${words(t)}</div></section>`;
   const cur = () => reel.children[i];
@@ -78,9 +78,10 @@ window.tnReel = (x) => {
     seat(); pass(i); light(t); x.at(t.k); $('.rl-say').textContent = `${t.title}, ${i + 1} of ${list.length}`; if (quietly()) { if (frame) drop(); } else play();
   }
   let settled = false, resting = false;
+  const soften = () => { if (!x.calm()) reel.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease' }); };   // a jump, or another list: it fades in where it lands
   function to(n) {
     if (!list[n]) return; const far = Math.abs(n - (going < 0 ? i : going)) > 1; going = n; pass(n);
-    if (x.calm() || far) { win.scrollTo({ top: n * high(), behavior: 'instant' }); if (!x.calm()) reel.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease' }); settle(n); } else win.scrollTo({ top: n * high(), behavior: 'smooth' });
+    if (x.calm() || far) { win.scrollTo({ top: n * high(), behavior: 'instant' }); soften(); settle(n); } else win.scrollTo({ top: n * high(), behavior: 'smooth' });
   }
   const turn = (d) => to(Math.max(0, Math.min(list.length - 1, (going < 0 ? i : going) + d)));
   const done = () => { clearTimeout(rest); if (!open || touching) { return; } const n = Math.round(win.scrollTop / high()); if (going >= 0 && n !== going) return; if (Math.abs(win.scrollTop - n * high()) < 3) settle(n); };
@@ -127,12 +128,12 @@ window.tnReel = (x) => {
   return {
     show() {
       clearTimeout(closing); closing = 0; el.classList.remove('bye');
-      if (!open) { open = true; if (!el.isConnected) app.append(el); if (!el.open) { el.showModal(); el.focus({ preventScroll: true }); } fill(); } else if (faced !== x.kind() || (!list.length && drawn !== x.stamp())) fill();
+      if (!open) { open = true; if (!el.isConnected) app.append(el); if (!el.open) { el.style.animation = ''; el.showModal(); el.focus({ preventScroll: true }); } fill(); } else if (faced !== x.kind() || (!list.length && drawn !== x.stamp())) { fill(); soften(); }
       else list.forEach((t, n) => { const c = $('.rl-t', reel.children[n]), h = words(t); if (c._h === h) return; const a = c.contains(document.activeElement) && document.activeElement.dataset.a; put(c, h); if (a) $(`[data-a="${a}"]`, c)?.focus({ preventScroll: true }); });
       drawn = x.stamp(); if (x.live.parentNode !== el) el.append(x.live);
     },
     hide() {
-      if (!open) return; open = false; clearTimeout(rest); drop(); seatOf.classList.remove('on'); x.home(); el.classList.add('bye'); closing = setTimeout(() => { el.close(); el.classList.remove('bye'); bg.textContent = ''; put(reel, ''); }, x.calm() ? 0 : 220);
+      if (!open) return; open = false; clearTimeout(rest); drop(); seatOf.classList.remove('on'); x.home(); window.tnFrame.bye(el); closing = setTimeout(() => { el.close(); el.classList.remove('bye'); bg.textContent = ''; put(reel, ''); }, x.calm() ? 0 : 220);
     },
   };
 };

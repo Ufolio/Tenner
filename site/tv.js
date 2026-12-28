@@ -116,18 +116,21 @@
   function guide() {
     const c = byKey.get(v.key), l = have(v.key), p = cur(); if (!$('.gd', body)) { body.innerHTML = '<div class="gd"><div class="g-art" aria-hidden="true"></div><section class="g-tx" aria-label="Programme"></section><section class="g-sch" aria-label="Schedule"><div class="g-day"></div><div class="g-l" tabindex="-1"></div></section></div>'; body._h = null; $('.g-l').addEventListener('scroll', spy, { passive: true }); for (const e of ['wheel', 'pointerdown', 'keydown']) $('.g-l').addEventListener(e, () => { picked = ''; }, { passive: true }); }
     const tx = $('.g-tx'), sch = $('.g-l'), day = $('.g-day');
-    if (!l) { put(tx, `<div class="chl">${logo(c)}</div>`); put(day, ''); put(sch, '<div class="gh" style="height:320px"></div>'); paint(null); load(v.key).then(() => draw(), () => { if (v.key === c.k) { put(sch, '<div class="none"><p>This channel’s listings didn’t load. Check your connection and try again.</p><button type="button" class="btn" data-a="again">Try Again</button></div>'); } }); return; }
+    if (!l) { tell(tx, `<div class="chl wait">${logo(c)}</div>`); put(day, ''); put(sch, '<div class="gh" style="height:320px"></div>'); paint(null); load(v.key).then(() => draw(), () => { if (v.key === c.k) { put(sch, '<div class="none"><p>This channel’s listings didn’t load. Check your connection and try again.</p><button type="button" class="btn" data-a="again">Try Again</button></div>'); } }); return; }
     load(v.key).then((d) => { if (d !== l && v.key === c.k) draw(); }, () => {});
-    if (!p) { put(tx, `<div class="chl">${logo(c)}</div><h1 class="pf">${esc(c.n)}</h1><p class="bl">There’s nothing in the listings for this channel at the moment.</p>`); put(day, ''); put(sch, ''); paint(null); return; }
+    if (!p) { tell(tx, `<div class="chl">${logo(c)}</div><h1 class="pf">${esc(c.n)}</h1><p class="bl">There’s nothing in the listings for this channel at the moment.</p>`); put(day, ''); put(sch, ''); paint(null); return; }
     if (p.lg && logos.get(p.lg)?.v === undefined) measure(p.lg).then(() => { if (!v.page && cur() === p) draw(); });
     const st = live(p);
-    tick.at = l.find((x) => x.a > mins())?.a || 0; put(tx, `<div class="chl">${logo(c)}</div>${name(p)}<p class="bl">${esc(words(p) || sub(p))}</p><div class="pr">${st ? `${bar(p)}<span data-left="${p.z}">${left(p)}</span>` : `<span class="pf">${clock(p.a)}</span><span>${esc(when(p.a))}</span>`}</div><div class="acts">${actions(v.key, p, 1)}</div>`);
+    const called = name(p); tick.at = l.find((x) => x.a > mins())?.a || 0; tell(tx, `<div class="chl">${logo(c)}</div>${called}<p class="bl">${esc(words(p) || sub(p))}</p><div class="pr">${st ? `${bar(p)}<span data-left="${p.z}">${left(p)}</span>` : `<span class="pf">${clock(p.a)}</span><span>${esc(when(p.a))}</span>`}</div><div class="acts">${actions(v.key, p, 1)}</div>`, id(v.key, p.a), called);
     paint(p);
     const from = l.filter((x) => x.z > mins()), days = [...new Set(from.map((x) => dayOf(x.a)))], today = dayOf(mins()); if (days[0] < today) days.shift();
     put(day, days.length ? `<select class="pop" data-i="day" aria-label="Day">${days.map((d) => `<option value="${d}">${esc(dayName(d))}</option>`).join('')}</select>` : '');
     let d0 = days[0]; if (sch._c !== v.key) picked = ''; const was = sch._c === v.key ? sch.scrollTop : 0; sch._c = v.key; const sc = scroller(), eye = was || (!wide() && body.scrollTop > 40) ? [...sch.querySelectorAll('.sl:not(.now)')].find((x) => x.getBoundingClientRect().top > 200) : null, eyeAt = eye && $('.pick', eye).getBoundingClientRect().top;
     put(sch, `<ol>${from.map((x) => { const d = dayOf(x.a), h = d > d0 ? (d0 = d, `<li class="nd"><h2 id="d${d}">${esc(dayName(d))}</h2></li>`) : '', on = live(x); return `${h}<li class="sl${on ? ' now' : ''}"><button type="button" class="pick" data-a="pick" data-v="${v.key}:${x.a}"${wide() && x === p ? ' aria-current="true"' : ''}>${time(x.a)}<span><b>${esc(x.t)}</b><em>${on ? `<span data-left="${x.z}">${left(x)}</span>` : esc(sub(x))}</em>${on ? bar(x) : ''}</span></button>${on ? '' : bell(v.key, x)}</li>`; }).join('')}</ol>`); sch.scrollTop = was; if (eye) { const e = $(`[data-v="${$('.pick', eye).dataset.v}"]`, sch); if (e) sc.scrollTop += e.getBoundingClientRect().top - eyeAt; } spy();
     clearTimeout(guide.t); guide.t = setTimeout(() => { if (lite() || document.hidden) return; const r = row(), i = r.findIndex((x) => x.k === c.k); [r[i + 1], r[i - 1]].forEach((x) => x && load(x.k).then((d) => { const n = d.find(live); if (n) { art(n); if (n.lg) measure(n.lg); } }, () => {})); }, 700);
+  }
+  function tell(tx, html, k = '', called = '') {   // the words fade in for another programme, not each time one's drawn again. A logo that comes later fades in by itself
+    if (!put(tx, html)) return; tx.className = `g-tx${k && k === tx._p ? called === tx._n ? ' same' : ' named' : ''}`; tx._p = k; tx._n = called;
   }
   function paint(p) {   // the picture fades in over the last one
     const g = $('.g-art'), k = p ? p.b || p.i || 'none' : 'wait'; if (g._k === k) return; g._k = k; if (k === 'wait') return;
@@ -158,7 +161,9 @@
     }
     const keep = cards.on === location.href ? $('.days', body)?.scrollLeft : null; cards.on = location.href; page(title, inner, v.page === 'films' ? '<a class="btn kid" href="/children">For Children</a>' : ''); { const w = $('.days', body), on = w && $('[aria-current]', w); if (on) w.scrollLeft = keep ?? on.offsetLeft - w.offsetLeft - (w.clientWidth - on.offsetWidth) / 2; }   // (on phones, Children isn't in the bar at the bottom)
   }
-  const page = (h, html, r = '') => put(body, `<main class="page" data-k="${v.page}"><div class="hd"><h1>${esc(h)}</h1>${r}</div>${html}</main>`);
+  const page = (h, html, r = '') => {   // it fades in when it's a different page, not when a star or a reminder changes on it
+    const at = location.pathname + location.search, same = body.firstElementChild?._at === at; put(body, `<main class="page" data-k="${v.page}"><div class="hd"><h1>${esc(h)}</h1>${r}</div>${html}</main>`); const m = body.firstElementChild; if (m._at !== at) { m._at = at; m.classList.toggle('same', same); }
+  };
 
   // ---------- my channels, reminders, search and settings ----------
   function channels() {
@@ -207,7 +212,7 @@
   // ---------- a programme ----------
   let dlg = null;
   const lift = () => { const b = $('.bann'); if (b) { (dlg || app).append(b); b.showPopover?.(); } };   // a reminder stays on top, and can be pressed
-  const shut = (now) => { const d = dlg; if (!d) return; dlg = null; if (now) { d.close(); return; } if (history.state?.sheet) history.back(); d.classList.add('bye'); setTimeout(() => d.close(), 220); };
+  const shut = (now) => { const d = dlg; if (!d) return; dlg = null; if (now) { d.close(); return; } if (history.state?.sheet) history.back(); window.tnFrame.bye(d); setTimeout(() => d.close(), 220); };
   function open(cls, html, label) {
     shut(1); const from = document.activeElement, d = document.createElement('dialog'); d.className = `tvd ${cls}`; d.setAttribute('aria-labelledby', label); d.innerHTML = html; d.tabIndex = -1; app.append(d); dlg = d;
     d.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); d.addEventListener('close', () => { if (dlg === d) dlg = null; lift(); d.remove(); const back = from?.isConnected ? from : from?.dataset?.a ? $(`[data-a="${from.dataset.a}"][data-v="${CSS.escape(from.dataset.v || '')}"]`) : null; (back || body).focus({ preventScroll: true }); });
