@@ -52,7 +52,7 @@
   const tv = async () => { if (new URLSearchParams(location.search).get('to') !== 'tv' || !A.token()) return false; try { location.replace((await A.call('POST', '/me/handoff')).to); return true; } catch (e) { return e.status !== 401 && e.status !== 423 && confirm('Couldn’t take you back to Tenner TV. Try again?') ? tv() : false; } };
   // the Watchlist's own link sent you here (?to=watchlist): that's where signing in ends, by an emailed link too
   const asked = () => { try { return JSON.parse(sessionStorage.getItem('tenner-want')); } catch { return null; } };
-  if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?in\b/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
+  if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?(in\b|to=tv)/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
   let remember = get('tenner-keep') !== '0', me = null, f = { mode: 'in', email: '' };
   async function enter({ token, user }) {
     try { if (get('tenner-want')) sessionStorage.setItem('tenner-want', get('tenner-want')); } catch {} ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
@@ -118,7 +118,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     ev.preventDefault(); const em = $('#em'), pw = $('#pw'), nm = $('#nm'), b = ev.target.querySelector('.pri');
     if (ev.target.id === 'pwForm') {
       const e = $('#wEm').value.trim(), p = $('#wPw').value; if (p.length < 8) { toast('Use 8 or more characters for your password'); return; }
-      try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); load(); } catch (x) { toast(says(x)); } return;
+      if (b.disabled) return; b.disabled = true; try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); load(); } catch (x) { b.disabled = false; toast(says(x)); } return;
     }
     try { room(); } catch (x) { msg(x.message); return; }
     if (nm && !nm.value.trim()) { wrong(nm, 'Add your name first'); return; } if (!em.value.trim()) { wrong(em, 'Enter your email address'); return; }
@@ -162,8 +162,9 @@ ${me ? `${card('Ways to Sign In', me.passkeys.map((p) => li(esc(p.label || 'Pass
 ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This device' : `Last seen ${day(x.seen)}`, x.here || !x.id ? '' : bt('sesOff', 'Sign Out', x.id))).join('') + (me.sessions.length > 1 ? li('Everywhere else', '', bt('allOff', 'Sign Out All')) : ''))}` : '<div class="gh" style="height:240px"></div>'}</div></div></div></main>`);
     const g = $('.gbtn'); if (g) google(g, () => { toast('Google linked'); load(); }, (e) => toast(says(e)));
   }
+  let sum = 0, later = 0;
   async function counted() {   // what you've watched, from the hourly data's running times: the same sums as Settings (myTenner in tenner.js)
-    const [t, b] = await Promise.all(['titles', 'browse'].map(data)), T = t?.items || {}, B = new Map((b?.items || []).map((x) => [x.t[0] + x.i, x])), l = seen.list(), had = new Set(l.map((x) => x.k)), films = l.filter((x) => x.k[0] === 'm'), genres = {}, on = {}; let eps = 0, m = 0;
+    const now = ++sum, [t, b] = await Promise.all(['titles', 'browse'].map(data)), T = t?.items || {}, B = new Map((b?.items || []).map((x) => [x.t[0] + x.i, x])), l = seen.list(), had = new Set(l.map((x) => x.k)), films = l.filter((x) => x.k[0] === 'm'), genres = {}, on = {}; let eps = 0, m = 0;
     const far = Object.keys(progress.all()).filter((k) => !T[k]?.sz);   // the hourly data doesn't have every show
     await Promise.all(Array.from({ length: 8 }, async () => { while (far.length) { const k = far.pop(); try { const d = await (await fetch(`${API}/title/${k}`)).json(); if (d.items?.[k]) T[k] = d.items[k]; } catch { /* counted as it was */ } } }));
     const like = (k, n) => { for (const g of new Set(T[k]?.g || (B.get(k)?.g || []).map((x) => b.genres[x]).filter(Boolean))) genres[g] = (genres[g] || 0) + n; for (const v of new Set(B.get(k)?.s || [])) if (NAME[v]) on[v] = (on[v] || 0) + n; };
@@ -171,9 +172,11 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     for (const x of films) m += T[x.k]?.rt || 110;
     l.forEach((x) => like(x.k, 3)); Object.entries(stars.map()).forEach(([k, v]) => v?.[0] && like(k, 2)); saved.all().forEach((x) => like(x.k, 1));
     const top = (o) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 3);
-    stats = tally({ films: films.length, eps, hours: Math.round(m / 60), saved: saved.all().filter((x) => !had.has(x.k)).length, genres: top(genres), on: top(on) }, (k) => `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span class="cp">${NAME[k]}</span>`);
+    if (now !== sum || !me) return; stats = tally({ films: films.length, eps, hours: Math.round(m / 60), saved: saved.all().filter((x) => !had.has(x.k)).length, genres: top(genres), on: top(on) }, (k) => `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span class="cp">${NAME[k]}</span>`);
     if (me) inside();
   }
+  // on a new device the account's own things arrive after the page has drawn, so it's counted again when they do
+  for (const n of ['tn:saved', 'tn:marks']) addEventListener(n, () => { clearTimeout(later); later = setTimeout(() => { if (me) counted(); }, 300); });
   async function load() {
     const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; const old = get('tenner-account') !== JSON.stringify(d.user); put('tenner-account', JSON.stringify(d.user)); if (old) dispatchEvent(new Event('tn:account')); inside(); if (first) counted(); if (A.stale) A.sync().then(() => me && inside()); }
     catch (e) { if (e.status === 401) { f.note = 'You’ve been signed out on this device. Sign in again to carry on'; draw(); } else { A.stale = true; inside(); if (e.status === 423) return; if (!load.said) { load.said = 1; toast('Your account didn’t load. Check your connection'); } setTimeout(() => { if (A.token() === t && !me) load(); }, 15e3); } }
@@ -210,14 +213,18 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     signOut: () => A.leave(),
     del: () => window.tnFrame.part(),
   };
-  main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'); if (!b) return; try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { msg(says(x)); } });
+  const going = new Set();   // pressed again before it's been answered, a button does nothing: two presses were two emails
+  main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'), k = b && `${b.dataset.a} ${b.dataset.v}`; if (!b || going.has(k)) return; going.add(k); try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { msg(says(x)); } finally { going.delete(k); } });
   main.addEventListener('change', async (e) => { if (e.target.id !== 'acName') return; const name = e.target.value.trim(); if (!name) { e.target.value = me?.user.name || ''; return; } try { await change('PATCH', '/me', { name }, 'Saved'); } catch (x) { toast(says(x)); } });
   main.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') tip(!!e.target.closest('.sync')); }); main.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') tip(false); });
   main.addEventListener('focusin', (e) => { if (e.target.matches('.sync button:focus-visible')) tip(true); }); main.addEventListener('focusout', (e) => { if (e.target.matches('.sync button')) tip(false); }); main.addEventListener('scroll', () => tip(false), { passive: true });
   addEventListener('click', (e) => { if (!e.target.closest?.('.sync')) tip(false); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') tip(false); });
   addEventListener('tn:locked', () => { if (!me && A.token() && !A.locked() && shown === 'me') load(); });
   addEventListener('tn:out', () => draw());
-  addEventListener('tn:account', () => { if (me && !A.token()) { f.note ||= 'You’ve been signed out on this device'; draw(); } });   // ended on another device, or in another window
+  addEventListener('tn:account', () => {
+    if ((me || shown === 'me') && !A.token()) { f.note ||= 'You’ve been signed out on this device'; draw(); }   // ended on another device, or in another window
+    else if (me && A.user() && A.user().created !== me.user.created) { me = null; stats = ''; draw(); }   // Back to this page, kept as it was, with somebody else signed in since
+  });
   addEventListener('storage', (e) => { if (e.key === 'tenner-session' && (A.token() || shown === 'me')) { me = null; draw(); } });
 
   const draw = () => { if (A.token() && f.mode !== 'reset' && f.mode !== 'confirm') { inside(); if (!me) load(); } else { me = null; stats = ''; out(); } };
