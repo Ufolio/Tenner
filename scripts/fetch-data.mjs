@@ -1168,14 +1168,14 @@ export async function buildTitlePages() {
     const where = on.length ? `On ${on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : on[0]} in the UK` : (x.re?.length || x.bu?.length) ? 'To rent or buy in the UK' : 'Where to watch it in the UK';
     const kind = k[0] === 'm' ? 'Film' : 'Series', year = t.year ? ` · ${t.year}` : '';
     const ov = String(t.overview || '').replace(/\s+/g, ' ').trim(), desc = `${kind}${year} · ${where}.${ov ? ` ${ov.length > 160 ? `${ov.slice(0, 157).replace(/\s+\S*$/, '')}…` : ov}` : ''}`;
-    const url = `https://tenner.stream/t/${k}/`, img = /^https:\/\/image\.tmdb\.org\//.test(t.art || '') ? t.art : 'https://tenner.stream/og.jpg';
+    const url = `https://tenner.stream/t/${k}/`, img = /^https:\/\/image\.tmdb\.org\//.test(t.art || '') ? t.art : 'https://tenner.stream/og.jpg?v=2';
     const html = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(t.title)} | Tenner</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png?v=2">
 <meta property="og:type" content="${k[0] === 'm' ? 'video.movie' : 'video.tv_show'}"><meta property="og:site_name" content="Tenner">
 <meta property="og:title" content="${esc(t.title)}${t.year ? ` (${esc(t.year)})` : ''}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">

@@ -76,6 +76,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   page shares; `transfer.js` does backups, imports and moving device; `tenner.css` is the one stylesheet. The old site is
   on the branch `claude/site-2.125.0`, and the design it was built from on `claude/new-design`.
 - **Services at the top:** the real app icons (`svc/`), one or several at once, and every page reorganises around them.
+- **The logo:** Aurora After Dark (the owner's choice, 28 December 2026): a white 10 on deep red, orange, purple and blue. `favicon.svg` is the drawing; the PNGs, `favicon.ico`, `og.jpg` and the one-colour `badge-96.png` are made from it. If it changes, raise the `?v=2` on them (pages, manifest, `fetch-data.mjs`), or browsers keep the old one.
 - **The splash:** a big picture of a trending title that melts into the toolbar and page, with the title's own logo.
 - **Quiet controls:** small corners (7px controls, 8px posters, 10px boxes), one blue for the main action, grey for the
   rest, no gradients, glows, frosted cards or decoration. Grouped boxes with hairlines, the way System Settings does it.
