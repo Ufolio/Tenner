@@ -323,11 +323,11 @@ export async function useFlix(data, flix, cands) {
     const c = flix[s.key], used = []; if (!c) continue;
     for (const type of ['tv', 'movie']) {
       const l = c[type].map(([id, title]) => want.get(`${type}${id || title}`).it || { id: `fp-${norm(title)}`, type, title, year: null, overview: '', rating: null, popularity: 0, poster: null, backdrop: null });
-      if (l.length < 5 || l.filter((x) => typeof x.id !== 'number').length > 2) continue;
+      const lost = l.filter((x) => typeof x.id !== 'number'); if (l.length < 5 || lost.length > 2) { if (l.length) warn('FlixPatrol', `${s.key} ${type}: TMDB doesn’t know ${lost.map((x) => x.title).join(', ')}`); continue; }
       const own = s.official ? s[type] : []; s[type] = l.map((x) => { const o = own.find((y) => y.id === x.id); return { ...x, ...(o ? Object.fromEntries(['season', 'weeks', 'url'].filter((f) => o[f]).map((f) => [f, o[f]])) : {}) }; });
       if (s.kept) { delete s.kept[type]; if (!Object.keys(s.kept).length) delete s.kept; } used.push(type);
     }
-    if (used.length) s.flix = { date: c.date, of: used };
+    if (used.length) s.flix = { date: c.date, at: c.at, of: used };
   }
 }
 // The charts, put in the UK's order: six parts what the UK is looking up to four of TMDB's popularity, and a nudge for a place in
@@ -344,9 +344,17 @@ export function rankUK(data, cands, pull, hits) {
       const at = Math.min(10, ...data.services.filter((s) => told(s, kind)).map((s) => s[kind].findIndex((v) => v.id === x.it.id)).filter((n) => n >= 0)), p = Math.log1p(x.it.popularity) / most, u = of(x.it.id) > UK_LEAST ? Math.log(of(x.it.id) / UK_LEAST) / top : 0;
       x.score = (any ? 0.4 * p + 0.6 * u : p) + 0.012 * (10 - at);
     }
+    // With most services' own Top 10s in from FlixPatrol, those count most: four parts a title's best place, to three and a half of what the UK
+    // is looking up and two and a half of popularity. (Look-ups still tell a big No. 1 from a small one.) The free channels, NOW, Discovery+ and Tubi have no Top 10 there, so
+    // a title the UK is looking up gets six tenths of what its place in Tenner's own ranking for them would be worth, or the BBC and ITV would never be in it.
+    if (any && data.services.filter((s) => s.flix?.of.includes(kind)).length >= 3) {
+      const place = (l, x) => { const i = l.indexOf(x); return i < 0 ? 0 : (10 - i) / 10; }, best = new Map(), inOrder = [...l].sort((a, b) => b.score - a.score);
+      for (const s of data.services) { const has = told(s, kind), top = has ? s[kind].slice(0, 10).map((v) => all.get(v.id)) : inOrder.filter((x) => x.on.has(s.key)).slice(0, 10); for (const x of top) if (x && (has || of(x.it.id) > UK_LEAST)) best.set(x, Math.max(best.get(x) || 0, place(top, x) * (has ? 1 : 0.6))); }
+      for (const x of l) x.all = 0.25 * Math.log1p(x.it.popularity) / most + 0.35 * (of(x.it.id) > UK_LEAST ? Math.log(of(x.it.id) / UK_LEAST) / top : 0) + 0.4 * (best.get(x) || 0);
+    }
     l.sort((a, b) => b.score - a.score);
     for (const s of data.services) if (!told(s, kind) && !s.kept?.[kind] && s[kind]?.length) s[kind] = l.filter((x) => x.on.has(s.key)).slice(0, PER_LIST).map((x) => ({ ...x.it }));
-    data.overall[kind] = l.slice(0, PER_LIST).map((x) => ({ ...x.it, on: [...x.on] }));
+    data.overall[kind] = l.sort((a, b) => (b.all ?? b.score) - (a.all ?? a.score)).slice(0, PER_LIST).map((x) => ({ ...x.it, on: [...x.on] }));
   }
 }
 // what the UK is looking up that streams here
@@ -525,7 +533,8 @@ export function addMovement(data, prev, now = new Date()) {
   // world's order): places before it were on another scale, so they're not compared
   const how = `3${data.order === 'world' ? ' world' : ''}`; if (String(h.ukv) !== how) { for (const e of Object.values(h.life || {})) delete e.w?.all; h.ukv = how; h.uk = day; h.hours = {}; }
   // a service whose chart now comes from somewhere else has nothing to be compared with yet
-  const src = Object.fromEntries(data.services.map((s) => [s.key, s.flix ? 'flix' : ''])); for (const [k, v] of Object.entries(src)) if ((h.src?.[k] || '') !== v) for (const o of Object.values(h.hours)) { delete o[`${k}:tv`]; delete o[`${k}:movie`]; } h.src = src;
+  const src = Object.fromEntries(data.services.map((s) => [s.key, s.flix ? 'flix' : ''])); src.all = Object.values(src).filter(Boolean).length >= 3 ? 'flix 1' : '';   // (raise the number when the weights change)
+  for (const [k, v] of Object.entries(src)) if ((h.src?.[k] || '') !== v) for (const o of Object.values(h.hours)) { delete o[`${k}:tv`]; delete o[`${k}:movie`]; } h.src = src;
   h.hours[hour] = snap; h.days[day] = snap;
   for (const k of Object.keys(h.hours)) if (age(k) > 30) delete h.hours[k];
   for (const k of Object.keys(h.days)) if (age(k) > 24 * 30) delete h.days[k];

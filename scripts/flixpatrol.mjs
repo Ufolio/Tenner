@@ -2,7 +2,7 @@
 // and shown with their permission as long as they're credited with a link, so every chart from here says so on the site.
 // The plan allows about 1,000 calls a month, so each service is asked for a few times a day until that day's chart is in, and never past
 // the caps below. The answers are kept in data/flixpatrol.json. Whatever's missing, late or odd, Tenner's own way of ranking stands in.
-const API = 'https://api.flixpatrol.com/v2', V = 1, A_DAY = 30, A_MONTH = 900;
+const API = 'https://api.flixpatrol.com/v2', V = 2, A_DAY = 30, A_MONTH = 900;
 // their number for each service, checked against its name before it's trusted
 const CO = {
   netflix: ['cmp_IA6TdMqwf6kuyQvxo9bJ4nKX', /^netflix$/i], disney: ['cmp_oGtsgdpOrjIu3XzTEnWPt87Y', /^disney\s?(\+|plus)$/i], prime: ['cmp_qypvowjqFhEIpCc0HlQ6VoYk', /^(amazon )?prime( video)?$/i],
@@ -13,7 +13,7 @@ const ukDate = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europ
 const open = (x) => x && typeof x === 'object' && x.data && !Array.isArray(x.data) ? x.data : x || {}, idOf = (x) => typeof x === 'string' ? x : open(x).id;
 const shapeOf = (x, n = 0) => Array.isArray(x) ? `[${x.length ? shapeOf(x[0], n + 1) : ''}]` : x && typeof x === 'object' ? n > 3 ? '{}' : `{${Object.entries(x).map(([k, v]) => `${k}:${shapeOf(v, n + 1)}`).join(',')}}` : typeof x;   // for the log: what came, without what it says
 
-// one service's rows -> { date, tv: [[TMDB id or null, title]], movie: … }: the newest day whose lists are whole
+// one service's rows -> { date, at: { tv, movie }, tv: [[TMDB id or null, title]], movie: … }: each list from the newest day it's whole on
 export function readRows(list, co, uk, today) {
   const days = {};
   for (const x of list) {
@@ -23,12 +23,14 @@ export function readRows(list, co, uk, today) {
   }
   // a whole list runs 1, 2, 3 … with one title at each place. (Rows for one language's titles would double up: the plain ones are used)
   const whole = (l = []) => { const p = l.some((x) => x.plain) ? l.filter((x) => x.plain) : l; p.sort((a, b) => a.n - b.n); return p.length >= 5 && p.every((x, i) => x.n === i + 1) ? p : null; };
-  const out = (l) => l.map((x) => [x.id, x.title]);
+  const got = { date: '', at: {}, tv: [], movie: [] };
   for (const day of Object.keys(days).sort().reverse()) {
     const d = days[day], both = whole(d[1]), part = (kind) => { const l = both?.filter((x) => x.kind === kind); return l?.length >= 5 ? l : null; };   // (some services publish one list of shows and films together)
-    const tv = whole(d[3]) || part('tv'), movie = whole(d[2]) || part('movie'); if (tv || movie) return { date: day, tv: out(tv || []), movie: out(movie || []) };
+    for (const [kind, l] of [['tv', whole(d[3]) || part('tv')], ['movie', whole(d[2]) || part('movie')]]) if (l && !got.at[kind]) { got[kind] = l.map((x) => [x.id, x.title]); got.at[kind] = day; got.date ||= day; }
   }
-  return null;
+  // what came for a list that isn't whole, for the log: "12-28 type 1: 1 2 3 5"
+  if (!got.at.tv || !got.at.movie) Object.defineProperty(got, 'odd', { value: Object.entries(days).flatMap(([day, d]) => Object.entries(d).map(([t, l]) => `${day.slice(5)} type ${t}: ${l.map((x) => `${x.n}${x.plain ? '' : 'x'}${x.kind ? x.kind[0] : '?'}`).join(' ')}`)).join('; ') });
+  return got;
 }
 
 // was: the last data/flixpatrol.json. Never throws: what went wrong is in `err`, and said in the run's log
@@ -50,7 +52,7 @@ export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn 
     throw Object.assign(new Error('it didn’t accept the key'), { stop: 1 });
   };
   const url = (path, q = {}) => `${API}/${path}?${new URLSearchParams(q)}`, said = [];
-  const due = Object.keys(CO).filter((k) => { const c = out.charts[k], since = (now - (Date.parse(out.tried[k]) || 0)) / 3600e3; return c?.date === today ? false : since >= (c ? c.date >= ago(1) ? 6 : 3 : out.ids[k] === 0 ? 168 : out.ids[k] ? 24 : 3) - .2; });
+  const due = Object.keys(CO).filter((k) => { const c = out.charts[k], since = (now - (Date.parse(out.tried[k]) || 0)) / 3600e3; return c?.at?.tv === today && c.at.movie === today ? false : since >= (c ? c.date >= ago(1) ? 6 : 3 : out.ids[k] === 0 ? 168 : out.ids[k] ? 24 : 3) - .2; });
   if (due.length) try {
     if (!out.ids.uk) {
       const l = (await ask(url('countries', { 'code[eq]': 'GB' }))).data, c = (Array.isArray(l) ? l : []).map(open).find((x) => x.code === 'GB' || x.name === 'United Kingdom');
@@ -63,8 +65,10 @@ export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn 
         const c = out.charts[k], rows = []; let next = url('top10s', { 'company[eq]': id, 'country[eq]': out.ids.uk, 'date[type][eq]': 1, 'date[from][gte]': c?.date >= ago(2) ? ago(1) : ago(3) });
         for (let page = 0; next && page < 3; page++) { const j = await ask(next); if (!Array.isArray(j.data)) throw new Error(`an answer it can’t read: ${shapeOf(j).slice(0, 600)}`); rows.push(...j.data); const n = j.links?.next; next = typeof n === 'string' && n.startsWith(`${API}/`) && n !== next ? n : null; }
         const got = readRows(rows, id, out.ids.uk, today);
-        if (!got) { if (rows.length) throw new Error(`no whole chart in ${rows.length} rows: ${shapeOf(rows[0]).slice(0, 600)}`); said.push(`${k} nothing`); continue; }
-        if (!(c?.date > got.date)) out.charts[k] = got; said.push(`${k} ${got.date}`);
+        if (!got.date) { if (rows.length) throw new Error(`no whole chart in ${rows.length} rows (${got.odd.slice(0, 300)}): ${shapeOf(rows[0]).slice(0, 600)}`); said.push(`${k} nothing`); continue; }
+        if (got.odd) console.log(`FlixPatrol, ${k}: no whole list of ${got.at.tv ? 'films' : 'shows'}. ${got.odd.slice(0, 700)}`);
+        for (const kind of ['tv', 'movie']) if (c?.at?.[kind] > (got.at[kind] || '')) { got[kind] = c[kind]; got.at[kind] = c.at[kind]; }   // (a list that's late keeps the last one)
+        got.date = [got.at.tv, got.at.movie].filter(Boolean).sort().at(-1); out.charts[k] = got; said.push(`${k} ${got.date}`);
       } catch (err) { if (err.stop) throw err; warn('FlixPatrol', `${k}: ${err.message}`); }
     }
   } catch (err) { out.err = String(err.message).slice(0, 200); warn('FlixPatrol', `${out.err}, so the last charts are kept, and Tenner’s own way of ranking stands in for any that are too old`); }
@@ -74,4 +78,4 @@ export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn 
 }
 
 // the charts recent enough to show as today's: { netflix: { date, tv, movie } }
-export const flixNow = (d, now = Date.now()) => Object.fromEntries(Object.entries((d?.on && d.charts) || {}).filter(([, c]) => c.date >= ukDate(now - 3 * 864e5)));
+export const flixNow = (d, now = Date.now()) => Object.fromEntries(Object.entries((d?.on && d.charts) || {}).map(([k, c]) => { const ok = (kind) => (c.at?.[kind] || '') >= ukDate(now - 3 * 864e5); return [k, { ...c, tv: ok('tv') ? c.tv : [], movie: ok('movie') ? c.movie : [] }]; }).filter(([, c]) => c.tv.length || c.movie.length));

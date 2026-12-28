@@ -22,7 +22,7 @@
   function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.66.0">
+  <link rel="stylesheet" href="tenner.css?v=3.66.1">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -96,7 +96,7 @@
               <li><strong>Resend</strong> sends our emails (the link to confirm your email address when you sign up with a password, the link to reset your password, a note when either is changed, and the Sunday email if you turn it on), and passes on what you write in Send Feedback or on the Contact page: it receives that email and the address it goes to or came from. See <a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend’s Privacy Policy</a>.</li>
               <li><strong>YouTube</strong> plays trailers, and only when you press Trailer or open Trailer Reel, where they play one after another as you move through them. Tenner uses YouTube’s privacy-enhanced mode (youtube-nocookie.com), and nothing loads from YouTube before that. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>.</li>
             </ul>
-            <p>The charts and where-to-watch details are gathered by our own automated process from TMDB (with where-to-watch data from JustWatch), Netflix’s published Top 10, Watchmode, Trakt, Wikidata and Wikipedia’s daily figures for its most viewed pages in the UK, which say nothing about any one reader. Your browser doesn’t contact JustWatch, Netflix, Watchmode, Trakt, Wikidata or Wikipedia while you use Tenner. Watchmode also supplies the Coming soon and Leaving soon dates and the rent and buy prices. If you follow a link to Netflix, TMDB or another site, that site’s own policies apply.</p>
+            <p>The charts and where-to-watch details are gathered by our own automated process from TMDB (with where-to-watch data from JustWatch), FlixPatrol, Netflix’s published Top 10, Watchmode, Trakt, Wikidata and Wikipedia’s daily figures for its most viewed pages in the UK, which say nothing about any one reader. Your browser doesn’t contact JustWatch, FlixPatrol, Netflix, Watchmode, Trakt, Wikidata or Wikipedia while you use Tenner. Watchmode also supplies the Coming soon and Leaving soon dates and the rent and buy prices. If you follow a link to Netflix, TMDB or another site, that site’s own policies apply.</p>
           </div></details>
           <details><summary>Cookies</summary><div class="tx">
             <p>Tenner doesn’t set any cookies. The full details are on <a href="#cookies">Cookies</a>.</p>
@@ -144,11 +144,11 @@
             <p>Tenner isn’t connected to, endorsed by or sponsored by Netflix, Disney+, Amazon Prime Video, HBO Max, Paramount+, Apple TV, NOW, Discovery+, Tubi, Sky or any other service it mentions. Their names, logos and trademarks belong to their owners and are used only to identify where titles are available.</p>
           </div></details>
           <details><summary>Where the Charts Come From</summary><div class="tx">
-            <p>Popularity, posters, artwork and where-to-watch information come from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, with streaming availability from JustWatch. The Netflix chart is Netflix’s own published UK Top 10, which Netflix updates weekly. New releases come from <a href="https://www.watchmode.com/" target="_blank" rel="noopener">Watchmode</a>. See <a href="#credits">Credits and data sources</a>.</p>
+            <p>Popularity, posters, artwork and where-to-watch information come from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, with streaming availability from JustWatch. Services’ own daily UK Top 10s come from <a href="https://flixpatrol.com/" target="_blank" rel="noopener">FlixPatrol</a>, with permission, for the services it covers. If there isn’t a recent one for Netflix, we show the Top 10 Netflix publishes each week. New releases come from <a href="https://www.watchmode.com/" target="_blank" rel="noopener">Watchmode</a>. See <a href="#credits">Credits and data sources</a>.</p>
             <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
           </div></details>
           <details><summary>Accuracy</summary><div class="tx">
-            <p>The charts update automatically every hour, but they can be delayed, incomplete or occasionally wrong, and what’s available on each service can change at any time. Rankings other than Netflix’s are based on popularity, not on official viewing figures. Prices and dates are a guide. Please check the service itself before you subscribe, rent or buy anything.</p>
+            <p>The charts update automatically every hour, but they can be delayed, incomplete or occasionally wrong, and what’s available on each service can change at any time. Charts credited to FlixPatrol are the services’ own Top 10s as it reports them. The others, and the All UK chart, are our own ranking, not official viewing figures. Prices and dates are a guide. Please check the service itself before you subscribe, rent or buy anything.</p>
           </div></details>
           <details><summary>Your Account</summary><div class="tx">
             <p>Accounts are optional and free. Keep your sign-in safe, and tell us if you think someone else has used it. You can delete your account at any time. We may suspend an account that’s used to break these terms or disrupt Tenner.</p>
@@ -203,7 +203,8 @@
             <ul>
               <li><a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>: popularity, title details, cast, posters, artwork and service logos.</li>
               <li><a href="https://www.justwatch.com/" target="_blank" rel="noopener">JustWatch</a>, through TMDB: which UK services each title is on.</li>
-              <li><a href="https://top10.netflix.com/" target="_blank" rel="noopener">Netflix Top 10</a>: Netflix’s UK chart.</li>
+              <li><a href="https://flixpatrol.com/" target="_blank" rel="noopener">FlixPatrol</a>: services’ own daily UK Top 10s, shown with permission.</li>
+              <li><a href="https://top10.netflix.com/" target="_blank" rel="noopener">Netflix Top 10</a>: Netflix’s weekly UK chart, and how many weeks a title has been in it.</li>
               <li><a href="https://www.watchmode.com/" target="_blank" rel="noopener">Watchmode</a>: new arrivals, coming soon and leaving soon dates, and rent and buy prices.</li>
               <li><a href="https://trakt.tv/" target="_blank" rel="noopener">Trakt</a>: the Trending Worldwide and Most Anticipated lists.</li>
               <li><a href="https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/" target="_blank" rel="noopener">Wikimedia</a>: Wikipedia’s most viewed pages in the UK each day, part of how the UK charts are ranked.</li>
@@ -255,8 +256,8 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.66.0"></script>
-  <script src="frame.js?v=3.66.0"></script>
-  <script src="legal.js?v=3.66.0"></script>
+  <script src="store.js?v=3.66.1"></script>
+  <script src="frame.js?v=3.66.1"></script>
+  <script src="legal.js?v=3.66.1"></script>
 </body>
 </html>

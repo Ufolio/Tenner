@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.66.0';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.66.1';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -594,7 +594,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // FlixPatrol's Top 10s are shown with their permission, credited with a link wherever they appear
   const FLIX = 'https://flixpatrol.com/top10/', FLIXES = { netflix: 'netflix', disney: 'disney', prime: 'amazon-prime', hbomax: 'hbo-max', paramount: 'paramount-plus' };
   const flixed = (k, w) => k === 'all' ? Object.values(flix).some((x) => x.of.includes(w)) : !!flix[k]?.of.includes(w);
-  const byFlix = (k, w) => flixed(k, w) ? `. ${k === 'all' ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from <a href="${FLIX}${FLIXES[k] || 'streaming'}/united-kingdom/" target="_blank" rel="noopener">FlixPatrol</a>${k === 'all' || s.day ? '' : `, ${when(flix[k].date).replace(/^(To|Yes)/, (v) => v.toLowerCase())}`}` : '';
+  const byFlix = (k, w) => flixed(k, w) ? `. ${k === 'all' ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from <a href="${FLIX}${FLIXES[k] || 'streaming'}/united-kingdom/" target="_blank" rel="noopener">FlixPatrol</a>${k === 'all' || s.day ? '' : `, ${when(flix[k].at?.[w] || flix[k].date).replace(/^(To|Yes)/, (v) => v.toLowerCase())}`}` : '';
   const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${when(s.day).replace(/^Yes/, 'yes')}` : `Updated ${ago(made)}`;
   const bare = (w, on, l = rawOf(s.svc || 'all', w).map((x) => T.get(x.k)).filter((t) => t?.img)) => !l.length ? none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`) : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Family Mode is on, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Turn Off')) : '' : s.unseen && !s.day ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`);
   function dice() {
