@@ -167,7 +167,7 @@ async function act(env, ctx, who, id, action, body) {
   } else if (action === 'delete') {
     if (String(body.confirm || '').trim().toLowerCase() !== 'delete') throw new Say('Type the word delete to confirm');
     await log().run();   // written down first, so it can't go without a record
-    await eraseUser(env, ctx, id); await db('DELETE FROM holds WHERE user_id = ?', id).run();   // (a ban stays: the same email still can't sign up)
+    await eraseUser(env, ctx, id);   // (its hold goes with it; a ban stays: the same email still can't sign up)
     return { gone: true };
   } else throw new Say('Not found', 404);
   return { account: await account(env, who, id) };

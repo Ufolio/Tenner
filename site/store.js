@@ -101,7 +101,7 @@
   addEventListener('tn:account', alive);   // signing in starts it too
   addEventListener('pagehide', () => { if (brief()) put(ALIVE, String(Date.now())); });
 
-  let busy = null, timer = 0, quiet = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
+  let busy = null, timer = 0, quiet = false, dropping = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
   const account = {
     token: () => get(SES), stale: false,
     user() { try { return get(SES) ? JSON.parse(get(ACC) || 'null') : null; } catch { return null; } },
@@ -122,10 +122,18 @@
         say('tn:out'); return true;
       })().finally(() => { leaving = null; });
     },
+    // the account and everything in it, gone. (Already deleted on another device is the same thing)
+    async drop() {
+      clearTimeout(timer); dropping = true;
+      try {   // (no answer: it may have gone all the same, so that's asked)
+        await account.call('DELETE', '/me').catch((e) => { if (e.status) throw e; return account.call('GET', '/me').then(() => { throw e; }); });
+      } catch (e) { if (!e.data?.deleted) throw e; } finally { dropping = false; }
+      await Promise.race([alerts.disable(), new Promise((r) => setTimeout(r, 1500))]); put(LEFT, null); if (get(SES)) account.forget();
+    },
     async call(method, path, body) {
       const t = get(SES), r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
       const d = await r.json().catch(() => ({}));
-      if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) { if (owed && !d.deleted && !leaving && account.user()) put(LEFT, JSON.stringify({ who: account.user().created, at: Date.now(), data: account.local() })); account.forget(); }   // (a wrong password isn't the end of a session)
+      if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) { if (owed && !d.deleted && !leaving && account.user()) put(LEFT, JSON.stringify({ who: account.user().created, at: Date.now(), data: account.local() })); account.forget(); if (d.deleted && !dropping) say('tn:gone'); }   // (a wrong password isn't the end of a session)
       if (t && get(SES) === t) { if (r.status === 423) account.lock(true); else if (r.ok && path.startsWith('/me')) account.lock(false); }
       if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong'), { status: r.status, data: d });
       return d;

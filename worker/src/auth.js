@@ -114,7 +114,7 @@ async function sessionUser(req, env) {
   const h = await hashToken(t);
   const row = await env.DB.prepare('SELECT s.user_id, s.seen, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').bind(h).first();
   if (!row || await held(env, row.user_id)) return null;
-  if (now() - row.seen > SESSION_IDLE) { await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return null; }   // unused for six months: signed out
+  if (now() - row.seen > SESSION_IDLE) { await dropAlerts(env, row.user_id, '', h); await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return null; }   // unused for six months: signed out
   if (now() - row.seen > 864e5) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE token = ?').bind(now(), h).run();
   return { ...row, token: h };
 }
@@ -122,7 +122,8 @@ async function newSession(env, userId, req, name = '') {
   await gate(env, userId);   // every way in comes through here
   const t = rand(32), ua = req.headers.get('user-agent') || '';
   const label = name || (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Browser');
-  await env.DB.prepare('INSERT INTO sessions (token, user_id, label, created, seen) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), userId, label, now(), now()).run();
+  // (asked again as it's written: the account may have been deleted, suspended or banned a moment ago)
+  if (!(await env.DB.prepare("INSERT INTO sessions (token, user_id, label, created, seen) SELECT ?1, id, ?2, ?3, ?3 FROM users WHERE id = ?4 AND NOT EXISTS (SELECT 1 FROM holds WHERE user_id = ?4 AND kind != 'lock' AND (until IS NULL OR until > ?3))").bind(await hashToken(t), label, now(), userId).run()).meta.changes) { await gate(env, userId); throw new Error('That account has been deleted'); }
   return t;
 }
 // a colour for a new account's initials: blues, purples, pinks and greens
@@ -283,8 +284,10 @@ async function tooMany(env, req, email) {
 // what's run out and will never be used: hourly, with the alerts
 export async function sweep(env, ctx) {
   if (!env.DB) return;
-  await triesTable(env); await notesTable(env); await goneTable(env);
+  await triesTable(env); await notesTable(env); await goneTable(env); await alertsTable(env);
   const t = now(), old = [['notes', 'expires', t], ['gone', 'at', t - SESSION_IDLE], ['tries', 'at', t - 864e5], ['challenges', 'expires', t], ['resets', 'expires', t], ['verifies', 'expires', t], ['sessions', 'seen', t - SESSION_IDLE]];
+  // a device signed out for being unused stops getting alerts too
+  for (const s of (await env.DB.prepare('SELECT DISTINCT s.user_id, s.token FROM sessions s JOIN pushses p ON p.token = s.token WHERE s.seen < ? LIMIT 50').bind(t - SESSION_IDLE).all()).results) await dropAlerts(env, s.user_id, '', s.token);
   await env.DB.batch(old.map(([table, col, before]) => env.DB.prepare(`DELETE FROM ${table} WHERE ${col} < ?`).bind(before)));
   await tidy(env);   // the staff page's own (staff.js)
   // a sign-up nobody ever confirmed, and so nobody could ever use, goes after a month: the address may be somebody else's
@@ -322,7 +325,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     // ---- passkeys: a new account, or another passkey for yours
     if (p === '/auth/passkey/start' && m === 'POST') {
       const me = await sessionUser(req, env);
-      const userId = me?.id || rand(16), id = rand(16), challenge = rand(32);
+      const userId = me?.id || rand(16), id = (me ? 'add-' : '') + rand(16), challenge = rand(32);
       const name = me ? me.name : String(body.name || '').trim().slice(0, 40);
       if (!me && !name) return fail('Add your name first');
       if (await over(env, `pk:${caller(req)}`, 40, DAY) || await over(env, `pn:${network(req)}`, 120, DAY)) return fail(SLOW, 429);
@@ -339,10 +342,12 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (!same([...ad.rpIdHash], [...rpHash]) || !ad.up || !ad.credId) throw new Error('That passkey isn’t for Tenner');
       const { alg, jwk } = coseToJwk(ad.cose), credId = b64u(ad.credId);
       const me = await sessionUser(req, env);
+      if (!me && ch.id.startsWith('add-')) throw new Error('You’ve been signed out. Sign in, then add your passkey again');   // (never a new account under an old one's number)
       if (me && me.id !== ch.user_id) throw new Error('Something went wrong');
       const ua = req.headers.get('user-agent') || '', label = /iPhone|iPad|Mac/.test(ua) ? 'iCloud Keychain' : /Android/.test(ua) ? 'Google Password Manager' : /Windows/.test(ua) ? 'Windows Hello' : 'Passkey';
-      await env.DB.batch([...(me ? [] : [env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(ch.user_id, ch.name, startHue(), now())]),   // (both or neither)
-        env.DB.prepare('INSERT INTO passkeys (id, user_id, jwk, alg, counter, label, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(credId, ch.user_id, JSON.stringify(jwk), alg, ad.counter, label, now())]);
+      const made = await env.DB.batch([...(me ? [] : [env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(ch.user_id, ch.name, startHue(), now())]),   // (both or neither)
+        env.DB.prepare('INSERT INTO passkeys (id, user_id, jwk, alg, counter, label, created) SELECT ?, id, ?, ?, ?, ?, ? FROM users WHERE id = ?').bind(credId, JSON.stringify(jwk), alg, ad.counter, label, now(), ch.user_id)]);
+      if (!made.at(-1).meta.changes) throw new Error('That account has been deleted');
       if (me) return ok({ ok: true });
       const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(ch.user_id).first();
       return ok({ token: await newSession(env, ch.user_id, req), user: publicUser(u) });
@@ -650,14 +655,11 @@ async function eraseUser(env, ctx, id) {
   const subs = (await env.DB.prepare('SELECT sub_key FROM pushsubs WHERE user_id = ?').bind(id).all()).results;
   if (env.PUSH) for (const s of subs) await env.PUSH.delete(s.sub_key);   // first: if this fails nothing else has gone, and it can be asked for again
   await env.DB.prepare('DELETE FROM pushses WHERE sub_key IN (SELECT sub_key FROM pushsubs WHERE user_id = ?)').bind(id).run();
-  await goneTable(env).then(() => env.DB.batch([
-    env.DB.prepare('DELETE FROM gone WHERE at < ?').bind(now() - SESSION_IDLE),
-    env.DB.prepare('INSERT OR IGNORE INTO gone (token, at) SELECT token, ? FROM sessions WHERE user_id = ?').bind(now(), id)
-  ])).catch(() => {
-  });
-  await env.DB.batch(['DELETE FROM passkeys WHERE user_id = ?', 'DELETE FROM passwords WHERE user_id = ?', 'DELETE FROM resets WHERE user_id = ?', 'DELETE FROM verified WHERE user_id = ?', 'DELETE FROM verifies WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM userdata WHERE user_id = ?', 'DELETE FROM pushsubs WHERE user_id = ?', 'DELETE FROM photos WHERE user_id = ?', 'DELETE FROM challenges WHERE user_id = ?', 'DELETE FROM users WHERE id = ?'].map((q) => env.DB.prepare(q).bind(id)));
-  await env.DB.prepare('DELETE FROM digests WHERE user_id = ?').bind(id).run().catch(() => {});   // (made by the first Sunday email)
+  await goneTable(env); await env.DB.prepare(DIGESTS).run();
+  // all of it or none of it: what tells the other devices, and everything else
+  await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO gone (token, at) SELECT token, ? FROM sessions WHERE user_id = ?').bind(now(), id), ...['DELETE FROM digests WHERE user_id = ?', 'DELETE FROM holds WHERE user_id = ?', 'DELETE FROM passkeys WHERE user_id = ?', 'DELETE FROM passwords WHERE user_id = ?', 'DELETE FROM resets WHERE user_id = ?', 'DELETE FROM verified WHERE user_id = ?', 'DELETE FROM verifies WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM userdata WHERE user_id = ?', 'DELETE FROM pushsubs WHERE user_id = ?', 'DELETE FROM photos WHERE user_id = ?', 'DELETE FROM challenges WHERE user_id = ?', 'DELETE FROM users WHERE id = ?'].map((q) => env.DB.prepare(q).bind(id))]);
 }
+export const DIGESTS = 'CREATE TABLE IF NOT EXISTS digests (user_id TEXT PRIMARY KEY, day TEXT NOT NULL, sent INTEGER NOT NULL)';
 // The alerts of devices that are no longer signed in stop with them: all of an account's but one session's, or only one
 // session's. (Which session turned them on is kept beside them; ones from before that was kept count as another device's.)
 const alertsTable = once('CREATE TABLE IF NOT EXISTS pushses (sub_key TEXT PRIMARY KEY, token TEXT NOT NULL)');
@@ -853,8 +855,14 @@ async function syncAlerts(env, userId, watch, al) {
     const v = await env.PUSH.get(sub_key, 'json');
     if (!v) { await unlinkAlerts(env, sub_key); continue; }
     if (v.watch?.length === watch.length && v.watch.every((k, i) => k === watch[i]) && JSON.stringify(v.al || null) === JSON.stringify(al)) continue;
-    await env.PUSH.put(sub_key, JSON.stringify({ ...v, watch, al }));
+    await env.PUSH.put(sub_key, JSON.stringify({ ...v, watch, al })); await stillLinked(env, sub_key);
   }
+}
+// just written: if the account was deleted, or the device signed out, at that moment, what was written goes too
+export async function stillLinked(env, key) {
+  if (await env.DB.prepare('SELECT 1 FROM pushsubs WHERE sub_key = ?').bind(key).first()) return true;
+  await env.PUSH.delete(key).catch(() => new Promise((r) => setTimeout(r, 1100)).then(() => env.PUSH.delete(key)));   // (one write a second to a key)
+  return false;
 }
 // a device turning its alerts off
 export const unlinkAlerts = (env, subKey) => alertsTable(env).then(() => env.DB.batch(['pushsubs', 'pushses'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE sub_key = ?`).bind(subKey))));
@@ -863,8 +871,9 @@ export async function linkAlerts(req, env, subKey) {
   if (!env.DB) return null;
   const me = await sessionUser(req, env).catch(() => null);
   if (!me) return null;
-  await env.DB.prepare('INSERT INTO pushsubs (sub_key, user_id) VALUES (?, ?) ON CONFLICT(sub_key) DO UPDATE SET user_id = excluded.user_id').bind(subKey, me.id).run();
-  await alertsTable(env); await env.DB.prepare('INSERT OR REPLACE INTO pushses (sub_key, token) VALUES (?, ?)').bind(subKey, me.token).run();
+  await alertsTable(env);   // (only while it's still signed in)
+  await env.DB.batch([env.DB.prepare('INSERT INTO pushsubs (sub_key, user_id) SELECT ?, user_id FROM sessions WHERE token = ? ON CONFLICT(sub_key) DO UPDATE SET user_id = excluded.user_id').bind(subKey, me.token),
+    env.DB.prepare('INSERT OR REPLACE INTO pushses (sub_key, token) SELECT ?, token FROM sessions WHERE token = ?').bind(subKey, me.token)]);
   const d = await env.DB.prepare('SELECT data FROM userdata WHERE user_id = ?').bind(me.id).first();
   if (!d) return null;
   const data = JSON.parse(d.data);

@@ -208,10 +208,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     pw() { adding = !adding; inside(); if (adding) $(me.password ? '#wPw' : '#wEm').focus(); }, pwOff: () => confirm('Remove your password? You’ll sign in another way.') && change('DELETE', '/me/password', undefined, 'Password removed'),
     sesOff: (v) => change('DELETE', `/me/sessions/${+v}`, undefined, 'Signed out on that device'), allOff: () => change('DELETE', '/me/sessions', undefined, 'Signed out everywhere else'),
     signOut: () => A.leave(),
-    async del() {
-      const n = saved.all().length; if (!confirm(`Delete your account? This removes ${n ? `your Watchlist of ${many(n, 'title')}` : 'your Watchlist'}, where you’re up to and your settings from Tenner and this device for good. It can’t be undone.`)) return;
-      await A.call('DELETE', '/me'); A.forget(); f.note = 'Your account has been deleted'; draw();
-    },
+    del: () => window.tnFrame.part(),
   };
   main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'); if (!b) return; try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { msg(says(x)); } });
   main.addEventListener('change', async (e) => { if (e.target.id !== 'acName') return; const name = e.target.value.trim(); if (!name) { e.target.value = me?.user.name || ''; return; } try { await change('PATCH', '/me', { name }, 'Saved'); } catch (x) { toast(says(x)); } });

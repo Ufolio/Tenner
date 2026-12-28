@@ -12,7 +12,7 @@
 // The hourly run works through subscribers in batches of ten.
 
 import { ukNext } from '../../scripts/uk-day.mjs';
-import { linkAlerts, unlinkAlerts, over, caller, network, sessionUser, capped } from './auth.js';
+import { linkAlerts, unlinkAlerts, stillLinked, over, caller, network, sessionUser, capped } from './auth.js';
 
 // the site's data, by its domain: Cloudflare won't let one Worker fetch another's workers.dev address in the same account
 export const DATA = 'https://tenner.stream';
@@ -52,10 +52,12 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
       const hello = await send(sub, { title: 'Alerts are on', body: 'Tenner will tell you when something on your Watchlist arrives, has a new episode or is about to leave.', url: '/#watchlist', tag: 'tenner-hello' }, env).catch(() => null);
       if (!hello?.ok) return json({ error: 'Not a push address' }, 400, cors);
     }
-    const acct = await linkAlerts(req, env, id).catch(() => null);   // signed in: this device's alerts follow the account's Watchlist
+    const acct = await linkAlerts(req, env, id).catch(() => 'no');   // signed in: this device's alerts follow the account's Watchlist
+    if (acct === 'no') return json({ error: 'Something went wrong. Try again' }, 500, cors);   // (never kept without whose it is, or it couldn't be found to delete)
     if (acct) watch = acct.watch;
     const entry = { sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, watch, ...(acct ? { al: acct.al } : {}) }, same = ['sub', 'watch', 'al'].every((k) => JSON.stringify(old?.[k]) === JSON.stringify(entry[k]));
     if (!same) await env.PUSH.put(id, JSON.stringify({ ...entry, seen: old?.seen || [], at: Date.now() }));
+    if (env.DB && req.headers.get('authorization') && !await stillLinked(env, id)) return json({ error: 'Signed out' }, 401, cors);
     return json({ ok: true }, 200, cors);
   }
   return json({ error: 'Not found' }, 404, cors);
@@ -63,7 +65,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
 
 // what's been told is added to the device's entry as it is now: another run, or a Watchlist change, may have written it since
 async function told(env, id, tags) {
-  const keep = async () => { const v = await env.PUSH.get(id, 'json'); if (v) await env.PUSH.put(id, JSON.stringify({ ...v, seen: [...new Set([...(v.seen || []), ...tags])].slice(-300) })); };
+  const keep = async () => { const v = await env.PUSH.get(id, 'json'); if (v) await env.PUSH.put(id, JSON.stringify({ ...v, seen: [...new Set([...(v.seen || []), ...tags])].slice(-300) })); if (v?.al && env.DB) await stillLinked(env, id); };
   await keep().catch(() => new Promise((r) => setTimeout(r, 1100)).then(keep));   // (one write a second to a key)
 }
 // Settings (signed in): an alert you've switched off, or quiet hours (UK time) when arrivals wait until they're over

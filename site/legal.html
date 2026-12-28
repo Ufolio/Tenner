@@ -23,7 +23,7 @@
     if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
   try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
   <style>@view-transition{navigation:auto}</style><link rel="expect" href="#drawn" blocking="render"><!-- the page you came from stays up until this one is drawn -->
-  <link rel="stylesheet" href="tenner.css?v=3.71.0">
+  <link rel="stylesheet" href="tenner.css?v=3.72.0">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -96,7 +96,7 @@
           <details id="rights"><summary>Your Rights</summary><div class="tx">
             <p>Under UK data protection law you can ask us to:</p>
             <ul><li>tell you what we hold about you and give you a copy;</li><li>correct anything that’s wrong;</li><li>delete it;</li><li>limit how we use it, or stop, where we rely on our legitimate interests;</li><li>give you what you’ve saved in a file you can take elsewhere;</li><li>stop doing something you’d agreed to. This doesn’t affect what happened before.</li></ul>
-            <p>You can do most of this yourself. The <a href="account.html">Account page</a> shows and changes your details, signs out devices and deletes your account. Backup, in <a href="settings.html">Settings</a>, saves your Watchlist, progress, notes and settings to a file.</p>
+            <p>You can do most of this yourself. The <a href="account.html">Account page</a> shows and changes your details, signs out devices and deletes your account. Settings can delete it too. Backup, in <a href="settings.html">Settings</a>, saves your Watchlist, progress, notes and settings to a file.</p>
             <p>For anything else, email <a href="mailto:support@tenner.stream">support@tenner.stream</a>. It’s free, and we’ll reply within one month. We may need to check it’s really you first, usually by asking you to write from your account’s email address.</p>
           </div></details>
           <details id="complain"><summary>How to Complain</summary><div class="tx">
@@ -145,7 +145,7 @@
           <details><summary>Your Account</summary><div class="tx">
             <p>An account is optional. If you make one:</p>
             <ul><li>you need to be 13 or over;</li><li>use an email address that’s yours, and don’t pretend to be someone else;</li><li>keep your password and devices safe, and tell us if you think someone else has got in;</li><li>it’s for you, so please don’t sell it or hand it on.</li></ul>
-            <p>You can delete it at any time on the <a href="account.html">Account page</a>. Save a backup in <a href="settings.html">Settings</a> first if you want to keep your list.</p>
+            <p>You can delete it at any time in Settings or on the <a href="account.html">Account page</a>. Save a backup in <a href="settings.html">Settings</a> first if you want to keep your list.</p>
           </div></details>
           <details><summary>What You Add</summary><div class="tx">
             <p>Your name, photo, notes and lists stay yours. You let us store and show them only so far as Tenner needs to, such as keeping them on your devices and showing your name, picture and Watchlist to people you share your link with.</p>
@@ -277,9 +277,9 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.71.0"></script>
-  <script src="frame.js?v=3.71.0"></script>
-  <script src="legal.js?v=3.71.0"></script>
+  <script src="store.js?v=3.72.0"></script>
+  <script src="frame.js?v=3.72.0"></script>
+  <script src="legal.js?v=3.72.0"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

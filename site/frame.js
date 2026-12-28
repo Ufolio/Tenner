@@ -125,6 +125,34 @@
     try { await Promise.all([job, new Promise((r) => setTimeout(r, 3000))]); } finally { shut(); await gone; }
     return job;
   };
+  // Delete Account, from Settings or the Account page: first what you'd be giving up, then the device's own question, then it's gone and you're back on Home
+  window.tnFrame.part = () => {
+    const st = window.tnStore, A = st.account, n = st.saved.all().length, far = Object.keys(st.progress.all()).length, many = (x, w) => `${x.toLocaleString('en-GB')} ${w}${x === 1 ? '' : 's'}`;
+    const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up:</p><ul>${[
+      [I.watchlist, 'Your Watchlist', n ? `${many(n, 'title')}, on every device` : 'Save anything, and see it on every device'],
+      [I.tv, 'Your place in every show', far ? `You’re following ${many(far, 'show')}` : 'Pick up where you left off'],
+      [I.bell, 'Alerts worth having', 'New episodes, new arrivals and what’s leaving soon'],
+      [I.heart, 'Picks chosen for you', 'From what you watch and star'],
+      [I.gear, 'Your stars, notes and settings', 'Kept safe, and the same everywhere'],
+    ].map(([i, h, t]) => `<li>${i}<span class="cp">${h}<span class="dim nt">${t}</span></span></li>`).join('')}</ul><p class="q">Would you like to keep your account?</p><p class="dim" role="status"></p><div class="both"><button type="button" class="btn pri" data-p="stay">Yes, Keep My Account</button><button type="button" class="btn red" data-p="go">No, I’d Still Like to Delete It</button></div>`);
+    d.className = 'ask part'; d.setAttribute('aria-describedby', 'noteP'); let busy = false; const say = (m) => { d.querySelector('[role=status]').textContent = m; d.scrollTop = 1e4; };
+    // while it's deleting it stays put: a second Escape (or Android's Back) closes a dialog whatever 'cancel' says, so it comes straight back
+    d.addEventListener('cancel', (e) => { if (busy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    d.addEventListener('close', (e) => { if (busy) { e.stopImmediatePropagation(); d.style.animation = 'none'; d.showModal(); d.focus(); } }, true);
+    const off = (e) => { if (!busy && (e.type === 'popstate' || !A.token())) shut(); };   // Back, or signed out in another window
+    addEventListener('popstate', off); addEventListener('tn:account', off); d.addEventListener('close', () => { removeEventListener('popstate', off); removeEventListener('tn:account', off); });
+    let out = false; d.addEventListener('pointerdown', (e) => { const r = d.getBoundingClientRect(); out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; });   // its own margins aren't outside it, nor is letting go there
+    d.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-p]'); if (busy || d.classList.contains('bye')) return; if ((e.target === d && out && e.detail < 2) || b?.dataset.p === 'stay') { shut(); return; } if (!b) return;
+      if (!confirm('Delete your Tenner account? Everything in it goes for good, on every device. This cannot be undone.')) { shut(); return; }
+      busy = true; d.querySelectorAll('.btn').forEach((x) => { x.disabled = true; }); say('Deleting your account…');
+      try { await A.drop(); } catch (x) {
+        busy = false; d.querySelectorAll('.btn').forEach((y) => { y.disabled = false; }); b.focus(); if (x.status === 423) { shut(); return; }
+        say(x.status === 401 ? 'You’ve been signed out on this device, so nothing was deleted. Sign in again first.' : `Your account hasn’t been deleted. ${x.status ? x.message : 'Check your connection, then try again'}.`); return;
+      }
+      try { sessionStorage.setItem('tenner-gone', '1'); sessionStorage.removeItem('tenner-want'); } catch { /* storage off */ } location.replace('./');
+    });
+  };
   // a locked account: this covers whatever page you're on until it's unlocked, or you sign out. It can't be closed
   let cover = null;
   window.tnFrame.held = (on, again, out) => {
@@ -144,7 +172,8 @@
   addEventListener('keydown', (e) => { if (/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) && document.activeElement === document.body && !document.querySelector('dialog[open]')) ((innerWidth > 1000 && document.querySelector('.g-l')) || document.querySelector('.body'))?.focus({ preventScroll: true }); }, true);
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
-  const hello = () => { try { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.locked()) return; if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
+  const gone = () => card('Your account has been deleted.', 'Thanks for being part of Tenner.'); addEventListener('tn:gone', gone);   // (tn:gone: it was deleted on another device)
+  const hello = () => { try { if (sessionStorage.getItem('tenner-gone')) { sessionStorage.removeItem('tenner-gone'); gone(); return; } if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.locked()) return; if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   // a page change can overtake the last one's fade, which the browser then drops: nothing to report
   for (const n of ['pageswap', 'pagereveal']) addEventListener(n, (e) => { for (const k of ['ready', 'finished']) e.viewTransition?.[k].catch(() => {}); });
