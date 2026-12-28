@@ -14,8 +14,8 @@ on:
       full: { description: 'Rebuild the full catalogue now', type: boolean, default: false }
 
 permissions:
-  contents: write   # to save the new data to live-site
-  actions: write    # only for the keepalive step below
+  contents: write   # to save the new data to live-site: only the steps that publish are given it
+  actions: read
 
 jobs:
   charts:
@@ -35,13 +35,13 @@ jobs:
           echo "go=$go" >> "$GITHUB_OUTPUT"
           echo "mins=${mins:-}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
         if: steps.gate.outputs.go == 'yes'
-        with: { ref: live-site, fetch-depth: 2 }
+        with: { ref: live-site, fetch-depth: 2, persist-credentials: false }
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444   # v5.0.0
         if: steps.gate.outputs.go == 'yes'
-        with: { node-version: 22 }
+        with: { node-version: 24 }
 
       - name: How old is the chart saved last time?
         id: last
@@ -81,6 +81,8 @@ jobs:
                 if (now < was / 2) throw new Error(n + " has shrunk from " + was + " to " + now);
               }
             }
+            // a share page is a folder named after a title, holding the one script Tenner writes
+            for (const k of fs.readdirSync("site/t")) if (!/^[mt]\d+$/.test(k) || (fs.readFileSync("site/t/" + k + "/index.html", "utf8").match(/<script/gi) || []).length !== 1) throw new Error("an odd share page: " + k);
             console.log("Chart made at " + t.generatedAt);
           '
 
@@ -89,9 +91,11 @@ jobs:
       # this run publishes nothing, and the next one starts from that change.
       - name: Publish the charts
         if: steps.gate.outputs.go == 'yes'
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cat > "$RUNNER_TEMP/publish.sh" <<'END'
           set -e
+          gh auth setup-git
           bot='41898282+github-actions[bot]@users.noreply.github.com'
           git config user.name 'github-actions[bot]'; git config user.email "$bot"
           was=$(git rev-parse HEAD)
@@ -115,7 +119,9 @@ jobs:
       # still saved (only that, on top of what's live), or a day of failures would forget it and spend the month's calls
       - name: Keep count of FlixPatrol's calls
         if: failure() && steps.gate.outputs.go == 'yes'
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          gh auth setup-git
           f=site/data/flixpatrol.json; node -e 'JSON.parse(fs.readFileSync(process.argv[1], "utf8")).calls.t' "$f" && cp "$f" "$RUNNER_TEMP/count.json" || exit 0
           git fetch -q --depth 1 origin live-site && git checkout -qf --detach FETCH_HEAD && was=$(git rev-parse HEAD) && cp "$RUNNER_TEMP/count.json" "$f"
           git diff --quiet -- "$f" && exit 0
@@ -141,14 +147,8 @@ jobs:
 
       - name: Publish the catalogue
         if: steps.gate.outputs.go == 'yes'
-        run: bash "$RUNNER_TEMP/publish.sh"
-
-      # GitHub pauses scheduled workflows after 60 days without a commit; re-enabling it every run keeps it going
-      - name: Keep the timetable alive
-        if: github.event_name == 'schedule'
-        continue-on-error: true
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/charts.yml/enable"
+        run: bash "$RUNNER_TEMP/publish.sh"
 
       # The site itself: three tries, a minute apart, so a passing wobble says nothing. A failed run makes GitHub email the owner,
       # so a fault that lasts is said once every six hours, not every run.
@@ -179,6 +179,18 @@ jobs:
             if (due(behind)) { console.log("::error title=The site is not updating::Cloudflare is " + Math.floor(behind / 60) + " hours behind the live-site branch"); stop(); }
           '
 
+  # GitHub pauses scheduled workflows after 60 days without a commit; re-enabling it every run keeps it going
+  awake:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - name: Keep the timetable alive
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/charts.yml/enable"
+
   # Everything looked over once a day. A failed run makes GitHub email the owner.
   check:
     if: always() && github.ref == 'refs/heads/main' && (github.event.schedule == '35 9,14 * * *' || github.event_name == 'workflow_dispatch')
@@ -187,10 +199,10 @@ jobs:
     timeout-minutes: 10
     permissions: { contents: read, actions: read }
     steps:
-      - uses: actions/checkout@v5
-        with: { ref: live-site }
-      - uses: actions/setup-node@v5
-        with: { node-version: 22 }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with: { ref: live-site, persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444   # v5.0.0
+        with: { node-version: 24 }
       - name: Is everything live, fresh and running?
         env: { GITHUB_TOKEN: '${{ github.token }}', GH_TOKEN: '${{ github.token }}' }
         run: |
