@@ -24,12 +24,13 @@ if (age < 20 && !process.argv.includes('--now')) { console.log(`The full catalog
 const lists = await Promise.all(['tv', 'movie'].map((t) => tmdb(`/watch/providers/${t}`, { watch_region: 'GB' })));
 const ids = Object.fromEntries(SERVICES.map((s) => [s.key, new Set()]));
 for (const p of lists.flatMap((l) => l.results || [])) { const s = serviceFor(p.provider_name, p.provider_id); if (s) ids[s.key].add(p.provider_id); }
+for (const s of (await savedCopy('trending.json'))?.services || []) if (ids[s.key] && !ids[s.key].size) for (const id of s.providerIds || []) ids[s.key].add(id);   // one TMDB has renamed: its numbers from last time
 const every = [...new Set(Object.values(ids).flatMap((x) => [...x]))].join('|');
 
 const base = { watch_region: 'GB', with_watch_monetization_types: 'flatrate|free|ads', include_adult: 'false', language: 'en-GB', sort_by: 'popularity.desc', 'vote_count.gte': '5' };
 const dated = { tv: 'first_air_date', movie: 'primary_release_date' };
 // every page of a search. TMDB stops at 500 pages, so a longer one is cut in two by date, again and again, until each part fits
-let lost = 0, again = 0, missed = 0;
+let lost = 0, again = 0, missed = 0, goes = 3;
 async function whole(type, q, from = '1890-01-01', to = new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10), split = false) {
   const span = split ? { [`${dated[type]}.gte`]: from, [`${dated[type]}.lte`]: to } : {}, ask = (page, o) => tmdb(`/discover/${type}`, { ...base, ...q, ...span, ...o, page });
   const one = await ask(1);
@@ -40,12 +41,12 @@ async function whole(type, q, from = '1890-01-01', to = new Date(Date.now() + 36
     return (await Promise.all([whole(type, q, from, day(mid), true), whole(type, q, day(mid + 864e5), to, true)])).flat();
   }
   // TMDB sometimes puts its list in a new order while it's being read, and titles slip between the pages (a fifth of them, on 28 December 2026). So what came
-  // is held against how many it says there are, and while any are missing it's read again, the other way round
+  // is held against how many it says there are, and while any are missing it's read again in another order: by date first, as those don't move
   const got = new Map(), take = (p) => { for (const r of p.results || []) got.set(r.id, r); }, short = () => one.total_results - got.size;
   take(one); (await pool(Array.from({ length: Math.max(0, one.total_pages - 1) }, (_, i) => () => ask(i + 2)), BUSY)).forEach(take);
-  for (const sort_by of ['popularity.asc', 'vote_count.desc', `${dated[type]}.desc`]) {
+  for (const sort_by of [`${dated[type]}.desc`, 'vote_count.desc', 'popularity.asc'].slice(0, goes)) {
     if (one.total_pages < 2 || short() <= one.total_results * .003 || secs() > 330) break; lost += short(); again++;
-    (await pool(Array.from({ length: one.total_pages }, (_, i) => () => ask(i + 1, { sort_by })), BUSY)).forEach(take);
+    (await pool(Array.from({ length: one.total_pages }, (_, i) => () => ask(i + 1, { sort_by }).catch(() => ({}))), BUSY)).forEach(take);   // (a page that doesn't come: what's here already is kept, and it's counted as missing)
   }
   missed += Math.max(0, short()); return [...got.values()];
 }
@@ -60,11 +61,12 @@ for (const [bit, s] of SERVICES.entries()) {
     all.set(k, { k, n: (type === 'tv' ? r.name : r.title) || '', d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0, b: (r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
   }
 }
-console.log(`${all.size} titles after ${secs().toFixed(0)}s; ${again} lists read again for ${lost} that had slipped, ${missed} still missing`); if (missed > all.size * .05) throw new Error(`${missed} titles slipped between TMDB's pages`);
+console.log(`${all.size} titles after ${secs().toFixed(0)}s; ${again} lists read again for ${lost} that had slipped, ${missed} still missing`); if (missed > all.size * .02) throw new Error(`${missed} titles slipped between TMDB's pages`);
 
 // nothing pornographic: TMDB files some of it under films anyone can see, but labels it
 const rude = (await Promise.all(['softcore', 'erotic movie', 'pornography', 'hardcore', 'pornographic video'].map(async (w) => (await tmdb('/search/keyword', { query: w })).results?.filter((x) => x.name.toLowerCase() === w).map((x) => x.id) || []))).flat();
 let cut = 0; if (rude.length) for (const type of ['tv', 'movie']) for (const r of await whole(type, { with_watch_providers: every, with_keywords: rude.join('|') })) if (all.delete(type[0] + r.id)) cut++;
+goes = 1;   // there are hundreds of searches from here on, and what they find matters less, so each is read again once at most: there has to be time left for the rest
 
 // how long each one is, by asking for every length Tonight's slider can reach. A show can come up twice: the longer one is safer
 const long = (type, from, to) => pool(Array.from({ length: to - from + 1 }, (_, i) => async () => { const m = from + i; for (const r of await whole(type, { with_watch_providers: every, 'with_runtime.gte': m, 'with_runtime.lte': m })) { const x = all.get(type[0] + r.id); if (x && m > x.m) x.m = m; } }), 4);
@@ -90,11 +92,16 @@ await pool(due.map((x) => async () => {
 for (const x of shows) { x.c = had[x.k]?.[0] || ''; x.m = had[x.k]?.[2] || x.m; }
 for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];
 
-const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p), was = old?.t?.length || 0;
-const per = SERVICES.map((s, bit) => [s.label, l.filter((x) => x.s & 1 << bit).length]);
-console.log(`${l.length} titles, ${cut} left out, ${asked} of ${due.length} show ratings asked for, ${l.filter((x) => x.c).length} with an age rating, ${l.filter((x) => x.m).length} with a running time, ${secs().toFixed(0)}s`, per.map((x) => x.join(' ')).join(', '));
-// a big drop is a slip the first few days, and the truth after that (a service that has closed or merged)
-if (l.length < 15000 || (age < 72 && (l.length < was * .7 || per.some(([, n]) => n < 100)))) throw new Error(`only ${l.length} titles (${was} before)`);
+const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p);
+// the services each title was on yesterday, by name, so taking one out or adding one can't mix the rest up
+const moved = (s) => (old.sk || []).reduce((b, k, i) => { const to = SERVICES.findIndex((x) => x.key === k); return s & 1 << i && to >= 0 ? b | 1 << to : b; }, 0);
+const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), moved(old.s[i])]));
+const was = [...before.values()].filter(Boolean), per = SERVICES.map((s, bit) => [s.label, l.filter((x) => x.s & 1 << bit).length, was.filter((b) => b & 1 << bit).length]);
+console.log(`${l.length} titles, ${cut} left out, ${asked} of ${due.length} show ratings asked for, ${l.filter((x) => x.c).length} with an age rating, ${l.filter((x) => x.m).length} with a running time, ${secs().toFixed(0)}s`, per.map(([s, n]) => `${s} ${n}`).join(', '));
+// how far it has fallen since last time, counting only the services Tenner still has, so taking one out isn't a fall. From day to day it moves by one in a hundred,
+// so a twelfth of it gone, or a fifth of one service, is a slip for the first three days, and the last one stays. After that it's the truth (a service that has closed or merged), and check-live.mjs says so
+const fell = [...(l.length < was.length * .92 ? [['Everything', l.length, was.length]] : []), ...per.filter(([, n, w]) => n < Math.max(100, w * .8))].map(([s, n, w]) => `${s} from ${w} to ${n}`);
+if (l.length < 15000 || (age < 72 && fell.length)) throw new Error(`only ${l.length} titles. ${fell.join(', ')}`);
 const gi = [...new Set(l.flatMap((x) => x.g))].sort((a, b) => a - b), ck = ['', ...new Set(l.map((x) => x.c).filter(Boolean))], ABC = '0123456789abcdefghijklmnopqrstuvwxyz';
 if (gi.length > ABC.length) throw new Error('more genres than letters');
 const pack = (l) => ({ v: 1, generatedAt: new Date().toISOString(), gi, sk: SERVICES.map((s) => s.key), ck,
@@ -132,9 +139,7 @@ for (const o of OCCASIONS) if (show || Object.values(on).flat().some((x) => x.id
 
 // what's turned up on a service since last time. Only a real arrival counts: not one that left and came back within a month (TMDB's lists
 // flicker), nor an old title that has just had its fifth rating; and a service that gains hundreds at once is a slip, not news
-// the services each title was on yesterday, by name, so taking one out or adding one can't mix the rest up
-const moved = (s) => (old.sk || []).reduce((b, k, i) => { const to = SERVICES.findIndex((x) => x.key === k); return s & 1 << i && to >= 0 ? b | 1 << to : b; }, 0);
-const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), moved(old.s[i])])), day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
+const day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
 // (nor is a service Tenner has only just added, or one that grows by a tenth in a day)
 const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d]) => Date.now() - Date.parse(d) < 14 * 864e5));
 for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= day;
@@ -142,7 +147,7 @@ for (const [k, d] of Object.entries(left)) if (today - d >= 30) delete left[k]; 
 const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filter(([k]) => byKey.has(k)), some = [...new Set([...Object.values(rows).flat(), ...news.map(([k]) => byKey.get(k))])];
 await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), on, added: news }));
 console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${came.length} arrived`);
-await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length }));   // for the About page
+await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length, ...(fell.length ? { fell } : {}) }));   // for the About page (and check-live.mjs)
 await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, left, len }));
 
 // last, so nothing here can hold up the rest: if it fails, or takes too long, yesterday's collections stay

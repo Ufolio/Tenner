@@ -68,7 +68,7 @@
     if (s.id) return s.acc?.err ? oops(s.acc.err, s.acc.err.status !== 404) : s.acc ? person(s.acc) : skeleton;
     if (s.view) return `<div class="none"><p class="dim">${s.data[s.view]?.people?.length ? 'Choose an account to see it here.' : ''}</p></div>`;
     const d = s.data['']; if (!d || d.err) return d ? '' : skeleton;
-    return `<h1>Overview</h1>${totals(d)}${box('Latest Activity', d.log.length ? d.log.map((x) => event(x, true)).join('') : '<p class="dim empty">Nothing yet. What you do here is kept in a log.</p>')}`;
+    return `<h1 aria-level="2">Overview</h1>${totals(d)}${box('Latest Activity', d.log.length ? d.log.map((x) => event(x, true)).join('') : '<p class="dim empty">Nothing yet. What you do here is kept in a log.</p>')}`;
   }
   function logs() { const d = s.data.log; return d?.err ? oops(d.err, true) : !d ? skeleton : d.log.length ? `<section class="box">${d.log.map((x) => event(x, true)).join('')}</section>${d.more ? '<button type="button" class="btn more" data-do="more">Show More</button>' : ''}` : '<p class="dim">Nothing yet.</p>'; }
   function person(u) {
@@ -76,7 +76,7 @@
     const noReset = !u.password ? 'They don’t use a password' : !u.confirmed ? 'They haven’t confirmed their email yet' : u.kind && u.kind !== 'lock' ? 'Not while they’re restricted' : '';
     const ways = [u.password && 'Password', u.google && 'Google', u.passkeys && (u.passkeys === 1 ? 'Passkey' : `${u.passkeys} passkeys`)].filter(Boolean).join(', ') || 'Nothing yet';
     const why = { lock: `${first} can sign in, but can’t use Tenner until you unlock it.`, suspend: `${first} can’t sign in ${ends(u.until)}.`, ban: `${first} can’t sign in, or sign up again with the same email.` }[u.kind];
-    return `<div class="who">${face(u, 'l')}<div><h1>${esc(u.name || 'No name')}</h1><p class="dim">${esc(u.email || 'No email')}</p></div>${mark(u)}</div>
+    return `<div class="who">${face(u, 'l')}<div><h1 aria-level="2">${esc(u.name || 'No name')}</h1><p class="dim">${esc(u.email || 'No email')}</p></div>${mark(u)}</div>
       ${u.kind ? `<div class="bn k-${u.kind}">${svg(KIND[u.kind][1], 24)}<span class="cp"><b>This account is ${KIND[u.kind][0].toLowerCase()}.</b><span class="dim nt">${why}</span></span>${b('lift', u.kind === 'lock' ? 'Unlock' : u.kind === 'ban' ? 'Lift Ban' : 'Lift', 'pri')}</div>` : ''}
       <div class="g2"><div>${u.you ? box('Your Account', '<p class="dim empty">This is the account you’re signed in to, so nothing here can lock, ban or delete it.</p>') : `
         ${box('Help', li('Password reset', noReset || 'Emails them a link that lasts an hour', b('reset', 'Send', '', noReset)) + li('Sign out everywhere', u.devices.length ? 'They can sign straight back in' : 'They aren’t signed in anywhere', b('signout', 'Sign Out', '', !u.devices.length)))}

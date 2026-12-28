@@ -38,7 +38,7 @@ export const SERVICES = [
   // TMDB's 350 is the subscription (Apple TV+ until Apple renamed it "Apple TV"); its 2, also "Apple TV", is the store
   { key: 'appletv',   label: 'Apple TV',    match: /^apple ?tv plus/, ids: [350] },
   // the free UK services together (Channel 4, BBC iPlayer, ITVX, 5), found by TMDB's numbers only
-  { key: 'free',      label: 'Free to watch', match: /(?!)/, ids: [103, 38, 41, 333], logo: 'free.svg' },
+  { key: 'free',      label: 'Free to Watch', match: /(?!)/, ids: [103, 38, 41, 333], logo: 'free.svg' },
   // new ones go at the end. Eleven is the most there can be until the accounts service keeps more than ten choices (worker/src/auth.js)
   { key: 'now',       label: 'NOW',         match: /^now( tv.*)?$/ },
   { key: 'discovery', label: 'Discovery+',  match: /^discovery ?plus/ },
@@ -753,16 +753,20 @@ const TITLE_V = 1;
 export function really(it, x, here) {   // here: the service has it already. it.us: the date as Watchmode gave it, which is America's
   if (!x || x.la === undefined) { it.un = 1; return it.date; }   // TMDB couldn't be asked: nothing shows it until it has been
   delete it.un;
-  const from = it.us ||= it.date, date = it.service === 'appletv' ? from : plus(from, x.dl);
+  const from = it.us ||= it.date, film = it.type === 'movie' && it.service === 'hbomax' && x.g?.includes('Documentary') ? 1 : 0,   // (an HBO documentary: an evening in New York, so the next day here, even when HBO only bought it)
+    date = it.service === 'appletv' ? from : plus(from, x.dl || film);
   const gap = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5, soon = (d) => (gap(d, new Date().toISOString().slice(0, 10)) > 31 ? '' : d);
   if (x.us) return '';   // only America's date is known
+  // something Netflix bought, out elsewhere for a while: it buys country by country, so America's day says nothing about ours until it's listed here
+  const bought = it.service === 'netflix' && !it.original && !here;
+  if (bought && it.type === 'movie' && x.la && gap(date, x.la) > 60) return '';
   // a film opening in UK cinemas instead (INK, Netflix's in America), and Paramount+'s American specials, unless it's here already
   if (it.type === 'movie' && !here && ((x.cn && gap(date, x.cn) < 7 && gap(date, x.cn) > -120) || (it.service === 'paramount' && !it.original))) return '';
   if (it.type === 'movie') return !x.la ? '' : x.la > date ? soon(x.la) : here && it.original && gap(date, x.la) > 60 || (!here && gap(new Date().toISOString().slice(0, 10), date) > 3) ? '' : date;
   const next = x.nx && (!it.season || x.nx[1] === it.season) ? x.nx : null;
   if (next) return next[2] === 1 ? soon(next[0] > from ? next[0] : date) : x.la && x.la[1] === next[1] && gap(date, x.la[0]) > 6 ? '' : date;   // back after a break isn't a new season
   if (!x.la || x.la[1] < (it.season || 1)) return '';   // no episode of it is out, and none has a day
-  return gap(date, x.la[0]) > (here ? 30 : 60) || (!here && gap(new Date().toISOString().slice(0, 10), date) > 3) ? '' : date;   // out for days, and nobody else says it's here
+  return gap(date, x.la[0]) > (here ? 30 : bought ? 14 : 60) || (!here && gap(new Date().toISOString().slice(0, 10), date) > 3) ? '' : date;   // out for days, and nobody else says it's here
 }
 const hoursAgo = (t) => (Date.now() - t) / 3600e3;
 export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new Set()) {
@@ -944,16 +948,21 @@ export function seasonNow(now = new Date()) {
   const md = now.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }).slice(5);
   return md >= '11-02' && md <= '12-26' ? 'christmas' : null;
 }
+// the first pages of several searches. TMDB sometimes re-orders a list while it's being read, and titles slip between the pages: a search
+// that came back with fewer than it should is read once more. lists: [{ type, key: the service, q }]
+export async function readTop(lists, pages) {
+  const read = (l) => pool(l.flatMap((of) => Array.from({ length: pages }, (_, i) => async () => ({ ...of, of, res: await tmdb(`/discover/${of.type}`, { ...of.q, page: i + 1 }) }))));
+  const out = await read(lists), short = lists.filter((of) => {
+    const got = out.filter((x) => x.of === of); return new Set(got.flatMap((x) => (x.res.results || []).map((r) => r.id))).size < Math.min(got[0].res.total_results || 0, pages * 20);
+  });
+  if (!short.length) return out;
+  console.log(`${short.length} lists read again: titles had slipped between TMDB's pages`); return out.concat(await read(short).catch(() => []));
+}
+const listsOf = (ids, q) => SERVICES.filter((s) => ids[s.key]?.size).flatMap((s) => ['tv', 'movie'].map((type) => ({ type, key: s.key, q: { ...q, with_watch_providers: [...ids[s.key]].join('|'), with_watch_monetization_types: 'flatrate|free|ads' } })));
 async function markSeason(season, ids, byId, more, base) {
   const kw = (await tmdb('/search/keyword', { query: season })).results?.find((k) => k.name.toLowerCase() === season)?.id;
   if (!kw) throw new Error('no keyword');
-  const jobs = [];
-  for (const s of SERVICES) {
-    const providerIds = [...(ids[s.key] || [])]; if (!providerIds.length) continue;
-    for (const type of ['tv', 'movie']) for (let page = 1; page <= 2; page++)
-      jobs.push(async () => ({ type, key: s.key, res: await tmdb(`/discover/${type}`, { ...base, page, with_keywords: kw, with_watch_providers: providerIds.join('|'), with_watch_monetization_types: 'flatrate|free|ads' }) }));
-  }
-  for (const { type, key, res } of await pool(jobs)) for (const r of res.results || []) {
+  for (const { type, key, res } of await readTop(listsOf(ids, { ...base, with_keywords: kw }), 2)) for (const r of res.results || []) {
     if (!r.poster_path) continue;
     const id = `${type[0]}${r.id}`; let it = byId.get(id);
     if (!it) { more[id] = [clip(r.overview), r.backdrop_path || '']; it = catalogueItem(r, type); byId.set(id, it); }
@@ -970,13 +979,7 @@ export async function pool(tasks, limit = 8) {
 }
 export async function buildCatalogue(ids, gaps = []) {
   const base = { watch_region: REGION, sort_by: 'popularity.desc', include_adult: 'false', language: 'en-GB', 'vote_count.gte': '5' };
-  const jobs = [];
-  for (const s of SERVICES) {
-    const providerIds = [...(ids[s.key] || [])]; if (!providerIds.length) continue;
-    for (const type of ['tv', 'movie']) for (let page = 1; page <= PAGES; page++)
-      jobs.push(async () => ({ type, key: s.key, res: await tmdb(`/discover/${type}`, { ...base, page, with_watch_providers: providerIds.join('|'), with_watch_monetization_types: 'flatrate|free|ads' }) }));
-  }
-  const [results, gm, gt] = await Promise.all([pool(jobs), tmdb('/genre/movie/list', { language: 'en-GB' }), tmdb('/genre/tv/list', { language: 'en-GB' })]);
+  const [results, gm, gt] = await Promise.all([readTop(listsOf(ids, base), PAGES), tmdb('/genre/movie/list', { language: 'en-GB' }), tmdb('/genre/tv/list', { language: 'en-GB' })]);
 
   const byId = new Map(), more = {};
   for (const { type, key, res } of [...results, ...gaps.map(({ g, type, d }) => ({ type, key: g.s, res: { results: [d] } }))]) for (const r of res.results || []) {
@@ -1146,7 +1149,7 @@ export async function buildTrakt(catalogue, prev) {
 // Messages, WhatsApp, Slack and the rest read when a link is shared, and straight on to the title's sheet for people.
 // Built from the data files just written, so it follows the hour's chart, Browse and New.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const BRAND = (n) => { const s = serviceFor(n); return s ? s.label : n.replace(/ (Standard|Basic|Premium)? ?with Ads$/i, '').replace(/^Amazon Prime Video$/, 'Prime Video').replace(/^Disney Plus$/, 'Disney+'); };
+const BRAND = (n) => { const s = serviceFor(n); return s ? s.label : n.replace(/ (Standard|Basic|Premium)? ?with Ads$/i, '').replace(/^Amazon Prime Video$/, 'Prime Video').replace(/^Disney Plus$/, 'Disney+').replace(/^Tubi TV$/, 'Tubi').replace(/^(ITVX) Premium$|^(Channel 4) Plus$/, '$1$2'); };
 export async function buildTitlePages() {
   const read = async (n) => { try { return JSON.parse(await readFile(join(OUT, n), 'utf8')); } catch { return null; } };
   const [trending, browse, more, fresh, titles, trakt] = await Promise.all(['trending.json', 'browse.json', 'browse-more.json', 'new.json', 'titles.json', 'trakt.json'].map(read));
@@ -1170,7 +1173,7 @@ export async function buildTitlePages() {
     // the service itself, not also its channel on Amazon or Apple TV ("HBO Max, HBO Max Amazon Channel and Sky Go")
     const on = (own.length ? own : names).map(BRAND).filter((b) => !seen.has(b) && seen.add(b)).slice(0, 3);
     const where = on.length ? `On ${on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : on[0]} in the UK` : (x.re?.length || x.bu?.length) ? 'To rent or buy in the UK' : 'Where to watch it in the UK';
-    const kind = k[0] === 'm' ? 'Film' : 'Series', year = t.year ? ` · ${t.year}` : '';
+    const kind = k[0] === 'm' ? 'Film' : 'Show', year = t.year ? ` · ${t.year}` : '';
     const ov = String(t.overview || '').replace(/\s+/g, ' ').trim(), desc = `${kind}${year} · ${where}.${ov ? ` ${ov.length > 160 ? `${ov.slice(0, 157).replace(/\s+\S*$/, '')}…` : ov}` : ''}`;
     const url = `https://tenner.stream/t/${k}/`, img = /^https:\/\/image\.tmdb\.org\//.test(t.art || '') ? t.art : 'https://tenner.stream/og.jpg?v=2';
     const html = `<!doctype html>

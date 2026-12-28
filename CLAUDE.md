@@ -235,6 +235,7 @@ before the update is called done. A new data file or automatic job gets a line i
   Added, Recently Released), so those pages never need the big file.
   Home's row for the time of year (Halloween, Valentine's, Sunday afternoons…) is in `scripts/occasions.mjs`: dates, headings and what
   belongs in each. `node scripts/fetch-catalogue.mjs --now --occasions` prints them all. The number on About's first box is `data/count.json`, rounded down to a thousand.
+  A catalogue a twelfth smaller than the last, or with a fifth of any one service gone, isn't published until the last is three days old, and `check-live.mjs` says so then. A service taken out of Tenner doesn't count as a fall.
 - **Trakt** (`buildTrakt`, `data/trakt.json`): Trending Worldwide on Home and Most Anticipated on New. Its people are all over the world, so
   never call either a UK chart. Keep only the order of the titles shown, never its numbers or a copy of its catalogue, and keep "Tenner uses
   Trakt but is not endorsed or certified by Trakt" on About and in Credits. Without the `TRAKT_CLIENT_ID` secret the file says `off` and both rows stay away.

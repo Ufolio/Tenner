@@ -4,7 +4,7 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.82.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.83.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -17,7 +17,7 @@ const CORE = ['./', 'index.html', 'tenner.css', 'links.js', 'store.js', 'frame.j
 const keeps = (r) => r.ok && r.type === 'basic' && !/no-store/.test(r.headers.get('cache-control') || '');
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled(CORE.map(async (u) => { const r = await fetch(/\.(js|css)$/.test(u) ? `${u}?v=${VERSION}` : u, { cache: 'reload' }); if (keeps(r)) await c.put(u, r); else await r.body?.cancel(); })))
+  e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled([caches.open(FONTS).then(async (f) => { const u = 'fonts/playfair-latin.woff2'; if (!await f.match(u)) await f.add(u); }), ...CORE.map(async (u) => { const r = await fetch(/\.(js|css)$/.test(u) ? `${u}?v=${VERSION}` : u, { cache: 'reload' }); if (keeps(r)) await c.put(u, r); else await r.body?.cancel(); })]))   // (Playfair too: the page's first visit fetches it before this worker's here to keep it)
     .catch(() => {}).then(async () => {   // a connection that dropped half way, or a server still on the version before: that version stays, and the browser tries again later
       const c = await caches.open(SHELL); for (const u of ['./', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'search.js', 'tenner.js']) if (!await c.match(u)) throw new Error('not all here');
       if (!(await (await c.match('./')).text()).includes(`?v=${VERSION}"`)) throw new Error('not here yet');

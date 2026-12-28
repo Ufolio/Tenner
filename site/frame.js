@@ -32,7 +32,7 @@
   // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
   const me = (small, now) => {
     const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? '<a class="btn in-now" href="account.html?in">Sign In</a>' : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
-    const name = u.name || 'Account', face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" style="--h:${+(u.hue ?? 210) || 0}">${esc(name.trim()[0]?.toUpperCase() || '?')}</span>`;
+    const name = u.name || 'Account', face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc(name.trim()[0]?.toUpperCase() || '?')}</span>`;
     return small ? `<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a><button type="button" class="sign-in out" data-out>${I.out}Sign Out</button>`;
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
@@ -44,6 +44,8 @@
   };
   const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}<a href="about.html"${now === 'about' ? ' aria-current="page"' : ''}>${I.about}About</a><a href="contact.html"${now === 'contact' ? ' aria-current="page"' : ''}>${I.mail}Contact</a>`;
   const nav = (now) => { const c = count(); return pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join(''); };
+  // the buttons at the end of a named line say what they're for: Remove isn't enough when it's one of three. n is the line's name, b its buttons
+  const named = (n, b) => b.replace(/>([^<>]+)<\/button>/g, (m, l) => { const w = l.replace('…', ''); n = n.replace(/<[^>]*>/g, ''); return ` aria-label="${n.toLowerCase().startsWith(w.toLowerCase()) ? n : `${w}: ${n}`}"${m}`; });
   // the search box's last word changes every few seconds: not while you're in it, out of sight, or with animations off
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
@@ -60,7 +62,7 @@
     return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
-  window.tnFrame = { esc, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
+  window.tnFrame = { esc, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -103,7 +105,7 @@
   // a dialog goes as softly as it came (.bye in the styles), by its buttons, a click outside or Escape
   // closed while it's still arriving, it turns round from where it's got to: its entrance is held there first. `box` is the part that moves
   const bye = window.tnFrame.bye = (d, box = d) => {
-    const { transform, opacity } = getComputedStyle(box); Object.assign(box.style, { animation: 'none', transition: 'none', transform, opacity }); box.getBoundingClientRect();
+    const { transform, opacity } = getComputedStyle(box); Object.assign(box.style, { animation: 'none', transition: 'none', transform, opacity }); box.getAnimations().forEach((a) => a.cancel()); box.getBoundingClientRect();
     box.style.transition = box.style.transform = box.style.opacity = ''; d.classList.add('bye');
   };
   // `may` says whether a click outside closes it. Its own margins aren't outside it, nor is letting go there, nor the second of the two clicks that opened it
@@ -124,7 +126,6 @@
     document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
     const shut = soft(d, may); d.addEventListener('close', () => d.remove()); show(d); return [d, shut];
   };
-  // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
   // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
   const card = (h, t) => {
     const [d, shut] = note(`<button type="button" class="btn sq" aria-label="Close" title="Close">${I.x}<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg></button><span class="ok" aria-hidden="true">${I.tick}</span><h2 id="noteH">${esc(h)}</h2><p class="dim" id="noteP">${esc(t)}</p>`), end = setTimeout(shut, 5000);
@@ -180,6 +181,8 @@
   addEventListener('tn:locked', lockedNow); addEventListener('pageshow', (e) => { if (e.persisted) lockedNow(); }); lockedNow();
   // the page scrolls inside .body, so the scrolling keys need it to have the focus: when nothing has, it's given it
   addEventListener('keydown', (e) => { if (/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) && document.activeElement === document.body && !document.querySelector('dialog[open]')) document.querySelector('.body')?.focus({ preventScroll: true }); }, true);
+  // Tab to something half out of a row that scrolls sideways, and the row brings the rest of it in (the browser only does that for what's wholly out of sight)
+  addEventListener('focusin', (e) => { const x = e.target; if (!x.matches('a:focus-visible,button:focus-visible')) return; x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (x.getBoundingClientRect().right > innerWidth) x.scrollIntoView({ block: 'nearest', inline: 'start' }); });   // (start: where the row's own snapping would keep it)
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
   const gone = () => card('Your account has been deleted.', 'Thanks for being part of Tenner.'); addEventListener('tn:gone', gone);   // (tn:gone: it was deleted on another device)
@@ -187,11 +190,13 @@
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   // a page change can overtake the last one's fade, which the browser then drops: nothing to report
   for (const n of ['pageswap', 'pagereveal']) addEventListener(n, (e) => { for (const k of ['ready', 'finished']) e.viewTransition?.[k].catch(() => {}); });
+  const app = document.querySelector('.app'); app.classList.toggle('still', still());   // Settings → Animations, on every page
   if (!('page' in document.body.dataset)) return;
-  const app = document.querySelector('.app'); app.classList.toggle('still', still());   // Settings → Animations, here too
+  // a picture that won't load leaves a space, never the browser's torn one (tenner.js does the same)
+  addEventListener('error', (e) => { const i = e.target; if (i.nodeName === 'IMG' && !i.src.startsWith('data:')) i.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='; }, true);
   const on = document.body.dataset.page, page = on === 'legal' ? 'settings' : on;   // what's lit in the menu: Privacy and Terms are part of Settings, and somebody else's list is nowhere in it
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
-  for (const n of ['tn:account', 'tn:saved']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
+  for (const n of ['tn:account', 'tn:saved', 'tn:marks', 'tn:prefs']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
 })();

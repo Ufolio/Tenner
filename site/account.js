@@ -2,13 +2,15 @@
 // ways to sign in, devices, sharing and deleting it all. The accounts Worker is worker/src/auth.js; what's kept in step
 // is store.js's job.
 (() => {
-  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, brand, wall, tally, wait, toast } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main');
+  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, brand, wall, tally, named, wait, toast } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main');
   const GOOGLE = '573684167951-69isfjep31v7kl8hs0083228flhbq53e.apps.googleusercontent.com';
   const HUES = { 210: 'Blue', 265: 'Purple', 330: 'Pink', 5: 'Red', 30: 'Orange', 145: 'Green', 175: 'Teal' };
   const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
   const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
   const day = (t) => { const at = (x) => new Date(x).setHours(12, 0, 0, 0), d = Math.round((at(Date.now()) - at(t)) / 864e5); return isNaN(d) ? 'a while ago' : d < 1 ? 'today' : d < 2 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d > 300 ? { year: 'numeric' } : {}) }); };
-  const says = (e) => e?.name === 'NotAllowedError' ? 'Cancelled' : e?.name === 'InvalidStateError' ? 'This device already has a passkey for your account' : e instanceof TypeError ? (navigator.onLine ? 'Couldn’t reach Tenner. Check your connection and try again' : 'You’re offline. Try again when you’re back online') : e?.message || 'Something went wrong';
+  const says = (e) => e?.name === 'NotAllowedError' ? 'Cancelled' : e?.name === 'InvalidStateError' ? 'This device already has a passkey for your account' : e instanceof TypeError ? (navigator.onLine ? 'Couldn’t reach Tenner. Check your connection, then try again' : 'You’re offline. Try again when you’re back online') : e?.message || 'Something went wrong';
+  const isMail = (x) => /^\S+@\S+\.\S+$/.test(x);
+  const fail = (e, say = toast) => { if (e?.status !== 401 && e?.status !== 423) say(says(e)); };   // (signed out from elsewhere, or locked: the page has changed to say so already)
   const NAME = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', free: 'Free to Watch' };
 
   // ---------- the ways in ----------
@@ -36,7 +38,7 @@
     gsi.then(() => {
       if (!window.google?.accounts?.id || !el.isConnected) return;
       window.google.accounts.id.initialize({ client_id: GOOGLE, ux_mode: 'popup', callback: async ({ credential }) => {
-        const go = async (replace) => { const d = await A.call('POST', '/auth/google', { credential, ...(replace ? { replace: true } : {}) }); if (d.token) await enter(d); else done(); };
+        const go = async (replace) => { if (A.token()) await A.call('GET', '/me'); const d = await A.call('POST', '/auth/google', { credential, ...(replace ? { replace: true } : {}) }); if (d.token) await enter(d); else done(); };   // (linking: signed out from elsewhere since, it would sign in to another account instead, so that's asked first)
         try { room(); await go(false); } catch (e) {
           const o = e.data?.other; if (!o) { bad(e); return; }
           if (confirm(`That Google account is linked to ${o.name ? `“${o.name}”` : 'another Tenner account'}, made ${day(o.created)}${+o.titles ? `, with ${many(+o.titles, 'title')} on its Watchlist` : ''}. Delete that account and link Google to this one instead? This can’t be undone.`)) go(true).catch(bad);
@@ -109,15 +111,15 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     const e = $('.msg'), s = $('.enter'); if (!e) { toast(m); return; }
     s.style.marginBottom = e.textContent = ''; const h = s.offsetHeight; e.textContent = m; if (innerWidth > 760) s.style.marginBottom = `${h - s.offsetHeight}px`;
   };
-  const mode = (m, x = {}) => { if (A.token() && (m === 'in' || m === 'up')) { f = { mode: 'in', email: '' }; draw(); return; } f = { email: $('#em')?.value.trim() || f.email, ...x, mode: m }; out(); [...document.querySelectorAll('.in:not([readonly])')].find((e) => !e.value)?.focus(); };
+  const mode = (m, x = {}) => { if (A.token() && (m === 'in' || m === 'up')) { f = { mode: 'in', email: '' }; draw(); return; } f = { email: $('#em')?.value.trim() || f.email, ...x, mode: m }; out(); ([...document.querySelectorAll('.in:not([readonly])')].find((e) => !e.value) || main).focus(); };
   main.addEventListener('submit', async (ev) => {
     ev.preventDefault(); const em = $('#em'), pw = $('#pw'), nm = $('#nm'), b = ev.target.querySelector('.pri');
     if (ev.target.id === 'pwForm') {
       const e = $('#wEm').value.trim(), p = $('#wPw').value; if (p.length < 8) { toast('Use 8 or more characters for your password'); return; }
-      if (b.disabled) return; b.disabled = true; try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); load(); } catch (x) { b.disabled = false; toast(says(x)); } return;
+      if (b.disabled) return; b.disabled = true; try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); load(); } catch (x) { b.disabled = false; fail(x); } return;
     }
     try { room(); } catch (x) { msg(x.message); return; }
-    if (nm && !nm.value.trim()) { wrong(nm, 'Add your name first'); return; } if (!/^\S+@\S+\.\S+$/.test(em.value.trim())) { wrong(em, 'Enter your email address'); return; }
+    if (nm && !nm.value.trim()) { wrong(nm, 'Add your name first'); return; } if (!isMail(em.value.trim())) { wrong(em, 'Enter your email address'); return; }
     if (f.mode !== 'in' && f.mode !== 'confirm' && pw.value.length < 8) { wrong(pw, 'Use 8 or more characters for your password'); return; } if (!pw.value) { wrong(pw, 'Enter your password'); return; }
     if (pw.type !== 'password') $('.eye').click();   // (hidden again first, so it's saved as a password)
     b.disabled = true; msg(f.mode === 'up' ? 'Making your account…' : f.mode === 'reset' ? 'Saving…' : f.mode === 'confirm' ? 'Confirming…' : 'Signing you in…');
@@ -132,7 +134,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
   // ---------- signed in ----------
   let adding = false, stats = '';
   const sw = (a, on, name, note) => `<button type="button" class="li" role="switch" aria-checked="${!!on}" data-a="${a}"><span class="cp">${name}<span class="dim nt">${note}</span></span><span class="sw"></span></button>`;
-  const li = (name, note, b = '') => `<div class="li"><span class="cp">${name}${note ? `<span class="dim nt">${note}</span>` : ''}</span>${b}</div>`, bt = (a, l, v = '') => `<button type="button" class="btn" data-a="${a}" data-v="${esc(v)}">${l}</button>`;
+  const li = (name, note, b = '') => `<div class="li"><span class="cp">${name}${note ? `<span class="dim nt">${note}</span>` : ''}</span>${named(name, b)}</div>`, bt = (a, l, v = '') => `<button type="button" class="btn" data-a="${a}" data-v="${esc(v)}">${l}</button>`;
   // the devices you're signed in on, beside the pointer when it's over "Synced on every device" (a tap on phones). The server notes each one once a day, so it's a day and never a time
   const devices = () => {
     const l = [...me.sessions].sort((a, b) => !!b.here - !!a.here || b.seen - a.seen), n = l.length - 5;
@@ -145,37 +147,37 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
   function inside() {
     if (f.mode === 'confirm') return;   // someone else's link, waiting for their password: your own page, loading behind it, doesn't take its place
     $('.app').classList.remove('way-in');
-    const u = me?.user || A.user() || {}, share = u.share_id && `${location.origin}/list.html?u=${u.share_id}`, typed = document.activeElement?.id === 'acName' ? $('#acName').value : null;
+    const lost = !me && load.said, u = me?.user || A.user() || {}, share = u.share_id && `${location.origin}/list.html?u=${u.share_id}`, typed = document.activeElement?.id === 'acName' ? $('#acName').value : null;
     const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`, joined = new Date(u.created || NaN), since = isNaN(joined) ? 'Signed in' : `With Tenner since ${joined.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
-    putIn('me', `<main class="page acct"><section class="you">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase())}</span>`}<h1>${esc(u.name || 'You')}</h1><p>${esc(u.email || me?.password || since)}</p><div class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : me?.sessions.length ? `<button type="button" data-a="devs" aria-describedby="devs">${I.tick}Synced on every device</button>${devices()}` : `${I.tick}Synced on every device`}</div></section>
-<div class="glance one"><section class="box mine"><h2>My Tenner</h2>${stats || '<div class="gh" style="height:72px;margin:12px 0"></div>'}</section>
+    putIn('me', `<main class="page acct"><section class="you">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase())}</span>`}<h1>${esc(u.name || 'You')}</h1><p>${esc(u.email || me?.password || since)}</p><div class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : me?.sessions.length ? `<button type="button" data-a="devs" aria-describedby="devs">${I.tick}Synced on every device</button>${devices()}` : `${I.tick}Synced on every device`}</div></section>
+<div class="glance one">${stats || !lost ? `<section class="box mine"><h2>My Tenner</h2>${stats || '<div class="gh" style="height:72px;margin:12px 0"></div>'}</section>` : ''}
 <div class="cards"><div>${card('Profile', `<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
-${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>`)}
+${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues" role="group" aria-label="Colour">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>`)}
 ${me ? card('Watchlist Link', sw('share', share, 'Activate your Watchlist link', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(esc(share.replace('https://', '')).replace('?', '<wbr>?'), '', bt('copy', 'Copy', share)) : '')) : ''}
 ${card('Leave', li('Sign out', 'Your account keeps your Watchlist. This device won’t', bt('signOut', 'Sign Out')) + li('Delete account', 'Removes everything for good', '<button type="button" class="btn red" data-a="del">Delete…</button>'))}</div><div>
 ${me ? `${card('Ways to Sign In', me.passkeys.map((p) => li(esc(p.label || 'Passkey'), `Added ${day(p.created)}${p.used ? `, last used ${day(p.used)}` : ''}`, bt('pkOff', 'Remove', p.id))).join('') + (u.google ? li('Google', esc(u.email || 'Linked'), bt('gOff', 'Unlink')) : '') + (me.password || me.waiting ? li('Email and password', me.password ? `${esc(me.password)}${me.waiting && me.waiting !== me.password ? `, changing to ${esc(me.waiting)} once you tap the link` : me.password_ok ? '' : ', not confirmed yet'}` : `${esc(me.waiting)}, not confirmed yet`, `<span class="acts">${me.password_ok && !me.waiting ? '' : bt('verify', 'Send Link')}${bt('pw', 'Change')}${me.password ? bt('pwOff', 'Remove') : ''}</span>`) : li('Password', 'Sign in with your email too', bt('pw', 'Add…')))
  + (adding ? `<form class="li pwf" id="pwForm"><input class="in" id="wEm" type="email" autocomplete="username" placeholder="Email" aria-label="Email" value="${esc(me.password || '')}"><input class="in" id="wPw" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password"><button class="btn pri">Save</button></form>` : '') + li('Passkey', 'Face ID, Touch ID or a password manager', bt('pkNew', 'Add…')) + (u.google ? '' : '<div class="li"><span class="cp">Google</span><div class="gbtn"></div></div>'))}
-${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This device' : `Last seen ${day(x.seen)}`, x.here || !x.id ? '' : bt('sesOff', 'Sign Out', x.id))).join('') + (me.sessions.length > 1 ? li('Everywhere else', '', bt('allOff', 'Sign Out All')) : ''))}` : '<div class="gh" style="height:240px"></div>'}</div></div></div></main>`);
-    const g = $('.gbtn'); if (g) google(g, () => { toast('Google linked'); load(); }, (e) => toast(says(e)));
+${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This device' : `Last used ${day(x.seen)}`, x.here || !x.id ? '' : bt('sesOff', 'Sign Out', x.id))).join('') + (me.sessions.length > 1 ? li('Everywhere else', '', bt('allOff', 'Sign Out All')) : ''))}` : lost ? `<section class="box"><div class="none"><h2>Your Account Didn’t Load</h2><p class="dim">Check your connection, then try again.</p>${bt('again', 'Try Again')}</div></section>` : '<div class="gh" style="height:240px"></div>'}</div></div></div></main>`);
+    const g = $('.gbtn'); if (g) google(g, () => { toast('Google linked'); load(); }, fail);
   }
   let sum = 0, later = 0;
   async function counted() {   // what you've watched, from the hourly data's running times: the same sums as Settings (myTenner in tenner.js)
     const now = ++sum, [t, b] = await Promise.all(['titles', 'browse'].map(data)), T = t?.items || {}, B = new Map((b?.items || []).map((x) => [x.t[0] + x.i, x])), l = seen.list(), had = new Set(l.map((x) => x.k)), films = l.filter((x) => x.k[0] === 'm'), genres = {}, on = {}; let eps = 0, m = 0;
     const far = Object.keys(progress.all()).filter((k) => !T[k]?.sz);   // the hourly data doesn't have every show
     await Promise.all(Array.from({ length: 8 }, async () => { while (far.length) { const k = far.pop(); try { const d = await (await fetch(`${API}/title/${k}`)).json(); if (d.items?.[k]) T[k] = d.items[k]; } catch { /* counted as it was */ } } }));
-    const like = (k, n) => { for (const g of new Set(T[k]?.g || (B.get(k)?.g || []).map((x) => b.genres[x]).filter(Boolean))) genres[g] = (genres[g] || 0) + n; for (const v of new Set(B.get(k)?.s || [])) if (NAME[v]) on[v] = (on[v] || 0) + n; };
+    const like = (k, n) => { for (const g of new Set(B.has(k) ? (B.get(k).g || []).map((x) => b.genres[x]).filter(Boolean) : T[k]?.g || [])) genres[g] = (genres[g] || 0) + n; for (const v of new Set(B.get(k)?.s || [])) if (NAME[v]) on[v] = (on[v] || 0) + n; };
     for (const [k, p] of Object.entries(progress.all())) { if (!Array.isArray(p)) continue; const n = (T[k]?.sz || []).slice(0, p[0] - 1).reduce((x, y) => x + y, 0) + p[1]; eps += n; m += n * (T[k]?.rt || 45); if (!had.has(k)) like(k, 3); }
     for (const x of films) m += T[x.k]?.rt || 110;
     l.forEach((x) => like(x.k, 3)); Object.entries(stars.map()).forEach(([k, v]) => v?.[0] && like(k, 2)); saved.all().forEach((x) => like(x.k, 1));
     const top = (o) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 3);
-    if (now !== sum || !me) return; stats = tally({ films: films.length, eps, hours: Math.round(m / 60), saved: saved.all().filter((x) => !had.has(x.k)).length, genres: top(genres), on: top(on) }, (k) => `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span class="cp">${NAME[k]}</span>`);
+    if (now !== sum || !me) return; stats = tally({ films: films.length, eps, hours: Math.round(m / 60), saved: saved.all().filter((x) => window.tnStore.prefs.get().seenoff === false || !had.has(x.k)).length, genres: top(genres), on: top(on) }, (k) => `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span class="cp">${NAME[k]}</span>`);
     if (me) inside();
   }
   // on a new device the account's own things arrive after the page has drawn, so it's counted again when they do
   for (const n of ['tn:saved', 'tn:marks']) addEventListener(n, () => { clearTimeout(later); later = setTimeout(() => { if (me) counted(); }, 300); });
   async function load() {
     const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; const old = get('tenner-account') !== JSON.stringify(d.user); put('tenner-account', JSON.stringify(d.user)); if (old) dispatchEvent(new Event('tn:account')); inside(); if (first) counted(); if (A.stale) A.sync().then(() => me && inside()); }
-    catch (e) { if (e.status === 401) { f.note = 'You’ve been signed out on this device. Sign in again to carry on'; draw(); } else { A.stale = true; inside(); if (e.status === 423) return; if (!load.said) { load.said = 1; toast('Your account didn’t load. Check your connection'); } setTimeout(() => { if (A.token() === t && !me) load(); }, 15e3); } }
+    catch (e) { if (e.status === 401) { if (!e.data.deleted) f.note = 'You’ve been signed out on this device. Sign in again to carry on'; draw(); } else { A.stale = true; const told = load.said; load.said = 1; inside(); if (e.status === 423) return; if (!told) { toast('Your account didn’t load. Check your connection'); } clearTimeout(load.next); load.next = setTimeout(() => { if (A.token() === t && !me) load(); }, 15e3); } }
   }
   const change = async (method, path, body, done) => { const d = await A.call(method, path, body); if (d.user && me) { me.user = d.user; put('tenner-account', JSON.stringify(d.user)); dispatchEvent(new Event('tn:account')); inside(); } else await load(); if (done) toast(done); };
   function photo() {
@@ -185,7 +187,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
         const b = await createImageBitmap(x).catch(() => { throw new Error('That photo couldn’t be opened here. Try a JPEG or PNG'); }), n = Math.min(b.width, b.height); let d = '';
         for (const [z, q] of [[512, .86], [512, .72], [384, .7], [256, .7]]) { const c = document.createElement('canvas'); c.width = c.height = z; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, z, z); g.imageSmoothingQuality = 'high'; g.drawImage(b, (b.width - n) / 2, (b.height - n) / 2, n, n, 0, 0, z, z); d = c.toDataURL('image/jpeg', q); if (d.length < 19e4) break; }
         await change('POST', '/me/photo', { image: d }, 'Photo saved');
-      } catch (e) { toast(says(e)); }
+      } catch (e) { fail(e); }
     }; p.click();
   }
   const act = {
@@ -193,7 +195,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     peek(_, b) { const i = $('#pw'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); b.title = on ? 'Hide password' : 'Show password'; b.innerHTML = on ? I.shut : I.eye; },
     shut() { try { sessionStorage.removeItem('tenner-want'); } catch {} if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.href = './'; },
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; put('tenner-keep', remember ? null : '0'); b.setAttribute('aria-checked', remember); },
-    async forgot() { const e = $('#em').value.trim(); if (!e) { wrong($('#em'), 'Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
+    async forgot() { const e = $('#em').value.trim(); if (!isMail(e)) { wrong($('#em'), 'Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },
     async passkey() { room(); if (f.mode === 'up') { const n = $('#nm').value.trim(); if (!n) { wrong($('#nm'), 'Add your name first'); return; } await passkeyNew(n); } else await passkeyIn().catch((e) => { throw e.status === 404 ? new Error('That passkey isn’t linked to an account. Create one instead') : e; }); },
     hue: (v) => change('PATCH', '/me', { hue: +v }), photo, photoOff: () => change('DELETE', '/me/photo', undefined, 'Photo removed'),
@@ -201,29 +203,30 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
       const on = b.getAttribute('aria-checked') !== 'true', job = A.call('POST', '/me/share', { on }), { share_id: id } = await (on ? wait(I.watchlist, 'Please wait, activating your Watchlist link', job) : job);
       if (!me) return; me.user.share_id = id; put('tenner-account', JSON.stringify(me.user)); inside();
     },
-    async copy(v) { await navigator.clipboard.writeText(v); toast('Link copied'); },
-    pkOff: (v) => confirm('Remove this passkey? You won’t be able to sign in with it any more.') && change('DELETE', `/me/passkeys/${encodeURIComponent(v)}`, undefined, 'Passkey removed'), async pkNew() { await passkeyNew(); await load(); toast('Passkey added'); },
+    async copy(v) { toast(await navigator.clipboard.writeText(v).then(() => 'Link copied', () => 'Couldn’t copy the link')); },
+    pkOff: (v) => confirm('Remove this passkey? You won’t be able to sign in with it any more.') && change('DELETE', `/me/passkeys/${encodeURIComponent(v)}`, undefined, 'Passkey removed'), async pkNew() { await passkeyNew().catch(async (e) => { if (e.status === 400) await A.call('GET', '/me'); throw e; }); await load(); toast('Passkey added'); },
     gOff: () => change('DELETE', '/me/google', undefined, 'Google unlinked'), verify: () => change('POST', '/me/verify', {}, `Sent. Check ${me.waiting || me.password}`),
     pw() { adding = !adding; inside(); if (adding) $(me.password ? '#wPw' : '#wEm').focus(); }, pwOff: () => confirm('Remove your password? You’ll sign in another way.') && change('DELETE', '/me/password', undefined, 'Password removed'),
-    sesOff: (v) => change('DELETE', `/me/sessions/${+v}`, undefined, 'Signed out on that device'), allOff: () => change('DELETE', '/me/sessions', undefined, 'Signed out everywhere else'),
+    again: load, sesOff: (v) => change('DELETE', `/me/sessions/${+v}`, undefined, 'Signed out on that device'), allOff: () => change('DELETE', '/me/sessions', undefined, 'Signed out everywhere else'),
     signOut: () => A.leave(),
     del: () => window.tnFrame.part(),
   };
   const going = new Set();   // pressed again before it's been answered, a button does nothing: two presses were two emails
-  main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'), k = b && `${b.dataset.a} ${b.dataset.v}`; if (!b || going.has(k)) return; going.add(k); try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { msg(says(x)); } finally { going.delete(k); } });
-  main.addEventListener('change', async (e) => { if (e.target.id !== 'acName') return; const name = e.target.value.trim(); if (!name) { e.target.value = me?.user.name || ''; return; } try { await change('PATCH', '/me', { name }, 'Saved'); } catch (x) { toast(says(x)); } });
+  main.addEventListener('click', async (e) => { const b = e.target.closest('[data-a]'), k = b && `${b.dataset.a} ${b.dataset.v}`; if (!b || going.has(k)) return; going.add(k); try { await act[b.dataset.a]?.(b.dataset.v, b); } catch (x) { fail(x, msg); } finally { going.delete(k); } });
+  main.addEventListener('change', async (e) => { if (e.target.id !== 'acName') return; const name = e.target.value.trim(); if (!name) { e.target.value = me?.user.name || ''; return; } try { await change('PATCH', '/me', { name }, 'Saved'); } catch (x) { fail(x); } });
   main.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') tip(!!e.target.closest('.sync')); }); main.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') tip(false); });
   main.addEventListener('focusin', (e) => { if (e.target.matches('.sync button:focus-visible')) tip(true); }); main.addEventListener('focusout', (e) => { if (e.target.matches('.sync button')) tip(false); }); main.addEventListener('scroll', () => tip(false), { passive: true });
   addEventListener('click', (e) => { if (!e.target.closest?.('.sync')) tip(false); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') tip(false); });
   addEventListener('tn:locked', () => { if (!me && A.token() && !A.locked() && shown === 'me') load(); });
-  addEventListener('tn:out', () => draw());
+  for (const n of ['tn:out', 'tn:gone']) addEventListener(n, () => draw());   // (deleted on another device: the card says so, so the page needn't say you're signed out)
   addEventListener('tn:account', () => {
     if ((me || shown === 'me') && !A.token()) { f.note ||= 'You’ve been signed out on this device'; draw(); }   // ended on another device, or in another window
-    else if (me && A.user() && A.user().created !== me.user.created) { me = null; stats = ''; draw(); }   // Back to this page, kept as it was, with somebody else signed in since
+    else if (me && A.user() && A.user().created !== me.user.created) fresh();   // Back to this page, kept as it was, with somebody else signed in since
   });
-  addEventListener('storage', (e) => { if (e.key === 'tenner-session' && (A.token() || shown === 'me')) { me = null; draw(); } });
+  addEventListener('storage', (e) => { if (e.key === 'tenner-session' && (A.token() || shown === 'me')) fresh(); });
 
-  const draw = () => { if (A.token() && f.mode !== 'reset' && f.mode !== 'confirm') { inside(); if (!me) load(); } else { me = null; stats = ''; out(); } };
+  const draw = () => { if (A.token() && f.mode !== 'reset' && f.mode !== 'confirm') { inside(); if (!me) load(); } else { me = null; stats = ''; adding = false; out(); } };
+  const fresh = () => { me = null; stats = ''; adding = false; draw(); };   // somebody else may be signed in now
   // an account you didn't ask for: someone else's link, or a family's shared computer. Yes, or straight back out of it
   const theirs = (d, who) => {
     const u = A.user(); if (u && u.created === d.user.created) return true;

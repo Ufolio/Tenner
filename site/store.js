@@ -82,7 +82,7 @@
   // signed out, a choice is only this device's: it never outranks the ones your account already has
   const mark = (...of) => { if (get('tenner-session')) sync.edit((s) => { for (const f of of) s[f] = stamp(s[f]); }); };
   const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); mark('sat'); say('tn:mine'); } };
-  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, altv: true, alprice: true, quiet: 'off' };
+  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, alprice: true, quiet: 'off' };
   const prefs = {
     get: () => { const o = obj('tenner-settings'), p = { ...DEF }; for (const k in DEF) if (typeof o[k] === typeof DEF[k]) p[k] = o[k]; return p; },
     set(k, v) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); if (get('tenner-session')) sync.edit((s) => { const t = stamp(Math.max(s.pt[k] || 0, s.pfat)); s.pt = { ...s.pt, [k]: t }; s.pfat = t; if (k === 'digest') s.dat = stamp(s.dat); }); say('tn:prefs'); },
@@ -101,6 +101,7 @@
   addEventListener('tn:account', alive);   // signing in starts it too
   addEventListener('pagehide', () => { if (brief()) put(ALIVE, String(Date.now())); });
 
+  const uncache = () => ['tenner-api-v1', 'tenner-keep-v2'].forEach((n) => window.caches?.delete(n).catch(() => {}));   // (sw.js: the titles you've opened, and the Watchlist kept for offline)
   let busy = null, timer = 0, quiet = false, dropping = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
   const account = {
     token: () => get(SES), stale: false,
@@ -110,7 +111,7 @@
     locked: () => !!get(SES) && get(HELD) === '1',
     lock(on) { if (on === account.locked()) return; put(HELD, on ? '1' : null); say('tn:locked'); if (!on) { say('tn:saved'); soon(); } },
     // signed out, however it came about: your Watchlist and the rest leave with you (the account keeps them), and so do this device's alerts
-    forget() { [SES, ACC, KEEP, ALIVE, HELD, OWED, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); window.caches?.delete('tenner-api-v1').catch(() => {}); say('tn:locked'); say('tn:account'); },
+    forget() { [SES, ACC, KEEP, ALIVE, HELD, OWED, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); uncache(); say('tn:locked'); say('tn:account'); },
     // Sign Out: anything not in the account yet goes there first. If it can't, you choose. True once you're out
     leave() {
       return leaving ||= (async () => {
@@ -183,7 +184,7 @@
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !here && navigator.onLine && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
       put(UNSENT, JSON.stringify({ t: get(SES), who: account.user()?.created, at: Date.now(), data: account.local() }));
-      [SES, ACC, KEEP, ALIVE, HELD, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe(); window.caches?.delete('tenner-api-v1').catch(() => {});
+      [SES, ACC, KEEP, ALIVE, HELD, OWED, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe(); uncache();
       addEventListener('load', () => alerts.disable());
     } }
   // what that left behind waits here until the account has it, however long the connection takes (two weeks at most)

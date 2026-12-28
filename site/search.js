@@ -33,9 +33,12 @@
         Promise.all([top, out]).then(async () => { rules(); if (lock || no18) for (const [k, x] of Object.entries((await get('titles'))?.items || {})) if (T.has(k)) T.get(k).c ||= x?.c; }).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
         get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items)).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? c.k.filter((k) => self.ok(T.get(k))).length : lock || no18 ? 0 : c.k.length; } })); find.fresh(); });
       },
+      again() { if (!full) { began = 0; ready = false; self.start(); } },
       more() {
-        if (began > 1) return; began = 2; get('all').then((d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
-          for (let i = 0; i < n; i++) { const id = d.t[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: String(d.n[i] || ''), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; t.s = d.sk.filter((x, j) => d.s[i] & 1 << j); t.pop = 1 - i / n; } full = true; find.fresh(); });
+        if (began > 1) return; began = 2; get('all').then(async (d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
+          const on = new Map(); let at = performance.now();
+          for (let i = 0; i < n; i++) { if (i % 64 === 63 && performance.now() - at > 8) { await new Promise((r) => setTimeout(r)); at = performance.now(); }   // a little at a time, so typing never sticks
+            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: String(d.n[i] || ''), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; foldName(t.title); } full = true; find.fresh(); });
       },
       all: (q) => { location.href = `./#q=${encodeURIComponent(q)}`; },
     };
@@ -102,7 +105,7 @@
         box.querySelectorAll('img:not([data-ok])').forEach((i) => { if (i.complete && i.naturalWidth) i.dataset.ok = ''; });
         if (at) { let n = 0; for (const x of put.slice(0, 15)) { const a = at.get(x.dataset.k); if (a && x.isConnected && old.get(x.dataset.k) === x) { const dx = a[0] - x.offsetLeft + box.scrollLeft, dy = a[1] - x.offsetTop + box.scrollTop; if (dx || dy) slide(x, dx, dy); } else if (!a) x.animate([{ transform: 'translateY(18px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: Math.min(n++, 9) * 28 + (opening ? 130 : 0), easing: SPRING, fill: 'backwards' }); } }
       } else if (d.wait) { box.className = 'fi-r'; box.innerHTML = '<span class="sk" aria-hidden="true"><span class="ps gh"></span></span>'.repeat(small.matches ? 6 : 8); }
-      else { box.className = 'fi-r off'; box.innerHTML = `<div class="none"><h2>${d.failed ? 'Search Couldn’t Load' : 'No Matches'}</h2><p class="dim">${d.failed ? 'Check your connection, then try again.' : st.get('tenner-lock') === '1' ? 'Family Mode only shows titles rated U or PG.' : 'Check the spelling, or try fewer words.'}</p></div>`; }
+      else { box.className = 'fi-r off'; box.innerHTML = `<div class="none"><h2>${d.failed ? 'Search Couldn’t Load' : 'No Matches'}</h2><p class="dim">${d.failed ? 'Check your connection, then try again.' : st.get('tenner-lock') === '1' ? 'Family Mode only shows titles rated U or PG.' : 'Check the spelling, or try fewer words.'}</p>${d.failed ? '<button type="button" class="btn">Try Again</button>' : ''}</div>`; }
       if (!opening && !calm && old.size) glass.b.v += 150;   // the glass feels it land
     }
     const n = d.tabs[0]?.[2] || 0, words = !q.trim() ? '' : d.wait ? 'Searching…' : d.failed && !n ? 'Search couldn’t load' : `${n || 'No'} result${n === 1 ? '' : 's'}`, live = pane.querySelector('[role=status]'); if (live.textContent !== words) live.textContent = words;
@@ -140,6 +143,7 @@
     inp.addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) return;   // still choosing characters (Safari only says so with 229)
       if (e.key === 'Enter') { e.preventDefault(); all(); } else if (e.key === 'ArrowDown') { e.preventDefault(); box.querySelector('a')?.focus(); } });
     box.addEventListener('keydown', (e) => { const a = e.target.closest('.sk'), by = small.matches ? 3 : 1, l = [...box.querySelectorAll('a')], i = l.indexOf(a), to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: small.matches ? i + by : i, ArrowUp: small.matches ? i - by : -1 }[e.key]; if (i < 0 || to === undefined) return; e.preventDefault(); if (to < 0) inp.focus(); else l[to]?.focus(); });
+    box.addEventListener('click', (e) => { if (e.target.closest('.none .btn')) { asked.clear(); src.again(); inp.focus(); show(); } });
     row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; show(); } });
     pane.querySelector('.esc').addEventListener('click', (e) => { e.preventDefault(); leave(); }); pane.querySelector('.every').addEventListener('click', (e) => { e.preventDefault(); all(); });
     pane.querySelectorAll('.arr button').forEach((b, i) => b.addEventListener('click', () => box.scrollBy({ left: (i ? 1 : -1) * box.clientWidth * .8, behavior: still() ? 'auto' : 'smooth' })));
@@ -158,7 +162,7 @@
     document.documentElement.classList.add('finding'); glass.h.k = 210; glass.h.c = 21; outline(); inp.focus({ preventScroll: true }); if (words) inp.select(); show();
   }
   function leave() {   // back up into the edge it came from
-    if (!el.open || going) return; if (still()) { end(); return; } going = true; el.classList.add('bye'); glass.h.to = -40; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; flow(); closing = setTimeout(end, 600);   // (and closed by then, even on a slow device)
+    if (!el.open || going) return; if (still()) { end(); return; } going = true; window.tnFrame.bye(el, pane.firstChild); glass.h.to = -40; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; flow(); closing = setTimeout(end, 600);   // (and closed by then, even on a slow device)
   }
   function end() { clearTimeout(closing); cancelAnimationFrame(tick); tick = 0; el.close(); if (went) { went = false; if (!document.querySelector('dialog[open]')) app.querySelector('.body')?.focus({ preventScroll: true }); } document.documentElement.classList.remove('finding'); going = false; opening = false; el.classList.remove('bye'); clearTimeout(typing); }
 

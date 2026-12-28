@@ -39,7 +39,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   const l = [...all.values()].sort((a, b) => b.p - a.p), rank = new Map(l.map((x, i) => [x.k, i])), byPop = (a, b) => rank.get(a.k) - rank.get(b.k), groups = [], fold = (v) => v.toLowerCase().replace(/[^a-z0-9]+/g, '');
   const titles = (keys) => [...new Set(keys)].map((k) => all.get(k)).filter(Boolean), group = (id, name) => { const g = { id, name, items: [] }; groups.push(g); return g; };
   const add = (g, id, name, list, min = 5) => { if (list.length >= min) g.items.push({ id, name, l: list }); else console.log(`  ${name}: only ${list.length}`); };
-  const each = async (list, g, f) => { for (const x of list) try { await f(x, g); } catch (e) { warn('Collections', `no ${x[1] || x} (${e.message})`); } };
+  const each = async (list, g, f) => { for (const x of list) try { await f(x, g); } catch (e) { warn('Collections', `no ${Array.isArray(x) ? x[1] : x} (${e.message})`); } };
 
   // ---------- film series: which one a film belongs to comes one film at a time, so the answers are kept ----------
   const ask = l.filter((x) => film(x) && x.v >= 400 && !(today - films[x.k]?.[1] < 120)).sort((a, b) => (films[a.k]?.[1] || 0) - (films[b.k]?.[1] || 0) || b.v - a.v);

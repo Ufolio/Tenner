@@ -3,7 +3,7 @@
 // IMDb numbers go to Tenner's search service, to find each one.
 window.tnTransfer = (say) => {
   const { API, saved, progress, services, prefs, stars, account, obj } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';
-  const KEYS = ['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'free'], many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const KEYS = ['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'free'], many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
   const good = (k) => typeof k === 'string' && /^[mt]\d{1,9}$/.test(k), spot = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n > 0 && n < 1000);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
   // the newest state is read again just before saving, so nothing you add meanwhile is lost
@@ -43,7 +43,7 @@ window.tnTransfer = (say) => {
   const idOf = (x) => x.k || x.imdb || `${x.type}|${fold(x.title)}|${x.year || ''}`, done = new Set();   // done: matched already, so a long file's next 1,000 are new ones
   async function bring(from, list) {
     const each = [...new Map(list.map((x) => [idOf(x), x])).values()].filter((x, _, l) => l.length <= 1000 || !done.has(idOf(x))), watched = window.tnStore.seen, had = new Set(list.some((x) => x.seen) ? watched.list().map((x) => `${fold(x.title)}|${x.year || ''}`) : []), fresh = each.filter((x) => !(x.seen && had.has(`${fold(x.title)}|${x.year || ''}`))), l = fresh.slice(0, 1000), found = []; let room = watched.MAX - Object.keys(watched.map()).length, over = 0; let n = 0, loved = 0, lost = 0, saw = 0; const q = [...l], who = account.token(), left = () => account.token() !== who; say(`Matching ${many(l.length, 'title')} from ${from}…`);
-    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) ? x : await find(x); if (left()) return; if (++n % 10 === 0) say(`Matching ${n} of ${l.length} from ${from}…`); if (r?.k) done.add(idOf(x)); if (!r?.k) lost++; else if (x.love) { if (!stars.has(r.k)) { stars.toggle(r.k); loved++; } } else if (x.seen) { if (!watched.has(r.k)) { if (room-- <= 0) over++; else if (watched.set(item(r.k, r.title || x.title, r.year || x.year, r.poster), 1)) saw++; } } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
+    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) ? x : await find(x); if (left()) return; if (++n % 10 === 0) say(`Matching ${n.toLocaleString('en-GB')} of ${many(l.length, 'title')} from ${from}…`); if (r?.k) done.add(idOf(x)); if (!r?.k) lost++; else if (x.love) { if (!stars.has(r.k)) { stars.toggle(r.k); loved++; } } else if (x.seen) { if (!watched.has(r.k)) { if (room-- <= 0) over++; else if (watched.set(item(r.k, r.title || x.title, r.year || x.year, r.poster), 1)) saw++; } } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
     if (left()) return;   // signed out meanwhile: nothing more is kept here
     const [a, full] = add(found), p = [a && `${a} added to your Watchlist`, saw && `${saw} marked as watched`, loved && `${loved} loved, for For You`, full && `${full} didn’t fit (${saved.MAX} is the most)`, over && `${over} watched didn’t fit (${watched.MAX.toLocaleString('en-GB')} is the most)`, lost && `${lost} not found`, fresh.length > l.length && `${(fresh.length - l.length).toLocaleString('en-GB')} still to come: choose the file again for the next 1,000`].filter(Boolean);
     say(p.length ? `${from}: ${p.join(', ')}` : `Nothing new from ${from}`);
@@ -81,10 +81,10 @@ window.tnTransfer = (say) => {
     async move() {
       let u = await make(true); if (u.length > 1100) u = await make(false);
       let code = '<p class="dim">Your Watchlist is too long for a code. Copy the link and open it on the other device.</p>';
-      if (u.length <= 2300) try { const q = (await qr())(0, 'L'); q.addData(u); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; code = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="Code for the link"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}"/></svg>`; } catch { code = '<p class="dim">The code didn’t load. Copy the link instead.</p>'; }
+      if (u.length <= 2300) try { const q = (await qr())(0, 'L'); q.addData(u); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; code = `<p class="dim">Point its camera at this code, or copy the link and open it there.</p><svg viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="Code for the link"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}"/></svg>`; } catch { code = '<p class="dim">The code didn’t load. Copy the link instead.</p>'; }
       if (document.querySelector('.move')) return;   // a double click asks twice
       const e = document.createElement('dialog'); e.className = 'ask move'; e.setAttribute('aria-label', 'Move to another device');
-      e.innerHTML = `<h2>Move to Another Device</h2><p class="dim">Point its camera at this code, or copy the link and open it there.</p>${code}<div class="acts"><button type="button" class="btn">Done</button><button type="button" class="btn pri">Copy Link</button></div>`;
+      e.innerHTML = `<h2>Move to Another Device</h2>${code}<div class="acts"><button type="button" class="btn">Done</button><button type="button" class="btn pri">Copy Link</button></div>`;
       const shut = window.tnFrame.soft(e); e.addEventListener('close', () => e.remove());
       e.addEventListener('click', async (x) => { const b = x.target.closest('.btn'); if (!b) return; if (!b.matches('.pri')) shut(); else try { await navigator.clipboard.writeText(u); b.textContent = 'Copied'; } catch { prompt('Copy this link', u); } });
       window.tnFrame.show(e);
@@ -95,7 +95,7 @@ window.tnTransfer = (say) => {
       const l = o.w.filter((x) => Array.isArray(x) && good(x[0])), had = new Set(saved.all().map((x) => x.k)), n = l.filter((x) => !had.has(x[0])).length, p = Object.entries(o.p || {}).filter(([k, v]) => good(k) && spot(v) && !progress.get(k)).length;
       if (!n && !p) { say('Everything in that link is already here'); return; }
       if (!confirm(`Add ${[n && `${many(n, 'title')} to your Watchlist`, p && `where you’re up to in ${many(p, 'show')}`].filter(Boolean).join(' and ')} from your other device?`)) return;
-      const [a, full] = add(l.map((x) => item(x[0], x[1], x[2], typeof x[3] === 'string' && x[3] ? (x[3][0] === '/' ? IMG + x[3] : x[3]) : null))); const shows = rest(o.p, o.s); say([a && `${many(a, 'title')} added`, full && `${full} didn’t fit (${saved.MAX} is the most)`, shows && `Your place in ${many(shows, 'show')} added`].filter(Boolean).join(', ') || 'Everything in that link is already here');
+      const [a, full] = add(l.map((x) => item(x[0], x[1], x[2], typeof x[3] === 'string' && x[3] ? (x[3][0] === '/' ? IMG + x[3] : x[3]) : null))); const shows = rest(o.p, o.s); say([a && `${many(a, 'title')} added`, full && `${full} didn’t fit (${saved.MAX} is the most)`, shows && `${a || full ? 'your' : 'Your'} place in ${many(shows, 'show')} added`].filter(Boolean).join(', ') || 'Everything in that link is already here');
     },
   };
 };
