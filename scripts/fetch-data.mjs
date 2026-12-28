@@ -290,7 +290,8 @@ async function titlesOf(pages) {
     const query = `SELECT ?a ?m ?t WHERE { VALUES ?a { ${[...url.keys()].map((u) => `<${u}>`).join(' ')} } ?a schema:about ?i. OPTIONAL { ?i wdt:P4947 ?m } OPTIONAL { ?i wdt:P4983 ?t } FILTER(BOUND(?m) || BOUND(?t)) }`;
     const res = await fetch('https://query.wikidata.org/sparql', { method: 'POST', headers: { ...UK_AGENT, accept: 'application/sparql-results+json', 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ query }), signal: AbortSignal.timeout(40000) });
     if (!res.ok) throw new Error(`Wikidata ${res.status}`);
-    for (const b of (await res.json()).results.bindings) { const x = url.get(b.a.value); if (!x) continue; seen.add(x.article); if (b.m) put(`m${b.m.value}`, x.views_ceil); if (b.t) put(`t${b.t.value}`, x.views_ceil); }
+    const got = (await res.json()).results.bindings; if (url.size >= 50 && !got.length) throw new Error('an empty answer from Wikidata');   // (a day is kept as it's read, so half a one would stand for days)
+    for (const b of got) { const x = url.get(b.a.value); if (!x) continue; seen.add(x.article); if (b.m) put(`m${b.m.value}`, x.views_ceil); if (b.t) put(`t${b.t.value}`, x.views_ceil); }
   }
   // the newest often aren't joined up on Wikidata yet: "Verity (2026 film)" says what it is, so TMDB is asked for one of exactly that name
   const spare = pages.filter((x) => !seen.has(x.article)).map((x) => ({ x, m: x.article.replace(/_/g, ' ').match(/^(.+) \((?:(\d{4}) )?(?:(\w+) )?(film|TV series|miniseries)\)$/) })).filter((o) => o.m).slice(0, 40);
@@ -532,9 +533,15 @@ export function addMovement(data, prev, now = new Date()) {
   // the day the charts last changed how they're ordered (raise the number when the weights change, and with no UK figures for days it's the
   // world's order): places before it were on another scale, so they're not compared
   const how = `3${data.order === 'world' ? ' world' : ''}`; if (String(h.ukv) !== how) { for (const e of Object.values(h.life || {})) delete e.w?.all; h.ukv = how; h.uk = day; h.hours = {}; }
-  // a service whose chart now comes from somewhere else has nothing to be compared with yet
-  const src = Object.fromEntries(data.services.map((s) => [s.key, s.flix ? 'flix' : ''])); src.all = Object.values(src).filter(Boolean).length >= 3 ? 'flix 1' : '';   // (raise the number when the weights change)
-  for (const [k, v] of Object.entries(src)) if ((h.src?.[k] || '') !== v) for (const o of Object.values(h.hours)) { delete o[`${k}:tv`]; delete o[`${k}:movie`]; } h.src = src;
+  // a chart that now comes from somewhere else has nothing to be compared with yet. from: the day each one last changed
+  const src = Object.fromEntries(Object.entries(h.src || {}).filter(([c]) => c.includes(':'))), first = !h.from; h.from ||= {};
+  for (const c of Object.keys(charts)) {
+    const [k, t] = c.split(':'), told = data.services.filter((s) => s.flix?.of.includes(t)), was = src[c] ?? h.src?.[k] ?? '';
+    src[c] = k === 'all' ? (told.length >= 3 ? 'flix 1' : '') : told.some((s) => s.key === k) ? 'flix' : '';   // (raise the number when the weights change)
+    if (was !== src[c]) for (const o of Object.values(h.hours)) delete o[c];
+    if (was !== src[c] || (first && src[c])) h.from[c] = day;
+  }
+  h.src = src;
   h.hours[hour] = snap; h.days[day] = snap;
   for (const k of Object.keys(h.hours)) if (age(k) > 30) delete h.hours[k];
   for (const k of Object.keys(h.days)) if (age(k) > 24 * 30) delete h.days[k];
@@ -544,9 +551,8 @@ export function addMovement(data, prev, now = new Date()) {
   trackLife(h, day);
   // the reference: nearest to 24 hours ago, or the oldest at least 3 hours old
   const past = Object.keys(h.hours).filter((k) => age(k) >= 3).sort();
-  const ref = past.filter((k) => age(k) >= 20).sort((a, b) => Math.abs(age(a) - 24) - Math.abs(age(b) - 24))[0] || past[0];
   for (const [c, list] of Object.entries(charts)) {
-    const before = ref && h.hours[ref][c];
+    const mine = past.filter((k) => h.hours[k][c]), ref = mine.filter((k) => age(k) >= 20).sort((a, b) => Math.abs(age(a) - 24) - Math.abs(age(b) - 24))[0] || mine[0], before = ref && h.hours[ref][c];
     list.forEach((it, i) => {
       delete it.mv; delete it.top;
       // (Netflix can list two seasons of a show: its second place is compared with its second place before)
@@ -586,13 +592,13 @@ export function buildWeek(data, h, now = new Date()) {
   for (const sv of data.services || []) for (const t of ['tv', 'movie']) if (sv[t]?.length) charts[`${sv.key}:${t}`] = sv[t];
   for (const t of ['tv', 'movie']) if (data.overall?.[t]?.length) charts[`all:${t}`] = data.overall[t];
   const keyOf = (it) => (/^\d+$/.test(String(it.id)) ? `${it.type === 'movie' ? 'm' : 't'}${it.id}` : null);
-  const today = now.toISOString().slice(0, 10), ref = Object.keys(h.days).sort().find((d) => d < today && d >= (h.uk || '') && (now - Date.parse(`${d}T12:00:00Z`)) / 864e5 <= 7.5);
-  const was = ref ? h.days[ref] : h.hours[Object.keys(h.hours).sort()[0]], best = new Map();
-  for (const [c, list] of Object.entries(charts)) list.forEach((it, i) => {
-    const k = keyOf(it), j = k ? was?.[c]?.indexOf(k) ?? -1 : -1; if (j <= i) return;
+  const today = now.toISOString().slice(0, 10), days = Object.keys(h.days).sort().filter((d) => d < today && d >= (h.uk || '') && (now - Date.parse(`${d}T12:00:00Z`)) / 864e5 <= 7.5), hours = Object.keys(h.hours).sort(), best = new Map();
+  const before = (c) => { const d = days.find((x) => x >= (h.from?.[c] || '') && h.days[x][c]); return d ? h.days[d][c] : h.hours[hours.find((x) => h.hours[x][c])]?.[c]; };   // (never from before the chart changed where it comes from)
+  for (const [c, list] of Object.entries(charts)) { const was = before(c); list.forEach((it, i) => {
+    const k = keyOf(it), j = k && was ? was.indexOf(k) : -1; if (j <= i) return;
     info[k] ||= { title: it.title, type: it.type, id: it.id, year: it.year || null, poster: it.poster || null };
     const x = { k, c, from: j + 1, to: i + 1, by: j - i }, b = best.get(k); if (!b || x.by > b.by || (x.by === b.by && x.to < b.to)) best.set(k, x);
-  });
+  }); }
   const climbers = [...best.values()].sort((a, b) => b.by - a.by || a.to - b.to).slice(0, 8);
   return { generatedAt: data.generatedAt, labels: { all: 'the UK', ...Object.fromEntries((data.services || []).map((x) => [x.key, x.label])) }, climbers, items: Object.fromEntries(climbers.map((x) => [x.k, info[x.k]])) };
 }
@@ -1307,7 +1313,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       try {
         const h = addMovement(data, await liveCopy('history.json'));
         await write('history.json', h);
-        await write('ten.json', { generatedAt: data.generatedAt, uk: h.uk, days: h.days, x: h.names });
+        await write('ten.json', { generatedAt: data.generatedAt, uk: h.uk, from: h.from, days: h.days, x: h.names });
         const week = buildWeek(data, h), wasWeek = week.climbers.length ? null : await liveCopy('week.json'); await write('week.json', wasWeek?.climbers?.length && hoursOld({ generatedAt: `${h.uk}T00:00:00Z` }) < 48 ? { ...wasWeek, generatedAt: week.generatedAt } : week);
       }
       catch (err) { warn('Movement', `couldn't work out chart movement (${err.message})`); }
