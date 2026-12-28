@@ -86,6 +86,12 @@
 
   // then four of them (the catalogue, 5, 2 and 1) and the ring round Nothing do their thing the first time you reach them, and stay as they finished. The CSS runs 5 and the ring; the rest are counted here
   page.classList.add('moves');
+  // the new logo's box leans towards the pointer (-1 to 1 each way), and settles when it leaves
+  const logo = $('.nlogo'), lean = (x, y) => { logo.style.setProperty('--x', x.toFixed(3)); logo.style.setProperty('--y', y.toFixed(3)); };
+  let box = null; const side = (v) => Math.max(-1, Math.min(1, v * 2 - 1));
+  logo.addEventListener('pointerenter', () => { box = logo.parentNode.getBoundingClientRect(); });
+  logo.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && box) lean(side((e.clientX - box.left) / box.width), side((e.clientY - box.top) / box.height)); }, { passive: true });
+  logo.addEventListener('pointerleave', () => { box = null; lean(0, 0); });
   const acts = {
     // the catalogue counts itself
     nall: { el: lot, ms: 1800, step(t) { count(Math.round(titles * (1 - (1 - t / 1800) ** 3) / 10) * 10); }, end() { count(titles); } },

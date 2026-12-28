@@ -48,7 +48,7 @@
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if ([...document.querySelectorAll('.hint')].some((x) => x.offsetWidth) && !document.hidden && !still()) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
-  const side = (now) => `${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span>Search</span></button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
+  const side = (now) => `${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
