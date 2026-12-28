@@ -783,7 +783,7 @@ const mailUs = (env, to, subject, body, from, reply) => { const e = (s) => s.rep
   return post(env, to, subject, { reply, text: `${body}\n\n${from}`, html: `<p style="font:16px/1.5 -apple-system,sans-serif;white-space:pre-wrap">${e(body)}</p><p style="font:13px -apple-system,sans-serif;color:#6e6e73">${e(from)}</p>` }).catch(() => false); };
 const mailNote = (env, n) => mailUs(env, 'support@tenner.stream', `Tenner contact form${n.name ? `: ${n.name}` : ''}`, n.text, `Sent from tenner.stream/contact by ${[n.name, n.email].filter(Boolean).join(', ')} (email confirmed)`, n.email);
 function noteMail(link) {
-  const lede = 'Someone (hopefully you) used the Contact page on Tenner with this email address. Tap below to confirm it’s yours, and we’ll get your message.', fine = 'The link works for a day. If it wasn’t you, ignore this email: we won’t get the message, and it’ll be deleted.';
+  const lede = 'Someone (hopefully you) used the contact form on Tenner with this email address. Tap below to confirm it’s yours, we shall use this email address to reply to you.', fine = 'The link works for a day. If it wasn’t you, ignore this email: we won’t get the message, and it’ll be deleted.';
   return { text: `${lede.replace('Tap below', 'Open the link below')}\n\n${link}\n\n${fine}\n\nTenner · tenner.stream`, html: mailShell('Confirm your message', lede, link, 'Send my message', fine) };
 }
 // the link was tapped: the message comes to us and isn't kept. If it can't be sent just then it goes back, for another try
