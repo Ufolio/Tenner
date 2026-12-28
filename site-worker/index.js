@@ -1,7 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
 const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
-const VERSION = '3.75.0';   // the same as the pages' own (?v=)
+const VERSION = '3.75.1';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -23,6 +23,8 @@ async function rules(html, google, tv) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // always over https: signing in and the offline copy need it. (Not on your own computer)
+    if (url.protocol === 'http:' && /(^|\.)tenner\.stream$/.test(url.hostname)) { url.protocol = 'https:'; return Response.redirect(url.href, 301); }
     // Tenner TV is one page (site/tv.html) at every address on tv.tenner.stream, with its own service worker. Files are the same as here
     if (url.hostname === 'tv.tenner.stream') {
       if (url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404, headers: EVERY });

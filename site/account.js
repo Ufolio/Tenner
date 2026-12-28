@@ -127,8 +127,8 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     b.disabled = true; msg(f.mode === 'up' ? 'Making your account…' : f.mode === 'reset' ? 'Saving…' : f.mode === 'confirm' ? 'Confirming…' : 'Signing you in…');
     try {
       const email = em.value.trim(), key = await pwKey(email, pw.value), d = f.mode === 'up' ? await A.call('POST', '/auth/password/signup', { email, name: nm.value.trim(), key }) : f.mode === 'reset' ? await A.call('POST', '/auth/password/reset', { token: f.token, key }) : f.mode === 'confirm' ? await A.call('POST', '/auth/password/verify', { token: f.token, key }) : await A.call('POST', '/auth/password/login', { email, key });
-      // a link someone else sent opens their account, not yours: unless this device asked for it, check before anything goes in
-      if (f.mode === 'reset' && !(d.reset && d.reset === get('tenner-forgot')) && !theirs(d, d.user.name || 'another account')) { mode('in', { email: '' }); return; }
+      // a link someone else sent opens their account, not yours: unless this device asked for it, check before anything goes in. Nor does what's here join another account without asking
+      if ((f.mode === 'confirm' ? A.user() : f.mode === 'reset' && !(d.reset && d.reset === get('tenner-forgot'))) && !theirs(d, d.user.name || 'another account')) { mode('in', { email: '' }); return; }
       if (d.verify) { try { put('tenner-want', sessionStorage.getItem('tenner-want')); } catch {} put('tenner-signup', d.verify); put('tenner-ticket', d.ticket || null); mode('check', { email: d.verify, fresh: true }); } else await enter(d);
     } catch (e) { if (e.data?.unverified) { put('tenner-signup', e.data.unverified); put('tenner-ticket', e.data.ticket || null); mode('check', { email: e.data.unverified }); } else { b.disabled = false; msg(says(e)); if (document.activeElement === document.body) b.focus({ preventScroll: true }); } }
   });
@@ -148,6 +148,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     t.showPopover(); const r = t.previousElementSibling.getBoundingClientRect(), w = t.offsetWidth; t.style.left = `${Math.max(16, Math.min(innerWidth - w - 16, r.left + (r.width - w) / 2))}px`; t.style.top = `${r.bottom + 8}px`;
   };
   function inside() {
+    if (f.mode === 'confirm') return;   // someone else's link, waiting for their password: your own page, loading behind it, doesn't take its place
     $('.app').classList.remove('way-in');
     const u = me?.user || A.user() || {}, share = u.share_id && `${location.origin}/list.html?u=${u.share_id}`, typed = document.activeElement?.id === 'acName' ? $('#acName').value : null;
     const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`, joined = new Date(u.created || NaN), since = isNaN(joined) ? 'Signed in' : `With Tenner since ${joined.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
