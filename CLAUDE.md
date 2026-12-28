@@ -156,7 +156,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **The Watchlist on computers** (`queue()` in `tenner.js`) is the owner's choice, "The Queue": hours to watch in Playfair with a bar split by service, Up Next as a numbered list you drag by its handle
   (or move with the arrow keys), then On the Way with dates (titles not out yet, and shows you've caught up with that have a next episode). Phones keep their posters, in the same order. The order is saved by `saved.move()` in `store.js`: accounts keep the
   list newest first and trust the newer copy of a title, so it only ever moves `at` up. Never lower it, or the old order comes back from the account. Peek opens from a row's picture, so it never covers Watch.
-- **Achievements** (`wins()`, from `data/honours.json`): awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
+- **Achievements** (`wins()`, from `data/honours.json`), pinned on the title's picture as laurel badges (`pins()`, `.pin`; the owner's choice: never a box of their own). A tap says the rest: awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
   Tenner's history. Only what's on record: a title with none has no card. Made by the hourly job (`buildHonours` in `fetch-data.mjs`),
   which keeps the last copy when a source is down.
 - **Smooth:** move only `transform` and `opacity`, fetch pictures before showing them, and keep people's place on Back.
