@@ -1,0 +1,221 @@
+# Fresh charts every hour. Fetches the data, saves it to the live-site branch, and Cloudflare publishes that to
+# tenner.stream. (This file has to sit on main, the default branch, for GitHub to run its timetable; the site itself and
+# scripts/fetch-data.mjs are on live-site.)
+name: Hourly charts
+
+on:
+  schedule:
+    # GitHub drops many scheduled runs when it's busy, so it's asked three times an hour; a try that finds the live
+    # chart under 40 minutes old stops straight away
+    - cron: '7,27,47 * * * *'
+    - cron: '35 9,14 * * *'   # the daily check, asked for twice in case GitHub drops one
+  workflow_dispatch:
+    inputs:
+      full: { description: 'Rebuild the full catalogue now', type: boolean, default: false }
+
+permissions:
+  contents: write   # to save the new data to live-site
+  actions: write    # only for the keepalive step below
+
+jobs:
+  charts:
+    if: github.ref == 'refs/heads/main'
+    concurrency: { group: charts, cancel-in-progress: false }   # one at a time (here, not on the whole file, so a new run can't push the daily check out of the queue)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Is the live chart already fresh?
+        id: gate
+        run: |
+          go=yes
+          if [ "${{ github.event_name }}" = schedule ]; then
+            mins=$(curl -s -m 20 "https://tenner.stream/data/trending.json?v=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(Math.round((Date.now()-Date.parse(JSON.parse(s).generatedAt))/60000))}catch{console.log(99999)}})')
+            if [ "$mins" -lt 40 ] 2>/dev/null; then go=no; echo "The live chart is $mins minutes old, so this try isn't needed"; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "mins=${mins:-}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        if: steps.gate.outputs.go == 'yes'
+        with: { ref: live-site, fetch-depth: 2 }
+
+      - uses: actions/setup-node@v5
+        if: steps.gate.outputs.go == 'yes'
+        with: { node-version: 22 }
+
+      - name: How old is the chart saved last time?
+        id: last
+        if: steps.gate.outputs.go == 'yes'
+        run: echo "mins=$(node -p 'Math.round((Date.now()-Date.parse(JSON.parse(fs.readFileSync("site/data/trending.json","utf8")).generatedAt))/60000)')" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the latest charts
+        if: steps.gate.outputs.go == 'yes'
+        env:
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          WATCHMODE_API_KEY: ${{ secrets.WATCHMODE_API_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          FLIXPATROL_API_KEY: ${{ secrets.FLIXPATROL_API_KEY }}
+          SITE_URL: https://tenner.stream
+        run: |
+          # without the key the script would write made-up sample data, which must never go live
+          [ -n "$TMDB_TOKEN" ] || { echo "::error::TMDB_TOKEN is missing from the repository's secrets"; exit 1; }
+          node scripts/fetch-data.mjs
+
+      - name: Check the data before it goes live
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          node -e '
+            const fs = require("fs"), read = (n) => JSON.parse(fs.readFileSync("site/data/" + n, "utf8"));
+            for (const n of fs.readdirSync("site/data")) if (n.endsWith(".json") && read(n).sample) throw new Error(n + " is sample data");
+            const t = read("trending.json");
+            if (t.overall.tv.length < 5 || t.overall.movie.length < 5) throw new Error("the chart is too short");
+            for (const x of t.services) if (x.tv.length < 5 || (x.movie.length < 5 && x.key !== "discovery")) console.log("::warning title=A short chart::" + x.label + " has only " + x.tv.length + " shows and " + x.movie.length + " films");
+            if (read("browse.json").items.length < 100) throw new Error("the Browse list is too short");
+            if (Object.keys(read("titles.json").items).length < 300) throw new Error("too few title details");
+            // nothing may lose more than half of what was there an hour ago (a run by hand can, if it is meant)
+            if (process.env.GITHUB_EVENT_NAME === "schedule") {
+              const count = { "titles.json": (d) => d.items, "browse.json": (d) => d.items, "history.json": (d) => d.life };
+              for (const [n, of] of Object.entries(count)) {
+                const size = (d) => Object.keys(of(d) || {}).length, now = size(read(n));
+                let was = 0; try { was = size(JSON.parse(require("child_process").execSync("git show HEAD:site/data/" + n, { maxBuffer: 1e8 }))); } catch {}
+                if (now < was / 2) throw new Error(n + " has shrunk from " + was + " to " + now);
+              }
+            }
+            console.log("Chart made at " + t.generatedAt);
+          '
+
+      # Tenner TV's listings go out with the charts. A bad hour here never holds the charts up: the last good listings stay
+      - name: Fetch Tenner TV's listings
+        if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-tv.mjs') != ''
+        timeout-minutes: 6
+        env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}' }
+        run: |
+          [ -d site/ch ] || exit 0   # the old Tenner TV
+          cp -r site/data/tv /tmp/tv-was 2>/dev/null || true
+          timeout 300 node scripts/fetch-tv.mjs || {   # (stopped here before the step's own limit, which would stop Publish too)
+          echo "::warning title=Tenner TV::The listings could not be made, so the last ones stay up"; rm -rf site/data/tv; [ -d /tmp/tv-was ] && mv /tmp/tv-was site/data/tv; exit 0; }
+
+      # Saves only the data and the share pages. If the last commit was this job's own, it's replaced, so the repository
+      # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
+      # this run publishes nothing, and the next one starts from that change.
+      - name: Publish the charts
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          cat > "$RUNNER_TEMP/publish.sh" <<'END'
+          set -e
+          bot='41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'; git config user.email "$bot"
+          was=$(git rev-parse HEAD)
+          git add -f site/data site/t   # share pages are in .gitignore, hence -f
+          if git diff --cached --quiet; then echo "Nothing has changed"; exit 0; fi
+          msg="Hourly charts: $(date -u +'%Y-%m-%d %H:%M') UTC"
+          if [ "$(git log -1 --format=%ae)" = "$bot" ] && git log -1 --format=%s | grep -q '^Hourly charts: '; then
+            git commit -q --amend --reset-author -m "$msg"
+          else
+            git commit -q -m "$msg"
+          fi
+          git push --force-with-lease="live-site:$was" origin HEAD:live-site && exit 0
+          # refused: if somebody's change went up meanwhile, that's fine and the next run starts from it. Anything else is a fault
+          now=$(git ls-remote origin refs/heads/live-site | cut -f1)
+          [ -n "$now" ] && [ "$now" != "$was" ] || exit 1
+          echo "::warning title=Not published this time::The site was changed while this ran. The next run carries on from there"
+          END
+          bash "$RUNNER_TEMP/publish.sh"
+
+      # FlixPatrol allows so many calls a month, and the script keeps count in this file. If anything above failed, the count is
+      # still saved (only that, on top of what's live), or a day of failures would forget it and spend the month's calls
+      - name: Keep count of FlixPatrol's calls
+        if: failure() && steps.gate.outputs.go == 'yes'
+        run: |
+          f=site/data/flixpatrol.json; node -e 'JSON.parse(fs.readFileSync(process.argv[1], "utf8")).calls.t' "$f" && cp "$f" "$RUNNER_TEMP/count.json" || exit 0
+          git fetch -q --depth 1 origin live-site && git checkout -qf --detach FETCH_HEAD && was=$(git rev-parse HEAD) && cp "$RUNNER_TEMP/count.json" "$f"
+          git diff --quiet -- "$f" && exit 0
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "Hourly charts: FlixPatrol's count" -- "$f"
+          git push --force-with-lease="live-site:$was" origin HEAD:live-site
+
+      # Everything streaming in the UK, for Browse and search: once a day (the script stops at once if it isn't due), after the
+      # charts have gone out, so it can never hold them up. The last one stays if it fails
+      - name: Fetch the full catalogue
+        if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-catalogue.mjs') != ''
+        timeout-minutes: 11
+        env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}', NOW: "${{ inputs.full && '--now' || '' }}" }
+        run: timeout 600 node scripts/fetch-catalogue.mjs $NOW || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json site/data/collections.json site/data/series.json site/data/picks.json site/data/count.json 2>/dev/null || true; }
+
+      # Once a week, from Monday morning: the email saying Tenner is healthy, or what isn't, which the accounts service sends (the script stops at once if it isn't due)
+      - name: Write the weekly health email
+        if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/health.mjs') != ''
+        timeout-minutes: 6
+        continue-on-error: true
+        env: { WATCHMODE_API_KEY: '${{ secrets.WATCHMODE_API_KEY }}', GITHUB_TOKEN: '${{ github.token }}', GH_TOKEN: '${{ github.token }}' }
+        run: node scripts/health.mjs
+
+      - name: Publish the catalogue
+        if: steps.gate.outputs.go == 'yes'
+        run: bash "$RUNNER_TEMP/publish.sh"
+
+      # GitHub pauses scheduled workflows after 60 days without a commit; re-enabling it every run keeps it going
+      - name: Keep the timetable alive
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/charts.yml/enable"
+
+      # The site itself: three tries, a minute apart, so a passing wobble says nothing. A failed run makes GitHub email the owner,
+      # so a fault that lasts is said once every six hours, not every run.
+      - name: Is the site up?
+        if: always() && github.event_name == 'schedule'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for i in 1 2 3; do
+            [ $i = 1 ] || sleep 60
+            curl -fsS -m 20 "https://tenner.stream/data/trending.json?v=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{JSON.parse(s)})' 2>/dev/null && exit 0
+          done
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq '.workflow_runs[].id' | while read -r id; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.conclusion == "failure").name'; done | grep -cx 'Is the site up?') || told=0
+          [ "${told:-0}" = 0 ] || { echo "::warning title=tenner.stream is still down::Already said in the last six hours"; exit 0; }
+          echo "::error title=tenner.stream is down::The site, or its chart, can't be read"; exit 1
+
+      # Said after about three hours, then about twice a day while it lasts.
+      - name: Say so if the charts have stopped moving
+        if: github.event_name == 'schedule' && steps.gate.outputs.go == 'yes'
+        env: { GH_TOKEN: '${{ github.token }}', LIVE: '${{ steps.gate.outputs.mins }}', SAVED: '${{ steps.last.outputs.mins }}' }
+        run: |
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq '.workflow_runs[].id' | while read -r id; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.conclusion == "failure").name'; done | grep -cx 'Say so if the charts have stopped moving') || told=0
+          TOLD="${told:-0}" node -e '
+            const stop = () => { if (process.env.TOLD !== "0") { console.log("Already said in the last six hours"); process.exit(0); } process.exit(1); };
+            const due = (mins) => mins >= 180 && [3, 4].includes(Math.floor(mins / 60) % 12);   // two hours wide, as GitHub skips some runs
+            const made = Date.parse(JSON.parse(fs.readFileSync("site/data/trending.json", "utf8")).generatedAt), old = (Date.now() - made) / 60000;
+            const behind = +process.env.LIVE < 99999 ? process.env.LIVE - process.env.SAVED : 0;
+            if (due(old)) { console.log("::error title=The chart is stuck::TMDB has not given a chart for " + Math.floor(old / 60) + " hours"); stop(); }
+            if (due(behind)) { console.log("::error title=The site is not updating::Cloudflare is " + Math.floor(behind / 60) + " hours behind the live-site branch"); stop(); }
+          '
+
+  # Everything looked over once a day. A failed run makes GitHub email the owner.
+  check:
+    if: always() && github.ref == 'refs/heads/main' && (github.event.schedule == '35 9,14 * * *' || github.event_name == 'workflow_dispatch')
+    needs: charts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: live-site }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Is everything live, fresh and running?
+        env: { GITHUB_TOKEN: '${{ github.token }}', GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for i in 1 2 3; do   # a passing wobble says nothing
+            [ $i = 1 ] || { sleep 90; git fetch -q --depth 1 origin live-site && git reset -q --hard FETCH_HEAD || true; }   # (an update may have gone live meanwhile)
+            node scripts/check-live.mjs && exit 0
+          done
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?event=schedule&status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq '.workflow_runs[].id' | while read -r id; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.conclusion == "failure").name'; done | grep -cx 'Is everything live, fresh and running?') || told=0
+          [ "${told:-0}" = 0 ] || { echo "::warning title=Tenner still needs a look::Already said in the last six hours: see the lines marked FAIL"; exit 0; }
+          echo "::error title=Tenner needs a look::The daily check found a problem: see the lines marked FAIL"; exit 1
+      - name: Is the address paid for?
+        if: always()
+        run: |
+          days=$(curl -s -L -m 30 --retry 4 --retry-delay 20 --retry-all-errors -H 'Accept: application/rdap+json' https://rdap.org/domain/tenner.stream | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const e=(JSON.parse(s).events||[]).find(x=>/expir/i.test(x.eventAction));console.log(e?Math.floor((Date.parse(e.eventDate)-Date.now())/864e5):"")}catch{console.log("")}})')
+          [ -n "$days" ] || { [ "$(date -u +%u)" = 1 ] && [ "$(date -u +%H)" -lt 13 ] && { echo "::error title=Tenner's renewal date::It couldn't be read, so nothing is watching for it running out"; exit 1; }; echo "::warning::The renewal date for tenner.stream couldn't be read"; exit 0; }
+          echo "tenner.stream is registered for another $days days"
+          [ "$days" -ge 14 ] || { echo "::error title=Renew tenner.stream::It runs out in $days days. Renew it, or turn on auto-renew, with its registrar."; exit 1; }
