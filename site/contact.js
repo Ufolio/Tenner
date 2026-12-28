@@ -34,7 +34,7 @@
     const all = `Contact form\nName: ${name}\nEmail: ${mail}\nAbout: ${about}\n\n${text}`;   // the service takes 1,000 characters: the boxes' own limits keep it under
     try {
       const t = window.tnStore.account.token?.(), r = await fetch(`${API}/feedback`, { method: 'POST', headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: JSON.stringify({ text: all, page: '/contact', contact: { name, email: mail, text: `About: ${about}\n\n${text}` } }), signal: AbortSignal.timeout(15000) }); if (!r.ok) throw r;
-      if ((await r.json().catch(() => ({}))).check) done('Check Your Inbox', `We’ve emailed ${esc(mail)}. Tap the link in it to confirm it’s you, and we’ll get your message. It works for a day.`, 'mail');
+      if ((await r.json().catch(() => ({}))).check) done('Check Your Inbox', `We’ve emailed ${esc(mail)}. Tap the link within a day to confirm it’s you and send your message. We’ll reply to that address.`, 'mail');
       else done('Message Sent', `Thank you, ${esc(name)}. We’ll reply to ${esc(mail)}, usually within 24hrs.`);
     } catch (x) {
       b.disabled = false; if (x?.status === 400) return wrong($('#cMail'), 'Check your email address.');
