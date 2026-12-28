@@ -359,6 +359,7 @@ export function rankUK(data, cands, pull, hits) {
     l.sort((a, b) => b.score - a.score);
     for (const s of data.services) if (!told(s, kind) && !s.kept?.[kind] && s[kind]?.length) s[kind] = l.filter((x) => x.on.has(s.key)).slice(0, PER_LIST).map((x) => ({ ...x.it }));
     data.overall[kind] = l.sort((a, b) => (b.all ?? b.score) - (a.all ?? a.score)).slice(0, PER_LIST).map((x) => ({ ...x.it, on: [...x.on] }));
+    const charted = new Set(data.services.flatMap((s) => (s[kind] || []).map((x) => x.id))); (data.ranks ||= {})[kind] = l.map((x) => x.it.id).filter((id) => charted.has(id));   // everything in a service's chart, in the UK's order: Home's one chart for several services
   }
 }
 // what the UK is looking up that streams here

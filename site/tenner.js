@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.78.1';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.79.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const { fold, foldName, hit } = window.tnFind;   // (search.js)
@@ -25,7 +25,7 @@
   const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
 
   // ---------- the data ----------
-  const T = new Map(), ch = {};   // every title by key (m603, t1399); the charts: ch[service].tv / .movie
+  const T = new Map(), ch = {}, ranks = {};   // every title by key (m603, t1399); the charts: ch[service].tv / .movie
   let built = '', genres = {}, prov = {}, prices = {}, feat = [], fresh = [], leaving = [], cinema = { now: [], soon: [] }, world = [], wished = [], made = 0, flix = {}, settledData = false, loadedAt = 0;
   const data = {};
   // a title that's always one of the eight on the splash, until its last day. The rest are what's trending
@@ -59,6 +59,7 @@
         if (out.length && out.length < 10 && s && !flix[s]?.of.includes(type)) out.push(...[...T.values()].filter((t) => t.type === type && t.img && t.s.includes(s) && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 10 - out.length).map((t) => ({ k: t.k })));
         return out.slice(0, 10); };
       for (const s of each(trending.services, (x) => x)) ch[s.key] = { tv: row(s.tv, 'tv', s.key), movie: row(s.movie, 'movie', s.key) };
+      for (const [w, l] of Object.entries(trending.ranks || {})) ranks[w] = new Map((Array.isArray(l) ? l : []).map((id, i) => [w[0] + id, i]));
       ch.all = { tv: row(trending.overall?.tv, 'tv'), movie: row(trending.overall?.movie, 'movie') }; ch.world = { tv: row(trending.world?.tv, 'tv'), movie: row(trending.world?.movie, 'movie') };
     }
     if (featured) feat = each(featured.items, (x) => { const t = chartItem(x); if (t) (x.on || []).forEach((s) => on(t, s)); return t?.k; });
@@ -230,7 +231,14 @@
   const allowed = (t) => t && t.img && !hiddenMap[t.k]?.[0] && !(P.no18 && (t.c === '18' || t.c === 'R18' || (t.far && !t.c))) && fits(t);   // (18s hidden: a far title nobody has rated might be one)
   const okAny = (t) => allowed(t) && (!s.kind || t.type === s.kind) && inGenre(t);
   const ok = (t) => okAny(t) && (!mine.length || t.s.some((x) => mine.includes(x)));
-  const chart = (k, kind) => (ch[k]?.[kind] || []).map((x, i) => ({ t: T.get(x.k), n: i + 1, mv: x.mv })).filter((x) => ok(x.t));
+  // Several services picked: one chart across them all, in the UK's order (trending.json's ranks), never one service's before another's. Without it, by each title's best place
+  const blend = (kind) => {
+    const l = new Map(), at = (k) => ranks[kind]?.get(k) ?? 999; for (const c of mine) (ch[c]?.[kind] || []).forEach((x, i) => { if (!(l.get(x.k) <= i)) l.set(x.k, i); });
+    for (const x of ch.all?.[kind] || []) if (!l.has(x.k) && T.get(x.k).s.some((c) => mine.includes(c))) l.set(x.k, 10);
+    return [...l].sort(([a, i], [b, j]) => at(a) - at(b) || i - j || T.get(b).pop - T.get(a).pop).slice(0, 10).map(([k]) => ({ k }));
+  };
+  const lead = () => mine.length > 1 ? 'mine' : mine[0] || 'all';   // the chart Home opens with
+  const chart = (k, kind) => (k === 'mine' ? blend(kind) : ch[k]?.[kind] || []).map((x, i) => ({ t: T.get(x.k), n: i + 1, mv: x.mv })).filter((x) => ok(x.t));
   const kinds = () => s.kind ? [s.kind] : ['tv', 'movie'], W = { tv: 'Show', movie: 'Film' };
   const order = () => S.filter(([k]) => mine.includes(k)).map(([k]) => k);
   let popKey = '', popList = [];
@@ -241,8 +249,8 @@
   }
   const popId = (g) => [today(), mine, s.kind, g, P.no18, locked, T.size, made, data.titles ? 1 : 0, Object.keys(hiddenMap).length, Object.values(hiddenMap).filter((x) => x?.[0]).length].join('|');
   function ranked() {
-    const rank = new Map(), from = mine.length ? mine : ['all', ...S.map((x) => x[0])];
-    for (const c of from) for (const w of ['tv', 'movie']) (ch[c]?.[w] || []).forEach((x, i) => { const v = i + (c === 'all' || mine.length ? 0 : 10); if (!(rank.get(x.k) <= v)) rank.set(x.k, v); });
+    const rank = new Map(), from = mine.length ? mine : ['all', ...S.map((x) => x[0])]; if (mine.length > 1) for (const w of ['tv', 'movie']) blend(w).forEach((x, i) => rank.set(x.k, i));
+    for (const c of from) for (const w of ['tv', 'movie']) (ch[c]?.[w] || []).forEach((x, i) => { const v = i + (c === 'all' || mine.length === 1 ? 0 : 10); if (!(rank.get(x.k) <= v)) rank.set(x.k, v); });
     return [...T.values()].filter((t) => !t.far && ok(t) && !t.soon && t.s.length).sort((a, b) => (rank.get(a.k) ?? 99) - (rank.get(b.k) ?? 99) || b.pop - a.pop);
   }
   // Browse's list: those, then everything else that streams here
@@ -554,7 +562,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     throwing = true; c.style.transition = 'none'; c.style.setProperty(yes ? '--yes' : '--nope', 1); const d = yes ? 1 : -1; if (yes) party(c);
     c.animate([{ transform: from || 'none', opacity: 1 }, { transform: `translate(${d * Math.min(innerWidth, 900) * .8}px,40px) rotate(${d * 24}deg)`, opacity: 0 }], { duration: 330, easing: 'cubic-bezier(.4,0,.7,.6)', fill: 'forwards' }).finished.then(done, done);
   }
-  const chartShelf = (k) => kinds().map((w) => shelf(`${k === 'all' ? 'Charts' : NAME[k]} 🇬🇧 ${W[w]}s`, chart(k, w).map((x) => cardOf(x.t, { n: x.n })), { ic: k === 'all' ? '' : k, all: `#top10/${k}`, top: `${k} ${w}`, see: 'See Full Chart' }));
+  const chartShelf = (k) => kinds().map((w) => shelf(`${{ all: 'Charts', mine: 'Your Services' }[k] || NAME[k]} 🇬🇧 ${W[w]}s`, chart(k, w).map((x) => cardOf(x.t, { n: x.n })), k === 'mine' ? { c: 'yours', all: '#top10', see: 'See All' } : { ic: k === 'all' ? '' : k, all: `#top10/${k}`, top: `${k} ${w}`, see: 'See Full Chart' }));
   // Top 10's way back to every service
   // ---------- Top 10: earlier days, how each title got here, today's changes, Pick for Me and the picture to share ----------
   // data/ten.json holds every chart for the last 30 days. It's only asked for here, and a new copy comes with new charts
@@ -732,7 +740,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   let pickKey = '', pickRows = [];
   function picked(pl) {
     const id = [popId(s.genre), settledData, today(), ...['watchlist', 'stars', 'seen', 'progress', 'swipes', 'settings'].map((n) => st.get('tenner-' + n))].join('|'); if (id === pickKey) return pickRows;
-    const had = new Set((mine.length ? order() : ['all']).flatMap((c) => kinds().flatMap((w) => chart(c, w).map((x) => x.t.k)))), rise = proving(pl, had); rise.forEach((t) => had.add(t.k));
+    const had = new Set(kinds().flatMap((w) => chart(lead(), w).map((x) => x.t.k))), rise = proving(pl, had); rise.forEach((t) => had.add(t.k));
     const [love = '', more = ''] = byGenre(pl, had); pickKey = id;
     return pickRows = [shelf('Proving Popular Now', rise.map((t) => cardOf(t))), love, more, shelf('For You', forYou(pl.filter((t) => !had.has(t.k))).map((t) => cardOf(t)))];
   }
@@ -750,7 +758,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       const [rise, love, more, you] = picked(pl), had = new Set(), now = each(today3[today()], (x) => (x.id !== 'christmas' || XMAS()) && { ...x, l: pickOf(x.id, had) }).filter((x) => x.l.length), gems = pickOf('gems', had), short = pickOf('short', had);
       return `<main class="home" data-k="home">${h ? hero(h) : ''}<div class="page">${[
         mine.length || s.kind || s.genre ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${a}, Episode ${b}` }); }), { all: '#watchlist' }),
-        ...(mine.length ? order().flatMap(chartShelf) : chartShelf('all')),
+        ...chartShelf(lead()),
         P.trailers !== 'youtube' && settledData ? shelf('Trailer Reel', few(reels('hot')).slice(0, 12).map(trailerOf), { c: 'out-now', all: '#trailers', see: 'Play All' }) : '',
         leads() ? shelf(`${T.get(PIN.k).title}, From the Start`, [PIN.k, ...PIN.with].map((k) => T.get(k)).filter((t) => t && ok(t)).map((t) => cardOf(t, { sub: t.year }))) : '',
         ...now.map((x) => shelf(x.name, x.l.map((t) => cardOf(t)), { id: `on-${x.id}`, all: x.id === 'christmas' ? '#christmas' : '' })),
@@ -1090,7 +1098,7 @@ ${all}</div>`;
   }
   // a small Tenner that shows each choice as it's made
   function mini() {
-    const type = s.kind || 'tv', from = mine.length ? order() : ['all'], had = new Set(), l = from.flatMap((k) => chart(k, type)).sort((a, b) => a.n - b.n).filter((x) => !had.has(x.t.k) && had.add(x.t.k)).slice(0, 4), t = l.find((x) => x.t.bd)?.t;
+    const type = s.kind || 'tv', l = chart(lead(), type).slice(0, 4), t = l.find((x) => x.t.bd)?.t;
     return `<div class="mini" aria-hidden="true"><div class="mp">${t ? `<img data-k="${t.k}" src="${IMG}w780${t.bd}" alt="">` : ''}<div class="ms">${S.filter(([k]) => !mine.length || mine.includes(k)).map(([k]) => `<img class="ico" data-k="${k}" src="${ico(k)}" alt="">`).join('')}</div>${t ? `<div class="mt"><b>${esc(t.title)}</b><span>${claim(t)}</span></div>` : ''}</div>
 <b>Top ${type === 'tv' ? 'Shows' : 'Films'}</b><div class="mr">${l.map((x) => `<div data-k="${x.t.k}">${ps(x.t, 'w342', x.n)}<span>${P.ratings !== false && x.t.r ? `★ ${x.t.r.toFixed(1)}` : ''} ${move(x.mv)}</span></div>`).join('')}</div>
 <b>Episodes</b><div class="me"><div><span>1</span>The One You’ve Seen${I.tick}</div><div><span>2</span><em${P.spoil ? ' class="blur"' : ''}>The One With the Twist</em></div></div></div>`;
@@ -1322,7 +1330,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   // ---------- Trailer Reel (reel.js), at #trailers: over the page, like the phone's Settings ----------
   let cine = null, reeling = null;
   const reels = (kind) => {
-    const by = kind === 'soon' ? [...coming(), ...awaited()].map((x) => x.t) : [...Array(10).keys()].flatMap((n) => (mine.length ? order() : ['all']).flatMap((k) => kinds().map((w) => chart(k, w)[n]?.t))).concat(popular());
+    const by = kind === 'soon' ? [...coming(), ...awaited()].map((x) => x.t) : [...Array(10).keys()].flatMap((n) => kinds().map((w) => chart(lead(), w)[n]?.t)).concat(popular());
     return [...new Set(by)].filter((t) => t && t.bd && /^[\w-]{6,20}$/.test(t.tr || '') && ok(t) && (kind === 'soon' || !t.soon)).slice(0, 40);
   };
   const dueOf = (t) => { const x = coming().find((v) => v.k === t.k) || awaited().find((v) => v.k === t.k); return x?.on ? `${x.season > 1 ? `Season ${x.season}, ` : ''}${when(x.date).replace(/^To/, x.season > 1 ? 'to' : 'To')} on ${NAME[x.on]}` : x?.date ? when(x.date) : 'Date to Be Announced'; };
