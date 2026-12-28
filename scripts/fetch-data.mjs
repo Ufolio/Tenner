@@ -318,7 +318,10 @@ export async function useFlix(data, flix, cands) {
   const want = new Map(); for (const c of Object.values(flix)) for (const type of ['tv', 'movie']) for (const [id, title] of c[type]) want.set(`${type}${id || title}`, { type, id, title });
   await pool([...want.values()].map((w) => async () => {
     const { type, id, title } = w; if (id && known.has(`${type[0]}${id}`)) { w.it = known.get(`${type[0]}${id}`); return; }
-    const d = await (id ? tmdb(`/${type}/${id}`, { language: 'en-GB' }) : matchTmdb(title, type)).catch(() => null); if (d && !d.adult) w.it = toItem(d, type);
+    let d = id ? await tmdb(`/${type}/${id}`, { language: 'en-GB' }).catch(() => null) : null;
+    // now and then the number is IMDb's rather than TMDB's (Neagley, Off Campus), or belongs to nothing: look it up as that, then by name
+    if (!d && id > 1e6) { const f = await tmdb(`/find/tt${String(id).padStart(7, '0')}`, { external_source: 'imdb_id', language: 'en-GB' }).catch(() => null); d = f?.[`${type}_results`]?.[0]; }
+    d ||= await matchTmdb(title, type).catch(() => null); if (d && !d.adult) w.it = toItem(d, type);
   }));
   for (const s of data.services) {
     const c = flix[s.key], used = []; if (!c) continue;

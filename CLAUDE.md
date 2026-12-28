@@ -151,15 +151,15 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **What's allowed on New** (`really()` in `scripts/fetch-data.mjs`): the release list invents dates, so nothing goes on New unless TMDB's episode dates agree: the season has started, or its first episode has a day (that day is used), and it isn't an old one listed again. `check-live.mjs` checks it. Never loosen this: the owner was embarrassed by Dune: Prophecy's second season showing as out.
 - **New** (`bigNew()`, `.prem`): the biggest title arriving in the next week fills the top like Home's splash, with a countdown to its day in the UK; then Out Now (wide
   pictures), Coming Up (posters with the date on them), Leaving Soon and cinemas. See All opens a row out in place. It picks everything by itself from `new.json`; with nothing to come it shows the newest.
-- **Top 10 on phones** (`oneChart()` in `tenner.js`) shows one service at a time: a row of named icons, Shows or Films, the No. 1 as a big
-  picture, then the list. Its choice (`s.svc`, `s.show`) is its own: the services and genre picked on Home don't change it. See Full Chart on Home opens
-  the chart it belongs to. The tab bar is frosted.
+- **Top 10 on phones** (`oneChart()` in `tenner.js`, `#top10` and `#top10/netflix`; the owner's choice, as easier to understand) opens on a real top ten: a row of icons (the UK first), Shows or Films, the No. 1 as a
+  big picture, two to ten as a list, then What's Changed (`moves(w, k)`) and the worldwide chart. One chart at a time, never several. Its choice (`s.svc`, `s.show`) is its own: the services and genre picked on Home don't change it.
+  The day, Hide Watched, Pick One for Me and Share are in the Filter sheet (Chart Options). Going from chart to chart moves as the search area does (`pour()` in `tenner.js`, `tnFind.SPRING`): the ring stretches over, titles in both glide, the rest rise in.
 - **Top 10 on computers** (`deskChart()`, `.ten-*`) keeps the same choice of service and Shows or Films: the ten down the left, and the picked one
   (`s.spot`) filling the page behind, with its facts, achievements, Watch and Watchlist. Click or arrow keys pick; clicking the picked one again opens it. The rows share the window's height, so all ten fit.
 - **Top 10's extras** (`listOf()`, `news()`, `tools()`, `trail()`, `dice()`, `chartCard()`): the last 30 days of every chart are in `data/ten.json` (written each hour with
   `history.json`, asked for only on Top 10). From it come the day menu (`s.day`, with This Week worked out from daily places), each title's line and best place (`journey()`, back to the last gap in the
   records), and what's changed. Hide Watched (`s.unseen`) keeps the real chart numbers. Small icons mark a title that's in more than one service's ten. Share draws a picture on the device; nothing is uploaded.
-- **Top 10's front page** (`allCharts()`, `moves()`, `.ov-*`, at `#top10`): Home is for something to watch, Top 10 is for what the UK's watching and what's moved. The UK's No. 1, four things worth
+- **Top 10's front page on computers** (`allCharts()`, `moves()`, `.ov-*`, at `#top10`): Home is for something to watch, Top 10 is for what the UK's watching and what's moved. The UK's No. 1, four things worth
   knowing (the day's changes first, then what's always true, so it's never empty), the first five on every service, then the worldwide chart. Under 1,180px a service is one row with its first three.
   Each service opens its own countdown at `#top10/netflix` (`#top10/all` for the UK), with Back at the top left, as on titles. The day, Hide Watched, and Shows or Films carry over.
 - **Titles on computers** (`titlePage()` in `tenner.js`, `.deep` in `tenner.css`): the picture melts into the page
