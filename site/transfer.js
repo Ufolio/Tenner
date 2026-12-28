@@ -68,7 +68,7 @@ window.tnTransfer = (say) => {
       a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })); a.download = `tenner-${new Date().toLocaleDateString('en-CA')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Backup saved');
     },
     async file(f) {
-      const t = await f.text().catch(() => ''); let o = null; try { o = JSON.parse(t); } catch {}
+      const t = f.size > 2e7 ? '' : await f.text().catch(() => ''); let o = null; try { o = JSON.parse(t); } catch {}
       if (o?.tenner === 1) { const [n, full] = add((Array.isArray(o.watchlist) ? o.watchlist : []).filter((x) => good(x?.k)).map((x) => item(x.k, x.title, x.year, x.poster))), shows = rest(o.progress, o.services), now = prefs.get(); let set = 0;
         for (const [k, v] of Object.entries(o.settings && typeof o.settings === 'object' ? o.settings : {})) if (k in now && k !== 'digest' && k !== 'again' && typeof v === typeof now[k] && String(v).length < 20 && v !== now[k]) { prefs.set(k, v); set = 1; }
         let kept = 0; for (const n of ['seen', 'notes', 'hidden', 'stars']) { const m = window.tnStore[n].map(), l = Object.entries(o[n] && typeof o[n] === 'object' ? o[n] : {}).filter(([k, v]) => good(k) && Array.isArray(v) && v[0] && !m[k]?.[0]).sort((a, b) => a[1][1] - b[1][1]).slice(-3000), t = Date.now() - l.length;   // (saved in one go: one at a time froze the page)

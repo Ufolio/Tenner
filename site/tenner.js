@@ -4,9 +4,9 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.83.0';
+  const st = window.tnStore, { API } = st, { esc, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.84.0';
   const $ = (q, e = document) => e.querySelector(q);
-  const { fold, foldName, hit } = window.tnFind;   // (search.js)
+  const { fold, foldName, sameName, hit, sift, merge, slips } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
   const file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp|svg))$/i.exec(u || ''); return m ? '/' + m[1] : ''; };
   const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['free', 'Free to Watch']];
@@ -18,7 +18,9 @@
   const today = () => { const m = Math.floor(Date.now() / 6e4); if (m !== minute) { minute = m; day = iso(m * 6e4); } return day; };
   const [WEEKDAY, DATE, DATED] = [{ weekday: 'long' }, { day: 'numeric', month: 'long' }, { day: 'numeric', month: 'long', year: 'numeric' }].map((o) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }));
   const plus = (n) => iso(Date.parse(`${today()}T12:00Z`) + n * DAY);
-  const when = (d) => { const n = Math.round((Date.parse(d) - Date.parse(today())) / DAY), x = new Date(d + 'T12:00:00Z'), far = x.getUTCFullYear() !== +today().slice(0, 4) && Math.abs(n) > 180; return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : (n > 1 && n < 7 ? WEEKDAY : far ? DATED : DATE).format(x); };
+  const when = (d) => { if (isNaN(Date.parse(d + 'T12:00Z'))) return ''; const n = Math.round((Date.parse(d) - Date.parse(today())) / DAY), x = new Date(d + 'T12:00:00Z'), far = x.getUTCFullYear() !== +today().slice(0, 4) && Math.abs(n) > 180; return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : (n > 1 && n < 7 ? WEEKDAY : far ? DATED : DATE).format(x); };
+  const low = (d) => when(d).replace(/^(To|Ye)/, (m) => m.toLowerCase());   // the same in the middle of a sentence
+  const dateOf = (d) => DATED.format(new Date(d + 'T12:00Z'));   // the whole date, year and all
   const mins = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h && `${h.toLocaleString('en-GB')} hr`, r && `${r} min`].filter(Boolean).join(' '); };
   const list = (a) => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
   const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
@@ -35,7 +37,7 @@
   const cut80 = (q) => [...q].slice(0, 80).join('');   // never half an emoji: that can't go in an address
   const clean = (s) => String(s || '').replace(/\\(?=['"])/g, '');
   function put(k, x) {
-    let t = T.get(k); if (!t) T.set(k, t = { k, type: k[0] === 'm' ? 'movie' : 'tv', title: '', year: null, date: '', ov: '', r: 0, pop: 0, img: '', bd: '', s: [], g: [] });
+    let t = T.get(k); if (!t && !/^[mt]\d+$/.test(k)) throw new Error('not a title'); if (!t) T.set(k, t = { k, type: k[0] === 'm' ? 'movie' : 'tv', title: '', year: null, date: '', ov: '', r: 0, pop: 0, img: '', bd: '', s: [], g: [] });
     for (const [f, v] of Object.entries(x)) if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && (!t[f] || f === 'soon' || f === 'info' || (Array.isArray(t[f]) && !t[f].length))) t[f] = f === 'g' ? v.map((g) => g.replace(' & ', ' and ')) : f === 'ov' ? v.replace(/&amp;/g, '&') : v;
     return t;
   }
@@ -44,18 +46,20 @@
   // outside data as it arrives: a list of things never holds a gap, so one bad entry can't take a page with it
   const tidy = (v) => { if (Array.isArray(v)) return v.some((x) => x && typeof x === 'object') ? v.filter((x) => x && typeof x === 'object').map(tidy) : v; if (v && typeof v === 'object') for (const k in v) v[k] = tidy(v[k]); return v; };
   const each = (l, f) => (Array.isArray(l) ? l : []).map((x) => { try { return f(x); } catch { return null; } }).filter((x) => x);
+  // what one bad file can't stop: the rest is still drawn
+  const sure = (f) => { try { f(); } catch (e) { console.error(e); } };
   function build() {
     const { trending, browse, featured, titles } = data, more = data['browse-more'];
     if (browse) {
-      genres = browse.genres || {};
+      genres = Object.fromEntries(Object.entries(browse.genres || {}).filter(([, g]) => typeof g === 'string'));
       each(browse.items, (x) => { const t = put(`${x.t[0]}${x.i}`, { title: clean(x.n), year: +(x.d || '').slice(0, 4) || null, date: x.d, r: x.r, pop: x.p, img: file(x.img), g: (x.g || []).map((g) => genres[g]).filter(Boolean), xm: x.xm, v: x.v }); if (x.r) t.r = x.r; if (x.p) t.pop = x.p; (x.s || []).forEach((s) => on(t, s)); });
     }
     if (trending) {
       made = Date.parse(trending.generatedAt) || 0; flix = {}; each(trending.services, (x) => { if (/^\d{4}-\d\d-\d\d$/.test(x.flix?.date) && Array.isArray(x.flix.of)) flix[x.key] = x.flix; });
       const byName = (x, type) => { const n = fold(clean(x.title)); for (const t of T.values()) if (t.type === type && fold(t.title) === n) return t; return null; };   // a chart entry Netflix names but TMDB has no number for
-      const row = (l, type, s) => { const out = [], had = new Set(); each(l, (x) => { const t = chartItem({ ...x, type }) || byName(x, type); if (!t || !t.img || had.has(t.k)) return; had.add(t.k); if (s) { on(t, s); if (url(x.url)) (t.at ||= {})[s] = x.url; } out.push({ k: t.k, mv: x.mv }); });
+      const row = (l, type, s) => { const out = [], had = new Set(); let n = 0; each(l, (x) => { const t = chartItem({ ...x, type }) || byName(x, type); if (t && had.has(t.k)) return; n++; if (!t || !t.img) return; had.add(t.k); if (s) { on(t, s); if (url(x.url)) (t.at ||= {})[s] = x.url; } out.push({ k: t.k, n, mv: x.mv }); });   // n: its real place, even when one above it can't be shown
         // Netflix can list a show twice (two seasons): the next most popular on that service makes it up to ten
-        if (out.length && out.length < 10 && s && !flix[s]?.of.includes(type)) out.push(...[...T.values()].filter((t) => t.type === type && t.img && t.s.includes(s) && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 10 - out.length).map((t) => ({ k: t.k })));
+        if (out.length && n < 10 && s && !flix[s]?.of.includes(type)) out.push(...[...T.values()].filter((t) => t.type === type && t.img && t.s.includes(s) && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 10 - n).map((t) => ({ k: t.k, n: ++n })));
         return out.slice(0, 10); };
       for (const s of each(trending.services, (x) => x)) ch[s.key] = { tv: row(s.tv, 'tv', s.key), movie: row(s.movie, 'movie', s.key) };
       for (const [w, l] of Object.entries(trending.ranks || {})) ranks[w] = new Map((Array.isArray(l) ? l : []).map((id, i) => [w[0] + id, i]));
@@ -64,10 +68,10 @@
     if (featured) feat = each(featured.items, (x) => { const t = chartItem(x); if (t) (x.on || []).forEach((s) => on(t, s)); return t?.k; });
     if (data.new) {
       const day = today(); fresh = [];
-      each(data.new.items, (x) => { const t = !x.un && chartItem(x); if (!t) return; on(t, x.service, 1); if (!fresh.some((f) => f.k === t.k)) fresh.push({ k: t.k, date: x.date, on: x.service, season: x.season }); });
-      leaving = each(data.new.leaving, (x) => { const t = x.date >= day && chartItem(x); if (t) on(t, x.service); return t && { k: t.k, date: x.date, season: x.season }; });
+      each(data.new.items, (x) => { const t = !x.un && when(x.date) && chartItem(x); if (!t) return; on(t, x.service, 1); if (!fresh.some((f) => f.k === t.k)) fresh.push({ k: t.k, date: x.date, on: x.service, season: x.season }); });
+      leaving = each(data.new.leaving, (x) => { const t = x.date >= day && when(x.date) && chartItem(x); if (t) on(t, x.service); return t && { k: t.k, date: x.date, season: x.season }; });
     }
-    if (data.cinema) for (const w of ['now', 'soon']) cinema[w] = each(data.cinema[w], (x) => { const t = chartItem({ ...x, type: 'movie' }); if (t) { put(t.k, { c: x.cert, date: x.date }); t.cin = x.date; } return t?.k; });
+    if (data.cinema) for (const w of ['now', 'soon']) cinema[w] = each(data.cinema[w], (x) => { const t = when(x.date) && chartItem({ ...x, type: 'movie' }); if (t) { put(t.k, { c: x.cert, date: x.date }); t.cin = x.date; } return t?.k; });
     if (data.trakt) {   // Trakt's worldwide lists: the order is theirs, the rest is TMDB's
       world = each(data.trakt.world, (x) => { const t = chartItem(x); (x.s || []).forEach((v) => t && on(t, v)); return t?.k; });
       wished = each(data.trakt.want, (x) => { const t = chartItem(x); return t && { k: t.k, date: /^\d{4}-\d\d-\d\d$/.test(x.date) ? x.date : '' }; });
@@ -94,23 +98,24 @@
   const load = async (n) => { try { const r = await fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }), d = r.ok ? await r.json() : null; if (!d || typeof d !== 'object' || !Object.keys(d).length) throw new Error(n); data[n] = tidy(d); lost.delete(n); } catch { lost.add(n); } };
   async function loadAll() {
     loadedAt = Date.now(); const first = !made;
-    await Promise.all(['trending', 'featured', 'browse'].map(load)); build(); draw(); if (first) inStrip(true);
+    await Promise.all(['trending', 'featured', 'browse'].map(load)); sure(build); draw(); if (first) inStrip(true);
     const rest = Promise.all(['new', 'titles', 'browse-more', 'prices', 'cinema', 'honours', 'trakt', 'picks'].map(load));
-    if (await Promise.race([rest, new Promise((r) => setTimeout(r, 3000, 'slow'))]) === 'slow') { build(); draw(); await rest; }   // one slow file doesn't hold up the pages the others are for
-    settledData = true; build(); readPicks(); pics.clear(); draw(); warm();
+    if (await Promise.race([rest, new Promise((r) => setTimeout(r, 3000, 'slow'))]) === 'slow') { sure(build); draw(); await rest; }   // one slow file doesn't hold up the pages the others are for
+    settledData = true; sure(build); sure(readPicks); pics.clear(); draw(); warm();
   }
   // Everything streaming here (about 40,000 titles, data/all.json): asked for when Browse or search first opens. The ones the hourly
   // files don't know are marked far, and only Browse and search show them, so Home stays quick and its rows stay well chosen
   let far = [], full = 0;   // full: 1 on its way, 2 here, -1 it didn't come
+  const filling = () => full === 1 && !lost.has('all');   // for the first time, or asked for by hand: a quiet try after it failed leaves the page as it is
   // a file in columns (see scripts/fetch-catalogue.mjs), read one title at a time: a title nobody else knows comes back marked far
   function columns(d) {
-    const n = d?.t?.length; if (!n || !['n', 'd', 'r', 'v', 'i', 'g', 's', 'c'].every((f) => d[f]?.length === n)) return null;
+    const n = d?.t?.length; if (!n || !['n', 'd', 'r', 'v', 'i', 'g', 's', 'c'].every((f) => d[f]?.length === n) || !['gi', 'sk', 'ck'].every((f) => Array.isArray(d[f]))) return null;
     const sets = new Map(), gs = (c) => { let l = sets.get(c); if (!l) sets.set(c, l = [...c].map((x) => genres[d.gi[parseInt(x, 36)]]?.replace(' & ', ' and ')).filter(Boolean)); return l; };
     const sv = new Map(), on = (b) => { let l = sv.get(b); if (!l) sv.set(b, l = d.sk.filter((x, i) => b & 1 << i && NAME[x])); return l; };
     return { n, read(i) {
       const id = d.t[i], k = (id < 0 ? 't' : 'm') + Math.abs(id), at = on(d.s[i]), day = String(d.d[i] || ''), t = T.get(k), title = clean(d.n[i]); if (!at.length || !title) return null;
-      const x = { title, year: +day.slice(0, 4) || null, date: day && `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, r: d.r[i] / 10, v: +d.v[i] || 0, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}`, g: gs(String(d.g[i])), c: d.ck[d.c[i]] || '', rt: t?.rt || +d.m?.[i] || 0 };
-      foldName(title);
+      const x = { title, year: +day.slice(0, 4) || null, date: day && `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`, r: d.r[i] / 10, v: +d.v[i] || 0, img: file(`/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}`), g: gs(String(d.g[i])), c: d.ck[d.c[i]] || '', rt: t?.rt || +d.m?.[i] || 0 };
+      sameName(title);
       if (t && t.s.length && !t.far) { put(k, x); t.s = [...new Set([...t.s, ...at])]; if (!t.soon) t.here = true; return t; }
       const f = t ? put(k, x) : { k, type: k[0] === 'm' ? 'movie' : 'tv', ov: '', bd: '', ...x }; f.pop = 1 - i / n; f.s = at; f.here = true; f.far = true; return f;
     } };
@@ -155,11 +160,11 @@
   function got(path, d) {
     const [, what, k] = path.split('/');
     if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { const t = detail(k, x), far = t.far; for (const v of nowOn(x)) on(t, v); t.far = far; } }
-    if (path.startsWith('/search')) for (const x of d.results || []) if (x.k) { const had = T.has(x.k), t = put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.backdrop), ov: x.overview }); if (!had) t.far = true; }   // (nobody's told us its rating either)
-    if (what === 'more') for (const x of d.like || []) card(x);
-    if (what === 'person') for (const x of [...(d.known || []), ...(d.acting || []), ...(d.crew || [])]) card(x);
+    if (path.startsWith('/search')) each(d.results, (x) => { const had = T.has(x.k), t = put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.backdrop), ov: x.overview }); if (!had) t.far = true; });   // (nobody's told us its rating either)
+    if (what === 'more') each(d.like, card);
+    if (what === 'person') for (const l of [d.known, d.acting, d.crew]) each(l, card);
   }
-  const card = (x) => x.k && put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.bd || x.backdrop) });
+  const card = (x) => put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.bd || x.backdrop) });
   const brand = (n) => window.tnLinks?.brand(n || '') || n || '';
 
   // ---------- where you are ----------
@@ -167,6 +172,7 @@
   const s = { view: 'home', id: null, set: '', q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: STEP, wl: 'todo', season: null, long: false, full: '', alerts: '', sheet: false, filt: false, face: '', tab: 'you', svc: '', show: '', day: '', unseen: st.get('tenner-top-unseen') === '1', whole: '', hall: false };
   const narrow = matchMedia('(max-width: 1180px)');   // no room for five services across
   const small = matchMedia('(max-width: 760px)');   // a phone: Settings is a sheet over the page you're on
+  const touch = matchMedia('(hover: none)');
   let under = '', shown = null;   // shown: the address of the page itself. A person opens over it, and it stays just as it was
   const urlOf = () => location.search + location.hash;
   // reads the address. True if only the popup changed, and the page beneath it is the one already there
@@ -194,15 +200,17 @@
     s.view = h === 'settings' || pages().some(([k]) => k === h) ? h : 'home';
   }
   let goal = 0, kept = 0, rowsGoal = null; const reslide = (rows) => { for (const k in rows || {}) { const r = $(`.shelf[data-k="${CSS.escape(k)}"] .row`, body); if (r) { slid.add(r); r.scrollLeft = rows[k]; } } }, slid = new Set(), rowsAt = () => Object.fromEntries([...slid].filter((r) => (body.contains(r) || !slid.delete(r)) && r.scrollLeft && r.closest('.shelf[data-k]')).map((r) => [r.closest('.shelf').dataset.k, r.scrollLeft]));   // slid: the rows that have been moved. Asking every row would lay out the ones far off the screen
-  const place = () => { clearTimeout(kept); try { history.replaceState({ ...history.state, y: goal || body.scrollTop, rows: rowsAt(), at: body.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null, max: s.max, fold: [s.season, s.long, s.full], ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
+  const place = () => { clearTimeout(kept); if (s.view === 'browse') onBrowse = [s.sort, s.min]; try { history.replaceState({ ...history.state, y: goal || body.scrollTop, rows: rowsAt(), at: body.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null, max: s.max, pick: [s.sort, s.min], fold: [s.season, s.long, s.full], ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
   // on a new page the keyboard and screen readers start at its top; going back, at the link they left by
-  const land = (at) => { if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected && !body.contains(document.activeElement)) return; ((at && [...body.querySelectorAll('a[href]')].find((a) => a.getAttribute('href') === at)) || body).focus({ preventScroll: true }); };
+  const land = (at) => { if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected && !body.contains(document.activeElement)) return; ((at && [...body.querySelectorAll('a[href]')].find((a) => a.getAttribute('href') === at)) || body).focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) }); };   // (no keyboard's ring for a finger)
+  // the order and score picked belong to their page: a collection starts In Order whatever Browse is on, and Back or a reload brings each page's own back
+  let onBrowse = ['pop', '0']; const repick = () => { if (/^(browse|collection)$/.test(s.view)) [s.sort, s.min] = history.state?.pick || (s.view === 'browse' ? onBrowse : ['pop', '0']); };
   const base = () => location.pathname.replace(/[^/]*$/, '');
   function go(to, y = 0) {   // to: '#new', '?t=m603', ''
     place(); goal = 0; const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet && !s.cine) under = location.href;
     if (!s.face) shown = on;   // what you've typed or picked since is part of the page
     if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', base() + to);
-    const was = s.view, same = route() || !!s.cine; if (!s.sheet && !same) { arm(); opening = !y && s.view !== was; } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); }
+    const was = s.view, same = route() || !!s.cine; if (!s.sheet && !same) { repick(); arm(); opening = !y && s.view !== was; } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); }
   }
   const came = history.length > 1 && document.referrer.startsWith(`${location.origin}/list`);   // worked out as the page opens: a new tab has nothing behind it
   const back = () => { if (history.state?.n || came) history.back(); else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : ''); };
@@ -212,7 +220,7 @@
     if (s.filt) { s.filt = false; plain(); place(); draw(); return; }
     if ((s.sheet || s.cine) && location.href === under) { s.sheet = false; s.cine = ''; draw(); return; }   // the page beneath hasn't moved
     const same = route(); if (s.cine) under = ''; if (s.sheet || s.cine || same) { draw(); return; }
-    s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
+    repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
     unslide(); reslide(history.state?.rows);
     land(history.state?.at);
   });
@@ -241,10 +249,11 @@
   const blend = (kind) => {
     const l = new Map(), at = (k) => ranks[kind]?.get(k) ?? 999; for (const c of mine) (ch[c]?.[kind] || []).forEach((x, i) => { if (!(l.get(x.k) <= i)) l.set(x.k, i); });
     for (const x of ch.all?.[kind] || []) if (!l.has(x.k) && T.get(x.k).s.some((c) => mine.includes(c))) l.set(x.k, 10);
-    return [...l].sort(([a, i], [b, j]) => at(a) - at(b) || i - j || T.get(b).pop - T.get(a).pop).slice(0, 10).map(([k]) => ({ k }));
+    return [...l].sort(([a, i], [b, j]) => at(a) - at(b) || i - j || T.get(b).pop - T.get(a).pop).slice(0, 10).map(([k], i) => ({ k, n: i + 1 }));
   };
   const lead = () => mine.length > 1 ? 'mine' : mine[0] || 'all';   // the chart Home opens with
-  const chart = (k, kind) => (k === 'mine' ? blend(kind) : ch[k]?.[kind] || []).map((x, i) => ({ t: T.get(x.k), n: i + 1, mv: x.mv })).filter((x) => ok(x.t));
+  const chart = (k, kind) => (k === 'mine' ? blend(kind) : ch[k]?.[kind] || []).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t));
+  const numOf = (k, t) => (ch[k]?.[t.type] || []).find((x) => x.k === t.k)?.n || 0;   // a title's place in a chart, 0 when it's not there
   const kinds = () => s.kind ? [s.kind] : ['tv', 'movie'], W = { tv: 'Show', movie: 'Film' };
   const order = () => S.filter(([k]) => mine.includes(k)).map(([k]) => k);
   let popKey = '', popList = [];
@@ -260,7 +269,7 @@
     return [...T.values()].filter((t) => !t.far && ok(t) && !t.soon && t.s.length).sort((a, b) => (rank.get(a.k) ?? 99) - (rank.get(b.k) ?? 99) || b.pop - a.pop);
   }
   // Browse's list: those, then everything else that streams here
-  let allKey = '', allList = [], cutKey = '', cutList = [], nearKey = '', near = [];
+  let allKey = '', allList = [], cutKey = '', cutList = [], nearKey = '', near = [], counted = '';
   function everything() { const id = popId(s.genre) + full; if (id !== allKey) { allKey = id; allList = full < 2 ? popular() : [...popular(), ...far.filter((t) => t.far && ok(t))]; } return allList; }
   const fair = (t) => t.r ? (t.r * (t.v ?? 300) + 6.3 * 300) / ((t.v ?? 300) + 300) : 0;   // a score that needs plenty of people behind it before it can lead Top Rated
   const names = new Intl.Collator('en-GB', { ignorePunctuation: true, numeric: true });
@@ -307,10 +316,11 @@
   const seg = (a, now, arr, label) => `<div class="seg" role="group" aria-label="${label}">${arr.map(([v, n]) => `<button type="button" ${act(a, v)} aria-pressed="${now === v}">${n}</button>`).join('')}</div>`;
   const pop = (a, now, arr, label) => `<select class="pop" data-s="${a}" aria-label="${label}">${arr.map(([v, n]) => `<option value="${esc(v)}"${now === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const btn = (a, label, o = {}) => `<button type="button" class="btn ${o.c || ''}" ${act(a, o.v)}${o.al ? ` aria-label="${esc(o.say || o.al)}" title="${esc(o.al)}"` : ''}>${label}</button>`;
+  const watchBtn = (w) => w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : '';   // w: what watch() gives, or nothing if there's no way to
   const sw = (a, v, name, onn, note) => `<button type="button" class="li" role="switch" aria-checked="${!!onn}" ${act(a, v)}><span class="cp">${name}${note ? `<span class="dim nt">${note}</span>` : ''}</span><span class="sw"></span></button>`;
   const none = (h, p, b = '', top = 0) => `<div class="none"><h2${top ? ' role="heading" aria-level="1"' : ''}>${h}</h2>${p ? `<p class="dim">${p}</p>` : ''}${b}</div>`;
   const shelf = (name, items, o = {}) => items.length ? `<section class="shelf ${o.c || ''}" data-k="${esc(o.id || name)}-${mine}"><div class="hd">${o.ic ? im(ico(o.ic), 'ico') : ''}<h2>${esc(name)}</h2><div class="r"><div class="arr">${btn('left', I.prev, { c: 'sq', al: 'Scroll back', say: `Scroll back: ${name}` })}${btn('right', I.next, { c: 'sq', al: 'Scroll forward', say: `Scroll forward: ${name}` })}</div>${o.all ? `<a class="link" href="${o.all}" ${o.top ? act('top', o.top) : act(o.do || 'go', o.all)} aria-label="${esc(`${o.see || 'See All'}: ${name}`)}">${o.see || 'See All'}</a>` : ''}${o.more || ''}</div></div><div class="row">${items.join('')}</div></section>` : '';
-  const ghost = `<div class="page" aria-hidden="true">${[1, 2].map(() => `<section class="shelf"><div class="hd"><span class="gh" style="width:130px;height:18px"></span></div><div class="row">${'<span class="card"><span class="ps gh"></span></span>'.repeat(9)}</div></section>`).join('')}</div>`;
+  const splashWait = `<main class="home" data-k="wait"><section class="hero gh"></section><div class="page" aria-hidden="true">${[1, 2].map(() => `<section class="shelf"><div class="hd"><span class="gh" style="width:130px;height:18px"></span></div><div class="row">${'<span class="card"><span class="ps gh"></span></span>'.repeat(9)}</div></section>`).join('')}</div></main>`;
 
   // ---------- the Watchlist on computers: how long it'll take, then what's next, in the order you've put it ----------
   const listHead = () => `<div class="hd"><h1>Watchlist</h1><div class="r">${seg('wl', s.wl, [['todo', 'To Watch'], ['seen', 'Watched']], 'List')}${btn('shareList', I.share, { c: 'sq', al: 'Share Watchlist' })}</div></div>`;
@@ -382,7 +392,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
   }
   function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); warm(); } }); }
   function warm() { setTimeout(() => { if (navigator.connection?.saveData) return; [1, 2].forEach((i) => heroes.length > i && fetchPic(heroes[(hi + i) % heroes.length])); }, 1200); }
-  const placed = (t) => { for (const k of mine.length ? order() : ['all', ...S.map((x) => x[0])]) { const i = (ch[k]?.[t.type] || []).findIndex((x) => x.k === t.k); if (i >= 0) return [i + 1, k]; } return []; };   // its place, and whose chart: the badge and Watch beside the words are that service's too
+  const placed = (t) => { const l = (mine.length ? order() : ['all', ...SVCS()]).map((k) => [numOf(k, t), k]).filter(([n]) => n); return l[0]?.[1] === 'all' ? l[0] : l.sort((a, b) => a[0] - b[0])[0] || []; };   // the UK's place, or its best on your services, and whose chart: the badge and Watch beside the words are that service's too
   const claim = (t) => { if (t.soon) return `${t.soon.endsWith('-12-25') ? 'Christmas Day' : when(t.soon)} on ${NAME[best(t)]}`; const [n, k] = placed(t); if (n) return `No. ${n} ${W[t.type]} ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`; if (t.k === PIN.k) return `New on ${NAME[best(t)]}`; return mine.length ? `Trending on ${NAME[best(t)]}` : 'Trending in the UK'; };
   const leads = () => today() >= PIN.from && today() <= PIN.lead && T.get(PIN.k)?.s.length && ok(T.get(PIN.k)) ? T.get(PIN.k) : null;   // the title in the spotlight: only with every service showing, or its own switched on
   function pickHeroes() {
@@ -417,14 +427,14 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
     const on = placed(h)[1], w = watch(h, on), off = s.still || calm(), name = nameOf(h); fetchPic(h);   // (in this order: fetching measures the logo too)
     return `<section class="hero" aria-label="Trending now"><div class="art" aria-hidden="true">${layers(h.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}<div class="shade"></div></div>
 <div class="tx" data-k="tx-${h.k}"><p class="on">${badge(h, on)}${esc(claim(h))}</p><h1 aria-label="${esc(h.title)}">${name}${logos.get(h.k)?.v ? `<span class="ten-n">${esc(h.title)}</span>` : ''}</h1><p class="ln">${esc(h.ov || PIN.ov)}</p>
-<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : h.soon && !savedSet.has(h.k) ? btn('save', 'Remind Me', { c: 'pri', v: h.k, al: `Remind me about ${h.title}` }) : ''}<a class="btn" href="?t=${h.k}" ${act('go', '?t=' + h.k)}>More Info</a>${h.soon && !savedSet.has(h.k) ? '' : btn('save', savedSet.has(h.k) ? I.tick : I.plus, { c: 'sq', v: h.k, al: savedSet.has(h.k) ? 'In Watchlist' : 'Add to Watchlist' })}</div></div>
+<div class="acts">${watchBtn(w) || (h.soon && !savedSet.has(h.k) ? btn('save', 'Remind Me', { c: 'pri', v: h.k, al: `Remind me about ${h.title}` }) : '')}<a class="btn" href="?t=${h.k}" ${act('go', '?t=' + h.k)}>More Info</a>${h.soon && !savedSet.has(h.k) ? '' : btn('save', savedSet.has(h.k) ? I.tick : I.plus, { c: 'sq', v: h.k, al: savedSet.has(h.k) ? 'In Watchlist' : 'Add to Watchlist' })}</div></div>
 ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending titles">${heroes.map((t, i) => `<button type="button" ${act('dot', i)} aria-pressed="${i === hi}" aria-label="${esc(t.title)}"><i></i></button>`).join('')}${less.matches ? '' : `<button type="button" ${act('pause')} aria-label="${off ? 'Play' : 'Pause'}" title="${off ? 'Play' : 'Pause'}">${off ? I.play : I.pause}</button>`}</div>` : ''}</section>`;
   }
 
   // the title in the spotlight, on Tonight and Browse. Its X puts it away on this device until there's another
   function band() {
     const t = leads(); if (!t?.bd || s.noBand === t.k || st.get('tenner-band-off') === t.k) return ''; const on = placed(t)[1], w = watch(t, on);
-    return `<section class="band${s.q ? ' slim' : ''}" data-k="band" aria-label="${esc(t.title)}">${im(bigPic(t))}<div class="tx"><p class="on">${badge(t, on)}${esc(claim(t))}</p><h2><a href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${esc(t.title)}</a></h2><p class="ln">${esc(PIN.ov)}</p><div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div>${btn('noBand', I.x, { c: 'sq', al: `Remove the ${t.title} banner` })}</section>`;
+    return `<section class="band${s.q ? ' slim' : ''}" data-k="band" aria-label="${esc(t.title)}">${im(bigPic(t))}<div class="tx"><p class="on">${badge(t, on)}${esc(claim(t))}</p><h2><a href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${esc(t.title)}</a></h2><p class="ln">${esc(PIN.ov)}</p><div class="acts">${watchBtn(w)}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div>${btn('noBand', I.x, { c: 'sq', al: `Remove the ${t.title} banner` })}</section>`;
   }
 
   // ---------- New: the next big arrival with a countdown, then what's out and what's coming ----------
@@ -447,7 +457,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     return `<main class="home prem" data-k="new"><section class="hero" aria-label="${soon ? 'Next big arrival' : 'Newest arrival'}"><div class="art" aria-hidden="true">${layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}</div>
 <div class="tx" data-k="nx-${t.k}"><p class="on">${badge(t)}${esc(soon ? `${p.season > 1 ? `Season ${p.season}, ` : ''}${p.date.endsWith('-12-25') ? 'Christmas Day' : when(p.date)} on ${NAME[p.on]}` : `${p.season > 1 ? `Season ${p.season}, new` : 'New'} on ${NAME[p.on]}`)}</p><h1 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h1><p class="ln">${esc(t.ov || (t.k === PIN.k ? PIN.ov : ''))}</p>
 ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, u.toLowerCase())).join(', ')} to go">${n.map(([v, u]) => `<span><b>${v}</b>${u}${v === 1 ? '' : 's'}</span>`).join('')}</div>` : ''}
-<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : btn('save', savedSet.has(t.k) ? `${I.tick}Watchlist` : soon ? 'Remind Me' : 'Watchlist', { c: savedSet.has(t.k) ? '' : 'pri', v: t.k, al: savedSet.has(t.k) ? 'In Watchlist' : soon ? `Remind me about ${t.title}` : 'Add to Watchlist' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div></section>
+<div class="acts">${watchBtn(w) || btn('save', savedSet.has(t.k) ? `${I.tick}Watchlist` : soon ? 'Remind Me' : 'Watchlist', { c: savedSet.has(t.k) ? '' : 'pri', v: t.k, al: savedSet.has(t.k) ? 'In Watchlist' : soon ? `Remind me about ${t.title}` : 'Add to Watchlist' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div></section>
 <div class="page">${opens('out-now', 'Out Now', byDay(arrived().filter((x) => x.k !== p.k), false), landed)}${opens('coming-up', 'Coming Up', byDay(coming().filter((x) => x.k !== p.k), true), dated)}${rest}</div></main>`;
   }
 
@@ -504,11 +514,13 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     let n = sizes.get(c.id); if (n === undefined) sizes.set(c.id, n = titlesIn(c).length); return n;
   };
   let sizesFor = '';
+  const firstOf = (c) => ({ series: 'In Order', awards: 'Latest Winners' })[c?.in] || 'Popular';   // the order a collection comes in
   const setsIn = (g) => g.items.filter(sizeOf);
   const setPic = (c) => locked ? c.fam ?? titlesIn(c).find((t) => t.bd)?.bd : c.bd;   // in Family Mode, from a U or a PG
   const setCard = (c) => { const n = sizeOf(c), to = `#collection/${c.id}`; return `<a class="set" data-k="set-${c.id}" href="${to}" ${act('go', to)}>${setPic(c) ? im(`${IMG}w780${setPic(c)}`) : ''}<span><b>${esc(c.name)}</b>${n ? `<i>${many(n, 'title')}</i>` : ''}</span></a>`; };
+  const setWait = (h) => `<section class="shelf sets" aria-hidden="true"><div class="hd">${h}</div><div class="row">${'<span class="set gh"></span>'.repeat(6)}</div></section>`;
   function setRow() {   // Browse's row: some from every group, starting somewhere new each day
-    loadSets(); if (!lost.has('collections') && !(lost.has('all') && !free4()) && (setsAt === 1 || (full < 2 && !free4()))) return `<section class="shelf sets" aria-hidden="true"><div class="hd"><h2>Collections</h2></div><div class="row">${'<span class="set gh"></span>'.repeat(6)}</div></section>`;
+    loadSets(); if (!lost.has('collections') && !(lost.has('all') && !free4()) && (setsAt === 1 || (full < 2 && !free4()))) return setWait('<h2>Collections</h2>');
     const turn = Math.floor(Date.parse(today()) / DAY), l = groups.map((g) => { const x = setsIn(g).slice(0, 24), i = x.length ? turn * 3 % x.length : 0; return [...x.slice(i), ...x.slice(0, i)]; }), out = [];
     for (let i = 0; i < 4; i++) for (const x of l) if (x[i]) out.push(x[i]);
     return shelf('Collections', out.map(setCard), { id: 'sets', c: 'sets', all: '#collections' });
@@ -528,14 +540,14 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     for (let i = 0; i < 3; i++) { const t = ((n + i) % 3 === 2 && wide.length) || !near.length ? wide.shift() : near.shift(); if (t) out.push(t); }
     out.forEach((t) => { if (!t.ov) ask(`/title/${t.k}`); }); return out;
   }
-  const N = 14;   // the reel repeats every 14 posters, four times over, so it can drift and spin without an end showing
+  const N = 14;   // the reel repeats every 14 posters, four times over, so it can drift and spin without an end showing. Another 14 of the best known 60 each day
   let reel = [], reelFor = '', reelAll = 0;
   function reelOf(f) {
     const key = [s.time, s.who, s.kind, s.genre, mine, f.length].join('|');
     if (s.pick && reelAll !== full) reelFor = key;   // the full catalogue has just arrived: what it landed on stays
     if (key !== reelFor && !s.spin) {
       reelFor = key; s.pick = ''; s.at = 0;
-      const mix = (k) => (+k.slice(1) * 2654435761) % 4294967296, top = f.slice(0, 60).sort((a, b) => mix(a.k) - mix(b.k)).slice(0, N);
+      const mix = (k) => ((+k.slice(1) + +today().slice(8)) * 2654435761) % 4294967296, top = f.slice(0, 60).sort((a, b) => mix(a.k) - mix(b.k)).slice(0, N);
       reel = top.length ? Array.from({ length: N }, (_, i) => top[i % top.length].k) : [];
     }
     if (!s.spin) reelAll = full; return [...reel, ...reel, ...reel, ...reel];
@@ -575,23 +587,22 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // ---------- Top 10: earlier days, how each title got here, today's changes, Pick for Me and the picture to share ----------
   // data/ten.json holds every chart for the last 30 days. It's only asked for here, and a new copy comes with new charts
   let tenAt = 0;
-  function tenDays() { if (tenAt === made || !made) return; tenAt = made; fetch('data/ten.json').then((r) => r.ok ? r.json() : null).then((d) => { if (!d?.days) throw 0; data.ten = d; Object.entries(d.x || {}).forEach(([k, [title, year, img]]) => { if (/^[mt]\d+$/.test(k) && !T.has(k)) put(k, { title: clean(title), year, img: file(img) }); }); draw(); }).catch(() => { data.ten ||= {}; draw(); setTimeout(() => { tenAt = 0; draw(); }, 3e4); }); }
+  function tenDays() { if (tenAt === made || !made) return; tenAt = made; fetch('data/ten.json', { signal: AbortSignal.timeout?.(6e4) }).then((r) => r.ok ? r.json() : null).then((d) => { if (!d?.days) throw 0; data.ten = d; Object.entries(d.x || {}).forEach(([k, [title, year, img]]) => { if (/^[mt]\d+$/.test(k) && !T.has(k)) put(k, { title: clean(title), year, img: file(img) }); }); draw(); }).catch(() => { data.ten ||= {}; draw(); setTimeout(() => { tenAt = 0; draw(); }, 3e4); }); }
   const dayList = () => Object.keys(data.ten?.days || {}).sort(), onDay = (d, k, w) => [...new Set(data.ten?.days?.[d]?.[`${k}:${w}`] || [])], gap = (a, b) => (Date.parse(b) - Date.parse(a)) / DAY;
   const dayBefore = (d, k, w) => { const b = dayList().filter((x) => x < d).pop(), over = (o) => o && b < o && d >= o; return b && gap(b, d) <= 2 && !(k !== 'netflix' && over(data.ten.uk)) && !over(data.ten.from?.[`${k}:${w}`]) ? b : ''; };   // (not across a change in how the charts are ordered, or where one comes from)
-  const nowOf = (k, w) => (ch[k]?.[w] || []).map((x, i) => ({ k: x.k, n: i + 1, mv: x.mv }));
+  const nowOf = (k, w) => ch[k]?.[w] || [];
   function rawOf(k, w) {
     if (!s.day) return nowOf(k, w);
-    if (s.day === 'week') {   // the week's chart: 10 points for a day at No. 1, down to 1 for No. 10
-      const pts = new Map(); dayList().filter((d) => gap(d, today()) < 7).forEach((d) => (d === today() ? nowOf(k, w).map((x) => x.k) : onDay(d, k, w)).forEach((x, i) => pts.set(x, (pts.get(x) || 0) + 10 - i)));
+    if (s.day === 'week') {   // the week's chart: 10 points for a day at No. 1, down to 1 for No. 10. The newest day first, so it settles a tie
+      const pts = new Map(); dayList().filter((d) => gap(d, today()) < 7).reverse().forEach((d) => (d === today() ? nowOf(k, w).map((x) => [x.k, x.n]) : onDay(d, k, w).map((x, i) => [x, i + 1])).forEach(([x, n]) => pts.set(x, (pts.get(x) || 0) + 11 - n)));
       return [...pts].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([x], i) => ({ k: x, n: i + 1 }));
     }
     const was = onDay(dayBefore(s.day, k, w), k, w); return onDay(s.day, k, w).map((x, i) => ({ k: x, n: i + 1, mv: !was.length ? 0 : was.includes(x) ? was.indexOf(x) - i : 'new' }));
   }
   const listOf = (k, w) => rawOf(k, w).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t) && !(s.unseen && seen(x.k)));
-  const alsoOn = (t) => marks(t, 'also');
   // a title's days on one chart, back to the last break in the records
   function journey(t, k) {
-    const as = iso(made), days = dayList().filter((d) => d < as), l = [[as, nowOf(k, t.type).findIndex((x) => x.k === t.k) + 1]];
+    const as = iso(made), days = dayList().filter((d) => d < as), l = [[as, numOf(k, t)]];
     while (days.length && gap(days.at(-1), l[0][0]) <= 2) { const d = days.pop(); l.unshift([d, onDay(d, k, t.type).indexOf(t.k) + 1]); }
     const on = l.filter((x) => x[1]); return { l, days: on.length, best: Math.min(...on.map((x) => x[1])) };
   }
@@ -612,15 +623,15 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     return `<div class="news" role="group" aria-label="What’s changed">${h.length ? h.join('') : l.length && before ? '<p class="dim">No changes since the day before.</p>' : ''}</div>`;
   }
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.6 7.7A15.7 15.7 0 0 0 3 12s3.5 6 9 6a9.3 9.3 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>', MIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c2 0 3.3-1.600 4.4-3.5M13.600 9.500C14.600 8 15.800 7 17.500 7H21M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg>';
-  const days = () => pop('day', s.day, [['', 'Today'], ['week', 'This Week'], ...dayList().filter((d) => d < today() && Object.values(data.ten.days[d]).flat().every((k) => k[0] === 'x' || T.has(k))).reverse().map((d) => [d, when(d)])], 'Which day’s chart');
+  const days = () => pop('day', s.day, [['', 'Today'], ['week', 'This Week'], ...dayList().filter((d) => d < today() && Object.values(data.ten.days[d]).flat().every((k) => k?.[0] === 'x' || T.has(k))).reverse().map((d) => [d, when(d)])], 'Which day’s chart');
   const tenName = (k, w) => `Top 10 ${k === 'free' ? 'Free ' : ''}${W[w]}s${k === 'all' ? ' in the UK' : k === 'free' ? '' : ` on ${NAME[k]}`}`;
   const tools = (one = true) => `<div class="tens">${days()}<button type="button" class="btn" ${act('unseen')} aria-pressed="${!!s.unseen}">${EYE}Hide Watched</button>${one ? `${btn('dice', `${MIX}Pick for Me`)}${btn('chartCard', I.share, { c: 'sq', al: 'Share This Chart' })}` : ''}</div>`;
   // FlixPatrol's Top 10s are shown with their permission, credited with a link wherever they appear
   const FLIX = 'https://flixpatrol.com/top10/', FLIXES = { netflix: 'netflix', disney: 'disney', prime: 'amazon-prime', hbomax: 'hbo-max', paramount: 'paramount-plus' };
   const flixed = (k, w) => k === 'all' ? Object.values(flix).some((x) => x.of.includes(w)) : !!flix[k]?.of.includes(w);
-  const byFlix = (k, w) => flixed(k, w) ? `. ${k === 'all' ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from <a href="${FLIX}${FLIXES[k] || 'streaming'}/united-kingdom/" target="_blank" rel="noopener">FlixPatrol</a>${k === 'all' || s.day ? '' : `, ${when(flix[k].at?.[w] || flix[k].date).replace(/^(To|Yes)/, (v) => v.toLowerCase())}`}` : '';
-  const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${when(s.day).replace(/^Yes/, 'yes')}` : `Updated ${ago(made)}`;
-  const bare = (w, on, l = rawOf(s.svc || 'all', w).map((x) => T.get(x.k)).filter((t) => t?.img)) => !l.length ? none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`) : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Family Mode is on, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Turn Off')) : '' : s.unseen && !s.day ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`);
+  const byFlix = (k, w) => flixed(k, w) ? `. ${k === 'all' ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from <a href="${FLIX}${FLIXES[k] || 'streaming'}/united-kingdom/" target="_blank" rel="noopener">FlixPatrol</a>${k === 'all' || s.day ? '' : `, ${low(flix[k].at?.[w] || flix[k].date)}`}` : '';
+  const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${low(s.day)}` : `Updated ${ago(made)}`;
+  const bare = (w, on) => { const l = rawOf(s.svc || 'all', w).map((x) => T.get(x.k)).filter((t) => t?.img), nothing = none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`); return !l.length ? nothing : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Watched')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Family Mode is on, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Turn Off')) : '' : nothing; };
   function dice() {
     const { k, w } = tenOf(), l = listOf(k, w), free = l.filter((x) => !seen(x.k) && x.k !== tenIs), x = free[Math.floor(Math.random() * free.length)]; if (!x) { say('Nothing left to pick from'); return; }
     if (small.matches) { go(`?t=${x.k}`); say(`How about ${x.t.title}?`); return; }
@@ -637,21 +648,21 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     const text = (str, x, y, font, col = '#fff', max = 0) => { g.font = font; g.fillStyle = col; let v = str; while (max && v.length > 1 && g.measureText(v).width > max) v = v.slice(0, -2).trimEnd() + '…'; g.fillText(v, x, y); };
     if (logo) g.drawImage(logo, 64, 56, 72, 72); text('Tenner', 156, 105, `600 38px ${sans}`);
     text(tenName(k, w), 64, 372, `700 58px ${sans}`, '#fff', 952);
-    text(s.day === 'week' ? 'This week' : new Date((s.day || today()) + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }), 64, 424, `400 30px ${sans}`, 'rgba(255,255,255,.8)');
+    text(s.day === 'week' ? 'This week' : dateOf(s.day || today()), 64, 424, `400 30px ${sans}`, 'rgba(255,255,255,.8)');
     l.forEach((x, i) => { const y = 520 + i * 76; g.textAlign = 'center'; text(String(x.n), 100, y - 2, `700 42px ${sans}`); g.textAlign = 'left'; text(x.t.title, 172, y - 4, '600 38px Playfair', '#fff', 844); });
     text(`tenner.stream${flixed(k, w) ? `. ${k === 'all' ? 'Services’ Top 10s' : 'Chart'} from FlixPatrol` : ''}`, 64, 1300, `500 28px ${sans}`, 'rgba(255,255,255,.7)');
     const blob = await new Promise((yes) => c.toBlob(yes, 'image/png')), file = new File([blob], 'tenner-top-10.png', { type: 'image/png' }), src = URL.createObjectURL(blob), able = !!navigator.canShare?.({ files: [file] });
     if ($('.card-out')) { URL.revokeObjectURL(src); return; }   // a double click asks twice
     const d = document.createElement('dialog'); d.className = 'film card-out'; d.setAttribute('aria-label', 'Share this chart');
-    d.innerHTML = `<img src="${src}" alt="A picture of the Top 10"><div>${able ? '<button type="button" class="btn pri" data-x="share">Share</button>' : ''}<a class="btn${able ? '' : ' pri'}" href="${src}" download="tenner-top-10.png">Save Picture</a><button type="button" class="btn" data-x="done">Done</button></div>`;
+    d.innerHTML = `<img src="${src}" alt="A picture of the Top 10"><div><button type="button" class="btn" data-x="done">Done</button><a class="btn${able ? '' : ' pri'}" href="${src}" download="tenner-top-10.png">Save Picture</a>${able ? '<button type="button" class="btn pri" data-x="share">Share</button>' : ''}</div>`;
     const shut = window.tnFrame.soft(d); d.addEventListener('close', () => { d.remove(); URL.revokeObjectURL(src); }); d.addEventListener('click', (e) => { const x = e.target.dataset.x; if (x === 'share') navigator.share({ files: [file] }).catch(() => {}); else if (x) shut(); }); window.tnFrame.show(d);
   }
   // Top 10 on a computer opens on every service at once (#top10): the UK's No. 1, what's moved, and each service's first five. Each opens its own countdown (#top10/netflix)
   const SVCS = () => S.map(([k]) => k), where = (k) => k === 'all' ? 'In the UK' : k === 'free' ? 'Free to Watch' : `On ${NAME[k]}`, chartTo = (k) => `href="#top10/${k}" ${act('go', '#top10/' + k)}`;
-  // four things worth knowing, the day's changes first and then what's always true: [heading, title, which chart, what to say]
+  // four things worth knowing, the day's changes first and then what's always true: [heading, title, which chart (not said when they're all from `one`), what to say]
   function moves(w, one = '') {
     const all = one ? [one] : ['all', ...SVCS()], lists = all.map((k) => [k, listOf(k, w)]), flat = lists.flatMap(([k, l]) => l.map((x) => ({ ...x, c: k }))), uk = lists[0][1], got = [], had = new Set();
-    const add = (h, x, say) => { if (x && got.length < 4 && !had.has(x.t.k)) { had.add(x.t.k); got.push([h, x.t, x.at || where(x.c || 'all'), say(x)]); return true; } };
+    const add = (h, x, say) => { if (x && got.length < 4 && !had.has(x.t.k)) { had.add(x.t.k); got.push([h, x.t, one ? '' : x.at || where(x.c || 'all'), say(x)]); return true; } };
     if (s.day !== 'week') {
       const day = s.day || iso(made), was = (x) => dayList().filter((d) => d < iso(Date.parse(day) - DAY)).slice(-28).some((d) => onDay(d, x.c, w).includes(x.k)), news = flat.filter((x) => x.mv === 'new').sort((a, b) => a.n - b.n);
       add('Biggest Climber', flat.filter((x) => x.mv > 0).sort((a, b) => b.mv - a.mv || a.n - b.n)[0], (x) => move(x.mv) || `No. ${x.n}`); add('New Entry', news.find((x) => !was(x)), (x) => `In at No. ${x.n}`); add('Back in the Top 10', news.find(was), (x) => `No. ${x.n}`);
@@ -666,8 +677,8 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     if (P.ratings !== false) add('Highest Rated', uk.filter((x) => x.t.r).sort((a, b) => b.t.r - a.t.r)[0], (x) => `★ ${x.t.r.toFixed(1)}`);
     return { got, changed };
   }
-  const wd = (t) => t.bd ? `${IMG}w780${t.bd}` : `${IMG}w342${t.img}`, toOf = (t) => `href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}`;
-  const changes = ({ got, changed }) => got.length ? `<section class="ov-c" data-k="c"><h2>${changed ? 'What’s Changed' : 'On the Charts'}</h2><div>${got.map(([h, t, at, say]) => `<a data-k="${h}" ${toOf(t)}>${im(wd(t, small.matches ? 'w780' : 'w300'))}<span class="cp"><span class="sb">${h}</span><span class="nm">${esc(t.title)}</span><span class="sb">${esc(at)}</span></span><span class="ov-v">${say}</span></a>`).join('')}</div></section>` : '';
+  const wd = (t, z = 'w780') => t.bd ? `${IMG}${z}${t.bd}` : `${IMG}w342${t.img}`, toOf = (t) => `href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}`;
+  const changes = ({ got, changed }) => got.length ? `<section class="ov-c" data-k="c"><h2>${changed ? 'What’s Changed' : 'On the Charts'}</h2><div>${got.map(([h, t, at, say]) => `<a data-k="${h}" ${toOf(t)}>${im(wd(t, small.matches ? 'w780' : 'w300'))}<span class="cp"><span class="sb">${h}</span><span class="nm">${esc(t.title)}</span>${at ? `<span class="sb">${esc(at)}</span>` : ''}</span><span class="ov-v">${say}</span></a>`).join('')}</div></section>` : '';
   function allCharts() {
     tenDays(); const w = s.show || s.kind || 'tv', brief = narrow.matches, uk = listOf('all', w)[0], what = moves(w), GO = '<svg class="go" viewBox="0 0 9 14" aria-hidden="true"><path d="m1.500 1.500 6 5.500-6 5.500"/></svg>';
     const block = (k) => {
@@ -705,10 +716,10 @@ ${picks(k)}
     const facts = t ? [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean) : [];
     return `<main class="ten" data-k="ten"><div class="ten-p" aria-hidden="true"><div>${t ? [tenWas, tenIs].filter((v, i, a) => v && a.indexOf(v) === i).map((v) => backdrop(T.get(v))).join('') : ''}</div></div>
 <div class="ten-h"><h1 class="ten-s">${tenName(k, w)}</h1><button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>${picks(k)}${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}</div><div class="ten-b">${news(k, w)}${tools()}</div>
-${t ? `<div class="ten-g"><section class="ten-l" aria-label="${tenName(k, w)}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${alsoOn(v)}${move(mv)}</button>`).join('')}<p class="dim src">${stamp()}${byFlix(k, w)}</p></section>
+${t ? `<div class="ten-g"><section class="ten-l" aria-label="${tenName(k, w)}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${marks(v, 'also', k)}${move(mv)}</button>`).join('')}<p class="dim src">${stamp()}${byFlix(k, w)}</p></section>
 <section class="ten-d" data-k="d-${t.k}" aria-label="${esc(t.title)}"><h2 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h2><div class="meta">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}${t.c ? `<span class="age">${esc(t.c)}</span>` : ''}</div>
 ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="gh" style="height:63px"></div>' : ''}<ul>${won.map(([i, a, b]) => `<li>${i}<span class="cp"><span class="nm">${esc(a)}</span><span class="sb"><span>${esc(b)}</span></span></span></li>`).join('')}</ul>${s.day ? '' : trail(t, k)}
-<div class="acts">${go?.href ? `<a class="btn pri" href="${esc(go.href)}" target="_blank" rel="noopener" aria-label="${esc(go.label)}" title="${esc(go.label)}">${go.face}</a>` : ''}${btn('save', `${savedSet.has(t.k) ? I.tick : I.plus}Watchlist`, { v: t.k, al: savedSet.has(t.k) ? 'In Watchlist' : 'Add to Watchlist' })}<a class="btn" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)} aria-label="More Info: ${esc(t.title)}">More Info</a></div></section></div>` : bare(w, on)}${wide(k, w)}</main>`;
+<div class="acts">${watchBtn(go)}${btn('save', `${savedSet.has(t.k) ? I.tick : I.plus}Watchlist`, { v: t.k, al: savedSet.has(t.k) ? 'In Watchlist' : 'Add to Watchlist' })}<a class="btn" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)} aria-label="More Info: ${esc(t.title)}">More Info</a></div></section></div>` : bare(w, on)}${wide(k, w)}</main>`;
   }
   const yours = (x) => !mine.length || mine.includes(x.on);
   const arrived = () => fresh.filter((x) => x.date <= today() && yours(x)).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).sort((a, b) => a.date < b.date ? 1 : -1);
@@ -758,7 +769,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   // the pictures on the advent calendar's doors
   const MOTIF = ['<path d="M24 5l10 13h-6l9 11h-7l9 11H9l9-11h-7l9-11h-6z"/><path d="M21 40h6v5h-6z"/>', '<path d="M24 5v38M7.500 14.5l33 19M40.500 14.5l-33 19M18 8l6 5 6-5M18 40l6-5 6 5M8 21l7-2-2-7M40 27l-7 2 2 7M40 21l-7-2 2-7M8 27l7 2-2 7" class="ln"/>', '<circle cx="24" cy="28" r="15"/><path d="M20 9h8v6h-8z"/><path d="M24 9V4" class="ln"/><path d="M10 26q7 6 14 0t14 0" class="cut"/>', '<path d="M24 4l5.800 12.700 13.900 1.600-10.300 9.400 2.800 13.700L24 34.5l-12.200 6.900 2.800-13.700L4.300 18.300l13.900-1.600z"/>', '<path d="M6 19h36v7H6zM9 28h30v15H9z"/><path d="M24 19v24" class="cut"/><path d="M24 18C14 18 12 7 18 7s6 11 6 11 0-11 6-11 4 11-6 11z" class="ln"/>', '<path d="M24 6c9 0 12 7 12 16 0 8 4 9 4 13H8c0-4 4-5 4-13 0-9 3-16 12-16z"/><circle cx="24" cy="40" r="4"/>', '<path d="M17 5h16v21c0 3 9 5 9 11 0 5-5 6-9 6H23c-4 0-6-3-6-6z"/><path d="M15 5h20v8H15z" class="cuff"/>'].map((x) => `<svg viewBox="0 0 48 48" aria-hidden="true">${x}</svg>`);
   const chartWall = () => [...(ch.all?.tv || []), ...(ch.all?.movie || [])].map((x) => T.get(x.k)).filter(allowed).slice(0, 20).map((x) => x.img);   // the posters that drift behind Settings, and a locked Watchlist
-  const SCORES = [['0', 'Any Score'], ['6', '6 and Up'], ['7', '7 and Up'], ['8', '8 and Up']], SORTS = () => [['pop', s.q ? 'Best Match' : 'Popular'], ['top', 'Top Rated'], ['new', 'Newest'], ['az', 'A to Z']];
+  const SCORES = [['0', 'Any Score'], ['6', '6 and Up'], ['7', '7 and Up'], ['8', '8 and Up']], SORTS = () => [['pop', s.view === 'collection' ? firstOf(setOf.get(s.set)) : s.q ? 'Best Match' : 'Popular'], ['top', 'Top Rated'], ['new', 'Newest'], ['az', 'A to Z']];
   // Browse on phones: the same genres in one row
   const genreRow = () => { const l = wall(); return l.length ? `<div class="row gen" role="group" aria-label="Genre">${l.map((x) => `<button type="button" data-k="g-${slug(x.name)}" ${act('genre', x.name)} aria-pressed="${s.genre === x.name}">${x.t ? im(`${IMG}w300${x.t.bd}`) : ''}<span>${esc(x.name)}</span></button>`).join('')}</div>` : ''; };
   // Home's still on its way (a splash to come, so the bar above is clear), or it couldn't be fetched. Family Mode's ratings come with the second lot of data
@@ -766,7 +777,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   const V = {
     home(h) {
       if (homeLost()) return `<main class="page">${none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again'), 1)}</main>`;
-      if (homeWaits()) return `<main class="home" data-k="wait"><section class="hero gh"></section>${ghost}</main>`;
+      if (homeWaits()) return splashWait;
       const pl = popular(); if (!pl.length) return noMatch();
       const pat = st.obj('tenner-sync').pat || {}, up = Object.keys(prog).sort((a, b) => (pat[b] || 0) - (pat[a] || 0)).filter((k) => !hiddenMap[k]?.[0]).map((k) => T.get(k)).filter((t) => t && t.img && fits(t) && !seen(t.k) && nextUp(t) && !waits(t)).slice(0, 14);
       const [rise, love, more, you] = picked(pl), had = new Set(), now = each(today3[today()], (x) => (x.id !== 'christmas' || XMAS()) && { ...x, l: pickOf(x.id, had) }).filter((x) => x.l.length), gems = pickOf('gems', had), short = pickOf('short', had);
@@ -789,7 +800,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       ].join('')}<p class="dim credit">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${Object.keys(flix).length ? `, services’ Top 10s from <a href="${FLIX}streaming/united-kingdom/" target="_blank" rel="noopener">FlixPatrol</a>` : ''}${few(abroad()).length ? ', worldwide trends from Trakt' : ''}.</p></div></main>`;
     },
     new() {
-      if (!data.new) return wait('New', 'new');
+      if (!data.new) return wait('New', 'new', splashWait);
       const d = today(), w = (new Date(d + 'T12:00Z').getUTCDay() + 6) % 7, sun = plus(6 - w), nx = plus(13 - w), c = coming();
       const g = (name, l, date) => l.length ? `<section data-k="${name}"><div class="hd"><h2>${name}</h2></div><div class="grid">${l.map((x) => cardOf(x.t, date ? { sub: when(x.date) } : {})).join('')}</div></section>` : '';
       const cin = s.genre || mine.length || s.kind === 'tv' ? [] : ['now', 'soon'].map((k) => [...cinema.now, ...cinema.soon].map((x) => T.get(x)).filter((t) => t && t.img && allowed(t) && (t.cin > d) === (k === 'soon')));   // (by the date, as one can open before the list is made again)
@@ -803,7 +814,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       return out ? `<main class="page" data-k="new"><div class="hd"><h1>New</h1></div>${out}</main>` : noMatch();
     },
     top10() {
-      if (!data.trending) return wait('Top 10', 'trending');
+      if (!data.trending) return wait('Top 10', 'trending', small.matches && `<main class="page one" data-k="wait"><div class="hd"><h1>Top 10</h1></div>${picks(s.svc || 'all')}<section aria-hidden="true"><div class="gh" style="height:min(52vw,300px)"></div><div class="cols"><div>${'<span class="li"><span class="no"></span><span class="ps gh"></span></span>'.repeat(9)}</div></div></section></main>`);
       return small.matches ? oneChart() : s.svc ? deskChart() : allCharts();
     },
     tonight() {
@@ -816,15 +827,16 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
 ${f.length ? `<div class="reel" data-k="reel" aria-hidden="true"><div class="strip${at ? ' on' : ''}" style="--i:${at || 0}">${rl.map((k, i) => `<span class="rp${won && i === at ? ' win' : ''}" data-k="r${i}"><img src="${IMG}w342${T.get(k).img}" alt="" draggable="false"></span>`).join('')}</div></div>
 <div class="res" data-k="res" role="status">${won ? `<h2 data-k="w-${won.k}">${esc(won.title)}</h2><p class="sb" data-k="s-${won.k}">${marks(won)}${esc([mins(won.rt) + (won.type === 'tv' ? ' an episode' : ''), won.g[0], won.r && P.ratings !== false ? `★ ${won.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="dim">Start now and finish at ${new Date(Date.now() + won.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>` : `<h2 data-k="ask">${s.spin ? 'Here We Go…' : 'Can’t Decide?'}</h2><p class="dim">${s.spin ? 'Finding tonight’s pick' : `${many(f.length, 'title')} ${f.length === 1 ? 'fits' : 'fit'}${{ me: '', two: ', scoring 7.5 or higher', fam: ', rated U or PG' }[s.who]}. Let Tenner choose.`}</p>`}</div>
 <div class="acts" data-k="acts">${won && w?.href ? `<a class="btn pri" data-k="watch" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a><a class="btn" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : won ? `<a class="btn pri" data-k="info" href="?t=${won.k}" ${act('go', '?t=' + won.k)}>More Info</a>` : ''}<button type="button" class="btn${won ? '' : ' pri'}" data-k="spin" ${act('spin')} aria-disabled="${!!s.spin}">${won ? 'Spin Again' : 'Pick for Me'}</button></div></section>
-${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></div><div class="grid">${f.slice(0, s.max).map((t) => cardOf(t, { sub: small.matches ? mins(t.rt).replace(' hr', 'h').replace(' min', 'm') : `${mins(t.rt)}${t.type === 'tv' ? ' an episode' : ''}` })).join('')}</div>${f.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : ''}</section>` : `${full === 1 ? `</section>${ghosts()}` : `${none('Nothing Fits', 'Try a little longer, or change who’s watching.', chosenAny() ? btn('clear', 'Clear Filters') : '')}</section>`}${band()}`}</main>`;
+${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></div><div class="grid">${f.slice(0, s.max).map((t) => cardOf(t, { sub: small.matches ? mins(t.rt).replace(' hr', 'h').replace(' min', 'm') : `${mins(t.rt)}${t.type === 'tv' ? ' an episode' : ''}` })).join('')}</div>${f.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : ''}</section>` : `${filling() ? `</section>${ghosts()}` : `${none('Nothing Fits', 'Try a little longer, or change who’s watching.', chosenAny() ? btn('clear', 'Clear Filters') : '')}</section>`}${band()}`}</main>`;
       }
-      const l = deckOf(), t = l[0]; if (!t && full === 1) return `<main class="page" data-k="deck">${head}${ghosts()}</main>`;
+      const l = deckOf(), t = l[0]; if (!t && filling()) return `<main class="page" data-k="deck">${head}${ghosts()}</main>`;
       return `<main class="page" data-k="deck">${head}<section class="ton">${t ? `${t.bd ? `<div class="aura" data-k="au-${t.k}" style="background-image:url(${IMG}w300${t.bd})"></div>` : ''}<div class="deck" data-k="cards">${l.map((x, i) => `<a class="dc c${i}" data-k="${x.k}" href="?t=${x.k}" ${act('go', '?t=' + x.k)} draggable="false"${i ? ' tabindex="-1" aria-hidden="true"' : ` aria-label="${esc(x.title)}"`}><img src="${IMG}w500${x.img}" alt="" draggable="false"><i class="yes" aria-hidden="true">Watchlist</i><i class="no" aria-hidden="true">Skip</i></a>`).reverse().join('')}</div>
 <div class="res" data-k="res" role="status"><h2 data-k="n-${t.k}">${esc(t.title)}</h2><p class="sb" data-k="m-${t.k}">${marks(t)}${esc([W[t.type], t.g[0], t.year, t.r && P.ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean).join(', '))}</p><p class="blurb">${esc(t.ov)}</p></div>
 <div class="acts" data-k="acts">${btn('skip', 'Skip', { v: t.k })}${btn('want', `${I.plus}Watchlist`, { c: 'pri', v: t.k, al: 'Add to Watchlist' })}</div>` : !everything().some((x) => x.far ? liked(x, 7, 300) : x.ov) ? noneFit() : none('You’ve Seen Them All', 'Change the services above, or go round again.', btn('again', 'Start Again'))}</section></main>`;
     },
     collections() {
-      loadSets(); loadFull(); if (setsAt < 2) return wait('Collections', 'collections'); if (full < 2 && !free4()) return wait('Collections', 'all');
+      const grey = `<main class="page sets" data-k="wait"><div class="hd"><h1>Collections</h1></div>${setWait('<span class="gh" style="width:130px;height:18px"></span>').repeat(5)}</main>`;
+      loadSets(); loadFull(); if (setsAt < 2) return wait('Collections', 'collections', grey); if (full < 2 && !free4()) return wait('Collections', 'all', grey);
       const out = groups.map((g) => opens(`sets-${g.id}`, esc(g.name), setsIn(g), setCard)).join(''); if (!out) return noMatch();
       return `<main class="page sets" data-k="sets"><div class="hd"><h1>Collections</h1></div>${out}</main>`;
     },
@@ -832,11 +844,11 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       loadSets(); loadFull(); if (setsAt < 2) return wait('Collection', 'collections'); const c = setOf.get(s.set), from = `<a class="btn" href="#collections" ${act('go', '#collections')}>${I.prev}Collections</a>`;
       if (!c) return `<main class="page" data-k="set-none">${none('Collection Not Found', 'It may have changed since that link was made.', from)}</main>`;
       if (full < 2 && lost.has('all')) return wait('Collection', 'all'); const here = full > 1, all = titlesIn(c); let l = +s.min ? all.filter((t) => (t.r || 0) >= +s.min) : all; if (s.sort !== 'pop') l = bySort(l);
-      const first = { series: 'In Order', awards: 'Latest Winners' }[c.in] || 'Popular', dated = c.in === 'series' || c.in === 'awards';
-      const tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, [['pop', first], ...SORTS().slice(1)], 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
+      const dated = c.in === 'series' || c.in === 'awards';
+      const tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
       const got = !here ? ghosts(Math.min(12, c.k.length)) : l.length ? (s.as === 'list' ? `<div class="box">${l.slice(0, s.max).map((t) => row(t)).join('')}</div>` : `<div class="grid">${l.slice(0, s.max).map((t) => cardOf(t, dated ? { sub: t.year } : {})).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : noneFit('Nothing here fits those services and filters.');
-      const n = !here ? '' : c.of && all.length === c.k.length ? `${all.length} of ${c.of} films are streaming` : many(l.length, 'title');
-      if (!small.matches && setPic(c)) return hallPage({ k: `set-${c.id}`, bd: setPic(c) }, n, tools, got, c.name, from, { pop: first, top: 'Top Rated', new: 'Newest', az: 'A to Z' });
+      const n = !here ? '' : c.of && l.length === c.k.length ? `${l.length} of ${c.of} films are streaming` : many(l.length, 'title');
+      if (!small.matches && setPic(c)) return hallPage({ k: `set-${c.id}`, bd: setPic(c) }, n, tools, got, c.name, from, { pop: firstOf(c), top: 'Top Rated', new: 'Newest', az: 'A to Z' });
       return `<main class="page" data-k="set-${c.id}"><div class="set-h">${from}</div>${setPic(c) ? `<div class="set big">${im(`${IMG}w780${setPic(c)}`)}<span><h1>${esc(c.name)}</h1></span></div>` : `<h1>${esc(c.name)}</h1>`}<p class="dim count-l" role="status">${n}</p>${got}</main>`;
     },
     browse() {
@@ -845,12 +857,11 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       if (q) {
         const id = `${popId(s.genre)}|${full}|${q}`;
         if (id !== nearKey) {   // kept: the same words are drawn again as the search service answers
-          nearKey = id; near = []; const got = [[], [], [], []]; for (const t of T.values()) { const h = hit(t.title, q); if (h && okAny(t)) got[h - 1].push(t); }
-          for (const g of got.reverse()) near.push(...g.sort((a, b) => (b.pop || 0) - (a.pop || 0)));
+          nearKey = id; near = sift(T.values(), q).filter(okAny);
         }
         if (q.length > 1) {   // (the search service is asked once you pause)
           const r = typing ? undefined : ask(`/search?q=${encodeURIComponent(s.q.trim())}`), p = typing ? null : ask(`/people?q=${encodeURIComponent(s.q.trim())}`); busy = r === undefined; failed = r === null;
-          const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = [...new Set([...near.filter((t) => hit(t.title, q) > 2), ...more, ...near])];
+          const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = merge(near, more, q); if (!busy) l = [...new Set([...slips(T.values(), T.size, q, l).filter(okAny), ...l])];
           people = (p?.results || []).filter((x) => x.photo && x.pop > 1).slice(0, 8);
         } else l = near;
         const g = [...hallIn.keys(), ...Object.values(genres)].some((x) => foldName(x) === q) ? everything().filter((t) => t.g.some((x) => foldName(x) === q)) : []; if (g.length) l = [...new Set([...l, ...g])];
@@ -858,15 +869,16 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
       const cut = l.slice(0, s.max), pic = hallPic();
       const lucky = btn('lucky', 'Surprise Me'), tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
-      const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : full === 1 ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? 'Check the spelling, or clear the filters.' : undefined);
-      const n = busy && !l.length ? 'Searching…' : (failed || full === 1) && !l.length ? '' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
+      const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? 'Check the spelling, or clear the filters.' : undefined);
+      const n = busy && !l.length ? 'Searching…' : (failed || filling()) && !l.length ? '' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
       if (pic) return hallPage(pic, n, lucky + tools, got);
+      if (!q || (!typing && !busy)) counted = n; const count = `<span aria-hidden="true">${n}</span><span class="sr" role="status">${counted}</span>`;   // (screen readers hear it once you pause, not at every letter)
       const find = `<label class="find wide-f">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">${window.tnFrame.hint}</label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
-      const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => foldName(c.name).includes(q) && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
+      const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => hit(c.name, q) && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
       // on phones the choices are in Filter, and the genres are a row of pictures to tap
-      if (small.matches) return `<main class="page" data-k="br"><div class="hd"><h1>${s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>${find}${q ? '' : genreRow()}${band()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l" role="status">${n}</p>${got}</main>`;
+      if (small.matches) return `<main class="page" data-k="br"><div class="hd"><h1>${s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>${find}${q ? '' : genreRow()}${band()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l">${count}</p>${got}</main>`;
       // the wall, then everything; a search puts what it finds in their place
-      return `<main class="page" data-k="br"><div class="hd wrap"><div><h1>Browse</h1></div>${find}<div class="r flt">${lucky}</div></div>${band()}${q ? folk + named : s.genre ? '' : setRow() + halls()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim" role="status">${n}</p></div><div class="r">${tools}</div></div>${got}</section></main>`;
+      return `<main class="page" data-k="br"><div class="hd wrap"><div><h1>Browse</h1></div>${find}<div class="r flt">${lucky}</div></div>${band()}${q ? folk + named : s.genre ? '' : setRow() + halls()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${tools}</div></div>${got}</section></main>`;
     },
     watchlist() {
       if (!st.account.token()) return `<main class="page" data-k="wl">${wallOf(chartWall())}<div class="hd"><h1>Watchlist</h1></div>${none('Your Watchlist Is Locked', 'It’s kept in your account, so only you can see it.', '<a class="btn pri" href="account.html?in&amp;to=watchlist">Sign In</a>')}</main>`;
@@ -874,7 +886,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const every = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: x.title, year: x.year, img: file(x.poster) }), x }), l = every.filter(({ t }) => fits(t) && (!s.kind || t.type === s.kind) && inGenre(t) && (!mine.length || (!t.info && !t.s.length) || t.s.some((k) => mine.includes(k))));
       (locked ? every : l).filter(({ t }) => !t.info && !t.s.length).slice(0, 24).forEach(({ t }) => ask(`/title/${t.k}`));   // not in the hourly lists: where it's streaming is looked up
       const day = (d) => when(d).replace(/^(\d+ \w{3})\w*/, '$1').replace(small.matches ? /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\w*$/ : /$^/, '$1');   // short enough for a phone's three posters
-      const sub = (t) => { if (s.wl === 'seen') return t.year || 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${n[0]}\u00a0E${n[1]}` : `Season ${n[0]}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `New ${day(nextOn(t.info))}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : undefined; };
+      const sub = (t) => { if (s.wl === 'seen') return t.year || 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${n[0]}\u00a0E${n[1]}` : `Season ${n[0]}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `${small.matches && t.info.us ? '' : 'New '}${day(nextOn(t.info))}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : undefined; };
       if (l.length && s.wl === 'todo' && !small.matches) return queue(l.map(({ t }) => t));
       return `<main class="page" data-k="wl">${listHead()}${l.length ? `<div class="grid">${l.map(({ t }) => cardOf(t, { sub: sub(t) })).join('')}</div>` : all.length ? noneFit('Nothing here fits those services and filters.') : none('No Titles', s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
     },
@@ -915,16 +927,16 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       const free = [...new Map(freeOn(t).map((p) => [p[0], p])).values()], known = (l, [n]) => l.some(([m]) => brand(m) === brand(n)), lit = mine.includes('free') && !t.soon;   // lit: Free to Watch is switched on, so the free ones come first and stand out
       const f = names(i.f).filter((p) => !known(free, p)), fr = names(i.fr).filter((p) => !known(f, p) && !known(free, p)), pay = names([...(i.re || []), ...(i.bu || [])]);
       const payL = pay.map((p) => { const r = cost(p[0], 'rent'), b = cost(p[0], 'buy'); return { p, v: Math.min(r, b), how: [Number.isFinite(r) ? `Rent from £${r.toFixed(2)}` : '', Number.isFinite(b) ? `${Number.isFinite(r) ? 'buy' : 'Buy'} from £${b.toFixed(2)}` : ''].filter(Boolean).join(', ') || 'Rent or buy' }; }).sort((a, b) => a.v - b.v || 0).slice(0, 5);
-      const plain = !f.length && !fr.length && !free.length ? t.s.filter((v) => v !== 'free').map((v) => wh([NAME[v], ''], t.soon ? `From ${when(t.soon).replace(/^To/, 'to')}` : 'Subscription')) : [];
-      const own = free.map((p) => wh(p, t.soon ? `Free, from ${when(t.soon).replace(/^To/, 'to')}` : 'Free', lit));
-      const wat = [...(lit ? own : []), ...plain, ...f.map((p) => wh(p, t.soon ? `From ${when(t.soon).replace(/^To/, 'to')}` : 'Subscription')), ...(lit ? [] : own), ...fr.map((p) => wh(p, 'Free')), ...payL.map((p) => wh(p.p, p.how))].join('');
-      const chs = ['all', ...S.map((v) => v[0])].map((c) => { const n = (ch[c]?.[t.type] || []).findIndex((v) => v.k === k); return n < 0 ? '' : `<div class="li">${c === 'all' ? '<img class="ico" src="icon-96.png" alt="">' : im(ico(c), 'ico')}<span class="cp">${c === 'all' ? 'All UK services' : NAME[c]}</span><span class="rt">No. ${n + 1}</span></div>`; }).join('');
+      const plain = !f.length && !fr.length && !free.length ? t.s.filter((v) => v !== 'free').map((v) => wh([NAME[v], ''], t.soon ? `From ${low(t.soon)}` : 'Subscription')) : [];
+      const own = free.map((p) => wh(p, t.soon ? `Free, from ${low(t.soon)}` : 'Free', lit));
+      const wat = [...(lit ? own : []), ...plain, ...f.map((p) => wh(p, t.soon ? `From ${low(t.soon)}` : 'Subscription')), ...(lit ? [] : own), ...fr.map((p) => wh(p, 'Free')), ...payL.map((p) => wh(p.p, p.how))].join('');
+      const chs = ['all', ...S.map((v) => v[0])].map((c) => { const n = numOf(c, t); return !n ? '' : `<div class="li">${c === 'all' ? '<img class="ico" src="icon-96.png" alt="">' : im(ico(c), 'ico')}<span class="cp">${c === 'all' ? 'All UK services' : NAME[c]}</span><span class="rt">No. ${n}</span></div>`; }).join('');
       const meta = [W[t.type], t.g.join(', '), t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `${t.r.toFixed(1)} on TMDB` : ''].filter(Boolean);
       const like = (x?.like || []).map((v) => T.get(v.k)).filter(allowed), more = like.length ? like : x === undefined ? [] : [...T.values()].filter((v) => allowed(v) && v.s.length && v.k !== k && v.type === t.type && v.g[0] && v.g[0] === t.g[0]).sort((a, b) => b.pop - a.pop).slice(0, 14);
       const cast = castOf(cr);
-      const inf = x?.info || {}, rel = t.type === 'movie' && cameOut(t, inf.released), out = rel && rel > today() && t.soon || rel, first = inf.first > today() && t.soon || (t.info?.us ? inf.first : ukDay(inf.first, t.info));   // the UK's day, as it says everywhere else
+      const inf = x?.info || {}, rel = x && t.type === 'movie' && cameOut(t, inf.released), out = rel && rel > today() && t.soon || rel, first = inf.first > today() && t.soon || (t.info?.us ? inf.first : ukDay(inf.first, t.info));   // the UK's day, as it says everywhere else
       const facts = [['Language', inf.lang], ['Made in', inf.countries?.join(', ')], ['Studio', [...new Set(inf.networks || inf.studios || [])].slice(0, 2).join(', ')], [out > today() ? 'Out' : 'Released', out && when(out)], [first > today() ? 'Starts' : 'First shown', first && `${when(first)}${first > today() && first !== t.soon && t.info?.us ? ' in the US' : ''}`], ['Series', x?.col?.name]].filter((v) => v[1]);
-      const on = (d) => when(d).replace(/^(To|Ye)/, (m) => m.toLowerCase()), due = fresh.find((v) => v.k === k && v.season > 1 && v.date > today()), nx = t.soon ? '' : i.nx && i.nx[0] >= today() ? `New episode ${on(nextOn(i))}${i.us ? ' in the US' : ''}` : due ? `Season ${due.season} ${on(due.date)}` : '';
+      const due = fresh.find((v) => v.k === k && v.season > 1 && v.date > today()), nx = t.soon ? '' : i.nx && i.nx[0] >= today() ? `New episode ${low(nextOn(i))}${i.us ? ' in the US' : ''}` : due ? `Season ${due.season} ${low(due.date)}` : '';
       return titlePage({ t, k, d, x, w, wat, chs, meta, more, cast, facts, nx, cr });
     },
   };
@@ -978,7 +990,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
   function peekOf(k) {
     const t = T.get(k), needs = !t.ov || !t.bd, more = needs ? ask(`/title/${k}`) : null, w = watch(t), won = wins(k)[0], pic = t.bd || t.img;
     const facts = [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : ''].filter(Boolean);
-    const place = ['all', ...S.map((v) => v[0])].map((c) => [(ch[c]?.[t.type] || []).findIndex((v) => v.k === k) + 1, c]).filter(([n]) => n).sort((a, b) => a[0] - b[0])[0];
+    const place = topPlace(t);
     const news = t.soon ? [I.new, `${when(t.soon)} on ${NAME[best(t)] || 'streaming'}`] : place ? [I.top10, `No. ${place[0]} ${place[1] === 'all' ? 'in the UK' : `on ${NAME[place[1]]}`} today`] : null;
     return `<div class="pk-a">${pic ? im(`${IMG}${t.bd ? 'w780' : 'w342'}${pic}`) : ''}</div><div class="pk-b"><h3>${esc(t.title)}</h3><p class="dim">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}${t.c ? `<span class="age">${esc(t.c)}</span>` : ''}${t.r && P.ratings !== false ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</p>
 ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="gh"></div>' : ''}${news || won ? `<ul>${news ? `<li>${news[0]}${esc(news[1])}</li>` : ''}${won ? `<li>${won[0]}${esc(won[1])}${won[2] ? `<span class="dim">${esc(won[2])}</span>` : ''}</li>` : ''}</ul>` : ''}
@@ -1001,6 +1013,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
     if (a !== peekFor) { clearTimeout(peekIn); peekIn = 0; peekFor = a; if (a) peekIn = setTimeout(() => { peekIn = 0; peekFor = null; clearTimeout(peekOut); peekOut = 0; peekShow(a, k); }, peekAt ? 220 : 550); }
     if (a) { clearTimeout(peekOut); peekOut = 0; } else if (peekAt && !peekOut) peekOut = setTimeout(peekHide, 240);
   }
+  const topPlace = (t) => ['all', ...S.map((v) => v[0])].map((c) => [numOf(c, t), c]).filter(([n]) => n).sort((a, b) => a[0] - b[0])[0];   // its highest place in any chart: [3, 'netflix']
   // which column each box goes in, so the two end up about the same length. From what's in them, never by measuring, so nothing jumps
   function sides({ cast, eps, vids, long, wat, chs, about, out, note }) {
     const w = body.clientWidth - 64, l = w - 16 - Math.max(328, Math.min(400, (w - 32) / 3)) - 40, cols = Math.max(2, Math.floor((l + 24) / 224)), box = (n, each, x = 0) => n ? 74 + n * each + x : 0, across = innerWidth > 1300 ? 4 : 2;
@@ -1011,7 +1024,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
   function titlePage({ t, k, d, x, w, wat, chs, meta, more, cast, facts, nx, cr }) {
     const ahead = t.soon || t.year > +today().slice(0, 4) || (t.year === +today().slice(0, 4) && (t.cin || x?.info?.released || x?.info?.first) > today()), clip = small.matches && !s.long && (t.ov || '').length > 170, long = t.type === 'tv' && t.sz?.length && !t.soon;
     const note = !st.account.token() ? '' : `<section class="box" data-k="note"><h2>Notes</h2><textarea class="note" data-i="note" data-v="${k}" maxlength="280" placeholder="Only you can see this" aria-label="Your note">${esc(st.notes.get(k)?.[0] || '')}</textarea></section>`;
-    const place = ['all', ...S.map((v) => v[0])].map((c) => [(ch[c]?.[t.type] || []).findIndex((v) => v.k === k) + 1, c]).filter(([n]) => n).sort((a, b) => a[0] - b[0])[0];
+    const place = topPlace(t);
     const hm = (n) => n < 60 ? `${n} min` : `${Math.floor(n / 60)}h${n % 60 ? ` ${n % 60}m` : ''}`, dm = (v) => new Date(v + 'T12:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }), nxd = t.info?.nx && nextOn(t.info), ways = [...new Set([...(t.info?.f || []), ...(t.info?.fr || []), ...(t.info?.re || []), ...(t.info?.bu || [])].map((id) => S.find((v) => v[1] === brand(prov[id]?.[0]))?.[0]))].filter(Boolean);
     // enough of these to fill the row, most useful first (six on a wide window, four on a small one)
     const four = [t.soon ? { name: 'Premieres', big: dm(t.soon), say: `On ${NAME[best(t)] || 'streaming'}`, ic: best(t) } : nxd >= today() && { name: 'Next Episode', big: dm(nxd), say: t.info.us ? 'In the US' : Date.parse(nxd) - Date.parse(today()) < 6048e5 ? when(nxd) : `Season ${t.info.nx[1]}, Episode ${t.info.nx[2]}` },
@@ -1026,7 +1039,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
     const about = [['Created by', inf.creators?.slice(0, 2).join(', ')], ['Directed by', t.type === 'movie' && by(/^Director$/)], ['Written by', by(/Screenplay|Writer/)], ['Music', by(/Composer/)], ...facts,
       ['Last shown', inf.last && when(ukDay(inf.last, t.info))], ['Status', { Ended: 'Ended', Canceled: 'Cancelled', 'Returning Series': t.soon ? '' : 'More to come' }[inf.status]], ['Budget', inf.budget >= 1e6 && `$${Math.round(inf.budget / 1e6)} million`]].filter((v) => v[1]);
     const out = [[/^tt\d+$/.test(x?.imdb || '') && `https://www.imdb.com/title/${x.imdb}/`, 'IMDb'], [url(x?.home), 'Website']].filter((v) => v[0]);
-    const vids = (x?.vids || []).filter((v) => /^[\w-]{11}$/.test(v.key)), put = small.matches || cr === undefined || x === undefined ? { gap: 999 } : sides({ cast: cast.length, eps: long ? t.sz.length : 0, vids: vids.length, long, wat: (wat.match(/class="li/g) || []).length || 1, chs: (chs.match(/class="li/g) || []).length, about: about.length, out: out.length, note: !!st.account.token() }), under = long || put.clips, called = (v) => v.name.split(/\s*\|\s*/).filter((n) => !Object.values(NAME).includes(n) && n !== t.title).join(', ') || v.type;
+    const vids = (x?.vids || []).filter((v) => /^[\w-]{11}$/.test(v.key)), put = small.matches || cr === undefined || x === undefined ? { gap: 999 } : sides({ cast: cast.length, eps: long ? t.sz.length : 0, vids: vids.length, long, wat: (wat.match(/class="li/g) || []).length || 1, chs: (chs.match(/class="li/g) || []).length, about: about.length, out: out.length, note: !!st.account.token() }), under = long || put.clips, called = (v) => clean(v.name).split(/\s*\|\s*/).filter((n) => !Object.values(NAME).includes(n) && n !== t.title).join(', ') || v.type;
     const row = under ? 6 : 8, extras = vids.length > 1 ? `<section class="box" data-k="vids"><div class="hd"><h2>Trailers and Extras</h2>${vids.length > row ? `<div class="r">${showAll('vids', many(vids.length, 'video'))}</div>` : ''}</div><div class="vids${under ? ' full-w' : ''}">${(s.full.includes('vids') ? vids : vids.slice(0, row)).map((v) => `<button type="button" data-k="v${v.key}" ${act('trailer', v.key)} aria-label="Play ${esc(called(v))}"><span class="vp" style="background-image:url(still/${v.key}.jpg)${t.bd ? `,url(${IMG}w300${t.bd})` : ''}"><i>${I.play}</i></span><span class="nm">${esc(called(v))}</span><span class="sb">${esc(v.type)}</span></button>`).join('')}</div></section>` : '';
     const menu = [['seen', seen(k) ? 'Mark as Not Watched' : 'Mark as Watched'], ['hide', st.hidden.has(k) ? 'Show Again' : 'Not Interested']];
     const eps = long ? seasons(t, x?.seasons) : '', people = `${cast.length ? `<section class="box" data-k="cast"><h2>Cast and Crew</h2>${small.matches ? `<div class="row ppl">${cast.map(person).join('')}</div>` : `<div class="mates">${cast.map(face).join('')}</div>`}</section>` : cr === undefined ? '<section class="box" data-k="cast"><h2>Cast and Crew</h2><div class="gh" style="height:264px"></div></section>' : ''}`, where = `${cardBox('where', 'Where to Watch', wat || (d === undefined ? '' : `<div class="li dim">${t.cin && t.cin <= today() ? 'In cinemas now' : 'Not on a UK streaming service at the moment'}</div>`))}`, charts = cardBox('ch', 'In the Charts Today', chs), info = `${about.length ? cardBox('facts', 'Information', `<div class="abt">${factRows(about)}</div>` + (out.length ? `<div class="acts">${out.map(([h, n]) => `<a class="btn" href="${esc(h)}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>` : '')) : ''}`;
@@ -1034,26 +1047,26 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
 <div>${where}${charts}${put.info ? '' : info}${note}</div></div>${under ? extras : ''}${put.info === 2 ? info : ''}`;
     return `<main class="home deep" data-k="t-${k}">${deskHero(t, deskTop(endsOf(k)) + (!t.bd && t.img ? `<div class="alone" aria-hidden="true">${ps(t, 'w500')}</div>` : ''),   // a title with no wide picture shows its poster
 `<h1 aria-label="${esc(t.title)}">${t.bd ? nameOf(t) : esc(t.title)}</h1><div class="meta">${meta.filter((m) => !/on TMDB$/.test(m)).map((m) => `<span>${esc(m)}</span>`).join('')}${nx ? `<span class="nx">${esc(nx)}</span>` : ''}</div>${t.tl ? `<p class="tline">${esc(t.tl)}</p>` : ''}${t.ov ? `<p class="blurb${clip ? ' clip' : ''}">${esc(t.ov)}</p>${clip ? `<button type="button" class="link" ${act('long')}>Read More</button>` : ''}` : ''}
-<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', saveFace(t), { v: k, al: savedSet.has(k) ? 'In Watchlist' : t.soon ? 'Remind Me' : 'Add to Watchlist', c: !w?.href ? 'pri' : '' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<div class="rel"><button type="button" class="btn sq" ${act('menu')} aria-expanded="${!!s.menu}" aria-label="More" title="More">${I.more}</button>${s.menu ? `<button type="button" class="veil" ${act('menu')} aria-label="Close menu" tabindex="-1"></button><div class="menu ${s.menu}">${menu.map(([a, n]) => `<button type="button" ${act(a, k)}>${n}</button>`).join('')}</div>` : ''}</div></div>${pins(wins(k))}`)}
+<div class="acts">${watchBtn(w)}${btn('save', saveFace(t), { v: k, al: savedSet.has(k) ? 'In Watchlist' : t.soon ? 'Remind Me' : 'Add to Watchlist', c: !w?.href ? 'pri' : '' })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<div class="rel"><button type="button" class="btn sq" ${act('menu')} aria-expanded="${!!s.menu}" aria-label="More" title="More">${I.more}</button>${s.menu ? `<button type="button" class="veil" ${act('menu')} aria-label="Close menu" tabindex="-1"></button><div class="menu ${s.menu}">${menu.map(([a, n]) => `<button type="button" ${act(a, k)}>${n}</button>`).join('')}</div>` : ''}</div></div>${pins(wins(k))}`)}
 <div class="page">${tiles(four)}
 ${cards}
 ${shelf('Collections', (setsWith.get(k) || []).filter((c) => free4() || sizeOf(c)).slice(0, 12).map(setCard), { id: `sets-${k}`, c: 'sets' })}
 ${shelf('More Like This', more.map((v) => cardOf(v, { sub: [W[v.type], v.year].filter(Boolean).join(', ') })), { id: `like-${k}` })}
-${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></div><div class="revs">${x.reviews.map((r) => `<article class="box"><div class="hd"><h3>${esc(r.by)}</h3>${r.stars ? `<span class="r dim">★ ${esc(r.stars)}</span>` : ''}</div><p>${esc(r.text)}</p>${url(r.url) ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="${esc(`Read on TMDB: ${r.by}`)}">Read on TMDB</a>` : ''}</article>`).join('')}</div></section>` : ''}</div></main>`;
+${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></div><div class="revs">${x.reviews.map((r) => `<article class="box"><div class="hd"><h3>${esc(r.by)}</h3>${r.stars ? `<span class="r dim">★ ${esc(r.stars)}</span>` : ''}</div><p>${esc(r.text.replace(/&(amp|quot|lt|gt|nbsp|#?39);/g, (_, e) => ({ amp: '&', quot: '"', lt: '<', gt: '>', nbsp: ' ' })[e] || "'"))}</p>${url(r.url) ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="${esc(`Read on TMDB: ${r.by}`)}">Read on TMDB</a>` : ''}</article>`).join('')}</div></section>` : ''}</div></main>`;
   }
   // a person: a popup over the page you're on, and on phones a sheet you can pull down. Their best-known title's picture melts into it
   const castOf = (cr) => [...(cr?.crew || []).filter((c) => /Director|Creator/.test(c.role)).slice(0, 2), ...(cr?.cast || [])].filter((c, n, l) => l.findIndex((v) => v.id === c.id) === n).slice(0, 16);
   const headOf = (p, size) => `<span class="ph">${file(p.photo) ? im(`${IMG}${size}${file(p.photo)}`) : `<b>${esc(String(p.name || '?').split(/\s+/).filter((w, i, a) => !i || i === a.length - 1).map((w) => [...w][0]).join(''))}</b>`}</span>`;
   function personOf() {
     const d = ask(`/person/${s.face}`);
-    if (!d?.name) return `<div class="page">${d !== undefined ? `<div class="oops">${lostLink(`/person/${s.face}`, 'Person', 'Page')}</div>` : '<section class="whoh bare"><div class="tx"><span class="ph gh"></span><div class="i"><span class="gh nm"></span></div></div></section>'}</div>`;
+    if (!d?.name) return `<div class="page">${d !== undefined ? `<div class="oops">${lostLink(`/person/${s.face}`, 'Person', 'Page')}</div>` : '<section class="whoh"><div class="art"></div><div class="tx"><span class="ph gh"></span><div class="i"><span class="gh nm"></span></div></div></section>'}</div>`;
     const l = (a) => (a || []).map((x) => ({ t: T.get(x.k), x })).filter(({ t }) => t?.img), bio = String(d.bio || ''), long = small.matches ? 420 : 620, cut = bio.length > long && !s.more;
     for (const k of ['born', 'died']) if (d[k] && isNaN(Date.parse(`${d[k]}T12:00Z`))) d[k] = '';   // half a date isn't one
-    const born = d.born ? new Date(d.born + 'T12:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const born = d.born ? dateOf(d.born) : '';
     const every = new Map(); for (const v of [...l(d.known), ...l(d.acting), ...l(d.crew)]) if (!every.has(v.t.k) && fits(v.t)) every.set(v.t.k, v);
     const job = { Acting: 'Actor', Directing: 'Director', Writing: 'Writer', Production: 'Producer' }[d.dept] || d.dept, end = d.died ? new Date(d.died + 'T12:00Z') : new Date(), b = d.born ? new Date(d.born + 'T12:00Z') : null;
     const age = b ? end.getUTCFullYear() - b.getUTCFullYear() - (end.toISOString().slice(5, 10) < d.born.slice(5, 10) ? 1 : 0) : 0;
-    const info = [['Known for', job], ['Born', born], ['Died', d.died && `${end.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })}${age ? `, aged ${age}` : ''}`], ['From', d.place]].filter((v) => v[1]);
+    const info = [['Known for', job], ['Born', born], ['Died', d.died && `${dateOf(d.died)}${age ? `, aged ${age}` : ''}`], ['From', d.place]].filter((v) => v[1]);
     const acts = new Set((d.acting || []).map((x) => x.k)), self = (x) => /^(Self|Himself|Herself)\b/.test(x.role || ''), as = (t, x) => !x.role ? String(t.year || '') : acts.has(t.k) && !self(x) ? `Plays ${x.role}` : x.role;
     const wide = ({ t, x }) => `<a class="lnd" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${im(`${IMG}w780${t.bd || t.img}`)}<span class="cp"><b>${esc(t.title)}</b><span>${marks(t)}<span>${esc(as(t, x))}</span></span></span></a>`;
     const pic = [...every.values()].map(({ t }) => t).find((t) => t.bd && allowed(t)), about = `<p class="bio">${esc(cut ? bio.slice(0, long - 20).replace(/[\s.,;:]+\S*$/, '') + '…' : bio)}</p>${bio.length > long ? btn('more', cut ? 'Read More' : 'Show Less') : ''}`;
@@ -1064,7 +1077,7 @@ ${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></
     loadFull();   // what's streaming is counted, so it takes the whole catalogue
     const now = [...every.values()].filter(({ t, x }) => allowed(t) && !t.soon && !self(x) && watch(t)?.href), of = (type) => [...every.values()].filter(({ t }) => t.type === type).length;
     const films = of('movie'), shows = of('tv'), roles = l(d.known).filter(({ t, x }) => x.role && fits(t)).slice(0, 8), years = [...every.values()].filter(({ t, x }) => t.type === 'movie' && !self(x)).map(({ t }) => +t.year).filter(Boolean), first = years.length ? Math.min(...years) : 0;
-    const best1 = l(d.known).map(({ t }) => t).filter((t) => t.r && allowed(t)).sort((a, b) => b.r - a.r)[0], early = [...every.values()].map(({ t }) => t).find((t) => t.type === 'movie' && +t.year === first && t.img), turns = b && !d.died ? b.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' }) : '';
+    const best1 = l(d.known).map(({ t }) => t).filter((t) => t.r && allowed(t)).sort((a, b) => b.r - a.r)[0], early = [...every.values()].map(({ t }) => t).find((t) => t.type === 'movie' && +t.year === first && t.img), turns = b && !d.died ? DATE.format(b) : '';
     const four = [now.length && { name: 'Streaming Now', big: now.length, say: now.length === 1 ? 'Title to watch' : 'Titles to watch' }, films && { name: 'Films', big: films, say: 'So far' }, shows && { name: 'Shows', big: shows, say: 'So far' },
       age && !d.died && { name: 'Age', big: age, say: d.born.slice(5) === today().slice(5) ? 'Birthday today' : `Birthday ${turns}` }, best1 && P.ratings !== false && { name: 'Best Rated', big: best1.r.toFixed(1), say: best1.title, k: best1.k }, first && { name: 'First Film', big: first, say: early?.title || 'On screen', k: early?.k }].filter(Boolean).slice(0, 6);
     return `<div class="page">${head}${tiles(four)}
@@ -1110,7 +1123,7 @@ ${all}</div>`;
       titles: `${sw('trailers', '', 'Play trailers in Tenner', P.trailers !== 'youtube', 'Off opens them on YouTube')}${sw('pref', 'spoil', 'Spoiler shield', P.spoil, 'Blurs episodes you haven’t reached')}${sw('pref', 'no18', 'Hide titles rated 18', P.no18)}${sw('pref', 'seenoff', 'Watched leaves the Watchlist', P.seenoff)}`,
       alerts: `<button type="button" class="li" role="switch" aria-checked="${a === 'on'}" ${act('alerts')} ${['install', 'unsupported', 'blocked', ''].includes(a) || (a === 'off' && !u) ? 'disabled' : ''}><span class="cp">Watchlist alerts<span class="dim nt">${note}</span></span><span class="sw"></span></button>${u ? `${sw('pref', 'digest', 'Sunday email', P.digest, 'New episodes, arrivals and what’s leaving. Needs an email or Google on your account')}${sw('pref', 'alarr', 'Arrivals and new seasons', P.alarr)}${sw('pref', 'alep', 'New episodes', P.alep)}${sw('pref', 'alleave', 'Leaving soon', P.alleave)}${sw('pref', 'alprice', 'Cheaper to rent or buy', P.alprice)}<div class="li"><span class="cp">Quiet hours</span>${pop('quiet', P.quiet || 'off', [['off', 'Off'], ['21-9', '9pm to 9am'], ['22-7', '10pm to 7am'], ['23-8', '11pm to 8am']], 'Quiet hours')}</div>` : ''}`,
       data: u && `${hid ? line('Not Interested', `${many(hid, 'title')} hidden`, btn('unhide', 'Show Again')) : ''}${line('Move to another device', 'With a code or a link', btn('move', 'Move…'))}${line('Import', 'From Tenner, Letterboxd, IMDb, Trakt or Netflix', btn('import', 'Choose…'))}${line('Backup', 'Your Watchlist, progress, notes and settings', btn('export', 'Save File'))}${line('Sign out', 'Your account keeps your Watchlist. This device won’t', btn('leave', 'Sign Out'))}${line('Delete account', 'Removes everything for good', btn('part', 'Delete…', { c: 'red' }))}`,
-      foot: `<p class="dim foot-note"><a href="contact.html">Contact</a><a href="legal.html">Privacy and Terms</a><span>Tenner ${VER}</span></p>`,
+      foot: `<p class="dim foot-note">${small.matches ? '' : '<a href="contact.html">Contact</a>'}<a href="legal.html">Privacy and Terms</a><span>Tenner ${VER}</span></p>`,
     };
   }
   // a small Tenner that shows each choice as it's made
@@ -1132,7 +1145,7 @@ ${all}</div>`;
   const chosenAny = () => !!(mine.length || s.kind || s.genre || (+s.min && /^(browse|collection)$/.test(s.view))), noneFit = (p = 'Nothing fits those services and filters.', top = 0) => none('No Matches', locked ? `Family Mode only shows titles rated U or PG${s.q || !chosenAny() ? '' : ', and none fit those services and filters'}.` : p, locked && !s.q && !chosenAny() ? btn('lock', 'Turn Off') : btn('clear', 'Clear Filters'), top);
   const noMatch = () => `<main class="page" data-k="none">${noneFit(undefined, 1)}</main>`;
   const ghosts = (n = 12) => `<div class="grid" aria-hidden="true">${'<span class="card"><span class="ps gh"></span></span>'.repeat(n)}</div>`;
-  const wait = (h, n) => lost.has(n) ? `<main class="page" data-k="wait">${none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again'), 1)}</main>` : `<main class="page" data-k="wait"><div class="hd"><h1>${h}</h1></div>${ghosts()}</main>`;
+  const wait = (h, n, as) => lost.has(n) ? `<main class="page" data-k="wait">${none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again'), 1)}</main>` : as || `<main class="page" data-k="wait"><div class="hd"><h1>${h}</h1></div>${ghosts()}</main>`;   // (as: the shape of what's coming, where it isn't a page of posters)
   const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 6e4)); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 1440 ? `${many(Math.round(m / 60), 'hour')} ago` : many(Math.round(m / 1440), 'day') + ' ago'; };
 
   // ---------- drawing: put new HTML on screen by changing only what's different ----------
@@ -1142,8 +1155,7 @@ ${all}</div>`;
     if (a.matches('.svs.out') && b.matches('.many')) b.classList.add('out');   // logos you've brought out stay out
     for (const { name } of [...a.attributes]) if (name !== 'data-ok' && !b.hasAttribute(name)) a.removeAttribute(name);
     for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) { if (name === 'src' && a.nodeName === 'IMG') a.removeAttribute('data-ok'); a.setAttribute(name, value); if (name === 'd' && kept1 && a.closest('[data-a=save]')?.dataset.v === kept1) turned(a); }
-    if (a.nodeName === 'INPUT') { if (a !== document.activeElement && a.value !== b.value) a.value = b.value; return; }
-    if (a.nodeName === 'TEXTAREA') { if (a !== document.activeElement && a.value !== b.value) a.value = b.value; return; }
+    if (a.nodeName === 'INPUT' || a.nodeName === 'TEXTAREA') { if (a !== document.activeElement && a.value !== b.value) a.value = b.value; return; }
     const v = b.value; kids(a, b); if (a.nodeName === 'SELECT' && a.value !== v) a.value = v;   // (read first: new choices move out of b)
   }
   function turned(p) {   // a tick is drawn, a plus turns in
@@ -1235,6 +1247,7 @@ ${all}</div>`;
     c.style.cssText = `position:fixed;inset:auto;left:${r.left}px;top:${r.top}px;width:${r.width}px;color:${at.color};transform-origin:${at.transformOrigin};pointer-events:none;animation:none`;
     c.animate([{ opacity: at.opacity }, { opacity: 0, transform: 'scale(.96)' }], { duration: 140, easing: 'ease-out' }).finished.finally(() => c.remove());
   }
+  let strip = null, stripX = 0;
   function paintAll() {
     window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
     if (!s.menu) menuOff(); remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = ((v) => v.startsWith('collection') ? 'browse' : v)(deep ? history.state?.tab || 'home' : s.view);
@@ -1244,9 +1257,10 @@ ${all}</div>`;
     }
     glide(sideOf(tab));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
-    topEl.classList.toggle('over', home || lead || (s.view === 'new' && !!data.new && !!premiere()) || !!hallPic() || (s.view === 'collection' && !small.matches && setOf.has(s.set) && !!setPic(setOf.get(s.set))) || (s.view === 'home' && homeWaits()));
+    topEl.classList.toggle('over', home || lead || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && setOf.has(s.set) && !!setPic(setOf.get(s.set))) || (s.view === 'home' && homeWaits()));
     topEl.classList.toggle('slim', deep || one);
     paint(topEl, `<div class="mob">${deep ? `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>` : ''}${brandOf}${deep ? (it?.title ? endsOf(s.id) : '') : `${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${s.view === 'settings' || one || deep ? '' : `<div class="tool"><div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Streaming services. Choose one or more"><button type="button" class="svc all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services" title="All services">${I.all}</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} aria-pressed="${mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div><div class="end">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}</div>${btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' })}${s.view === 'home' ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
+    const l = $('.svcs', topEl); if (l && l !== strip) { strip = l; if (stripX) l.scrollLeft = stripX; }   // back from a page without the services: they're where you left them
     const f = body.contains(document.activeElement) && document.activeElement !== body && document.activeElement;
     const tx = !calm() && layOn === s.view && $('.hero .tx:not(.bye)', body), off = tx && getComputedStyle(tx).opacity, main = body.firstElementChild;
     const moved = s.view === 'watchlist' && drawnFor === s.view && !calm() ? flow('.qr,.grid>.card,.due', true) : null;
@@ -1353,7 +1367,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     const by = kind === 'soon' ? [...coming(), ...awaited()].map((x) => x.t) : [...Array(10).keys()].flatMap((n) => kinds().map((w) => chart(lead(), w)[n]?.t)).concat(popular());
     return [...new Set(by)].filter((t) => t && t.bd && /^[\w-]{6,20}$/.test(t.tr || '') && ok(t) && (kind === 'soon' || !t.soon)).slice(0, 40);
   };
-  const dueOf = (t) => { const x = coming().find((v) => v.k === t.k) || awaited().find((v) => v.k === t.k); return x?.on ? `${x.season > 1 ? `Season ${x.season}, ` : ''}${when(x.date).replace(/^To/, x.season > 1 ? 'to' : 'To')} on ${NAME[x.on]}` : x?.date ? when(x.date) : 'Date to Be Announced'; };
+  const dueOf = (t) => { const x = coming().find((v) => v.k === t.k) || awaited().find((v) => v.k === t.k); return x?.on ? `${x.season > 1 ? `Season ${x.season}, ${low(x.date)}` : when(x.date)} on ${NAME[x.on]}` : x?.date ? when(x.date) : 'Date to Be Announced'; };
   const theReel = () => reeling ||= new Promise((yes, no) => {
     const e = document.createElement('script'); e.src = `reel.js?v=${VER}`; e.onerror = () => { reeling = null; e.remove(); say('That didn’t load. Check your connection'); if (s.cine) back(); no(); };
     e.onload = () => yes(cine = window.tnReel({ app, s, IMG, I, esc, im, btn, act, seg, badge: (t) => badge(t, placed(t)[1]), claim: (t) => s.cine.endsWith('soon') && !t.soon ? dueOf(t) : claim(t), watch: (t) => watch(t, placed(t)[1]), live, back, list: reels, calm, kept: (k) => savedSet.has(k), get: st.get, put: st.put, home: () => liveTo(liveAt),
@@ -1431,7 +1445,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
   });
-  app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'quiet') st.prefs.set('quiet', v); else { s[k] = v; if (k === 'genre') { if (s.view === 'browse' && !s.q && !small.matches) go(v ? `#browse/${slug(v)}` : '#browse'); else refilter(); return; } s.max = STEP; if (k === 'sort' || k === 'min') { soften(now); if (small.matches) toTop(); return; } } draw(); });
+  app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'quiet') st.prefs.set('quiet', v); else { s[k] = v; if (k === 'genre') { if (s.view === 'browse' && !s.q && !small.matches) go(v ? `#browse/${slug(v)}` : '#browse'); else refilter(); return; } s.max = STEP; if (k === 'sort' || k === 'min') { place(); soften(now); if (small.matches) toTop(); return; } } draw(); });
   let typing = 0, noting = 0, timing = 0;
   app.addEventListener('input', (e) => {
     const k = e.target.dataset?.i, v = e.target.value;
@@ -1535,6 +1549,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   for (const n of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(n, () => { goal = 0; rowsGoal = null; }, { capture: true, passive: true });
   body.addEventListener('scroll', () => { clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('moved', y > 24); clear(y); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
   body.addEventListener('scroll', (e) => { if (e.target !== body && e.target.matches('.row')) slid.add(e.target); }, { capture: true, passive: true });
+  topEl.addEventListener('scroll', (e) => { if (e.target === strip && strip.isConnected) stripX = strip.scrollLeft; }, { capture: true, passive: true });
   topEl.addEventListener('focusin', () => app.classList.remove('fold'));
   addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
   app.addEventListener('dragstart', (e) => { if (e.target.closest('.dc')) e.preventDefault(); });
@@ -1567,7 +1582,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     if (k) go(`?t=${k}`); else { const q = cut80(String(p.get('title') || p.get('text') || '').replace(/https?:\/\/\S+/g, '').trim()); if (q) go(`#q=${encodeURIComponent(q)}`); else say('Tenner couldn’t find that title'); }
   }
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  setInterval(() => { if (built && built !== today()) { build(); draw(); } }, 1e4);   // midnight: what arrives today has arrived
+  setInterval(() => { if (built && built !== today()) { sure(build); draw(); } }, 1e4);   // midnight: what arrives today has arrived
   let xmas = XMAS();   // a page left open puts Christmas away (or up) by itself. Anyone on its page goes Home
   setInterval(() => { if (xmas === XMAS()) return; xmas = !xmas; if (s.view === 'christmas' && !xmas) { history.replaceState(history.state, '', base()); route(); toTop(); } draw(); }, 1e4);
   setInterval(() => { if ((s.view === 'christmas' || s.view === 'new') && !document.hidden) draw(); }, 2e4);   // the countdowns
@@ -1580,6 +1595,6 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     tabs: () => [['hot', 'Trending', [...Array(10).keys()].flatMap((i) => ['tv', 'movie'].map((w) => T.get(ch.all?.[w]?.[i]?.k)))], ['new', 'New This Week', fresh.filter((x) => x.date <= today()).sort((a, b) => a.date < b.date ? 1 : -1).map((x) => T.get(x.k))], ['gone', 'Leaving Soon', leaving.map((x) => T.get(x.k))]],
     all(q, kind) { s.kind = W[kind] ? kind : ''; s.genre = ''; s.hall = false; go(`#q=${encodeURIComponent(cut80(q))}`); },
   };
-  route(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; rowsGoal = history.state?.rows; now(); arm(); { const l = $('.svcs', topEl), b = small.matches && l && $('.svc[aria-pressed=true]', l); if (b && b.offsetLeft + b.offsetWidth > l.clientWidth) l.scrollLeft = b.offsetLeft - (l.clientWidth - b.offsetWidth) / 2; }   // a phone's row of services starts at the one you've chosen
+  route(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; rowsGoal = history.state?.rows; now(); arm(); { const l = $('.svcs', topEl), b = small.matches && l && $('.svc[aria-pressed=true]', l); if (b && b.offsetLeft + b.offsetWidth > l.clientWidth) l.scrollLeft = b.offsetLeft - (l.clientWidth - b.offsetWidth) / 2; }   // a phone's row of services starts at the one you've chosen
   shared(); loadAll();
 })();

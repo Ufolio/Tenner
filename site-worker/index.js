@@ -1,7 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
 const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
-const VERSION = '3.83.0';   // the same as the pages' own (?v=)
+const VERSION = '3.84.0';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -9,7 +9,7 @@ const PAGE = {
   'cross-origin-opener-policy': 'same-origin-allow-popups',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()',
 };
-// the scripts written into a page, each by its fingerprint: no others can run
+// the scripts written into a page, each by its fingerprint: no others can run. (A title's own page is made from other companies' text, so it's only allowed the one that sends you on)
 async function prints(html) {
   const all = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
   return (await Promise.all(all)).map((d) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(d)))}'`).join(' ');
@@ -45,15 +45,15 @@ export default {
       url.pathname = url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '');
       request = new Request(url, request);
     }
-    const got = await env.ASSETS.fetch(request), gone = got.status === 404 && url.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);
-    if (gone) return Response.redirect(`${url.origin}/?t=${gone[1]}`, 302);   // a shared link whose page has been cleared away
+    const got = await env.ASSETS.fetch(request), share = url.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);
+    if (share && got.status === 404) return Response.redirect(`${url.origin}/?t=${share[1]}`, 302);   // a shared link whose page has been cleared away
     const html = got.headers.get('content-type')?.startsWith('text/html'),
       text = html && got.body && request.method === 'GET' ? await got.text() : null, page = new Response(text ?? got.body, got), h = page.headers;
     for (const [k, v] of Object.entries(EVERY)) h.set(k, v);
     if (html) for (const [k, v] of Object.entries(PAGE)) h.set(k, v);
     if (html && tv) h.set('clear-site-data', '"storage"');   // what the guide kept on people's devices, its sign-in too
     if (url.pathname === '/staff') h.set('x-robots-tag', 'noindex, nofollow');
-    if (text !== null) h.set('content-security-policy', await rules(text, url.pathname === '/account'));
+    if (text !== null) h.set('content-security-policy', await rules(url.pathname.startsWith('/t/') ? `<script>location.replace('../../?t=${share?.[1]}')</script>` : text, url.pathname === '/account'));
     // Tenner promises no tracking and no cookies. no-transform stops Cloudflare adding its visitor analytics, and the bot
     // check that sets a cookie, to the pages on their way out. A 304 has no type, and must carry it too
     if (html || got.status === 304) {

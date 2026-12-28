@@ -10,6 +10,7 @@
   const obj = (k) => { try { const x = JSON.parse(get(k) || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch { return {}; } };
   const arr = (k) => { try { const x = JSON.parse(get(k) || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
   const say = (n) => dispatchEvent(new Event(n));
+  const KINDS = ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'];   // what a page hears when something kept here changes
   const MONTHS4 = 120 * 864e5;
   // when a change was made: always after the one it replaces, even if that came from a device whose clock runs fast
   const stamp = (was) => Math.max(Date.now(), (+was || 0) + 1);
@@ -136,13 +137,16 @@
       const d = await r.json().catch(() => ({}));
       if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) { if (owed && !d.deleted && !leaving && account.user()) put(LEFT, JSON.stringify({ who: account.user().created, at: Date.now(), data: account.local() })); account.forget(); if (d.deleted && !dropping) say('tn:gone'); }   // (a wrong password isn't the end of a session)
       if (t && get(SES) === t) { if (r.status === 423) account.lock(true); else if (r.ok && path.startsWith('/me')) account.lock(false); }
+      if (r.status === 403 && d.prove && account.prove) {   // it has to be sure it's you first: the account page asks (account.js), then this is tried again
+        if (await account.prove(d.prove, path)) return account.call(method, path, body); d.error = 'Cancelled';
+      }
       if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong'), { status: r.status, data: d });
       return d;
     },
     wipe() {
       clearTimeout(timer);
       ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes'].forEach((k) => put(k, null));
-      ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach(say);
+      KINDS.forEach(say);
     },
     local() {
       const s = sync.get();
@@ -175,11 +179,11 @@
     put('tenner-services', d.services?.length ? JSON.stringify(d.services) : null);
     if (d.settings && Object.keys(d.settings).length) put('tenner-settings', JSON.stringify({ ...DEF, ...d.settings }));
     put('tenner-sync', JSON.stringify({ removed: d.removed || {}, pat: d.pat || {}, sat: d.sat || 0, pfat: d.pfat || 0, pt: d.pt || {}, dat: d.dat || 0 }));
-    if (JSON.stringify(account.local()) !== was) ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach(say);
+    if (JSON.stringify(account.local()) !== was) KINDS.forEach(say);
     quiet = false;
   }
   const soon = () => { if (quiet || !get(SES)) return; owed = true; put(OWED, '1'); clearTimeout(timer); timer = setTimeout(account.sync, 1200); };
-  ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'].forEach((e) => addEventListener(e, soon));
+  KINDS.forEach((e) => addEventListener(e, soon));
   // without "stay signed in", the last window closed a while ago: out, with anything unsent sent first
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !here && navigator.onLine && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {

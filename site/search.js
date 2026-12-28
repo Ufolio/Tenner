@@ -3,13 +3,48 @@
 // same hourly files here. Its glass is one shape, drawn from a few springs: see pour()
 (() => {
   const st = window.tnStore, { API } = st, { esc, I, still } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', app = document.querySelector('.app');
-  const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
-  const fold = (s) => plainly(String(s || '')).toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const ODD = { æ: 'ae', Æ: 'ae', ø: 'o', Ø: 'o', ı: 'i' }, plainly = (s) => /^[ -~]*$/.test(s) ? s : s.replace(/[¼-¾⅐-⅞]/g, ' $&').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[æÆøØı]/g, (c) => ODD[c]);   // (most names have no accents to take off. Alien³ is alien3)
+  const fold = (s) => plainly(String(s || '')).toLowerCase().replace(/&/g, ' and ').replace(/['’‘]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const folded = new Map(), foldName = (s) => { let f = folded.get(s); if (f === undefined) folded.set(s, f = fold(s)); return f; };   // every title's name is compared as you type
-  // how well a title's name answers what's typed: 4 the same, 3 it starts with it, 2 a word does, 1 it's in there somewhere
-  const hit = (name, q) => { const n = foldName(name); return !n.includes(q) ? 0 : n === q ? 4 : n.startsWith(q) ? 3 : ` ${n}`.includes(` ${q}`) ? 2 : 1; };
+  // the same name however it's written: Rocky IV and rocky 4, Spider-Man and spiderman, Se7en and seven, Dr. and Doctor, with or without its little words
+  const SAME = { __proto__: null, the: '', a: '', an: '', and: '', part: '', vol: '', volume: '', chapter: '', dr: 'doctor', mr: 'mister', mrs: 'missus', i: 1, one: 1, two: 2, ii: 2, three: 3, iii: 3, four: 4, iv: 4, five: 5, v: 5, six: 6, vi: 6, seven: 7, vii: 7, eight: 8, viii: 8, nine: 9, ix: 9, ten: 10, x: 10, twenty: 20, thirty: 30, forty: 40, fifty: 50 }, LOOKS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 7: 'v' };
+  const initials = (n) => /^([a-z] )+[a-z]\b/.exec(n)?.[0].replace(/ /g, '') || '';
+  const same = (n) => (n[1] === ' ' ? n.replace(/^([a-z] )+[a-z]\b/, initials) : n).split(' ').map((w, i) => { const x = w.replace(/([a-z])([01347])(?=[a-z])/g, (_, a, c) => a + LOOKS[c]); return i || !/^[ivx]$/.test(x) ? SAME[x] ?? x : x; }).join(' ').replace(/\b([2-5])0 (?=[1-9]\b)/g, '$1').replace(/ /g, '');
+  const alike = new Map(), sameName = (s) => { let f = alike.get(s); if (f === undefined) alike.set(s, f = same(foldName(s))); return f; };
+  let askedFor = '', asSame = ''; const sameAs = (q) => { if (q !== askedFor) { askedFor = q; asSame = same(q); } return asSame; };
+  // how well a title's name answers what's typed: 4 the same (The Crown is crown), 3.5 the same written another way, 3 it starts with it, 2.8 it does after The, 2.5 it does written another way, 2 a word does, 1 it's in there somewhere
+  const hit = (name, q) => {
+    const n = foldName(name), k = sameName(name), j = sameAs(q), i = n.indexOf(q), first = !i || (i < 5 && /^(the|an?) $/.test(n.slice(0, i))); if (first && i >= 0 && n.length === i + q.length) return 4;
+    if (j && (k === j || (n[1] === ' ' && initials(n) === j))) return 3.5;   // (and E.T. is et)
+    return !i ? 3 : first && i > 0 ? 2.8 : j.length > 1 && k.startsWith(j) ? 2.5 : i < 0 ? 0 : n[i - 1] === ' ' ? 2 : ` ${n}`.includes(` ${q}`) ? 2 : 1;
+  };
+  // the titles that answer it, best first; the most popular of each kind first
+  const sift = (from, q) => {
+    const l = [], sort = () => l.sort((a, b) => b[1] - a[1] || (b[0].pop || 0) - (a[0].pop || 0)); for (const t of from) { const h = hit(t.title, q); if (h) l.push([t, h]); } sort();
+    // one that isn't letter for letter leads only if it's better known than all that start with what's typed: half way through Con Air, The Con would
+    let one = 0; const n = (x) => x[0].v || 0, top = l.reduce((m, x) => x[1] < 3.5 && x[1] > 2.5 ? Math.max(m, n(x)) : m, 0); for (const x of l) { if (x[1] < 3.5) break; if (foldName(x[0].title) !== q && (one++ || n(x) < top)) { x[1] = 3; one = 2; } }
+    return (one > 1 ? sort() : l).map((x) => x[0]);
+  };
+  const known = (t) => t.s.length > 0 || t.pop > 0;   // it streams here, or it's in the hourly files: not one only the search service has heard of
+  // near: what sift found. said: the search service's answer, best first (none until it comes). The names here that are what's typed, or start with it, then the rest of its answer.
+  // Its first leads when nothing here is called that, or only something few have heard of is (endgame, no way home)
+  function merge(near, said, q) {
+    const h = (t) => hit(t.title, q), on = near.filter((t) => known(t) && h(t) > 2), named = on.filter((t) => h(t) > 3), t = said[0], n = t ? h(t) : 0, sure = (x) => known(x) || h(x) > 2 || x.r > 0;   // (the service only gives a score with twenty votes behind it)
+    const lead = !known(t || { s: [] }) ? n > 3 && named.every((x) => !(x.pop > .9)) : n > 1 && (!named.length || (n === 2 && q.length > 3 && t.pop > 1 && named.every((x) => !(x.pop > 1))));
+    return [...new Set([...lead ? [t] : [], ...on, ...said.filter(sure), ...said, ...near])];
+  }
+  // nothing here answers it: names a slip or two away (wensday, succesion), the closest first
+  let slipFor = '', slipped = [];
+  function slips(titles, n, q, l) {   // l: what's been found
+    const id = `${n}|${q}`; if (l.some((t) => t.r > 0 && !(known(t) && hit(t.title, q) === 2.5))) return []; if (id === slipFor) return slipped; slipFor = id; slipped = []; const a = sameAs(q), most = a.length > 6 ? 2 : a.length > 4 ? 1 : 0; if (!most) return slipped; l = [];
+    for (const t of titles) { const b = sameName(t.title); if (b[0] !== a[0] || b.length < a.length - most || !known(t)) continue;
+      let was = [], row = Array.from({ length: Math.min(b.length, a.length + most) + 1 }, (_, i) => i);   // letters wrong, missing, extra or swapped, against the start of the name
+      for (let i = 1; i <= a.length && row; i++) { const now = [i]; let low = i; for (let j = 1; j < row.length; j++) { now[j] = Math.min(row[j] + 1, now[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]), i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? was[j - 2] + 1 : 99); low = Math.min(low, now[j]); } was = row; row = low > most ? null : now; }
+      if (row) { const d = Math.min(...row), whole = row[b.length] === d; if (d <= most) l.push([t, d - (whole ? 1.5 : 0)]); } }
+    return slipped = l.sort((x, y) => x[1] - y[1] || (y[0].pop || 0) - (x[0].pop || 0)).filter((x) => x[1] < l[0][1] + 2).slice(0, 6).map((x) => x[0]);
+  }
   const W = { tv: 'Show', movie: 'Film' }, file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp))$/i.exec(u || ''); return m ? '/' + m[1] : ''; }, small = matchMedia('(max-width:760px)');
-  const find = window.tnFind = { fold, foldName, hit, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
+  const find = window.tnFind = { fold, foldName, sameName, hit, sift, merge, slips, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
 
   // Kept light: one blur, on the glass alone; the page behind stops moving while it's open; every title (a big file) is only fetched once
   // you type; each letter looks through what the last one found; and posters off the edge wait until they're near
@@ -24,7 +59,7 @@
     const self = {
       size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets, ready: () => ready, busy: () => began === 2 && !full,   // busy: every title is still on its way
       ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && ['18', 'R18', '', undefined].includes(t.c)) && (!lock || t.c === 'U' || t.c === 'PG'); },
-      take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: String(x.title || ''), year: +x.year || null, img: file(x.poster) })),
+      take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: String(x.title || ''), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
       tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
       start() {
         if (began) return; began = 1;
@@ -35,10 +70,10 @@
       },
       again() { if (!full) { began = 0; ready = false; self.start(); } },
       more() {
-        if (began > 1) return; began = 2; get('all').then(async (d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
+        if (began > 1) return; began = 2; get('all').then(async (d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n) || !Array.isArray(d.ck) || !Array.isArray(d.sk)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
           const on = new Map(); let at = performance.now();
           for (let i = 0; i < n; i++) { if (i % 64 === 63 && performance.now() - at > 8) { await new Promise((r) => setTimeout(r)); at = performance.now(); }   // a little at a time, so typing never sticks
-            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: String(d.n[i] || ''), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; foldName(t.title); } full = true; find.fresh(); });
+            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: String(d.n[i] || ''), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; sameName(t.title); } full = true; find.fresh(); });
       },
       all: (q) => { location.href = `./#q=${encodeURIComponent(q)}`; },
     };
@@ -53,7 +88,7 @@
   }
 
   // ---------- what's in it ----------
-  let el, pane, box, row, rim, src, tab = '', q = '', settled = '', typing = 0, due = 0, drawn = '', nearFor = ['', 0], near = [], size = 0;
+  let el, pane, box, row, rim, src, tab = '', q = '', settled = '', typing = 0, told = '', telling = 0, due = 0, drawn = '', nearFor = ['', 0], near = [], size = 0, came = null;
   const MOST = 24, art = (p, w = 'w342') => p ? `<img src="${IMG}${w}${esc(p)}" alt="" decoding="async" loading="lazy">` : '';
   const tile = (key, to, pic, name, sub, ico = '') => [key, `<a class="sk" href="./${esc(to)}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic || `<b>${esc(name)}</b>`}</span><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span></span></a>`];
   const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0]; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : ''); };
@@ -66,16 +101,16 @@
       const l = [...src.tabs(), ['saved', 'Watchlist', saved]].map(([id, n, x]) => [id, n, x.filter(src.ok)]).filter((x) => x[2].length), on = l.find((x) => x[0] === tab) || l[0];
       return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && st.get('tenner-lock') !== '1' };
     }
-    src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come)
-    if (was !== now || had !== n) { const from = was && had === n && now.startsWith(was) ? near : src.titles(); nearFor = [now, n]; const got = [[], [], [], []]; for (const t of from) { const h = hit(t.title, now); if (h) got[h - 1].push(t); } near = got.reverse().flatMap((g) => g.sort((a, b) => (b.pop || 0) - (a.pop || 0))); }
+    src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come, or it now means something else: seve, seven, 7)
+    if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n]; near = sift(was && had === n && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); }
     let l = near.filter(src.ok), people = [], busy = now.length > 1, failed = false;
     if (busy && settled === q) {
       const path = `/search?q=${encodeURIComponent(q.trim())}`, r = ask(path), p = ask(`/people?q=${encodeURIComponent(q.trim())}`); busy = r === undefined || p === undefined; failed = r === null;
-      l = [...new Set([...l.filter((t) => hit(t.title, now) > 2), ...(asked.get(path)?.l || []).filter(src.ok), ...l])];
+      const said = (asked.get(path)?.l || []).filter(src.ok); l = merge(l, said, now); if (!busy) l = [...new Set([...slips(src.titles(), n, now, l).filter(src.ok), ...l])];
       people = (p?.results || []).filter((x) => file(x.photo) && x.pop > 1).slice(0, 12);
     }
-    const sets = now.length > 1 ? src.sets().filter((c) => foldName(c.name).includes(now) && c.n).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
-    const star = people[0] && foldName(people[0].name) === now, lead = l.slice(0, star ? 0 : 6), by = { all: () => [...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
+    const sets = now.length > 1 ? src.sets().filter((c) => hit(c.name, now) && c.n).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
+    const star = people[0] && foldName(people[0].name) === now && (now.includes(' ') || !l[0] || !known(l[0]) || hit(l[0].title, now) < 4), lead = l.slice(0, star ? 0 : 6), by = { all: () => [...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
     const tabs = [['all', 'All', l.length + people.length + sets.length], ['tv', 'Shows', tv.length], ['movie', 'Films', films.length], ['people', 'People', people.length], ['sets', 'Collections', sets.length]].filter((x) => x[2]), on = tabs.some((x) => x[0] === tab) ? tab : 'all';
     return { tabs, on, tiles: tabs.length ? by[on]() : [], wait: (busy || src.busy()) && !tabs.length, failed };
   }
@@ -108,7 +143,7 @@
       else { box.className = 'fi-r off'; box.innerHTML = `<div class="none"><h2>${d.failed ? 'Search Couldn’t Load' : 'No Matches'}</h2><p class="dim">${d.failed ? 'Check your connection, then try again.' : st.get('tenner-lock') === '1' ? 'Family Mode only shows titles rated U or PG.' : 'Check the spelling, or try fewer words.'}</p>${d.failed ? '<button type="button" class="btn">Try Again</button>' : ''}</div>`; }
       if (!opening && !calm && old.size) glass.b.v += 150;   // the glass feels it land
     }
-    const n = d.tabs[0]?.[2] || 0, words = !q.trim() ? '' : d.wait ? 'Searching…' : d.failed && !n ? 'Search couldn’t load' : `${n || 'No'} result${n === 1 ? '' : 's'}`, live = pane.querySelector('[role=status]'); if (live.textContent !== words) live.textContent = words;
+    const n = d.tabs[0]?.[2] || 0, words = !q.trim() ? '' : d.wait ? 'Searching…' : d.failed && !n ? 'Search couldn’t load' : `${n || 'No'} result${n === 1 ? '' : 's'}`, tell = q + words; if (tell !== told) { told = tell; clearTimeout(telling); telling = setTimeout(() => { pane.querySelector('[role=status]').textContent = words; }, 700); }   // (said once you pause, not at every letter)
     pane.classList.toggle('typed', !!q.trim() && !!n); arrows(); fit();
   }
   const arrows = () => { const [a, b] = pane.querySelectorAll('.arr button'); if (!a) return; const more = box.scrollWidth - box.clientWidth; a.parentElement.hidden = more < 8; a.disabled = box.scrollLeft < 4; b.disabled = box.scrollLeft > more - 4; };
@@ -150,16 +185,20 @@
     box.addEventListener('scroll', arrows, { passive: true }); box.addEventListener('touchmove', () => inp.blur(), { passive: true });   // the keyboard makes room as you scroll
     box.addEventListener('wheel', (e) => { if (small.matches || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || box.scrollWidth <= box.clientWidth) return; e.preventDefault(); box.scrollLeft += e.deltaY; }, { passive: false });
     box.addEventListener('load', (e) => { e.target.dataset.ok = ''; }, true); box.addEventListener('error', (e) => { const i = e.target, p = i.closest?.('.ps'); if (p) p.innerHTML = `<b>${esc(p.nextElementSibling?.textContent || '')}</b>`; }, true);
-    let out = false; el.addEventListener('pointerdown', (e) => { out = e.target === el; }); el.addEventListener('click', (e) => { if (e.target === el && out) leave(); else if (e.target.closest('.sk[href]') && !(e.metaKey || e.ctrlKey || e.shiftKey)) { went = true; setTimeout(leave); } });
+    let out = false; el.addEventListener('pointerdown', (e) => { out = e.target === el; }); el.addEventListener('click', (e) => { if (e.target === el && out) leave(); else if (e.target.closest('.sk[href]') && !(e.metaKey || e.ctrlKey || e.shiftKey)) { went = true; came = { n: history.state?.n || 0, at: location.href, q, tab, y: box.scrollTop, x: box.scrollLeft }; setTimeout(() => { if (location.href === came?.at) came = null; leave(); }); } });
     el.addEventListener('cancel', (e) => { e.preventDefault(); leave(); }); el.addEventListener('close', () => { if (!el.open) end(); });   // (closed by something else, such as the card for a locked account)
     addEventListener('resize', () => { if (el.open) show(); }); small.addEventListener('change', () => { if (el.open) { row._h = ''; show(); } });   // (a phone's buttons sit elsewhere)
-    window.visualViewport?.addEventListener('resize', () => { if (el.open) fit(); }); addEventListener('popstate', () => find.shut()); addEventListener('pageshow', (e) => { if (e.persisted && el.open) end(); });
+    window.visualViewport?.addEventListener('resize', () => { if (el.open) fit(); }); addEventListener('popstate', () => { find.shut(); if (came && came.at === location.href && came.n === (history.state?.n || 0)) again(); }); addEventListener('pageshow', (e) => { if (e.persisted && el.open) end(); });
   }
   function open(words = '') {
     if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; if (!el) make(); src ||= find.source || files(); src.start();
     const inp = pane.querySelector('input'); if (el.open && !going) { inp.focus(); inp.select(); return; }
     clearTimeout(closing); going = went = false; el.classList.remove('bye'); q = settled = inp.value = words; tab = ''; if (!el.open) { drawn = ''; row._h = ''; box.replaceChildren(); glass.w.x = .34; glass.h.x = 0; glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; opening = true; el.showModal(); if (!still()) pane.firstChild.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 70, easing: 'ease-out', fill: 'backwards' }); }
     document.documentElement.classList.add('finding'); glass.h.k = 210; glass.h.c = 21; outline(); inp.focus({ preventScroll: true }); if (words) inp.select(); show();
+  }
+  function again() {   // Back from something you opened here: what you'd looked for is still found, once any popup over the page has gone
+    const c = came, d = document.querySelector('dialog[open]:not(.seek)'); came = null; if (d) { d.addEventListener('close', () => setTimeout(() => { if (location.href === c.at) { came = c; again(); } }), { once: true }); return; }
+    open(c.q); if (!el.open) return; tab = c.tab; show(); box.scrollTo(c.x, c.y); if (small.matches) pane.querySelector('input').blur();   // (a phone's keyboard stays away)
   }
   function leave() {   // back up into the edge it came from
     if (!el.open || going) return; if (still()) { end(); return; } going = true; window.tnFrame.bye(el, pane.firstChild); glass.h.to = -40; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; flow(); closing = setTimeout(end, 600);   // (and closed by then, even on a slow device)

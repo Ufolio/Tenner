@@ -340,7 +340,7 @@ export async function useFlix(data, flix, cands) {
 // a service's own UK Top 10 (FlixPatrol's, or Netflix's; only a nudge: not every service has one, so more than that fills the chart with those that do). With no UK figures it's TMDB's order, as it always was. Those charts are left as they are.
 const UK_LEAST = 700;   // views a day, about where the top thousand ends
 export function rankUK(data, cands, pull, hits) {
-  const nf = data.services.find((s) => s.key === 'netflix'), told = (s, kind) => s.flix ? s.flix.of.includes(kind) : s === nf && !!nf.official, any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
+  const nf = data.services.find((s) => s.key === 'netflix'), told = (s, kind) => !!s.flix?.of.includes(kind) || (s === nf && !!nf.official), any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
   for (const kind of ['tv', 'movie']) {
     const all = new Map(), add = (it, s) => { const x = all.get(it.id) || { it: plain(it), on: new Set() }; x.on.add(s); all.set(it.id, x); };
     for (const s of data.services) for (const it of [...(s[kind] || []), ...(s.kept?.[kind] ? [] : cands[s.key]?.[kind] || [])]) if (typeof it.id === 'number') add(it, s.key);
@@ -361,7 +361,7 @@ export function rankUK(data, cands, pull, hits) {
     l.sort((a, b) => b.score - a.score);
     for (const s of data.services) if (!told(s, kind) && !s.kept?.[kind] && s[kind]?.length) s[kind] = l.filter((x) => x.on.has(s.key)).slice(0, PER_LIST).map((x) => ({ ...x.it }));
     data.overall[kind] = l.sort((a, b) => (b.all ?? b.score) - (a.all ?? a.score)).slice(0, PER_LIST).map((x) => ({ ...x.it, on: [...x.on] }));
-    const charted = new Set(data.services.flatMap((s) => (s[kind] || []).map((x) => x.id))); (data.ranks ||= {})[kind] = l.map((x) => x.it.id).filter((id) => charted.has(id));   // everything in a service's chart, in the UK's order: Home's one chart for several services
+    const charted = new Set([...data.services.flatMap((s) => s[kind] || []), ...data.overall[kind]].map((x) => x.id)); (data.ranks ||= {})[kind] = l.map((x) => x.it.id).filter((id) => charted.has(id));   // everything in a service's chart or the UK's, in the UK's order: Home's one chart for several services
   }
 }
 // what the UK is looking up that streams here
@@ -528,6 +528,7 @@ function daysAtTop(h, c, k) {
   }
   return n;
 }
+const ukDay = (t) => t.toLocaleDateString('en-CA', { timeZone: 'Europe/London' });   // the site counts days by the UK's clock too: by UTC, a summer's first hour went under the day before
 export function addMovement(data, prev, now = new Date()) {
   const h = prev?.v === 1 ? prev : { v: 1, hours: {}, days: {} };
   const keyOf = (it) => (/^\d+$/.test(String(it.id)) ? `${it.type === 'movie' ? 'm' : 't'}${it.id}` : `x${it.title}`);
@@ -535,7 +536,7 @@ export function addMovement(data, prev, now = new Date()) {
   for (const sv of data.services) for (const t of ['tv', 'movie']) if (sv[t]?.length) charts[`${sv.key}:${t}`] = sv[t];
   for (const t of ['tv', 'movie']) if (data.overall?.[t]?.length) charts[`all:${t}`] = data.overall[t];
   const snap = Object.fromEntries(Object.entries(charts).map(([c, list]) => [c, list.map(keyOf)]));
-  const hour = now.toISOString().slice(0, 13), day = now.toISOString().slice(0, 10), age = (k) => (now - Date.parse(k.length === 13 ? `${k}:00:00Z` : `${k}T12:00:00Z`)) / 3600e3;
+  const hour = now.toISOString().slice(0, 13), day = ukDay(now), age = (k) => (now - Date.parse(k.length === 13 ? `${k}:00:00Z` : `${k}T12:00:00Z`)) / 3600e3;
   // the day the charts last changed how they're ordered (raise the number when the weights change, and with no UK figures for days it's the
   // world's order): places before it were on another scale, so they're not compared
   const how = `3${data.order === 'world' ? ' world' : ''}`; if (String(h.ukv) !== how) { for (const e of Object.values(h.life || {})) delete e.w?.all; h.ukv = how; h.uk = day; h.hours = {}; }
@@ -598,7 +599,7 @@ export function buildWeek(data, h, now = new Date()) {
   for (const sv of data.services || []) for (const t of ['tv', 'movie']) if (sv[t]?.length) charts[`${sv.key}:${t}`] = sv[t];
   for (const t of ['tv', 'movie']) if (data.overall?.[t]?.length) charts[`all:${t}`] = data.overall[t];
   const keyOf = (it) => (/^\d+$/.test(String(it.id)) ? `${it.type === 'movie' ? 'm' : 't'}${it.id}` : null);
-  const today = now.toISOString().slice(0, 10), days = Object.keys(h.days).sort().filter((d) => d < today && d >= (h.uk || '') && (now - Date.parse(`${d}T12:00:00Z`)) / 864e5 <= 7.5), hours = Object.keys(h.hours).sort(), best = new Map();
+  const today = ukDay(now), days = Object.keys(h.days).sort().filter((d) => d < today && d >= (h.uk || '') && (now - Date.parse(`${d}T12:00:00Z`)) / 864e5 <= 7.5), hours = Object.keys(h.hours).sort(), best = new Map();
   const before = (c) => { const d = days.find((x) => x >= (h.from?.[c] || '') && h.days[x][c]); return d ? h.days[d][c] : h.hours[hours.find((x) => h.hours[x][c])]?.[c]; };   // (never from before the chart changed where it comes from)
   for (const [c, list] of Object.entries(charts)) { const was = before(c); list.forEach((it, i) => {
     const k = keyOf(it), j = k && was ? was.indexOf(k) : -1; if (j <= i) return;
@@ -861,7 +862,7 @@ export async function buildNew() {
       title: r.title,
       type: r.tmdb_type === 'movie' ? 'movie' : 'tv',
       season: r.tmdb_type === 'movie' ? null : r.season_number || null,
-      date: r.source_release_date,
+      date: r.source_release_date.slice(0, 10),
       service: s.key,
       original: r.is_original === 1,
       poster: r.poster_url || null,
@@ -1168,7 +1169,7 @@ export async function buildTitlePages() {
   }
   let n = 0;
   for (const [k, x] of Object.entries(titles.items)) {
-    const t = info.get(k); if (!t?.title) continue;
+    const t = info.get(k); if (!t?.title || !/^[mt]\d+$/.test(k)) continue;
     const seen = new Set(), names = [...(x.f || []), ...(x.fr || [])].map((id) => titles.providers?.[id]?.[0]).filter(Boolean), own = names.filter((s) => !RESELLER.test(norm(s)));
     // the service itself, not also its channel on Amazon or Apple TV ("HBO Max, HBO Max Amazon Channel and Sky Go")
     const on = (own.length ? own : names).map(BRAND).filter((b) => !seen.has(b) && seen.add(b)).slice(0, 3);

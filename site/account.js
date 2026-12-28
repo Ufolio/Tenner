@@ -19,11 +19,12 @@
     const u = new TextEncoder(), k = await crypto.subtle.importKey('raw', u.encode(pw.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
     return enc(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: u.encode(`tenner.stream:${email.trim().toLowerCase()}`), iterations: 310000 }, k, 256));
   }
-  async function passkeyIn() {
+  async function passkeyUsed() {
     const { id, options: o } = await A.call('POST', '/auth/login/start');
     const c = await navigator.credentials.get({ publicKey: { ...o, challenge: dec(o.challenge), allowCredentials: [] } }), r = c.response;
-    await enter(await A.call('POST', '/auth/login/finish', { id, credential: { id: c.id, type: c.type, response: { clientDataJSON: enc(r.clientDataJSON), authenticatorData: enc(r.authenticatorData), signature: enc(r.signature), userHandle: r.userHandle ? enc(r.userHandle) : null } } }));
+    return { id, credential: { id: c.id, type: c.type, response: { clientDataJSON: enc(r.clientDataJSON), authenticatorData: enc(r.authenticatorData), signature: enc(r.signature), userHandle: r.userHandle ? enc(r.userHandle) : null } } };
   }
+  const passkeyIn = async () => enter(await A.call('POST', '/auth/login/finish', await passkeyUsed()));
   async function passkeyNew(name) {
     const { id, options: o } = await A.call('POST', '/auth/passkey/start', name ? { name } : {});
     const c = await navigator.credentials.create({ publicKey: { ...o, challenge: dec(o.challenge), user: { ...o.user, id: dec(o.user.id) }, excludeCredentials: (o.excludeCredentials || []).map((x) => ({ ...x, id: dec(x.id) })) } });
@@ -33,11 +34,12 @@
   // nothing's asked of the server until this browser can keep the sign-in: otherwise it makes an account nobody can use
   const room = () => { if (!put('tenner-try', '1')) throw new Error('Tenner needs this browser’s storage to sign you in. Turn it on, or make some room, then try again'); put('tenner-try', null); };
   let gsi = null;
-  function google(el, done, bad) {
+  function google(el, done, bad, use) {   // use: what to do with it, when it isn't signing in or linking
     gsi ||= new Promise((y, n) => { const e = document.createElement('script'); e.src = 'https://accounts.google.com/gsi/client'; e.async = true; e.onload = y; e.onerror = () => { gsi = null; e.remove(); n(); }; document.head.append(e); });
     gsi.then(() => {
       if (!window.google?.accounts?.id || !el.isConnected) return;
       window.google.accounts.id.initialize({ client_id: GOOGLE, ux_mode: 'popup', callback: async ({ credential }) => {
+        if (use) { try { await use(credential); done(); } catch (e) { bad(e); } return; }
         const go = async (replace) => { if (A.token()) await A.call('GET', '/me'); const d = await A.call('POST', '/auth/google', { credential, ...(replace ? { replace: true } : {}) }); if (d.token) await enter(d); else done(); };   // (linking: signed out from elsewhere since, it would sign in to another account instead, so that's asked first)
         try { room(); await go(false); } catch (e) {
           const o = e.data?.other; if (!o) { bad(e); return; }
@@ -48,6 +50,24 @@
       const or = $('.or'); if (or) or.hidden = false;
     }).catch(() => (el.closest('.li') || el).remove());   // (Google can't be reached: no gap, or name with nothing beside it, where its button would be)
   }
+  // Changing how you sign in, or deleting your account, needs a sign-in from the last few minutes. The accounts service says when it
+  // isn't sure it's you, and what would do (store.js's call()): your password, a passkey or Google again, without signing out
+  A.prove = ({ password, passkey, google: goog, from }, path) => new Promise((done) => {
+    const del = path.startsWith('/me/prove') || path === '/me', on = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), it = [password && 'password', passkey && 'passkey', goog && 'Google account'].filter(Boolean).join(' or ');
+    let ok = false, busy = false; const [d, shut] = window.tnFrame.note(`<h2 id="noteH">Confirm It’s You</h2><p class="dim" id="noteP">${del ? 'Before your account is deleted' : 'Before you change how you sign in'}, ${password ? `enter the password for ${esc(password)}` : `use your ${it}`}.</p><form novalidate>${password ? `<input type="email" autocomplete="username" value="${esc(password)}" readonly hidden><input class="in" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password" autocapitalize="none" autocorrect="off" spellcheck="false">` : ''}<p class="dim" role="status">${from ? `Can’t? You can do this on this device without it from ${on(from)}.` : ''}</p><div class="both">${password ? '<button class="btn pri">Continue</button>' : ''}${passkey ? `<button type="button" class="btn${password ? '' : ' pri'}" data-p="key">${I.key}Use a Passkey</button>` : ''}${goog ? '<div class="gbtn"></div>' : ''}<button type="button" class="btn" data-p="no">Cancel</button></div>${password ? '<button type="button" class="link" data-p="forgot">Forgot password?</button>' : from ? '' : `<button type="button" class="link" data-p="later">I can’t use my ${it}</button>`}</form>`);
+    d.className = 'ask part sure'; d.setAttribute('aria-describedby', 'noteP'); const pw = d.querySelector('.in'), say = (m) => { d.querySelector('[role=status]').textContent = m; }; pw?.focus();
+    const off = () => { if (!A.token()) shut(); }; addEventListener('tn:account', off); d.addEventListener('close', () => { removeEventListener('tn:account', off); done(ok); });
+    // a new passkey is made with a press of its own: browsers won't go straight from one to another
+    const yes = () => { if (path !== '/auth/passkey/start') { ok = true; shut(); return; } d.innerHTML = '<h2 id="noteH">Now Add Your Passkey</h2><p class="dim" id="noteP">Your device will ask how you’d like to keep it.</p><div class="both"><button type="button" class="btn pri" data-p="yes">Continue</button><button type="button" class="btn" data-p="no">Cancel</button></div>'; d.focus(); };
+    const run = async (job) => { if (busy) return; busy = true; say('One moment…'); try { await job(); } catch (e) { say(e?.status === 401 || e?.status === 423 ? '' : says(e)); if (e?.status === 423) shut(); } finally { busy = false; } }, prove = async (b) => { await A.call('POST', '/me/prove', b); yes(); };
+    d.addEventListener('submit', (e) => { e.preventDefault(); if (!pw.value) { say('Enter your password'); pw.focus(); return; } run(async () => { try { await prove({ key: await pwKey(password, pw.value) }); } catch (x) { pw.select(); throw x; } }); });
+    d.addEventListener('click', (e) => {
+      const p = e.target.closest('[data-p]'), k = p?.dataset.p; if (k === 'no') shut(); else if (k === 'yes') { ok = true; shut(); } else if (k === 'key') run(async () => prove(await passkeyUsed()));
+      else if (k === 'forgot') run(async () => { await A.call('POST', '/auth/password/forgot', { email: password }); put('tenner-forgot', password); say('We’ve emailed you a link to choose a new one. Open it on this device, then try again.'); });
+      else if (k === 'later') run(async () => { const r = await A.call('POST', '/me/prove', { later: true }); if (!r.from) { yes(); return; } p.remove(); say(`OK. Stay signed in on this device, and from ${on(r.from)} you can do this without it.`); });
+    });
+    const g = d.querySelector('.gbtn'); if (g) google(g, yes, (e) => say(says(e)), (credential) => A.call('POST', '/me/prove', { google: credential }));
+  });
   // the Watchlist's own link sent you here (?to=watchlist): that's where signing in ends, by an emailed link too
   const asked = () => { try { return JSON.parse(sessionStorage.getItem('tenner-want')); } catch { return null; } };
   if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?in\b/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
@@ -207,7 +227,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     pkOff: (v) => confirm('Remove this passkey? You won’t be able to sign in with it any more.') && change('DELETE', `/me/passkeys/${encodeURIComponent(v)}`, undefined, 'Passkey removed'), async pkNew() { await passkeyNew().catch(async (e) => { if (e.status === 400) await A.call('GET', '/me'); throw e; }); await load(); toast('Passkey added'); },
     gOff: () => change('DELETE', '/me/google', undefined, 'Google unlinked'), verify: () => change('POST', '/me/verify', {}, `Sent. Check ${me.waiting || me.password}`),
     pw() { adding = !adding; inside(); if (adding) $(me.password ? '#wPw' : '#wEm').focus(); }, pwOff: () => confirm('Remove your password? You’ll sign in another way.') && change('DELETE', '/me/password', undefined, 'Password removed'),
-    again: load, sesOff: (v) => change('DELETE', `/me/sessions/${+v}`, undefined, 'Signed out on that device'), allOff: () => change('DELETE', '/me/sessions', undefined, 'Signed out everywhere else'),
+    again: () => { load.said = 0; return load(); }, sesOff: (v) => change('DELETE', `/me/sessions/${+v}`, undefined, 'Signed out on that device'), allOff: () => change('DELETE', '/me/sessions', undefined, 'Signed out everywhere else'),
     signOut: () => A.leave(),
     del: () => window.tnFrame.part(),
   };
@@ -238,6 +258,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   if (h.has('reset')) f = { mode: 'reset', token: h.get('reset'), email: h.get('e') || '' };
   addEventListener('hashchange', () => { if (/^#(reset|verify)=/.test(location.hash)) location.reload(); });
   draw();
+  if (location.hash === '#delete') { history.replaceState(null, '', location.pathname); if (A.token()) window.tnFrame.part(true); }   // from Settings (frame.js)
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify'), ticket: get('tenner-ticket') }).then(async (d) => {
     const asked = !A.user() && !!d.verified && get('tenner-signup') === d.verified;
     if (asked || theirs(d, d.verified || d.user.name)) await enter(d);

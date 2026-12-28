@@ -122,7 +122,7 @@
   };
   // every popup opens the same way: over the page, with the focus on the popup itself, so no button's outlined until Tab is pressed
   const show = window.tnFrame.show = (d) => { document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); };
-  const note = (html, may) => {
+  const note = window.tnFrame.note = (html, may) => {
     document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
     const shut = soft(d, may); d.addEventListener('close', () => d.remove()); show(d); return [d, shut];
   };
@@ -138,7 +138,8 @@
     return job;
   };
   // Delete Account, from Settings or the Account page: first what you'd be giving up, then the device's own question, then it's gone and you're back on Home
-  window.tnFrame.part = () => {
+  // (it has to be sure it's you first, which only the Account page can ask: from Settings you're taken there, to `go` on with it)
+  window.tnFrame.part = (go) => {
     const st = window.tnStore, A = st.account, n = st.saved.all().length, far = Object.keys(st.progress.all()).length, many = (x, w) => `${x.toLocaleString('en-GB')} ${w}${x === 1 ? '' : 's'}`;
     let busy = false; const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up:</p><ul>${[
       [I.watchlist, 'Your Watchlist', n ? `${many(n, 'title')}, on every device` : 'Save anything, and see it on every device'],
@@ -155,14 +156,19 @@
     addEventListener('popstate', off); addEventListener('tn:account', off); d.addEventListener('close', () => { removeEventListener('popstate', off); removeEventListener('tn:account', off); });
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-p]'); if (busy || d.classList.contains('bye')) return; if (b?.dataset.p === 'stay') { shut(); return; } if (!b) return;
-      if (!confirm('Delete your Tenner account? Everything in it goes for good, on every device. This cannot be undone.')) { shut(); return; }
-      busy = true; d.querySelectorAll('.btn').forEach((x) => { x.disabled = true; }); say('Deleting your account…');
-      try { await A.drop(); } catch (x) {
-        busy = false; d.querySelectorAll('.btn').forEach((y) => { y.disabled = false; }); b.focus(); if (x.status === 423) { shut(); return; }
-        say(x.status === 401 ? 'You’ve been signed out on this device, so nothing was deleted. Sign in again first.' : `Your account hasn’t been deleted. ${x.status ? x.message : 'Check your connection, then try again'}.`); return;
+ busy = true; d.querySelectorAll('.btn').forEach((x) => { x.disabled = true; }); say('One moment…');
+      try {
+        await A.call('POST', '/me/prove', {}).catch((x) => { if (x.status !== 404) throw x; });   // (404: the accounts service from before it asked)
+        if (!confirm('Delete your Tenner account? Everything in it goes for good, on every device. This cannot be undone.')) { busy = false; shut(); return; }
+        say('Deleting your account…'); await A.drop();
+      } catch (x) {
+        busy = false; if (x.data?.prove && !A.prove) { location.href = 'account.html#delete'; return; }
+        d.querySelectorAll('.btn').forEach((y) => { y.disabled = false; }); b.focus(); if (x.status === 423) { shut(); return; }
+        say(x.data?.prove ? 'Your account hasn’t been deleted.' : x.status === 401 ? 'You’ve been signed out on this device, so nothing was deleted. Sign in again first.' : `Your account hasn’t been deleted. ${x.status ? x.message : 'Check your connection, then try again'}.`); return;
       }
       try { sessionStorage.setItem('tenner-gone', '1'); sessionStorage.removeItem('tenner-want'); } catch { /* storage off */ } location.replace('./');
     });
+    if (go) d.querySelector('[data-p=go]').click();
   };
   // a locked account: this covers whatever page you're on until it's unlocked, or you sign out. It can't be closed
   let cover = null;
@@ -197,6 +203,7 @@
   const on = document.body.dataset.page, page = on === 'legal' ? 'settings' : on;   // what's lit in the menu: Privacy and Terms are part of Settings, and somebody else's list is nowhere in it
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
+  const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   for (const n of ['tn:account', 'tn:saved', 'tn:marks', 'tn:prefs']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
 })();

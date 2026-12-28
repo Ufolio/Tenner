@@ -23,6 +23,10 @@ const AWARDS = [
 const STUDIOS = [['pixar', 'Pixar', 3], ['marvel', 'Marvel Studios', 420], ['ghibli', 'Studio Ghibli', 10342], ['a24', 'A24', 41077], ['disney-animation', 'Walt Disney Animation Studios', 6125], ['dreamworks', 'DreamWorks Animation', 521], ['illumination', 'Illumination', 6704], ['lucasfilm', 'Lucasfilm', 1],
   ['aardman', 'Aardman', 297], ['blumhouse', 'Blumhouse', 3172], ['working-title', 'Working Title', 10163], ['film4', 'Film4', 'Film4 Productions'], ['bbc-film', 'BBC Film', 288], ['hammer', 'Hammer', 1314], ['ealing', 'Ealing Studios', 'Ealing Studios']];
 const DIRECTORS = ['Steven Spielberg', 'Christopher Nolan', 'Alfred Hitchcock', 'Quentin Tarantino', 'Martin Scorsese', 'Ridley Scott', 'Stanley Kubrick', 'Wes Anderson', 'David Fincher', 'Denis Villeneuve', 'James Cameron', 'Peter Jackson', 'Tim Burton', 'Edgar Wright', 'Danny Boyle', 'Guy Ritchie', 'Joel Coen', 'Hayao Miyazaki', 'Bong Joon Ho', 'Kathryn Bigelow', 'Sofia Coppola', 'Jordan Peele', 'Spike Lee', 'Clint Eastwood', 'Francis Ford Coppola', 'Akira Kurosawa', 'Greta Gerwig', 'Ron Howard', 'Robert Zemeckis', 'Paul Thomas Anderson', 'Ken Loach', 'Michael Mann', 'Sam Mendes', 'Christopher Guest', 'Nora Ephron', 'Jane Campion'];
+// film series TMDB's name doesn't suit once Collection is off the end, by its number there
+const CALLED = { 31562: 'Jason Bourne', 192492: 'Jack Ryan', 24761: 'Millennium', 453993: 'Wolverine', 1156666: 'My Fault', 115575: 'Star Trek (Reboot)' };
+// themes whose best known title says something else (Martial Arts had Batman, In the Courtroom Good Will Hunting): the one whose picture they have
+const FACES = { 'martial-arts': 'm566525', courtroom: 'm389', 'road-trips': 'm490132', 'best-of-british': 'm346648' };
 // words: TMDB's keywords, any of them; from: a country; fits: which of those count
 const THEMES = [
   ['true-stories', 'Based on a True Story', { words: ['based on true story'] }], ['whodunnits', 'Whodunnits', { words: ['whodunit'] }], ['heists', 'Heists', { words: ['heist'] }], ['time-travel', 'Time Travel', { words: ['time travel'] }],
@@ -47,7 +51,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   const ids = [...new Set(Object.values(films).map((f) => f[0]).filter(Boolean))], due = ids.filter((id) => !(today - sets[id]?.at < 30));
   await pool(due.map((id) => async () => { if (!spare()) return; try { const c = await tmdb(`/collection/${id}`, { language: 'en-GB' }); sets[id] = { n: c.name, k: (c.parts || []).filter((p) => p.release_date && Date.parse(p.release_date) < Date.now() && !p.adult).sort((a, b) => a.release_date < b.release_date ? -1 : 1).map((p) => `m${p.id}`), at: today }; } catch { /* next time */ } }), 24);
   const series = { id: 'series', name: 'Film Series', items: [] };
-  for (const [id, c] of Object.entries(sets)) { const t = titles(c.k); if (t.length >= 3) series.items.push({ id: `s${id}`, name: c.n.replace(/\s*(\(.*\)|collection|film series|saga)\s*$/i, '').replace(/\s*(collection)\s*$/i, '') || c.n, l: t, of: c.k.length }); }
+  for (const [id, c] of Object.entries(sets)) { const t = titles(c.k); if (t.length >= 3) series.items.push({ id: `s${id}`, name: CALLED[id] || c.n.replace(/\s*(\(.*\)|collection|film series|saga)\s*$/i, '').replace(/\s*(collection)\s*$/i, '') || c.n, l: t, of: c.k.length }); }
   series.items.sort((a, b) => b.l.reduce((n, x) => n + x.v, 0) - a.l.reduce((n, x) => n + x.v, 0));
   console.log(`series: ${asked} of ${ask.length} films asked about, ${due.length} series due, ${series.items.length} to show`);
 
@@ -83,7 +87,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
 
   // each one's picture is its best known title's, and no two share one. Not an 18's while there's another
   const used = new Set(), usedF = new Set();
-  for (const g of groups) for (const c of g.items) { const by = c.l.filter((x) => x.b).sort((a, b) => b.v - a.v), t = by.find((x) => !used.has(x.k) && x.c && !['18', 'R18'].includes(x.c)) || by.find((x) => !used.has(x.k)) || by[0]; if (t) { used.add(t.k); c.b = t.b; }
+  for (const g of groups) for (const c of g.items) { const by = c.l.filter((x) => x.b).sort((a, b) => b.v - a.v), t = by.find((x) => x.k === FACES[c.id]) || by.find((x) => !used.has(x.k) && x.c && !['18', 'R18'].includes(x.c)) || by.find((x) => !used.has(x.k)) || by[0]; if (t) { used.add(t.k); c.b = t.b; }
     const kind = [t, ...by].filter((x) => x && ['U', 'PG'].includes(x.c)), f = kind.find((x) => x === t || !usedF.has(x.k)) || kind[0]; if (f) { usedF.add(f.k); c.f = f.b; } }   // Family Mode's: from a U or a PG
   const out = groups.map((g) => g.keep ? last?.groups?.find((x) => x.id === g.id) : { id: g.id, name: g.name, items: g.items.filter((c) => c.b).map((c) => ({ id: c.id, name: c.name, b: c.b, f: c.f || '', k: c.l.map((x) => x.k), ...(c.of > c.l.length ? { of: c.of } : {}) })) }).filter(Boolean).map((g) => {   // a day when much of a group couldn't be read keeps the last one, for a week at most
     const was = last?.groups?.find((x) => x.id === g.id); if (g === was || !was || g.items.length >= was.items.length * .8 || Date.now() - Date.parse(was.kept || new Date()) > 7 * 864e5) return g;
