@@ -124,16 +124,29 @@
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
   const hello = () => { try { if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.locked()) return; if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
+  // a page change can overtake the last one's fade, which the browser then drops: nothing to report
+  for (const n of ['pageswap', 'pagereveal']) addEventListener(n, (e) => { for (const k of ['ready', 'finished']) e.viewTransition?.[k].catch(() => {}); });
+  // the picture under the sidebar's glass, the one it last used, so it's there as soon as a page is
+  const glass = (g) => {
+    let pic = ''; try { pic = localStorage.getItem('tenner-behind') || ''; } catch { /* storage off */ } if (!/^\/[\w-]+\.(jpg|png)$/.test(pic)) return;
+    const i = document.createElement('div'); i.className = 'glow'; i.style.backgroundImage = `url(https://image.tmdb.org/t/p/w300${pic})`; g.append(i); g.classList.add('on');
+  };
+  const home = document.querySelector('.glows:empty:not(.own)'); if (home && innerWidth > 760) glass(home);
   if (!('page' in document.body.dataset)) return;
   const app = document.querySelector('.app'); app.classList.toggle('still', still());   // Settings → Animations, here too
   const page = { account: 'account', about: 'about', contact: 'contact' }[document.body.dataset.page] || 'settings';
-  // the same frosted sidebar as the main site, over the picture it last used
-  const g = document.createElement('div'), pic = (() => { try { return localStorage.getItem('tenner-behind') || ''; } catch { return ''; } })(); g.className = 'glows on own'; g.setAttribute('aria-hidden', 'true');
-  if (/^\/[\w-]+\.(jpg|png)$/.test(pic)) { const i = document.createElement('div'); i.className = 'glow'; i.style.backgroundImage = `url(https://image.tmdb.org/t/p/w300${pic})`; g.append(i); }
-  app.querySelector('.side').before(g);
+  // the same frosted sidebar as the main site
+  const g = document.createElement('div'); g.className = 'glows on own'; g.setAttribute('aria-hidden', 'true'); glass(g); app.querySelector('.side').before(g);
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}<a class="btn sq" href="./#search" aria-label="Search">${I.find}</a><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   for (const n of ['tn:account', 'tn:saved']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
-  app.querySelector('.side input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) location.href = `./#q=${encodeURIComponent(e.target.value.trim())}`; });
+  // the search box works as it does on Home: results as you type (they're on the main page, which carries on from here), or at once with Return. / and Command K go to it
+  let typing = 0; const box = app.querySelector('.side input'), seek = () => { const q = box.value.trim(); if (!q) return; try { sessionStorage.setItem('tenner-find', '1'); } catch { /* storage off */ } location.href = `./#q=${encodeURIComponent(q)}`; };
+  box.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(seek, 350); }); box.addEventListener('keydown', (e) => { if (e.key === 'Enter') seek(); });
+  addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase(), mod = e.metaKey || e.ctrlKey; if (!(key === 'k' && mod) && !(key === '/' && !mod && !e.target.closest?.('input,textarea,select'))) return;
+    if (document.querySelector('dialog[open]') || app.classList.contains('way-in')) return; e.preventDefault(); if (box.offsetWidth) { box.focus(); box.select(); } else location.href = './#search';
+  });
+  addEventListener('pageshow', (e) => { if (e.persisted) box.value = ''; });
 })();
