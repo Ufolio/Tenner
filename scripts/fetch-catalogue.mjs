@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds site/data/all.json: everything streaming in the UK on Tenner's services, about 30,000 titles, once a day. Browse and
+// Builds site/data/all.json: everything streaming in the UK on Tenner's services, about 40,000 titles, once a day. Browse and
 // search load it when they're opened; Home and the rest use the small, hourly browse.json. A title counts once five people have
 // rated it on TMDB, which keeps out empty and broken entries. If anything looks wrong nothing is written and the last one stays.
 // Also site/data/picks.json: a few hundred of them, chosen afresh each day for Home and New, in the same columns; and
@@ -29,8 +29,9 @@ const every = [...new Set(Object.values(ids).flatMap((x) => [...x]))].join('|');
 const base = { watch_region: 'GB', with_watch_monetization_types: 'flatrate|free|ads', include_adult: 'false', language: 'en-GB', sort_by: 'popularity.desc', 'vote_count.gte': '5' };
 const dated = { tv: 'first_air_date', movie: 'primary_release_date' };
 // every page of a search. TMDB stops at 500 pages, so a longer one is cut in two by date, again and again, until each part fits
+let lost = 0, again = 0, missed = 0;
 async function whole(type, q, from = '1890-01-01', to = new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10), split = false) {
-  const span = split ? { [`${dated[type]}.gte`]: from, [`${dated[type]}.lte`]: to } : {}, ask = (page) => tmdb(`/discover/${type}`, { ...base, ...q, ...span, page });
+  const span = split ? { [`${dated[type]}.gte`]: from, [`${dated[type]}.lte`]: to } : {}, ask = (page, o) => tmdb(`/discover/${type}`, { ...base, ...q, ...span, ...o, page });
   const one = await ask(1);
   if (one.total_pages > 500) {
     const a = Date.parse(from), b = Date.parse(to); if (b - a < 2 * 864e5) throw new Error(`too many ${type} titles on ${from}`);
@@ -38,8 +39,15 @@ async function whole(type, q, from = '1890-01-01', to = new Date(Date.now() + 36
     const mid = a + (b - a) * (split ? .5 : .9), day = (t) => new Date(t).toISOString().slice(0, 10);
     return (await Promise.all([whole(type, q, from, day(mid), true), whole(type, q, day(mid + 864e5), to, true)])).flat();
   }
-  const rest = await pool(Array.from({ length: Math.max(0, one.total_pages - 1) }, (_, i) => () => ask(i + 2)), BUSY);
-  return [one, ...rest].flatMap((p) => p.results || []);
+  // TMDB sometimes puts its list in a new order while it's being read, and titles slip between the pages (a fifth of them, on 28 December 2026). So what came
+  // is held against how many it says there are, and while any are missing it's read again, the other way round
+  const got = new Map(), take = (p) => { for (const r of p.results || []) got.set(r.id, r); }, short = () => one.total_results - got.size;
+  take(one); (await pool(Array.from({ length: Math.max(0, one.total_pages - 1) }, (_, i) => () => ask(i + 2)), BUSY)).forEach(take);
+  for (const sort_by of ['popularity.asc', 'vote_count.desc', `${dated[type]}.desc`]) {
+    if (one.total_pages < 2 || short() <= one.total_results * .003 || secs() > 330) break; lost += short(); again++;
+    (await pool(Array.from({ length: one.total_pages }, (_, i) => () => ask(i + 1, { sort_by })), BUSY)).forEach(take);
+  }
+  missed += Math.max(0, short()); return [...got.values()];
 }
 
 const all = new Map();   // m123 -> what's kept
@@ -52,7 +60,7 @@ for (const [bit, s] of SERVICES.entries()) {
     all.set(k, { k, n: (type === 'tv' ? r.name : r.title) || '', d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0, b: (r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
   }
 }
-console.log(`${all.size} titles after ${secs().toFixed(0)}s`);
+console.log(`${all.size} titles after ${secs().toFixed(0)}s; ${again} lists read again for ${lost} that had slipped, ${missed} still missing`); if (missed > all.size * .05) throw new Error(`${missed} titles slipped between TMDB's pages`);
 
 // nothing pornographic: TMDB files some of it under films anyone can see, but labels it
 const rude = (await Promise.all(['softcore', 'erotic movie', 'pornography', 'hardcore', 'pornographic video'].map(async (w) => (await tmdb('/search/keyword', { query: w })).results?.filter((x) => x.name.toLowerCase() === w).map((x) => x.id) || []))).flat();
@@ -128,7 +136,7 @@ for (const o of OCCASIONS) if (show || Object.values(on).flat().some((x) => x.id
 const moved = (s) => (old.sk || []).reduce((b, k, i) => { const to = SERVICES.findIndex((x) => x.key === k); return s & 1 << i && to >= 0 ? b | 1 << to : b; }, 0);
 const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), moved(old.s[i])])), day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
 // (nor is a service Tenner has only just added, or one that grows by a tenth in a day)
-const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d]) => d !== '2026-12-25' && Date.now() - Date.parse(d) < 14 * 864e5));
+const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d]) => Date.now() - Date.parse(d) < 14 * 864e5));
 for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= day;
 for (const [k, d] of Object.entries(left)) if (today - d >= 30) delete left[k]; for (const [k, s] of before) if (s & ~(all.get(k)?.s || 0)) left[k] = today;
 const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filter(([k]) => byKey.has(k)), some = [...new Set([...Object.values(rows).flat(), ...news.map(([k]) => byKey.get(k))])];

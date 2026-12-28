@@ -62,7 +62,7 @@ async function getJSON(url, headers = {}, tries = 4) {
     try {
       // a request that hangs gives up after 20 seconds and is retried, so a slow partner can't stall the run
       const res = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(20000) });
-      if (res.ok) return JSON.parse((await res.text()).replace(/&amp;/g, '&'));   // awaited here, so an answer cut off half-way is retried too
+      if (res.ok) return JSON.parse((await res.text()).replace(/&amp;/g, '&').replace(/[\u200b\u200e\u200f\ufeff]|\\u(?:200[bef]|feff)/gi, ''));   // awaited here, so an answer cut off half-way is retried too. (Some titles have invisible marks in them, which spoil A to Z and search)
       if (res.status < 500 && res.status !== 429) {
         throw Object.assign(new Error(`${res.status} ${res.statusText} for ${redact(url)}`), { fatal: true });
       }
@@ -79,13 +79,13 @@ export const warn = (title, msg) => console.warn(process.env.GITHUB_ACTIONS ? `:
 // The last good copy of a data file: the one live on the site, or the one saved in the repo if that's newer or the site
 // can't be read (null if there's neither, or it's sample data). Nothing starts again, and no Watchmode credits are spent
 // twice, just because the live site is behind.
+// Each is asked for once a run, and every caller gets a copy of its own to change. (Asked for afresh each time, a site that
+// didn't answer used up the run's eight minutes.)
+const lives = new Map();
 async function liveCopy(name) {
   const made = (j) => Date.parse(j?.generatedAt) || Date.parse(`${Object.keys(j?.hours || {}).sort().at(-1)}:00:00Z`) || 0;
-  let live = null;
-  if (process.env.SITE_URL) try {
-    const json = await getJSON(new URL(`data/${name}`, process.env.SITE_URL.replace(/\/?$/, '/')), {}, 2);
-    live = json && !json.sample ? json : null;
-  } catch { /* the saved copy will do */ }
+  if (process.env.SITE_URL && !lives.has(name)) lives.set(name, getJSON(new URL(`data/${name}`, process.env.SITE_URL.replace(/\/?$/, '/')), {}, 2).then((j) => (j?.sample ? null : j)).catch(() => null));   // (null: the saved copy will do)
+  const live = structuredClone(await lives.get(name) ?? null);
   const saved = await savedCopy(name);
   return made(saved) > made(live) ? saved : live || saved;
 }
@@ -116,6 +116,9 @@ export function tmdb(path, params = {}) {
   return getJSON(url, headers);
 }
 
+const watchPage = (type, id) => `https://www.themoviedb.org/${type}/${id}/watch?locale=${REGION}`;
+// a title without what only Netflix's own chart says of it (its season, its weeks, its page there), for another service's
+const plain = ({ season, weeks, ...it }) => ({ ...it, url: watchPage(it.type, it.id) });
 function toItem(r, type) {
   const title = type === 'movie' ? r.title : r.name;
   const date = type === 'movie' ? r.release_date : r.first_air_date;
@@ -129,7 +132,7 @@ function toItem(r, type) {
     popularity: Math.round(r.popularity * 10) / 10,
     poster: r.poster_path ? `${IMG}/w342${r.poster_path}` : null,
     backdrop: r.backdrop_path ? `${IMG}/w1280${r.backdrop_path}` : null,
-    url: `https://www.themoviedb.org/${type}/${r.id}/watch?locale=${REGION}`,
+    url: watchPage(type, r.id),
   };
 }
 
@@ -313,7 +316,7 @@ export function pullOf(uk, now = Date.now()) {
 // FlixPatrol's charts in place of the ones worked out here, for each service it has a recent one for. A list with more than two titles
 // TMDB can't name is left alone.
 export async function useFlix(data, flix, cands) {
-  const known = new Map(); for (const l of [...data.services, ...Object.values(cands)]) for (const type of ['tv', 'movie']) for (const it of l?.[type] || []) if (typeof it.id === 'number') known.set(`${type[0]}${it.id}`, it);
+  const known = new Map(); for (const l of [...data.services, ...Object.values(cands)]) for (const type of ['tv', 'movie']) for (const it of l?.[type] || []) if (typeof it.id === 'number') known.set(`${type[0]}${it.id}`, plain(it));
   const want = new Map(); for (const c of Object.values(flix)) for (const type of ['tv', 'movie']) for (const [id, title] of c[type]) want.set(`${type}${id || title}`, { type, id, title });
   await pool([...want.values()].map((w) => async () => {
     const { type, id, title } = w; if (id && known.has(`${type[0]}${id}`)) { w.it = known.get(`${type[0]}${id}`); return; }
@@ -339,7 +342,7 @@ const UK_LEAST = 700;   // views a day, about where the top thousand ends
 export function rankUK(data, cands, pull, hits) {
   const nf = data.services.find((s) => s.key === 'netflix'), told = (s, kind) => s.flix ? s.flix.of.includes(kind) : s === nf && !!nf.official, any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
   for (const kind of ['tv', 'movie']) {
-    const all = new Map(), add = (it, s) => { const x = all.get(it.id) || { it: { ...it }, on: new Set() }; x.on.add(s); all.set(it.id, x); };
+    const all = new Map(), add = (it, s) => { const x = all.get(it.id) || { it: plain(it), on: new Set() }; x.on.add(s); all.set(it.id, x); };
     for (const s of data.services) for (const it of [...(s[kind] || []), ...(s.kept?.[kind] ? [] : cands[s.key]?.[kind] || [])]) if (typeof it.id === 'number') add(it, s.key);
     for (const h of hits) if (h.type === kind) for (const s of h.on) add(h.it, s);
     const of = (id) => pull[`${kind[0]}${id}`] || 0, l = [...all.values()], most = Math.log1p(Math.max(1, ...l.map((x) => x.it.popularity))), top = Math.log(Math.max(UK_LEAST * 2, ...l.map((x) => of(x.it.id))) / UK_LEAST);
@@ -582,7 +585,7 @@ function lifeDay(life, snap, day, svcs) {
 function trackLife(h, day) {
   const svcs = new Set(SERVICES.map((s) => s.key));
   if (!h.life) { h.life = {}; for (const d of Object.keys(h.days).sort()) if (d !== day) lifeDay(h.life, h.days[d], d, svcs); }
-  delete h.lifeW; for (const [k, { l, w }] of Object.entries(h.life)) h.life[k] = w ? { l, w } : { l };
+  for (const [k, { l, w }] of Object.entries(h.life)) h.life[k] = w ? { l, w } : { l };
   lifeDay(h.life, h.days[day], day, svcs);
   const cut = new Date(Date.parse(`${day}T12:00:00Z`) - 400 * 864e5).toISOString().slice(0, 10);
   for (const [k, e] of Object.entries(h.life)) if (e.l < cut) delete h.life[k];
@@ -859,7 +862,7 @@ export async function buildNew() {
       original: r.is_original === 1,
       poster: r.poster_url || null,
       id: r.tmdb_id || null,
-      url: r.tmdb_id ? `https://www.themoviedb.org/${r.tmdb_type}/${r.tmdb_id}/watch?locale=${REGION}` : null,
+      url: r.tmdb_id ? watchPage(r.tmdb_type, r.tmdb_id) : null,
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
@@ -894,7 +897,7 @@ async function buildLeaving(key, last = []) {
       if (!hit) try { hit = await matchTmdb(r.title, type, type === 'movie' ? r.year : undefined); } catch { /* the name alone will do */ }
       poster ||= hit?.poster_path ? `${IMG}/w342${hit.poster_path}` : null;
       return { w: r.id, title: r.title, type, season: type === 'movie' ? null : r.season || null, date, gb: 1, service: s.key, poster, id: hit?.id || null,
-        url: hit ? `https://www.themoviedb.org/${type}/${hit.id}/watch?locale=${REGION}` : null };
+        url: hit ? watchPage(type, hit.id) : null };
     }));
     return out.sort((x, y) => x.date.localeCompare(y.date));
   } catch (err) { warn('Leaving soon', `not rebuilt (${err.message}), keeping the last list`); return still(); }
@@ -1146,7 +1149,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const BRAND = (n) => { const s = serviceFor(n); return s ? s.label : n.replace(/ (Standard|Basic|Premium)? ?with Ads$/i, '').replace(/^Amazon Prime Video$/, 'Prime Video').replace(/^Disney Plus$/, 'Disney+'); };
 export async function buildTitlePages() {
   const read = async (n) => { try { return JSON.parse(await readFile(join(OUT, n), 'utf8')); } catch { return null; } };
-  const [trending, browse, more, fresh, titles] = await Promise.all(['trending.json', 'browse.json', 'browse-more.json', 'new.json', 'titles.json'].map(read));
+  const [trending, browse, more, fresh, titles, trakt] = await Promise.all(['trending.json', 'browse.json', 'browse-more.json', 'new.json', 'titles.json', 'trakt.json'].map(read));
   if (!titles?.items || Object.keys(titles.items).length < 300) return 0;
   await rm(join(ROOT, 'site', 't'), { recursive: true, force: true });   // titles that have gone don't leave a page saying where they used to be (the site sends old links on)
   const info = new Map();   // k → { title, year, overview, art }
@@ -1154,7 +1157,8 @@ export async function buildTitlePages() {
   const fromChart = (it, t) => /^\d+$/.test(String(it.id)) && put(`${t[0]}${it.id}`, { title: it.title, year: it.year, overview: it.overview, art: it.backdrop || it.poster });
   for (const sv of trending?.services || []) for (const t of ['tv', 'movie']) for (const it of sv[t] || []) fromChart(it, t);
   for (const t of ['tv', 'movie']) for (const it of [...(trending?.overall?.[t] || []), ...(trending?.world?.[t] || [])]) fromChart(it, t);
-  for (const it of fresh?.items || []) if (it.id) put(`${it.type === 'movie' ? 'm' : 't'}${it.id}`, { title: it.title, art: it.poster });
+  for (const it of [...(trakt?.world || []), ...(trakt?.want || [])]) if (it.title) fromChart(it, it.type);
+  for (const it of [...(fresh?.items || []), ...(fresh?.leaving || [])]) if (it.id) put(`${it.type === 'movie' ? 'm' : 't'}${it.id}`, { title: it.title, art: it.poster });
   for (const x of browse?.items || []) {
     const k = `${x.t[0]}${x.i}`, m = more?.items?.[k];
     put(k, { title: x.n, year: (x.d || '').slice(0, 4), overview: m?.[0], art: m?.[1] && more.img ? more.img + m[1] : x.img && browse.img ? browse.img + x.img : null });
@@ -1406,6 +1410,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         // and nor is a season TMDB doesn't know of yet
         const home = (it) => { const x = it.id && titles.items[key(it.type, it.id)]; return new Set([...(x?.f || []), ...(x?.fr || [])].map((id) => serviceFor((titles.providers[id]?.[0] || '').replace(/ (Amazon|Apple TV) channel$/i, ''), id)?.key || 'other')); };
         const was = JSON.stringify(newList), not = [], charted = new Set(data.services.flatMap((v) => ['tv', 'movie'].flatMap((t) => (v[t] || []).map((i) => `${v.key} ${key(t, i.id)}`)))); newList.leaving = (newList.leaving || []).filter((v) => v.gb);
+        // one Watchmode has no picture for: TMDB's
+        await pool(newList.items.filter((it) => it.id && !it.poster).map((it) => async () => { const d = await tmdb(`/${it.type}/${it.id}`).catch(() => null); if (d?.poster_path) it.poster = `${IMG}/w342${d.poster_path}`; }));
         newList.items = newList.items.filter((it) => {
           const x = it.id && titles.items[key(it.type, it.id)], s = home(it), se = it.type === 'tv' && x?.se;
           if (it.type === 'movie' && newList.items.some((o) => o.type === 'tv' && o.service === it.service && o.title === it.title)) { not.push(`${it.title}, the film`); return false; }   // the series' second half, filed as an old film of the same name

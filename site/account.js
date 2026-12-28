@@ -2,7 +2,7 @@
 // ways to sign in, devices, sharing and deleting it all. The accounts Worker is worker/src/auth.js; what's kept in step
 // is store.js's job.
 (() => {
-  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, brand, wall, tally, wait } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main'), live = $('.live');
+  const { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, I, brand, wall, tally, wait, toast } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main');
   const GOOGLE = '573684167951-69isfjep31v7kl8hs0083228flhbq53e.apps.googleusercontent.com';
   const HUES = { 210: 'Blue', 265: 'Purple', 330: 'Pink', 5: 'Red', 30: 'Orange', 145: 'Green', 175: 'Teal' };
   const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -10,8 +10,6 @@
   const day = (t) => { const at = (x) => new Date(x).setHours(12, 0, 0, 0), d = Math.round((at(Date.now()) - at(t)) / 864e5); return isNaN(d) ? 'a while ago' : d < 1 ? 'today' : d < 2 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d > 300 ? { year: 'numeric' } : {}) }); };
   const says = (e) => e?.name === 'NotAllowedError' ? 'Cancelled' : e?.name === 'InvalidStateError' ? 'This device already has a passkey for your account' : e instanceof TypeError ? (navigator.onLine ? 'Couldn’t reach Tenner. Check your connection and try again' : 'You’re offline. Try again when you’re back online') : e?.message || 'Something went wrong';
   const NAME = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', free: 'Free to Watch' };
-  let tt = 0;
-  const toast = (m) => { clearTimeout(tt); live.innerHTML = `<div class="toast">${esc(m)}</div>`; tt = setTimeout(() => { live.innerHTML = ''; }, 4000); };
 
   // ---------- the ways in ----------
   // the password never leaves the device: only a key stretched from it does
@@ -46,7 +44,7 @@
       } });
       el.innerHTML = ''; window.google.accounts.id.renderButton(el, { type: 'standard', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(400, Math.floor((el.clientWidth || 300) / 1.1)) });   // (Google's is 40 tall: the styles bring it up to 44, like the rest)
       const or = $('.or'); if (or) or.hidden = false;
-    }).catch(() => {});
+    }).catch(() => (el.closest('.li') || el).remove());   // (Google can't be reached: no gap, or name with nothing beside it, where its button would be)
   }
   // the Watchlist's own link sent you here (?to=watchlist): that's where signing in ends, by an emailed link too
   const asked = () => { try { return JSON.parse(sessionStorage.getItem('tenner-want')); } catch { return null; } };
@@ -119,7 +117,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
       if (b.disabled) return; b.disabled = true; try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); load(); } catch (x) { b.disabled = false; toast(says(x)); } return;
     }
     try { room(); } catch (x) { msg(x.message); return; }
-    if (nm && !nm.value.trim()) { wrong(nm, 'Add your name first'); return; } if (!em.value.trim()) { wrong(em, 'Enter your email address'); return; }
+    if (nm && !nm.value.trim()) { wrong(nm, 'Add your name first'); return; } if (!/^\S+@\S+\.\S+$/.test(em.value.trim())) { wrong(em, 'Enter your email address'); return; }
     if (f.mode !== 'in' && f.mode !== 'confirm' && pw.value.length < 8) { wrong(pw, 'Use 8 or more characters for your password'); return; } if (!pw.value) { wrong(pw, 'Enter your password'); return; }
     if (pw.type !== 'password') $('.eye').click();   // (hidden again first, so it's saved as a password)
     b.disabled = true; msg(f.mode === 'up' ? 'Making your account…' : f.mode === 'reset' ? 'Saving…' : f.mode === 'confirm' ? 'Confirming…' : 'Signing you in…');
@@ -135,7 +133,6 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
   let adding = false, stats = '';
   const sw = (a, on, name, note) => `<button type="button" class="li" role="switch" aria-checked="${!!on}" data-a="${a}"><span class="cp">${name}<span class="dim nt">${note}</span></span><span class="sw"></span></button>`;
   const li = (name, note, b = '') => `<div class="li"><span class="cp">${name}${note ? `<span class="dim nt">${note}</span>` : ''}</span>${b}</div>`, bt = (a, l, v = '') => `<button type="button" class="btn" data-a="${a}" data-v="${esc(v)}">${l}</button>`;
-  const box = (h, x) => `<section><div class="hd"><h3>${h}</h3></div><div class="box">${x}</div></section>`;
   // the devices you're signed in on, beside the pointer when it's over "Synced on every device" (a tap on phones). The server notes each one once a day, so it's a day and never a time
   const devices = () => {
     const l = [...me.sessions].sort((a, b) => !!b.here - !!a.here || b.seen - a.seen), n = l.length - 5;
@@ -154,7 +151,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
 <div class="glance one"><section class="box mine"><h2>My Tenner</h2>${stats || '<div class="gh" style="height:72px;margin:12px 0"></div>'}</section>
 <div class="cards"><div>${card('Profile', `<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
 ${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>`)}
-${me ? card('Watchlist Link', sw('share', share, 'Activate your Watchlist link', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(`<span class="url">${esc(share)}</span>`, '', bt('copy', 'Copy', share)) : '')) : ''}
+${me ? card('Watchlist Link', sw('share', share, 'Activate your Watchlist link', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(esc(share.replace('https://', '')).replace('?', '<wbr>?'), '', bt('copy', 'Copy', share)) : '')) : ''}
 ${card('Leave', li('Sign out', 'Your account keeps your Watchlist. This device won’t', bt('signOut', 'Sign Out')) + li('Delete account', 'Removes everything for good', '<button type="button" class="btn red" data-a="del">Delete…</button>'))}</div><div>
 ${me ? `${card('Ways to Sign In', me.passkeys.map((p) => li(esc(p.label || 'Passkey'), `Added ${day(p.created)}${p.used ? `, last used ${day(p.used)}` : ''}`, bt('pkOff', 'Remove', p.id))).join('') + (u.google ? li('Google', esc(u.email || 'Linked'), bt('gOff', 'Unlink')) : '') + (me.password || me.waiting ? li('Email and password', me.password ? `${esc(me.password)}${me.waiting && me.waiting !== me.password ? `, changing to ${esc(me.waiting)} once you tap the link` : me.password_ok ? '' : ', not confirmed yet'}` : `${esc(me.waiting)}, not confirmed yet`, `<span class="acts">${me.password_ok && !me.waiting ? '' : bt('verify', 'Send Link')}${bt('pw', 'Change')}${me.password ? bt('pwOff', 'Remove') : ''}</span>`) : li('Password', 'Sign in with your email too', bt('pw', 'Add…')))
  + (adding ? `<form class="li pwf" id="pwForm"><input class="in" id="wEm" type="email" autocomplete="username" placeholder="Email" aria-label="Email" value="${esc(me.password || '')}"><input class="in" id="wPw" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password"><button class="btn pri">Save</button></form>` : '') + li('Passkey', 'Face ID, Touch ID or a password manager', bt('pkNew', 'Add…')) + (u.google ? '' : '<div class="li"><span class="cp">Google</span><div class="gbtn"></div></div>'))}

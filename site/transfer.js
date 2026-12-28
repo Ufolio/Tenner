@@ -78,15 +78,16 @@ window.tnTransfer = (say) => {
       let l = null; try { l = other(t, f.name); } catch {}
       if (!l) say('Tenner can’t read that file. Try a Tenner, Letterboxd, IMDb, Trakt or Netflix one'); else if (!l[1].length) say(`Nothing to bring in from that ${l[0]} file`); else await bring(...l);
     },
-    async move(host) {
+    async move() {
       let u = await make(true); if (u.length > 1100) u = await make(false);
       let code = '<p class="dim">Your Watchlist is too long for a code. Copy the link and open it on the other device.</p>';
       if (u.length <= 2300) try { const q = (await qr())(0, 'L'); q.addData(u); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; code = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="Code for the link"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}"/></svg>`; } catch { code = '<p class="dim">The code didn’t load. Copy the link instead.</p>'; }
-      const e = document.createElement('dialog'); e.className = 'ask'; e.setAttribute('aria-label', 'Move to another device');
+      if (document.querySelector('.move')) return;   // a double click asks twice
+      const e = document.createElement('dialog'); e.className = 'ask move'; e.setAttribute('aria-label', 'Move to another device');
       e.innerHTML = `<h2>Move to Another Device</h2><p class="dim">Point its camera at this code, or copy the link and open it there.</p>${code}<div class="acts"><button type="button" class="btn">Done</button><button type="button" class="btn pri">Copy Link</button></div>`;
-      const shut = window.tnFrame.soft(e); host.append(e); e.addEventListener('close', () => e.remove());
-      e.addEventListener('click', async (x) => { const b = x.target.closest('.btn'); if (x.target === e || (b && !b.matches('.pri'))) shut(); else if (b) try { await navigator.clipboard.writeText(u); b.textContent = 'Copied'; } catch { prompt('Copy this link', u); } });
-      e.showModal();
+      const shut = window.tnFrame.soft(e); e.addEventListener('close', () => e.remove());
+      e.addEventListener('click', async (x) => { const b = x.target.closest('.btn'); if (!b) return; if (!b.matches('.pri')) shut(); else try { await navigator.clipboard.writeText(u); b.textContent = 'Copied'; } catch { prompt('Copy this link', u); } });
+      window.tnFrame.show(e);
     },
     async take(s) {
       let o = null; try { if (/^[jz][\w-]+$/.test(s)) o = JSON.parse(await unpack(s)); } catch {}

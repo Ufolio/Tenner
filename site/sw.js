@@ -1,16 +1,17 @@
 // Tenner's service worker: lets the installed app open instantly and still work with no connection.
 // Pages, scripts, styles and the hourly data: the network first (so a new deploy or a new hour always wins), with the
-// last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts and icons: from the cache. TMDB's artwork: from the cache, the most recent
-// 400 or so (enough for a long scroll up and down a page), with a second try when a connection drops. A title's details and cast from the search API, and On TV this week: the network first, the last 150 kept
-// for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.80.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+// last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts
+// and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
+// down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
+// first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
+const SHELL = 'tenner-shell-3.81.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
 const DATA = ['trending', 'featured', 'titles', 'new', 'prices', 'cinema', 'honours', 'trakt', 'picks', 'collections', 'browse', 'browse-more'].map((n) => `data/${n}.json`);
 const CORE = ['./', 'index.html', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'search.js', 'tenner.js', 'transfer.js', 'reel.js', 'qrcode.js', 'account.html', 'account.js', 'about.html', 'about.js', 'legal.html', 'legal.js', 'contact.html', 'contact.js', 'list.html', 'list.js', 'one.svg', 'logo.svg?v=2',
-  'manifest.webmanifest', 'icon-96.png', 'icon-192.png', 'favicon.svg', 'favicon.ico', ...['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery'].map((s) => `svc/${s}.webp`), 'svc/free.svg'];
+  'manifest.webmanifest', 'icon-96.png', 'icon-192.png', 'favicon.svg?v=2', 'favicon.ico?v=2', ...['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery'].map((s) => `svc/${s}.webp`), 'svc/free.svg'];
 
 // worth keeping: it arrived, and it isn't the version before's script or styles (the server marks those no-store)
 const keeps = (r) => r.ok && r.type === 'basic' && !/no-store/.test(r.headers.get('cache-control') || '');

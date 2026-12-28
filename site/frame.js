@@ -28,7 +28,7 @@
   const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.prefs.get().seenoff === false ? {} : st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
   const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${I[k]}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
-  const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
+  const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" srcset="icon-96.png 2x, icon-192.png 3x" alt="">Tenner</a>';
   // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
   const me = (small, now) => {
     const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? '<a class="btn in-now" href="account.html?in">Sign In</a>' : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
@@ -46,7 +46,7 @@
   const nav = (now) => { const c = count(); return pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join(''); };
   // the search box's last word changes every few seconds: not while you're in it, out of sight, or with animations off
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
-  setInterval(() => { if ([...document.querySelectorAll('.hint')].some((x) => x.offsetWidth) && !document.hidden && !still()) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
+  setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
   const side = (now) => `${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
@@ -63,7 +63,7 @@
   window.tnFrame = { esc, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
-  if (!document.querySelector('.ab,.tv')) addEventListener('load', () => setTimeout(async () => {
+  if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
     if (lite() || document.hidden) return;
     try {
       const p = aboutPics(await (await fetch('data/trending.json', { cache: 'force-cache' })).json());
@@ -73,7 +73,6 @@
       next(); next();   // two at a time, behind anything the page itself wants
     } catch { /* no connection: About fetches its own */ }
   }, 3000));
-  // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
   // a touch opens something only if it was meant as a tap: the finger stayed put, the page wasn't moving, and what it lifts from is what it
   // pressed. Phones allow a slip of 15 pixels or so, which made the start of a scroll open whatever was under it
   let tap = null, rolled = [], opened = null;
@@ -88,8 +87,8 @@
     const g = tap; tap = null; if (!g || !e.isTrusted || !e.detail) return;   // a mouse, a key, or our own code
     if (g.no || g.what !== what(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } else opened = { t: Date.now(), from: location.href };
   }, true);
+  // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
-  // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
   // something folding away: what's below it glides to its new place, from wherever it is now, while what's opened fades in. `at` is the
   // part that folds, `turn` opens or shuts it, and what it returns is what's just been shown
   window.tnFrame.fold = (at, turn) => {
@@ -107,18 +106,29 @@
     const { transform, opacity } = getComputedStyle(box); Object.assign(box.style, { animation: 'none', transition: 'none', transform, opacity }); box.getBoundingClientRect();
     box.style.transition = box.style.transform = box.style.opacity = ''; d.classList.add('bye');
   };
-  const soft = window.tnFrame.soft = (d) => {
+  // `may` says whether a click outside closes it. Its own margins aren't outside it, nor is letting go there, nor the second of the two clicks that opened it
+  const soft = window.tnFrame.soft = (d, may = () => true) => {
     d.shut = () => { if (d.classList.contains('bye')) return; bye(d); setTimeout(() => d.close(), still() ? 0 : 200); };
+    let out = false; d.addEventListener('pointerdown', (e) => { const r = d.getBoundingClientRect(); out = e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); });
+    d.addEventListener('click', (e) => { if (e.target === d && out && e.detail < 2 && may()) d.shut(); });
     d.addEventListener('cancel', (e) => { if (e.target === d) { e.preventDefault(); d.shut(); } }); return d.shut;
   };
-  const note = (html) => {
-    document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
-    const shut = soft(d); d.addEventListener('close', () => d.remove());
-    document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); return [d, shut];   // the card has the focus, so its X isn't outlined until Tab is pressed
+  // a line that says what's just been done, on the pages tenner.js doesn't draw
+  let said = 0; window.tnFrame.toast = (m) => {
+    const l = document.querySelector('.live'); clearTimeout(said); l.innerHTML = `<div class="toast">${esc(m)}</div>`;
+    said = setTimeout(() => { l.firstChild.classList.add('bye'); said = setTimeout(() => { l.innerHTML = ''; }, still() ? 0 : 240); }, 4000);
   };
+  // every popup opens the same way: over the page, with the focus on the popup itself, so no button's outlined until Tab is pressed
+  const show = window.tnFrame.show = (d) => { document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); };
+  const note = (html, may) => {
+    document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
+    const shut = soft(d, may); d.addEventListener('close', () => d.remove()); show(d); return [d, shut];
+  };
+  // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
+  // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
   const card = (h, t) => {
     const [d, shut] = note(`<button type="button" class="btn sq" aria-label="Close" title="Close">${I.x}<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.500" pathLength="100"/></svg></button><span class="ok" aria-hidden="true">${I.tick}</span><h2 id="noteH">${esc(h)}</h2><p class="dim" id="noteP">${esc(t)}</p>`), end = setTimeout(shut, 5000);
-    d.setAttribute('aria-describedby', 'noteP'); d.addEventListener('close', () => clearTimeout(end)); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) shut(); });
+    d.setAttribute('aria-describedby', 'noteP'); d.addEventListener('close', () => clearTimeout(end)); d.addEventListener('click', (e) => { if (e.target.closest('.btn')) shut(); });
   };
   // the same card while something is switched on: it stays for three seconds, or until it's done if that's longer, and goes at once if it fails
   window.tnFrame.wait = async (icon, h, job) => {
@@ -129,22 +139,21 @@
   // Delete Account, from Settings or the Account page: first what you'd be giving up, then the device's own question, then it's gone and you're back on Home
   window.tnFrame.part = () => {
     const st = window.tnStore, A = st.account, n = st.saved.all().length, far = Object.keys(st.progress.all()).length, many = (x, w) => `${x.toLocaleString('en-GB')} ${w}${x === 1 ? '' : 's'}`;
-    const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up:</p><ul>${[
+    let busy = false; const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up:</p><ul>${[
       [I.watchlist, 'Your Watchlist', n ? `${many(n, 'title')}, on every device` : 'Save anything, and see it on every device'],
       [I.tv, 'Your place in every show', far ? `You’re following ${many(far, 'show')}` : 'Pick up where you left off'],
       [I.bell, 'Alerts worth having', 'New episodes, new arrivals and what’s leaving soon'],
       [I.heart, 'Picks chosen for you', 'From what you watch and star'],
       [I.gear, 'Your stars, notes and settings', 'Kept safe, and the same everywhere'],
-    ].map(([i, h, t]) => `<li>${i}<span class="cp">${h}<span class="dim nt">${t}</span></span></li>`).join('')}</ul><p class="q">Would you like to keep your account?</p><p class="dim" role="status"></p><div class="both"><button type="button" class="btn pri" data-p="stay">Yes, Keep My Account</button><button type="button" class="btn red" data-p="go">No, I’d Still Like to Delete It</button></div>`);
-    d.className = 'ask part'; d.setAttribute('aria-describedby', 'noteP'); let busy = false; const say = (m) => { d.querySelector('[role=status]').textContent = m; };
+    ].map(([i, h, t]) => `<li>${i}<span class="cp">${h}<span class="dim nt">${t}</span></span></li>`).join('')}</ul><p class="q">Would you like to keep your account?</p><p class="dim" role="status"></p><div class="both"><button type="button" class="btn pri" data-p="stay">Yes, Keep My Account</button><button type="button" class="btn red" data-p="go">No, I’d Still Like to Delete It</button></div>`, () => !busy);
+    d.className = 'ask part'; d.setAttribute('aria-describedby', 'noteP'); const say = (m) => { d.querySelector('[role=status]').textContent = m; };
     // while it's deleting it stays put: a second Escape (or Android's Back) closes a dialog whatever 'cancel' says, so it comes straight back
     d.addEventListener('cancel', (e) => { if (busy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     d.addEventListener('close', (e) => { if (busy) { e.stopImmediatePropagation(); d.style.animation = 'none'; d.showModal(); d.focus(); } }, true);
     const off = (e) => { if (!busy && (e.type === 'popstate' || !A.token())) shut(); };   // Back, or signed out in another window
     addEventListener('popstate', off); addEventListener('tn:account', off); d.addEventListener('close', () => { removeEventListener('popstate', off); removeEventListener('tn:account', off); });
-    let out = false; d.addEventListener('pointerdown', (e) => { const r = d.getBoundingClientRect(); out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; });   // its own margins aren't outside it, nor is letting go there
     d.addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-p]'); if (busy || d.classList.contains('bye')) return; if ((e.target === d && out && e.detail < 2) || b?.dataset.p === 'stay') { shut(); return; } if (!b) return;
+      const b = e.target.closest('[data-p]'); if (busy || d.classList.contains('bye')) return; if (b?.dataset.p === 'stay') { shut(); return; } if (!b) return;
       if (!confirm('Delete your Tenner account? Everything in it goes for good, on every device. This cannot be undone.')) { shut(); return; }
       busy = true; d.querySelectorAll('.btn').forEach((x) => { x.disabled = true; }); say('Deleting your account…');
       try { await A.drop(); } catch (x) {
@@ -165,12 +174,12 @@
       const b = e.target.closest('[data-h]'); if (!b) return; if (b.dataset.h === 'out') return out();
       const p = d.querySelector('[role=status]'); b.disabled = true; p.textContent = ''; const ok = await again().then(() => true, (x) => x.status === 423); b.disabled = false; if (cover === d) p.textContent = ok ? 'It’s still locked.' : 'No connection. Try again.';
     });
-    document.querySelectorAll('dialog[open]').forEach((x) => x.close()); d.tabIndex = -1; document.querySelector('.app').append(d); d.showModal(); d.focus();
+    document.querySelectorAll('dialog[open]').forEach((x) => x.close()); show(d);
   };
   const lockedNow = () => { const a = window.tnStore?.account; if (a && !['legal', 'contact'].includes(document.body.dataset.page)) window.tnFrame.held(a.locked(), () => a.call('GET', '/me'), () => a.leave()); };   // (Privacy and Terms can always be read, and Contact always reached)
   addEventListener('tn:locked', lockedNow); addEventListener('pageshow', (e) => { if (e.persisted) lockedNow(); }); lockedNow();
   // the page scrolls inside .body, so the scrolling keys need it to have the focus: when nothing has, it's given it
-  addEventListener('keydown', (e) => { if (/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) && document.activeElement === document.body && !document.querySelector('dialog[open]')) ((innerWidth > 1000 && document.querySelector('.g-l')) || document.querySelector('.body'))?.focus({ preventScroll: true }); }, true);
+  addEventListener('keydown', (e) => { if (/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) && document.activeElement === document.body && !document.querySelector('dialog[open]')) document.querySelector('.body')?.focus({ preventScroll: true }); }, true);
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
   const gone = () => card('Your account has been deleted.', 'Thanks for being part of Tenner.'); addEventListener('tn:gone', gone);   // (tn:gone: it was deleted on another device)

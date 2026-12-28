@@ -1,4 +1,4 @@
-// Contact: the form's message goes to our inbox through the accounts service. 
+// Contact: the form's message goes to our inbox through the accounts service.
 // Unless you're signed in with that address, the service emails a link to it first, and the message comes to us once it's tapped (a day at most).
 (() => {
   const { esc } = window.tnFrame, { API } = window.tnStore, MAIL = 'support@tenner.stream';

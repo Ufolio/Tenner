@@ -80,11 +80,11 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Services at the top:** the real app icons (`svc/`), one or several at once, and every page reorganises around them.
 - **The logo:** Aurora After Dark (the owner's choice, 28 December 2026): a white 10 on deep red, orange, purple and blue. `favicon.svg` is the drawing; the PNGs, `favicon.ico`, `og.jpg` and the one-colour `badge-96.png` are made from it. If it changes, raise the `?v=2` on them (pages, manifest, `fetch-data.mjs`), or browsers keep the old one.
 - **The splash:** a big picture of a trending title that melts into the toolbar and page, with the title's own logo.
-- **Quiet controls:** small corners (7px controls, 8px posters, 10px boxes), one blue for the main action, grey for the
+- **Quiet controls:** small corners (8px controls and pictures, 12px boxes and popups), one blue for the main action, grey for the
   rest, no gradients, glows, frosted cards or decoration. Grouped boxes with hairlines, the way System Settings does it.
 - **Night is black (`#000`), Day is white (`#fff`)**, every page and bar included; only the grey sidebar, boxes and buttons are tinted.
-- **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 30px on
-  computers and 44px on phones.
+- **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 32px on
+  computers, and 36px on phones with 44px to tap.
 - **Chart numbers:** a frosted glass tab in the poster's top left corner, with no border (`.rk`), and plain numbers in lists
   (`.no`). Never animated.
 - **The Christmas calendar** has painted doors that swing open, snow, lights and a countdown to the page going away. Doors people have opened are kept in `tenner-advent-YYYY`. Everything Christmas hangs on `XMAS()` in `site/frame.js`: it comes up on 1 December and goes at 23:59 on Boxing Day (UK), even on a page left open.
@@ -97,7 +97,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   add a setting there and it appears in both.
 - **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.
 - **One design language, and it is Apple's** (the owner's standing rule). Every page looks like part of the same app: check any change against Apple's Human Interface Guidelines and the shared parts already in `tenner.css` before adding a style, and never bring in another look. Use the installed design skills (`design:design-system`, `design:design-critique`, `design:accessibility-review`) to check work.
-- **Type and corners come from one scale:** `--t1` page title, `--t2` section title, `--t3` card title, weight 700; corners 8px for controls and artwork, 12px for cards.
+- **Type and corners come from one scale:** `--t1` page title, `--t2` section title, `--t3` card title, weight 700; corners `--r1` 4px small pictures in lists, `--r2` 8px controls and artwork, `--r3` 12px cards and whatever opens over the page, `--r4` 16px a sheet on a phone. The whole set, with spacing and heights, is written at the top of `tenner.css`.
 - **Every button is one size** (`.btn`: 108 wide and 32 tall; 40 tall on touch tablets; 100 by 36 on phones, where an invisible margin keeps 44px to tap). Labels stay short enough to fit; the full wording goes in `aria-label`.
 - **Rows in a box don't highlight on hover** (the owner asked for it out). Only the switch, tick or button inside responds.
 - **My Tenner** (`tally()`): what you've watched in numbers, favourite genres and services, for everyone, signed in or not. It
@@ -253,7 +253,7 @@ before the update is called done. A new data file or automatic job gets a line i
   devices out. `PUT /me/data` never loses a change made on another device at the same moment (409 "Busy" if it can't get in).
   It makes its own small tables (`tries`, `pushses`, `gone`, `photos`, `digests`) when it first needs them.
 - **Tenner TV is closed** (the owner's decision, 28 December 2026: all the effort goes into Tenner). tv.tenner.stream stays up as a notice saying it'll be back (`site/tv.html`, at every address there, by `site-worker/index.js`), which also clears what the guide kept on people's devices. Its code, with how to bring it back, is on the branch `tenner-tv-archive`.
-  The accounts Worker still has its parts (`/me/handoff`, `/feedback` without `contact`, the `tv` data, On Freeview alerts), which do nothing now: take them out with its next update, and move the charts alarm from tv@ to support@tenner.stream.
+  Its parts in the accounts Worker are taken out in `worker/`, and the charts alarm goes to support@tenner.stream. Once the owner has installed that update, `site/data/tv/onair.json` can go too: it's empty, and only there because the Worker before it holds the morning alerts back until noon without it. Not before.
 - **The Staff Portal** (`staff.html`, `staff.js`, `staff.css`; `worker/src/staff.js`): looking after accounts. One account can use it, by being
   signed in: the only row the `staff` table can hold, put in by hand in Cloudflare's D1 console and never written by any code. The server checks it on
   every request; `staff: true` with that account's data only shows its Staff Portal button in Settings (`tenner-staff`). Never put whose it is in the code.

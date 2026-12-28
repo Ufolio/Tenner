@@ -6,7 +6,7 @@ The UK's top 10 shows and films on every big streaming service, refreshed every 
 
 - **`live-site`** is the branch that's live: `site/` (the pages and their data), `site-worker/` (the Cloudflare Worker that serves them), `scripts/` (what makes the data) and `worker/` (search and accounts). A push goes live in about a minute.
 - **`main`** holds the timetable: `.github/workflows/charts.yml` runs the scripts on `live-site` every hour, saves what they make there, and checks the whole site once a day. It also has the little Mac app (`mac/`).
-- **Keys** live only in GitHub Secrets (`TMDB_TOKEN`, `WATCHMODE_API_KEY`) and in Cloudflare. The browser only ever reads finished files.
+- **Keys** live only in GitHub Secrets (TMDB's, Watchmode's, Trakt's, FlixPatrol's) and in Cloudflare. The browser only ever reads finished files.
 - **The search and accounts Worker** is updated by hand in Cloudflare; `worker/` is a copy of what's live.
 
 ## Run it here
@@ -22,6 +22,6 @@ To add a service, add a line to `SERVICES` at the top of `scripts/fetch-data.mjs
 
 ## Things to know
 
-- **"Popular" means TMDB popularity**, filtered to what's on each service in the UK; Netflix's chart is its own published Top 10.
+- **The charts** are each service's own UK Top 10 from FlixPatrol where there is one. The rest, and the overall chart, are worked out from what's on each service here, what the UK is looking up on Wikipedia and TMDB's popularity. Netflix's own weekly Top 10 stands in when FlixPatrol's isn't there.
 - **Watchmode's free plan has a monthly limit.** The script stops well short of it.
 - **Attribution:** keep the TMDB notice. TMDB's terms ask for it.

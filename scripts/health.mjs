@@ -47,7 +47,7 @@ export function compose(f) {
   const text = `${subject}\n\n${lead}\n${well ? '' : `\nWhat needs a look\n${wrong.map((x) => `- ${x}`).join('\n')}\n`}\nWhere Tenner gets its information\n${rows.map((r) => `- ${r[0]} (${r[1]}): ${r[2]}`).join('\n')}\n\nAllowances and renewals\n${use.map((u) => `- ${u[0]}`).join('\n')}\n\nSent every Monday by Tenner itself. If one doesn't arrive, the daily check will say so.`;
   const h2 = (t) => `<h2 style="font-size:17px;font-weight:600;margin:28px 0 6px">${t}</h2>`, line = 'padding:10px 0;border-bottom:1px solid #e5e5ea;font-size:15px;line-height:1.4';
   const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#1c1c1e">
-    <img src="${SITE}/apple-touch-icon.png" width="56" height="56" alt="Tenner" style="border-radius:13px">
+    <img src="${SITE}/apple-touch-icon.png?v=2" width="56" height="56" alt="Tenner" style="border-radius:13px">
     <h1 style="font-size:24px;font-weight:600;margin:24px 0 6px">${esc(subject)}</h1><p style="font-size:16px;line-height:1.5;color:#3a3a3c;margin:0">${esc(lead)}</p>
     ${well ? '' : `${h2('What Needs a Look')}${wrong.map((x) => `<div style="${line}">${esc(x)}</div>`).join('')}`}
     ${h2('Where Tenner Gets Its Information')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows.map((r) => `<tr><td style="${line};padding-right:12px">${esc(r[0])}<br><span style="font-size:13px;color:#6e6e73">${esc(r[1])}</span></td><td align="right" style="${line};white-space:nowrap;color:${r[3] ? '#3a3a3c' : '#c9340a'}">${r[3] ? '' : '<b>Needs a look</b><br>'}${esc(r[2])}</td></tr>`).join('')}</table>
