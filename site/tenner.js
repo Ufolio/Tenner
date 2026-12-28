@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.66.2';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.66.3';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -919,7 +919,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
   }
   // its achievements, pinned on its picture between laurels, as on a film's poster. A tap says the rest
   const LAUREL = '<svg class="lau" viewBox="0 0 32 52" aria-hidden="true"><path d="M20.8 48.7q.4 -6 -6.2 -7.9q.2 6.8 6.2 7.9zM20.8 48.7q-4.4 -2.5 -8.3 1.8q5.3 2.4 8.3 -1.8zM13.6 44.2q2.3 -5.2 -2.9 -9q-2 6.1 2.9 9zM13.6 44.2q-3.1 -3.7 -8 -1.1q3.9 3.8 8 1.1zM8.4 37.5q3.7 -3.9 .3 -9q-3.8 4.8 -.3 9zM8.4 37.5q-1.6 -4.3 -6.8 -3.6q2.3 4.7 6.8 3.6zM5.7 29.4q4.6 -2.3 3.2 -7.9q-4.9 3.1 -3.2 7.9zM5.7 29.4q0 -4.3 -4.8 -5.4q.5 4.9 4.8 5.4zM6 20.9q4.8 -.5 5.4 -5.9q-5.3 1.1 -5.4 5.9zM6 20.9q1.4 -3.9 -2.5 -6.3q-1.1 4.5 2.5 6.3zM9.2 13q4.4 1.1 6.6 -3.5q-5.1 -.7 -6.6 3.5zM9.2 13q2.4 -3 -.2 -6.4q-2.4 3.6 .2 6.4zM14.9 6.7q3.5 2.3 6.9 -1q-4.2 -2.2 -6.9 1z"/></svg>';
-  const pins = (l) => l.length ? `<div class="pins" data-k="pins" role="group" aria-label="Achievements">${l.map(([, a, b, big, sub]) => `<button type="button" class="pin" ${act('pin', `${a}: ${b}`)} title="${esc(b)}" aria-label="${esc(`${a}. ${b}`)}">${LAUREL}<span><b${big.length > 7 ? ' class="lg"' : ''}>${esc(big)}</b><i>${esc(sub)}</i></span>${LAUREL}</button>`).join('')}</div>` : '';
+  const pins = (l) => l.length ? `<div class="pins" data-k="pins" role="group" aria-label="Achievements">${l.map(([, a, b, big, sub]) => `<button type="button" class="pin" ${act('pin', `${a}: ${b}`)} title="${esc(b)}" aria-label="${esc(`${a}. ${b}`)}">${LAUREL}<span><b${big.length > 7 ? ' class="sm2"' : ''}>${esc(big)}</b><i>${esc(sub)}</i></span>${LAUREL}</button>`).join('')}</div>` : '';
   // each season folds away, and all of them start closed
   function seasons(t, named) {
     const p = prog[t.k], nx = nextUp(t), day = today(), at = nx?.[0] || p?.[0] || 1, open = s.season || 0, len = t.sz.length;
