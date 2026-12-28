@@ -22,9 +22,12 @@ display:flex;height:100vh;height:100dvh;overflow:hidden;-webkit-tap-highlight-co
 .glow{position:absolute;left:-60px;top:-60px;width:84px;height:calc(20% + 24px);transform:scale(5);transform-origin:0 0;background-size:cover;background-position:20% 30%;filter:blur(9px) saturate(1.5)}
 .glow+.glow{animation:fade 1.2s ease}
 .app .glows.on~.side{background:none}
-/* on computers the sidebar is one still pane of frosted glass: a hint of the day's first picture under an even grey, ending in a hairline.
-   The picture is drawn small and enlarged with the frosting already on it, so nothing has to be blurred as the page moves */
-@media(min-width:761px){.app{--sw:264px}.app .glows{right:auto;width:var(--sw)}.app .glow{left:-100px;top:-100px;width:calc((var(--sw) + 200px)/4);height:calc(25% + 50px);transform:scale(4);background-position:62% 20%;filter:blur(11px) saturate(1.8)}.app .glows:after{content:"";position:absolute;inset:0;background:rgba(40,40,42,.8)}[data-theme=light] .app .glows:after{background:rgba(244,244,246,.8)}}
+/* on computers the sidebar is frosted glass that reflects the page beside it, turned round at its edge (mirror() in frame.js), under an even grey and ending in a hairline.
+   The reflection is drawn small and enlarged with the frosting already on it, so it costs next to nothing as the page moves */
+@media(min-width:761px){.app{--sw:264px;--mist:rgba(40,40,42,.48);--ref:blur(6px) saturate(1.8) contrast(.85) brightness(.55)}[data-theme=light] .app{--mist:rgba(244,244,246,.75);--ref:blur(6px) saturate(1.9) contrast(.62) brightness(1.4)}.app.tv{--mist:rgba(40,40,42,.8)}[data-theme=light] .app.tv{--mist:rgba(244,244,246,.8)}.app .glows{right:auto;width:var(--sw);background:var(--win)}
+.app .glow{left:-100px;top:-100px;width:calc((var(--sw) + 200px)/4);height:calc(25% + 50px);transform:scale(-4,4);transform-origin:50% 0;margin-left:calc((var(--sw) + 200px)*.375);background-position:62% 20%;filter:var(--ref);transition:opacity .45s}
+.ref{position:absolute;inset:0 auto auto 0;width:calc(var(--sw)/4);height:25%;transform:scale(4);transform-origin:0 0;filter:var(--ref)}.ref>div{position:absolute;inset:0;will-change:transform}.ref i{position:absolute;background:50%/cover;transform:scaleX(-1);transition:opacity .45s;animation:fade .45s ease}.ref .wide{background-position:30% 20%}.app .glows .off{opacity:0}
+.app .glows:after{content:"";position:absolute;inset:0;background:var(--mist)}}
 @media(min-width:761px) and (max-width:1100px){.app{--sw:84px}}
 .side{transition:background-color .45s ease,border-color .45s ease;position:relative;z-index:1;width:264px;flex:none;background:var(--side);border-right:1px solid var(--sep);display:flex;flex-direction:column;padding:16px 12px 12px}
 .app .brand{display:flex;align-items:center;gap:8px;padding:0 4px;font-size:15px;font-weight:600;height:32px}
@@ -763,7 +766,6 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(max-width:560px) and (max-height:420px){.rl-t :is(.on,.meta,.ln){display:none}.app .rl-t h2{font-size:18px;-webkit-line-clamp:1}.rl-t .acts{flex-direction:column}.app .rl-t .acts .btn{flex:none;width:100%}}
 @media(forced-colors:active){.rng{forced-color-adjust:none}}
 @media(min-width:1181px){.deep .hero:not(.bare) .pins{position:absolute;left:592px;width:calc(100vw - 264px - 560px - 2*var(--m) - 32px);bottom:-12px;direction:rtl;filter:drop-shadow(0 1px 5px rgba(0,0,0,.75))}.deep .hero:not(.bare) .pin{direction:ltr;position:relative;isolation:isolate}.deep .hero:not(.bare) .pin:before{content:"";position:absolute;z-index:-1;inset:-14px -12px;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,.4) 55%,transparent)}}
-/* going to or from a page of its own (About, Contact, Privacy, your account): the sidebar stays exactly where it is and only the page beside it changes. The old one shows until the new one is drawn, so there's never a gap */
-@view-transition{navigation:auto}
+/* going to or from a page of its own (About, Contact, Privacy, your account): the sidebar stays exactly where it is and only the page beside it changes. The old one shows until the new one is drawn, so there's never a gap (each page's head turns this on) */
 @media(min-width:761px){.app>.glows{view-transition-name:glass}.app>.side{view-transition-name:side}::view-transition-group(glass),::view-transition-group(side),::view-transition-new(glass),::view-transition-new(side),::view-transition-old(glass){animation:none}::view-transition-old(glass){z-index:1}::view-transition-old(side){animation-duration:.2s}::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}}
 @media(max-width:760px),(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}::view-transition-old(*){display:none}}

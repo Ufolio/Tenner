@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.66.4';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.67.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -337,7 +337,6 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
   }
 
   // ---------- the splash ----------
-  let behind = '';   // the picture under the sidebar's frosted glass: the first of the day's splashes, and it stays put
   let heroes = [], hi = 0, lastLayer = null, nowLayer = null, held = false, timer = 0, want = null;
   const pics = new Map(), logos = new Map();   // pictures fetched ahead; each title's own logo: { w, h } once it's been measured, 0 if it can't be used
   const bigPic = (t) => `${IMG}${innerWidth * Math.min(devicePixelRatio || 1, 2) > 1500 && !navigator.connection?.saveData ? 'w1920_and_h1080_multi_faces' : 'w1280'}${t.bd}`;
@@ -1130,9 +1129,9 @@ ${all}</div>`;
     if (lift) return;   // a row's being moved: settle() draws once it's down
     remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = ((v) => v.startsWith('collection') ? 'browse' : v)(deep ? history.state?.tab || 'home' : s.view);
     app.classList.toggle('still', calm());
-    if (!behind && heroes.length) { behind = heroes[0].k; try { localStorage.setItem('tenner-behind', heroes[0].bd); } catch {} }
-    const lit = small.matches ? home ? layers(h) : [] : behind && T.get(behind)?.bd ? [behind] : [];   // what shows through the sidebar, or behind a phone's bars
-    if (small.matches || behind) glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map((k) => `<div class="glow" data-k="${k}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
+    if (small.matches) {   // what shows through a phone's bars. On a computer the sidebar reflects the page (frame.js)
+      const lit = home ? layers(h) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map((k) => `<div class="glow" data-k="${k}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
+    }
     paint(side, sideOf(tab, s.q));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd : asked.get(`/title/${s.id}`)?.d !== null);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'new' && !!data.new && !!premiere()) || !!hallPic() || (s.view === 'collection' && !small.matches && setOf.has(s.set) && !!setPic(setOf.get(s.set))) || (s.view === 'home' && !data.trending && !lost.has('trending')));
