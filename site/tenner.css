@@ -6,9 +6,9 @@ html,button,input,select,textarea{font-family:var(--font)}
 *,:before,:after{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 html{text-rendering:optimizeLegibility;font-optical-sizing:auto;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
-.app{--win:#000;--side:#202022;--grp:#141416;--ctl:rgba(255,255,255,.13);--ctl2:rgba(255,255,255,.2);--ink:#f5f5f7;--dim:#a1a1a6;--sep:rgba(255,255,255,.13);--acc:#0a84ff;--fill:#0071e3;--accink:#5eadff;--seg:#636366;--menu:#1f1f22;--art:0 0 0 .5px rgba(255,255,255,.14),0 4px 12px rgba(0,0,0,.3);
+.app{--win:#000;--side:#2c2c2e;--grp:#141416;--ctl:rgba(255,255,255,.13);--ctl2:rgba(255,255,255,.2);--ink:#f5f5f7;--dim:#a1a1a6;--sep:rgba(255,255,255,.13);--acc:#0a84ff;--fill:#0071e3;--accink:#5eadff;--seg:#636366;--menu:#1f1f22;--art:0 0 0 .5px rgba(255,255,255,.14),0 4px 12px rgba(0,0,0,.3);
 display:flex;height:100vh;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;background:var(--win);color:var(--ink);font:450 14px/1.4 var(--font);color-scheme:dark;position:relative}
-[data-theme=light] .app{--win:#fff;--side:#f3f3f6;--grp:#f6f6f7;--ctl:rgba(0,0,0,.06);--ctl2:rgba(0,0,0,.11);--ink:#1d1d1f;--dim:#66666b;--sep:rgba(0,0,0,.1);--acc:#0071e3;--fill:#0071e3;--accink:#0066cc;--seg:#fff;--menu:#f8f8fa;--art:0 0 0 .5px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.14);color-scheme:light}
+[data-theme=light] .app{--win:#fff;--side:#f8f8fa;--grp:#f6f6f7;--ctl:rgba(0,0,0,.06);--ctl2:rgba(0,0,0,.11);--ink:#1d1d1f;--dim:#66666b;--sep:rgba(0,0,0,.1);--acc:#0071e3;--fill:#0071e3;--accink:#0066cc;--seg:#fff;--menu:#f8f8fa;--art:0 0 0 .5px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.14);color-scheme:light}
 .app button,.app select,.app input,.app textarea{font:inherit;color:inherit;letter-spacing:inherit}
 .app button{background:none;border:0;padding:0;margin:0;text-align:left;cursor:default}
 .app h1,.app h2,.app h3,.app p{margin:0}
