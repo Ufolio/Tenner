@@ -29,6 +29,7 @@ export function compose(f) {
     row('Wikipedia', 'What the UK is looking up', at(`${f.uk}T23:59:59Z`), 72, f.uk ? `Up to ${day(f.uk)}` : 'No figures'),
     row('Trakt', 'Trending and most anticipated', at(f.trakt), 6),
     row('Netflix', 'Its official Top 10', at(f.netflix), 16 * 24, f.netflix ? `Week to ${day(f.netflix)}` : 'No chart'),
+    ...(f.flix ? [row('FlixPatrol', 'Services’ UK Top 10s', at(`${f.flix.last}T23:59:59Z`), 96, f.flix.last ? `${many(f.flix.n, 'service')}, up to ${day(f.flix.last)}` : 'No charts')] : []),
     row('Watchmode', 'New releases', at(f.fresh), 48),
     row('Wikidata', 'Awards', at(f.awards), 240),
     row('Freeview listings', 'Tenner TV', at(f.tv), 4),
@@ -36,6 +37,7 @@ export function compose(f) {
     row('Accounts service', 'Sign-in, alerts and emails', at(f.accounts), 4),
   ];
   const use = [
+    ...(f.flix ? [[`FlixPatrol: ${num(f.flix.calls)} of about 1,000 calls used this month`, f.flix.calls < 850, `FlixPatrol’s allowance is running low: ${num(f.flix.calls)} of about 1,000 calls used this month`]] : []),
     f.credits ? [`Watchmode: ${num(f.credits[0])} of ${num(f.credits[1])} used this month`, f.credits[0] < f.credits[1] * .8, `Watchmode’s allowance is running low: ${num(f.credits[0])} of ${num(f.credits[1])} used this month`] : ['Watchmode’s allowance couldn’t be read this week', true],
     f.days > 0 ? [`tenner.stream is paid for until ${new Date(now + f.days * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, f.days > 45, `Renew tenner.stream: it runs out in ${many(f.days, 'day')}`] : ['The renewal date for tenner.stream couldn’t be read this week', true],
     ...(f.runs ? [[`The update job ran ${many(f.runs[0], 'time')} this week, and ${f.runs[1] ? `${f.runs[1]} reported a problem` : 'none reported a problem'}`, true]] : []),
@@ -66,8 +68,8 @@ async function gather(now) {
     Promise.all([runs(''), runs('&status=failure')]).catch(() => null),
     get('https://tenner-api.danseacroft.workers.dev/status', { origin: SITE }).then((d) => d.ran).catch(() => ''),
   ]);
-  const all = read('all');
-  return { now, fails, passed, credits, days, runs: ran, accounts, trending: read('trending').generatedAt, uk: Object.keys(read('uk').days || {}).sort().at(-1), trakt: read('trakt').generatedAt, netflix: read('netflix-status').week,
+  const all = read('all'), fp = read('flixpatrol'), fpd = Object.values(fp.charts || {}).map((c) => c.date).sort();
+  return { now, fails, passed, credits, days, runs: ran, accounts, trending: read('trending').generatedAt, uk: Object.keys(read('uk').days || {}).sort().at(-1), trakt: read('trakt').generatedAt, netflix: read('netflix-status').week, flix: fp.on ? { last: fpd.at(-1), n: fpd.length, calls: fp.calls?.t || 0 } : null,
     fresh: read('new').generatedAt, awards: read('honours').awardsAt, tv: read('tv/index').generatedAt, all: all.generatedAt, titles: all.t?.length };
 }
 

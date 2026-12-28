@@ -20,6 +20,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plus, ukLate, ukNext } from './uk-day.mjs';
+import { buildFlix, flixNow } from './flixpatrol.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'site', 'data');
@@ -221,7 +222,7 @@ export function placeOf(d, type, listed) {   // a title's service here, or '' wh
   // just the service's name and nothing else: "Prime Video, Apple TV, Fandango" is a list of shops, and "Netflix (Germany)" isn't here
   return notes(REGION).concat(notes('US')).filter((n) => /^[\w+ ]+$/.test(n) && !/\b(vod|store|rent|buy|purchase)\b/i.test(n)).map((n) => madeFor(n.trim(), false)).find(Boolean) || null;
 }
-export async function findGaps(data, uk = {}) {
+export async function findGaps(data, uk = {}, flix = {}) {
   const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), today = day(0), from = day(45);
   const [fresh, titles, was, browse] = await Promise.all(['new.json', 'titles.json', 'trending.json', 'browse.json'].map(liveCopy)), gone = new Map((was?.gaps || []).map((g) => [g.k, g]));
   const want = new Map([...gone].filter(([, g]) => g.since >= from)), listed = new Map();
@@ -232,6 +233,8 @@ export async function findGaps(data, uk = {}) {
   // the most popular new ones of all, less those the services' own lists already have
   const base = { language: 'en-GB', include_adult: 'false', sort_by: 'popularity.desc', 'vote_count.gte': '5' }, known = new Set((browse?.items || []).map((x) => `${x.t[0]}${x.i}`));
   for (const g of gone.keys()) known.delete(g);
+  // a place in a service's own UK Top 10 is proof too
+  for (const [s, c] of Object.entries(flix)) for (const type of ['tv', 'movie']) for (const [id] of c[type]) if (id) { const k = `${type[0]}${id}`; listed.set(k, s); if (!known.has(k) && !want.has(k)) want.set(k, { k, p: 1e9 }); }
   const asks = [1, 2, 3].flatMap((page) => [['tv', { ...base, page, 'first_air_date.gte': from, 'first_air_date.lte': today }],
     ['movie', { ...base, page, region: REGION, with_release_type: '4|6', 'release_date.gte': from, 'release_date.lte': today }], ['movie', { ...base, page, region: 'US', with_release_type: '4|6', 'release_date.gte': from, 'release_date.lte': today }]]);
   for (const { type, list } of await pool(asks.map(([type, q]) => async () => ({ type, list: (await tmdb(`/discover/${type}`, q).catch(() => ({}))).results || [] }))))
@@ -307,22 +310,42 @@ export function pullOf(uk, now = Date.now()) {
   days.forEach((d, i) => { for (const [k, v] of Object.entries(uk.days[d])) out[k] = (out[k] || 0) + v * (3 - i) / all; });
   return out;
 }
+// FlixPatrol's charts in place of the ones worked out here, for each service it has a recent one for. A list with more than two titles
+// TMDB can't name is left alone.
+export async function useFlix(data, flix, cands) {
+  const known = new Map(); for (const l of [...data.services, ...Object.values(cands)]) for (const type of ['tv', 'movie']) for (const it of l?.[type] || []) if (typeof it.id === 'number') known.set(`${type[0]}${it.id}`, it);
+  const want = new Map(); for (const c of Object.values(flix)) for (const type of ['tv', 'movie']) for (const [id, title] of c[type]) want.set(`${type}${id || title}`, { type, id, title });
+  await pool([...want.values()].map((w) => async () => {
+    const { type, id, title } = w; if (id && known.has(`${type[0]}${id}`)) { w.it = known.get(`${type[0]}${id}`); return; }
+    const d = await (id ? tmdb(`/${type}/${id}`, { language: 'en-GB' }) : matchTmdb(title, type)).catch(() => null); if (d && !d.adult) w.it = toItem(d, type);
+  }));
+  for (const s of data.services) {
+    const c = flix[s.key], used = []; if (!c) continue;
+    for (const type of ['tv', 'movie']) {
+      const l = c[type].map(([id, title]) => want.get(`${type}${id || title}`).it || { id: `fp-${norm(title)}`, type, title, year: null, overview: '', rating: null, popularity: 0, poster: null, backdrop: null });
+      if (l.length < 5 || l.filter((x) => typeof x.id !== 'number').length > 2) continue;
+      const own = s.official ? s[type] : []; s[type] = l.map((x) => { const o = own.find((y) => y.id === x.id); return { ...x, ...(o ? Object.fromEntries(['season', 'weeks', 'url'].filter((f) => o[f]).map((f) => [f, o[f]])) : {}) }; });
+      if (s.kept) { delete s.kept[type]; if (!Object.keys(s.kept).length) delete s.kept; } used.push(type);
+    }
+    if (used.length) s.flix = { date: c.date, of: used };
+  }
+}
 // The charts, put in the UK's order: six parts what the UK is looking up to four of TMDB's popularity, and a nudge for a place in
-// Netflix's own UK Top 10 (only a nudge: no other service publishes one, so more than that fills the chart with Netflix). With no UK figures it's TMDB's order, as it always was. Netflix's own chart is left as Netflix has it.
+// a service's own UK Top 10 (FlixPatrol's, or Netflix's; only a nudge: not every service has one, so more than that fills the chart with those that do). With no UK figures it's TMDB's order, as it always was. Those charts are left as they are.
 const UK_LEAST = 700;   // views a day, about where the top thousand ends
 export function rankUK(data, cands, pull, hits) {
-  const nf = data.services.find((s) => s.key === 'netflix'), told = nf?.official ? nf : null, any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
+  const nf = data.services.find((s) => s.key === 'netflix'), told = (s, kind) => s.flix ? s.flix.of.includes(kind) : s === nf && !!nf.official, any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
   for (const kind of ['tv', 'movie']) {
     const all = new Map(), add = (it, s) => { const x = all.get(it.id) || { it: { ...it }, on: new Set() }; x.on.add(s); all.set(it.id, x); };
     for (const s of data.services) for (const it of [...(s[kind] || []), ...(s.kept?.[kind] ? [] : cands[s.key]?.[kind] || [])]) if (typeof it.id === 'number') add(it, s.key);
     for (const h of hits) if (h.type === kind) for (const s of h.on) add(h.it, s);
     const of = (id) => pull[`${kind[0]}${id}`] || 0, l = [...all.values()], most = Math.log1p(Math.max(1, ...l.map((x) => x.it.popularity))), top = Math.log(Math.max(UK_LEAST * 2, ...l.map((x) => of(x.it.id))) / UK_LEAST);
     for (const x of l) {
-      const at = told ? told[kind].findIndex((v) => v.id === x.it.id) : -1, p = Math.log1p(x.it.popularity) / most, u = of(x.it.id) > UK_LEAST ? Math.log(of(x.it.id) / UK_LEAST) / top : 0;
-      x.score = (any ? 0.4 * p + 0.6 * u : p) + (at >= 0 ? 0.012 * (10 - at) : 0);
+      const at = Math.min(10, ...data.services.filter((s) => told(s, kind)).map((s) => s[kind].findIndex((v) => v.id === x.it.id)).filter((n) => n >= 0)), p = Math.log1p(x.it.popularity) / most, u = of(x.it.id) > UK_LEAST ? Math.log(of(x.it.id) / UK_LEAST) / top : 0;
+      x.score = (any ? 0.4 * p + 0.6 * u : p) + 0.012 * (10 - at);
     }
     l.sort((a, b) => b.score - a.score);
-    for (const s of data.services) if (!(s === told) && !s.kept?.[kind] && s[kind]?.length) s[kind] = l.filter((x) => x.on.has(s.key)).slice(0, PER_LIST).map((x) => ({ ...x.it }));
+    for (const s of data.services) if (!told(s, kind) && !s.kept?.[kind] && s[kind]?.length) s[kind] = l.filter((x) => x.on.has(s.key)).slice(0, PER_LIST).map((x) => ({ ...x.it }));
     data.overall[kind] = l.slice(0, PER_LIST).map((x) => ({ ...x.it, on: [...x.on] }));
   }
 }
@@ -501,6 +524,8 @@ export function addMovement(data, prev, now = new Date()) {
   // the day the charts last changed how they're ordered (raise the number when the weights change, and with no UK figures for days it's the
   // world's order): places before it were on another scale, so they're not compared
   const how = `3${data.order === 'world' ? ' world' : ''}`; if (String(h.ukv) !== how) { for (const e of Object.values(h.life || {})) delete e.w?.all; h.ukv = how; h.uk = day; h.hours = {}; }
+  // a service whose chart now comes from somewhere else has nothing to be compared with yet
+  const src = Object.fromEntries(data.services.map((s) => [s.key, s.flix ? 'flix' : ''])); for (const [k, v] of Object.entries(src)) if ((h.src?.[k] || '') !== v) for (const o of Object.values(h.hours)) { delete o[`${k}:tv`]; delete o[`${k}:movie`]; } h.src = src;
   h.hours[hour] = snap; h.days[day] = snap;
   for (const k of Object.keys(h.hours)) if (age(k) > 30) delete h.hours[k];
   for (const k of Object.keys(h.days)) if (age(k) > 24 * 30) delete h.days[k];
@@ -1226,9 +1251,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     let built = null;
     try { built = await buildTrending(); checkTrending(built.data); }
     catch (err) { warn('Chart', `TMDB failed (${err.message}), so keeping the live chart`); built = null; }
-    let gaps = [], pull = {};
+    let gaps = [], pull = {}, flix = {};
+    if (built) try { const d = await buildFlix(await liveCopy('flixpatrol.json'), (process.env.FLIXPATROL_API_KEY || '').trim(), { warn, late: END }); await write('flixpatrol.json', d); flix = flixNow(d); } catch (err) { warn('FlixPatrol', `not read (${err.message})`); }
     if (built) try { const uk = await buildUK(); await write('uk.json', uk); pull = pullOf(uk); } catch (err) { const prev = await liveCopy('uk.json'); warn('UK interest', `not read (${err.message})`); if (prev) { await write('uk.json', prev); pull = pullOf(prev); } }
-    if (built) try { const f = await findGaps(built.data, pull); gaps = f.gaps; fillGaps(built.data, gaps, f.carried); if (f.unplaced.length) { built.data.unplaced = f.unplaced; console.log('Popular, but nobody says where in the UK:', f.unplaced.map((x) => x.n).join(', ')); } } catch (err) { const was = await liveCopy('trending.json'); for (const k of ['gaps', 'unplaced']) if (was?.[k]) built.data[k] ||= was[k]; warn('Chart', `what TMDB hasn't placed yet couldn't be looked up (${err.message})`); }
+    if (built) try { const f = await findGaps(built.data, pull, flix); gaps = f.gaps; fillGaps(built.data, gaps, f.carried); if (f.unplaced.length) { built.data.unplaced = f.unplaced; console.log('Popular, but nobody says where in the UK:', f.unplaced.map((x) => x.n).join(', ')); } } catch (err) { const was = await liveCopy('trending.json'); for (const k of ['gaps', 'unplaced']) if (was?.[k]) built.data[k] ||= was[k]; warn('Chart', `what TMDB hasn't placed yet couldn't be looked up (${err.message})`); }
     const live = built ? null : await liveCopy('trending.json');
     if (!built && !live) throw new Error('No chart from TMDB and no live chart to fall back on');
     const data = built ? built.data : live;
@@ -1236,7 +1262,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // Netflix's own UK Top 10 for the Netflix tab (the "All" chart counts it too, see rankUK).
     if (built) {
       const nf = data.services.find((x) => x.key === 'netflix');
-      const prevNf = (await liveCopy('trending.json'))?.services?.find((x) => x.key === 'netflix');
+      let prevNf = (await liveCopy('trending.json'))?.services?.find((x) => x.key === 'netflix');
+      if (prevNf?.flix) { const own = await liveCopy('netflix-status.json'); prevNf = own?.tv?.length ? { ...prevNf, tv: own.tv, movie: own.movie } : null; }   // (FlixPatrol's is on show: Netflix's own is kept beside it)
       // re-read twice a day; if last time only the (week-behind) file worked, try the page again sooner
       const fresh = prevNf?.official?.v === NETFLIX_V && hoursOld({ generatedAt: prevNf.official.fetchedAt }) < (prevNf.official.from === 'page' ? 12 : 3);
       let status;
@@ -1257,7 +1284,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         warn('Netflix Top 10', `couldn't read Netflix's chart (${err.message})${nf.official ? ', keeping the last one' : ', using TMDB for now'}`);
         status = { ok: false, error: String(err.message).slice(0, 300), at: new Date().toISOString(), kept: !!nf.official, week: nf.official?.week, fetchedAt: nf.official?.fetchedAt };
       }
+      if (nf.official) Object.assign(status, { tv: nf.tv, movie: nf.movie });
       await write('netflix-status.json', status);
+      try { await useFlix(data, flix, built.cands); } catch (err) { warn('FlixPatrol', `its charts weren’t used (${err.message})`); }
     }
     if (built) {   // TMDB's order is the world's, so it's kept as that; then the charts take the UK's
       data.world = structuredClone(data.overall); for (const t of ['tv', 'movie']) for (const x of data.world[t] || []) { delete x.mv; delete x.top; }   // (a kept chart still has last hour's arrows)

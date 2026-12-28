@@ -2,7 +2,7 @@
 // person) drawn from the hourly data files. One state, one draw(): each page is a string of HTML, and morph() changes
 // only what's different on screen, so pictures, focus and scrolling stay put. Saved things live in store.js.
 (() => {
-  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.65.7';
+  const st = window.tnStore, { API } = st, { I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.66.0';
   const $ = (q, e = document) => e.querySelector(q);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plainly = (s) => /^[ -~]*$/.test(s) ? s : s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // (most names have no accents to take off)
@@ -26,7 +26,7 @@
 
   // ---------- the data ----------
   const T = new Map(), ch = {};   // every title by key (m603, t1399); the charts: ch[service].tv / .movie
-  let built = '', genres = {}, prov = {}, prices = {}, feat = [], fresh = [], leaving = [], cinema = { now: [], soon: [] }, world = [], wished = [], made = 0, settledData = false, loadedAt = 0;
+  let built = '', genres = {}, prov = {}, prices = {}, feat = [], fresh = [], leaving = [], cinema = { now: [], soon: [] }, world = [], wished = [], made = 0, flix = {}, settledData = false, loadedAt = 0;
   const data = {};
   // a title that's always one of the eight on the splash, until its last day. The rest are what's trending
   const PIN = { k: 't224377', from: '2026-12-25', lead: '2026-12-31', until: '2027-01-31',   // lead: the last day it leads every page
@@ -52,11 +52,11 @@
       each(browse.items, (x) => { const t = put(`${x.t[0]}${x.i}`, { title: clean(x.n), year: +(x.d || '').slice(0, 4) || null, date: x.d, r: x.r, pop: x.p, img: file(x.img), g: (x.g || []).map((g) => genres[g]).filter(Boolean), xm: x.xm, v: x.v }); if (x.r) t.r = x.r; if (x.p) t.pop = x.p; (x.s || []).forEach((s) => on(t, s)); });
     }
     if (trending) {
-      made = Date.parse(trending.generatedAt) || 0;
+      made = Date.parse(trending.generatedAt) || 0; flix = {}; each(trending.services, (x) => { if (/^\d{4}-\d\d-\d\d$/.test(x.flix?.date) && Array.isArray(x.flix.of)) flix[x.key] = x.flix; });
       const byName = (x, type) => { const n = fold(clean(x.title)); for (const t of T.values()) if (t.type === type && fold(t.title) === n) return t; return null; };   // a chart entry Netflix names but TMDB has no number for
       const row = (l, type, s) => { const out = [], had = new Set(); each(l, (x) => { const t = chartItem({ ...x, type }) || byName(x, type); if (!t || !t.img || had.has(t.k)) return; had.add(t.k); if (s) { on(t, s); if (url(x.url)) (t.at ||= {})[s] = x.url; } out.push({ k: t.k, mv: x.mv }); });
         // Netflix can list a show twice (two seasons): the next most popular on that service makes it up to ten
-        if (out.length && out.length < 10 && s) out.push(...[...T.values()].filter((t) => t.type === type && t.img && t.s.includes(s) && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 10 - out.length).map((t) => ({ k: t.k })));
+        if (out.length && out.length < 10 && s && !flix[s]?.of.includes(type)) out.push(...[...T.values()].filter((t) => t.type === type && t.img && t.s.includes(s) && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 10 - out.length).map((t) => ({ k: t.k })));
         return out.slice(0, 10); };
       for (const s of each(trending.services, (x) => x)) ch[s.key] = { tv: row(s.tv, 'tv', s.key), movie: row(s.movie, 'movie', s.key) };
       ch.all = { tv: row(trending.overall?.tv, 'tv'), movie: row(trending.overall?.movie, 'movie') }; ch.world = { tv: row(trending.world?.tv, 'tv'), movie: row(trending.world?.movie, 'movie') };
@@ -591,6 +591,10 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   }
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.6 7.7A15.7 15.7 0 0 0 3 12s3.5 6 9 6a9.3 9.3 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>', MIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c2 0 3.3-1.600 4.4-3.5M13.600 9.500C14.600 8 15.800 7 17.500 7H21M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg>';
   const tools = (one = true) => `<div class="tens">${pop('day', s.day, [['', 'Today'], ['week', 'This Week'], ...dayList().filter((d) => d < today() && Object.values(data.ten.days[d]).flat().every((k) => k[0] === 'x' || T.has(k))).reverse().map((d) => [d, when(d)])], 'Which day’s chart')}<button type="button" class="btn" ${act('unseen')} aria-pressed="${!!s.unseen}">${EYE}Hide Watched</button>${one ? `${btn('dice', `${MIX}Pick for Me`)}${btn('chartCard', I.share, { c: 'sq', al: 'Share This Chart' })}` : ''}</div>`;
+  // FlixPatrol's Top 10s are shown with their permission, credited with a link wherever they appear
+  const FLIX = 'https://flixpatrol.com/top10/', FLIXES = { netflix: 'netflix', disney: 'disney', prime: 'amazon-prime', hbomax: 'hbo-max', paramount: 'paramount-plus' };
+  const flixed = (k, w) => k === 'all' ? Object.values(flix).some((x) => x.of.includes(w)) : !!flix[k]?.of.includes(w);
+  const byFlix = (k, w) => flixed(k, w) ? `. ${k === 'all' ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from <a href="${FLIX}${FLIXES[k] || 'streaming'}/united-kingdom/" target="_blank" rel="noopener">FlixPatrol</a>${k === 'all' || s.day ? '' : `, ${when(flix[k].date).replace(/^(To|Yes)/, (v) => v.toLowerCase())}`}` : '';
   const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${when(s.day).replace(/^Yes/, 'yes')}` : `Updated ${ago(made)}`;
   const bare = (w, on, l = rawOf(s.svc || 'all', w).map((x) => T.get(x.k)).filter((t) => t?.img)) => !l.length ? none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`) : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Family Mode is on, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Turn Off')) : '' : s.unseen && !s.day ? none('You’ve Watched Them All', `Every ${W[w]} in this chart is marked as watched.`, btn('unseen', 'Show Them Again')) : none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`);
   function dice() {
@@ -611,7 +615,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     text(`Top 10 ${W[w]}s ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`, 64, 372, `700 58px ${sans}`, '#fff', 952);
     text(s.day === 'week' ? 'This week' : new Date((s.day || today()) + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), 64, 424, `400 30px ${sans}`, 'rgba(255,255,255,.8)');
     l.forEach((x, i) => { const y = 520 + i * 76; g.textAlign = 'center'; text(String(x.n), 100, y - 2, `700 42px ${sans}`); g.textAlign = 'left'; text(x.t.title, 172, y - 4, '600 38px Playfair', '#fff', 844); });
-    text('tenner.stream', 64, 1300, `500 28px ${sans}`, 'rgba(255,255,255,.7)');
+    text(`tenner.stream${flixed(k, w) ? `. ${k === 'all' ? 'Services’ Top 10s' : 'Chart'} from FlixPatrol` : ''}`, 64, 1300, `500 28px ${sans}`, 'rgba(255,255,255,.7)');
     const blob = await new Promise((yes) => c.toBlob(yes, 'image/png')), file = new File([blob], 'tenner-top-10.png', { type: 'image/png' }), src = URL.createObjectURL(blob), able = !!navigator.canShare?.({ files: [file] });
     const d = document.createElement('dialog'); d.className = 'film card-out'; d.setAttribute('aria-label', 'Share this chart');
     d.innerHTML = `<img src="${src}" alt="A picture of the Top 10"><div>${able ? '<button type="button" class="btn pri" data-x="share">Share</button>' : ''}<a class="btn${able ? '' : ' pri'}" href="${src}" download="tenner-top-10.png">Save Picture</a><button type="button" class="btn" data-x="done">Done</button></div>`;
@@ -647,7 +651,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     return `<main class="page ov" data-k="ov"><div class="hd"><h1>Top 10</h1>${phone ? '' : tools(false)}${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}</div>${phone ? tools(false) : ''}
 ${uk ? `<div class="ov-b${got.length ? '' : ' solo'}"><a class="ov-uk" data-k="uk${uk.k}" ${chartTo('all')}>${im(wd(uk.t, 'w1280')).replace('loading="lazy" ', '')}<b>${uk.n}</b><span class="cp"><span class="sb">The UK’s No. ${uk.n} ${W[w]}</span><span class="nm">${esc(uk.t.title)}</span><span class="sb">${s.day ? stamp() : everyOn(uk.t).length ? where(everyOn(uk.t)[0]) : ''}</span></span><span class="btn">UK Top 10</span></a>
 ${got.length ? `<section class="ov-c" data-k="c"><h2>${changed ? 'What’s Changed' : 'On the Charts'}</h2><div>${got.map(([h, t, at, say]) => `<a data-k="${h}" ${to(t)}>${im(wd(t, phone ? 'w780' : 'w300'))}<span class="cp"><span class="sb">${h}</span><span class="nm">${esc(t.title)}</span><span class="sb">${esc(at)}</span></span><span class="ov-v">${say}</span></a>`).join('')}</div></section>` : ''}</div>` : bare(w, 'in the UK')}
-<section class="ov-a" data-k="a"><h2>Every Service</h2><div class="ov-g">${SVCS().map(block).join('')}</div><p class="dim">${stamp()}</p></section>${wide('all', w)}</main>`;
+<section class="ov-a" data-k="a"><h2>Every Service</h2><div class="ov-g">${SVCS().map(block).join('')}</div><p class="dim src">${stamp()}${byFlix('all', w)}</p></section>${wide('all', w)}</main>`;
   }
   // the worldwide chart, under the UK's: only what streams here, in TMDB's order
   const wide = (k, w) => k !== 'all' || s.day ? '' : shelf(`Charts Worldwide: ${W[w]}s`, nowOf('world', w).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t) && !(s.unseen && seen(x.k))).map((x) => cardOf(x.t, { n: x.n }))).replace('class="shelf', 'class="shelf wld');
@@ -658,7 +662,7 @@ ${got.length ? `<section class="ov-c" data-k="c"><h2>${changed ? 'What’s Chang
     tenDays(); const past = (t) => { const j = data.ten && !s.day && journey(t, k); return j && j.days > 1 ? `${lately(j)}, best No. ${j.best}` : ''; }, l = listOf(k, w), t = l[0]?.t.bd ? l[0].t : null, go = t && watch(t, k);
     return `<main class="page one" data-k="one"><div class="hd"><h1>Top 10</h1>${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}</div>
 ${picks(k)}${tools()}${news(k, w)}
-<section data-k="${k}${w}" aria-label="Top ${W[w]}s ${on}">${t ? `<div class="topone"><a href="?t=${t.k}" ${act('go', '?t=' + t.k)}><img src="${IMG}w780${t.bd}" alt=""><b>${l[0].n}</b><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb"><span>${esc([t.g[0], t.year].filter(Boolean).join(', '))}</span></span>${past(t) ? `<span class="sb"><span>${past(t)}</span></span>` : ''}${alsoOn(t)}</span></a>${go?.href ? `<a class="btn pri" href="${esc(go.href)}" target="_blank" rel="noopener" aria-label="${esc(go.label)}">Watch</a>` : ''}</div>` : ''}${l.length ? `<div class="cols"><div>${l.slice(t ? 1 : 0).map((x) => row(x.t, { ...x, also: alsoOn(x.t), past: past(x.t) })).join('')}</div></div><p class="dim">${stamp()}</p>` : bare(w, on)}</section>${wide(k, w)}</main>`;
+<section data-k="${k}${w}" aria-label="Top ${W[w]}s ${on}">${t ? `<div class="topone"><a href="?t=${t.k}" ${act('go', '?t=' + t.k)}><img src="${IMG}w780${t.bd}" alt=""><b>${l[0].n}</b><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb"><span>${esc([t.g[0], t.year].filter(Boolean).join(', '))}</span></span>${past(t) ? `<span class="sb"><span>${past(t)}</span></span>` : ''}${alsoOn(t)}</span></a>${go?.href ? `<a class="btn pri" href="${esc(go.href)}" target="_blank" rel="noopener" aria-label="${esc(go.label)}">Watch</a>` : ''}</div>` : ''}${l.length ? `<div class="cols"><div>${l.slice(t ? 1 : 0).map((x) => row(x.t, { ...x, also: alsoOn(x.t), past: past(x.t) })).join('')}</div></div><p class="dim src">${stamp()}${byFlix(k, w)}</p>` : bare(w, on)}</section>${wide(k, w)}</main>`;
   }
   // Top 10 on a computer: the ten down the left, and whichever one is picked filling the page behind them
   let tenWas = '', tenIs = '';
@@ -674,7 +678,7 @@ ${picks(k)}${tools()}${news(k, w)}
     const facts = t ? [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean) : [];
     return `<main class="ten" data-k="ten"><div class="ten-p" aria-hidden="true"><div>${t ? [tenWas, tenIs].filter((v, i, a) => v && a.indexOf(v) === i).map((v) => backdrop(T.get(v))).join('') : ''}</div></div>
 <div class="ten-h"><h1 class="ten-s">Top 10 ${W[w]}s ${on}</h1><button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>${picks(k)}${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}</div><div class="ten-b">${news(k, w)}${tools()}</div>
-${t ? `<div class="ten-g"><section class="ten-l" aria-label="Top ${W[w]}s ${on}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${alsoOn(v)}${move(mv)}</button>`).join('')}<p class="dim">${stamp()}</p></section>
+${t ? `<div class="ten-g"><section class="ten-l" aria-label="Top ${W[w]}s ${on}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${alsoOn(v)}${move(mv)}</button>`).join('')}<p class="dim src">${stamp()}${byFlix(k, w)}</p></section>
 <section class="ten-d" data-k="d-${t.k}" aria-label="${esc(t.title)}"><h2 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h2><div class="meta">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}${t.c ? `<span class="age">${esc(t.c)}</span>` : ''}</div>
 ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="gh" style="height:63px"></div>' : ''}<ul>${won.map(([i, a, b]) => `<li>${i}<span class="cp"><span class="nm">${esc(a)}</span><span class="sb"><span>${esc(b)}</span></span></span></li>`).join('')}</ul>${s.day ? '' : trail(t, k)}
 <div class="acts">${go?.href ? `<a class="btn pri" href="${esc(go.href)}" target="_blank" rel="noopener" aria-label="${esc(go.label)}" title="${esc(go.label)}">${go.face}</a>` : ''}${btn('save', `${savedSet.has(t.k) ? I.tick : I.plus}Watchlist`, { v: t.k, al: savedSet.has(t.k) ? 'In Watchlist' : 'Add to Watchlist' })}<a class="btn" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)} aria-label="More Info: ${esc(t.title)}">More Info</a></div></section></div>` : bare(w, on)}${wide(k, w)}</main>`;
@@ -752,7 +756,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         shelf('Classic Films', pickOf('classics', had).map((t) => cardOf(t, { sub: t.year }))),
         shelf('Leaving Soon', leaving.map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)).map((x) => cardOf(x.t, { sub: [x.season > 1 && `Season ${x.season}`, when(x.date)].filter(Boolean).join(', ') })), { all: '#new' }),
         shelf('Coming Soon', coming().slice(0, 18).map((x) => small.matches ? dated(x) : cardOf(x.t, { sub: [x.season > 1 && `Season ${x.season}`, when(x.date)].filter(Boolean).join(', ') })), { all: '#new' }),
-      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${few(abroad()).length ? ', worldwide trends from Trakt' : ''}. <a href="https://tv.tenner.stream/">Tenner TV (Beta)</a> <a href="about.html">About Tenner</a> <a href="contact.html">Contact</a></p></div></main>`;
+      ].join('')}<p class="dim foot-note">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${Object.keys(flix).length ? `, services’ Top 10s from <a href="${FLIX}streaming/united-kingdom/" target="_blank" rel="noopener">FlixPatrol</a>` : ''}${few(abroad()).length ? ', worldwide trends from Trakt' : ''}. <a href="https://tv.tenner.stream/">Tenner TV (Beta)</a> <a href="about.html">About Tenner</a> <a href="contact.html">Contact</a></p></div></main>`;
     },
     new() {
       if (!data.new) return wait('New', 'new');
