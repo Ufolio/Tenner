@@ -23,7 +23,7 @@
     play: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.200v9.600L10.500 6z"/></svg>', pause: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.500 1.500h2.500v9H2.500zM7 1.500h2.500v9H7z"/></svg>',
   };
 
-  const NAV = [['home', 'Home'], ['new', 'New'], ['top10', 'Top 10'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
+  const NAV = [['home', 'Home'], ['top10', 'Top 10'], ['new', 'New'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
   const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.prefs.get().seenoff === false ? {} : st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
@@ -37,7 +37,7 @@
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
   const wall = (l) => { const n = Math.ceil(l.length / 2), row = (x) => x.length > 5 ? `<div>${[...x, ...x, ...x, ...x].map((p) => `<img src="https://image.tmdb.org/t/p/w342${esc(p)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''; return `<div class="wall" aria-hidden="true">${row(l.slice(0, n))}${row(l.slice(n))}</div>`; };
-  // My Tenner: { films, eps, hours, saved, genres: [[name, score]], on: [[service, score]] }
+  // What You've Watched: { films, eps, hours, saved, genres: [[name, score]], on: [[service, score]] }
   const tally = (m, service) => {
     const bars = (h, l, name) => l.length ? `<div><h3>${h}</h3>${l.map(([k, n]) => `<div class="li" data-k="${esc(k)}">${name(k)}<span class="bar"><i style="transform:scaleX(${(n / l[0][1]).toFixed(3)})"></i></span></div>`).join('')}</div>` : '';
     return `<div class="sums">${[[m.films, m.films === 1 ? 'film watched' : 'films watched'], [m.eps, m.eps === 1 ? 'episode watched' : 'episodes watched'], [m.hours, m.hours === 1 ? 'hour watched' : 'hours watched'], [m.saved, 'on your Watchlist']].map(([n, w]) => `<div><b>${n.toLocaleString('en-GB')}</b><span class="dim">${w}</span></div>`).join('')}</div>${m.genres.length ? `<div class="favs">${bars('Favourite Genres', m.genres, (g) => `<span class="cp">${esc(g.replace(' & ', ' and '))}</span>`)}${bars('Where You Watch Most', m.on, service)}</div>` : '<p class="dim">Mark what you’ve watched, or tick off episodes, and your favourites build up here.</p>'}`;

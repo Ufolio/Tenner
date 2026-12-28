@@ -2,7 +2,7 @@
 // and shown with their permission as long as they're credited with a link, so every chart from here says so on the site.
 // The plan allows about 1,000 calls a month, so each service is asked for a few times a day until that day's chart is in, and never past
 // the caps below. The answers are kept in data/flixpatrol.json. Whatever's missing, late or odd, Tenner's own way of ranking stands in.
-const API = 'https://api.flixpatrol.com/v2', V = 2, A_DAY = 30, A_MONTH = 900;
+const API = 'https://api.flixpatrol.com/v2', V = 2, A_DAY = 29, A_MONTH = 900;   // (29 a day is under the 900 in the longest month, so there's always some left for its last days)
 // their number for each service, checked against its name before it's trusted
 const CO = {
   netflix: ['cmp_IA6TdMqwf6kuyQvxo9bJ4nKX', /^netflix$/i], disney: ['cmp_oGtsgdpOrjIu3XzTEnWPt87Y', /^disney\s?(\+|plus)$/i], prime: ['cmp_qypvowjqFhEIpCc0HlQ6VoYk', /^(amazon )?prime( video)?$/i],

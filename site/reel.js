@@ -16,9 +16,9 @@ window.tnReel = (x) => {
 
   // ---------- what a trailer looks like ----------
   const words = (t) => {
-    const w = x.watch(t), kept = x.kept(t.k), save = t.soon && !kept ? 'Remind Me' : `${kept ? I.tick : I.plus}Watchlist`;
+    const w = x.watch(t);
     return `<div class="rl-i"><p class="on">${x.badge(t)}${esc(x.claim(t))}</p><h2>${esc(t.title)}</h2><p class="meta">${[t.year, t.g[0], t.c && `Rated ${t.c}`, t.r && !t.soon && window.tnStore.prefs.get().ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean).map((v) => `<span>${esc(v)}</span>`).join('')}</p>${t.ov ? `<p class="ln">${esc(t.ov)}</p>` : ''}</div>
-<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', save, { c: w?.href ? '' : 'pri', v: t.k, al: kept ? 'In Watchlist' : t.soon ? `Remind me about ${t.title}` : 'Add to Watchlist' })}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div>`;
+<div class="acts">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : ''}${btn('save', x.face(t), { c: w?.href ? '' : 'pri', v: t.k, al: x.keepFor(t) })}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div>`;
   };
   const slide = (t) => `<section class="rl-s" aria-label="${esc(t.title)}"><div class="rl-f"><img src="${wide(t, 'w1280')}" alt="" loading="lazy" decoding="async"><button type="button" class="rl-p" data-r="play" aria-label="Play trailer">${I.play}</button><p class="rl-m"></p></div><div class="rl-t">${words(t)}</div></section>`;
   const cur = () => reel.children[i];

@@ -25,24 +25,25 @@ export function due(now) {
 // f: what was found (gather, below). Every row is [name, what it gives Tenner, how it is, all right?]
 export function compose(f) {
   const { now } = f, at = (t) => Date.parse(t) || 0, row = (name, what, t, max, say) => [name, what, say || (t > 0 ? ago(t, now) : 'Couldn’t be read'), now - t < max * H];
+  const held = !(now - at(f.trending) < 3 * H), waits = (r) => held && !r[3] ? [r[0], r[1], 'Waits for TMDB', true] : r;   // (these are only asked once TMDB has answered)
   const rows = [
     row('TMDB', 'Charts, titles and pictures', at(f.trending), 3),
-    row('Wikipedia', 'What the UK is looking up', at(`${f.uk}T23:59:59Z`), 72, f.uk ? `Up to ${day(f.uk)}` : 'No figures'),
-    row('Trakt', 'Trending and most anticipated', at(f.trakt), 6),
-    row('Netflix', 'Its official Top 10', at(f.netflix), 16 * 24, f.netflix ? `Week to ${day(f.netflix)}` : 'No chart'),
-    ...(f.flix ? [row('FlixPatrol', 'Services’ UK Top 10s', at(`${f.flix.last}T23:59:59Z`), 96, f.flix.last ? `${many(f.flix.n, 'service')}, up to ${day(f.flix.last)}` : 'No charts')] : []),
+    waits(row('Wikipedia', 'What the UK is looking up', at(`${f.uk}T23:59:59Z`), 72, f.uk ? `Up to ${day(f.uk)}` : 'No figures')),
+    waits(row('Trakt', 'Most anticipated', at(f.trakt), 6)),
+    waits(row('Netflix', 'Its official Top 10', at(f.netflix), 16 * 24, f.netflix ? `Week to ${day(f.netflix)}` : 'No chart')),
+    ...(f.flix ? [waits(row('FlixPatrol', 'Services’ UK Top 10s', at(`${f.flix.last}T23:59:59Z`), 96, f.flix.last ? `${many(f.flix.n, 'service')}, up to ${day(f.flix.last)}` : 'No charts'))] : []),
     row('Watchmode', 'New releases', at(f.fresh), 48),
     row('Wikidata', 'Awards', at(f.awards), 240),
-    row('Full catalogue', f.titles ? `${num(f.titles)} titles` : 'Browse and search', at(f.all), 50),
+    waits(row('Full catalogue', f.titles ? `${num(f.titles)} titles` : 'Browse and search', at(f.all), 50)),
     row('Accounts service', 'Sign-in, alerts and emails', at(f.accounts), 4),
   ];
   const use = [
-    ...(f.flix ? [[`FlixPatrol: ${num(f.flix.calls)} of about 1,000 calls used this month`, f.flix.calls < 850, `FlixPatrol’s allowance is running low: ${num(f.flix.calls)} of about 1,000 calls used this month`]] : []),
+    ...(f.flix ? [[`FlixPatrol: ${num(f.flix.calls)} of about 1,000 calls used this month`, f.flix.calls < 900, `FlixPatrol’s allowance is running low: ${num(f.flix.calls)} of about 1,000 calls used this month`]] : []),
     f.credits ? [`Watchmode: ${num(f.credits[0])} of ${num(f.credits[1])} used this month`, f.credits[0] < f.credits[1] * .8, `Watchmode’s allowance is running low: ${num(f.credits[0])} of ${num(f.credits[1])} used this month`] : ['Watchmode’s allowance couldn’t be read this week', true],
     f.days > 0 ? [`tenner.stream is paid for until ${new Date(now + f.days * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, f.days > 45, `Renew tenner.stream: it runs out in ${many(f.days, 'day')}`] : ['The renewal date for tenner.stream couldn’t be read this week', true],
     ...(f.runs ? [[`The update job ran ${many(f.runs[0], 'time')} this week, and ${f.runs[1] ? `${f.runs[1]} reported a problem` : 'none reported a problem'}`, true]] : []),
   ];
-  const wrong = [...new Set([...f.fails, ...rows.filter((r) => !r[3]).map((r) => `${r[0]} needs a look: ${r[2][0].toLowerCase()}${r[2].slice(1)}`), ...use.filter((u) => !u[1]).map((u) => u[2])])];
+  const wrong = [...new Set([...f.fails, ...rows.filter((r) => !r[3] && !f.fails.some((x) => x.toLowerCase().includes(r[0].toLowerCase()))).map((r) => `${r[0]} needs a look: ${r[2][0].toLowerCase()}${r[2].slice(1)}`), ...use.filter((u) => !u[1]).map((u) => u[2])])];
   const well = !wrong.length, subject = well ? 'Tenner is healthy' : `Tenner: ${many(wrong.length, 'thing')} to look at`;
   const lead = well ? `All ${num(f.passed)} checks passed. There’s nothing you need to do.` : `${num(f.passed)} checks passed, and ${wrong.length === 1 ? 'one thing needs' : `${wrong.length} things need`} a look. Ask Claude to look into ${wrong.length === 1 ? 'it' : 'them'}, and paste in what’s below.`;
   const text = `${subject}\n\n${lead}\n${well ? '' : `\nWhat needs a look\n${wrong.map((x) => `- ${x}`).join('\n')}\n`}\nWhere Tenner gets its information\n${rows.map((r) => `- ${r[0]} (${r[1]}): ${r[2]}`).join('\n')}\n\nAllowances and renewals\n${use.map((u) => `- ${u[0]}`).join('\n')}\n\nSent every Monday by Tenner itself. If one doesn’t arrive, the daily check will say so.`;
@@ -56,7 +57,7 @@ export function compose(f) {
 const check = () => new Promise((yes) => execFile(process.execPath, [fileURLToPath(new URL('check-live.mjs', import.meta.url))], { timeout: 100000, env: { ...process.env, HEALTH: '1' } }, (_, out) => yes(String(out).split('\n'))));
 async function gather(now) {
   let l = await check(); if (l.some((x) => /^FAIL/.test(x))) { await new Promise((r) => setTimeout(r, 45000)); l = await check(); }   // a passing wobble says nothing
-  const fails = l.filter((x) => /^FAIL/.test(x)).map((x) => x.replace(/^FAIL\s*/, '')), passed = l.filter((x) => /^\s*ok /.test(x)).length; if (!passed) fails.push('The checks themselves couldn’t be run');
+  const fails = l.filter((x) => /^FAIL/.test(x)).map((x) => x.replace(/^FAIL\s*/, '')), passed = l.filter((x) => /^\s*ok /.test(x)).length; if (!passed && !fails.length) fails.push('The checks themselves couldn’t be run');
   const gh = { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }, since = new Date(now - 7 * 864e5).toISOString().slice(0, 19), runs = (q) => get(`https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml/runs?event=schedule&per_page=1&created=%3E%3D${since}Z${q}`, gh).then((d) => d.total_count);
   const [credits, days, ran, accounts] = await Promise.all([
     get('https://api.watchmode.com/v1/status/', { 'X-API-Key': process.env.WATCHMODE_API_KEY || '' }).then((d) => (d.quota > 0 ? [d.quotaUsed, d.quota] : null)).catch(() => null),

@@ -60,6 +60,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   const ask2 = async (q) => { const r = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { headers: { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, signal: AbortSignal.timeout(40e3) }); if (!r.ok) throw new Error(`Wikidata said ${r.status}`); return (await r.json()).results.bindings; };
   try {
     const got = await ask2(`SELECT ?a ?l ?m ?t WHERE { VALUES ?a { ${AWARDS.flatMap((a) => a.slice(2)).map(([q]) => `wd:${q}`).join(' ')} } ?a rdfs:label ?l . FILTER(LANG(?l) = "en") ?x wdt:P166 ?a . OPTIONAL { ?x wdt:P4947 ?m } OPTIONAL { ?x wdt:P4983 ?t } FILTER(BOUND(?m) || BOUND(?t)) }`);
+    if (!got.length) throw new Error('an empty answer');
     for (const [id, name, ...from] of AWARDS) {
       const ok = from.filter(([q, label]) => { const b = got.find((x) => x.a.value.endsWith(`/${q}`)); if (b && fold(b.l.value) !== fold(label)) { warn('Collections', `${q} is ${b.l.value}, not ${label}`); return false; } return b; }).map(([q]) => q);
       add(awards, id, name, titles(got.filter((x) => ok.some((q) => x.a.value.endsWith(`/${q}`))).flatMap((x) => [x.m && `m${x.m.value}`, x.t && `t${x.t.value}`]).filter(Boolean)).filter((x) => x.v >= 20).sort((a, b) => b.d - a.d));
