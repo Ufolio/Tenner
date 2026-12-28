@@ -4,7 +4,7 @@
 // services. Sent through Resend, only to an address that's been confirmed (a password account's checked email, or the
 // Google account's). Every email has a one-tap unsubscribe link (and the List-Unsubscribe header mail apps show).
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
-import { othersFull, over, sendMail } from './auth.js';
+import { DIGESTS, othersFull, over, sendMail } from './auth.js';
 import { DATA, nextEpisode, openBook, saveBook, ukNow } from './push.js';
 import { heldIds } from './staff.js';
 
@@ -41,14 +41,14 @@ export async function digestRun(env, force = false) {
   const get = (p) => fetch(`${DATA}/data/${p}?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [fresh, week] = await Promise.all([get('new.json'), get('week.json')]);
   if (!fresh) return;   // the site didn't answer: the next hour tries again
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS digests (user_id TEXT PRIMARY KEY, day TEXT NOT NULL, sent INTEGER NOT NULL)').run();
+  await env.DB.prepare(DIGESTS).run();
   // everyone with the Sunday email on, and the confirmed address to send it to
   const { results = [] } = await env.DB.prepare(`SELECT u.id, u.name, d.data, COALESCE(v.email, CASE WHEN u.google_sub IS NOT NULL THEN u.email END) AS email
     FROM userdata d JOIN users u ON u.id = d.user_id LEFT JOIN passwords p ON p.user_id = u.id LEFT JOIN verified v ON v.email = p.email AND v.user_id = u.id
       LEFT JOIN digests g ON g.user_id = u.id
     WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? AND (v.email IS NOT NULL OR (u.google_sub IS NOT NULL AND u.email IS NOT NULL)) ORDER BY COALESCE(g.day, ''), u.created LIMIT 60`).bind(day).all();   // whoever's waited longest goes first
   let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0, later = false;
-  const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) VALUES (?, ?, ?)').bind(u.id, day, s).run();
+  const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) SELECT id, ?, ? FROM users WHERE id = ?').bind(day, s, u.id).run();
   const off = await heldIds(env);   // accounts staff have locked, suspended or banned
   await openBook(env);   // today's look-ups, shared with the morning alerts
   for (const u of results) {
@@ -60,6 +60,7 @@ export async function digestRun(env, force = false) {
     const mail = await build(env, u, d, fresh, week, day);
     if (mail === undefined) { later = true; continue; }   // (what was found is kept, so the next hour starts further on)
     if (!mail) { await done(u, 0); continue; }
+    if (!await env.DB.prepare(`SELECT 1 FROM userdata WHERE user_id = ? AND data LIKE '%"digest":true%'`).bind(u.id).first()) continue;   // deleted, or switched off, since the run began
     if (await othersFull(env) || await over(env, 'mail', 95, 864e5)) break;   // counted with the day's other post, leaving some for people's accounts
     const s = await sendMail(env, u.email, mail.subject, { ...mail, idem: `digest/${day}/${u.id}` }).catch(() => false);
     if (s) { sent++; await done(u, 1); } else if (s === null) await done(u, 0); else failed++;   // (an address that's refused doesn't hold up everybody else's)
