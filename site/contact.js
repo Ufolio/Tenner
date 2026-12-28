@@ -21,7 +21,7 @@
     const all = `Contact form\nName: ${name}\nEmail: ${mail}\nAbout: ${about}\n\n${text}`;   // the service takes 1,000 characters: the boxes' own limits keep it under
     try {
       const r = await fetch(`${API}/feedback`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: all, page: '/contact', contact: { name, email: mail, text: `About: ${about}\n\n${text}` } }), signal: AbortSignal.timeout(15000) }); if (!r.ok) throw r;
-const w = $('#write'); w.classList.add('sent'); w.innerHTML = `<span class="ok" aria-hidden="true">${window.tnFrame.I.tick}</span><h2 tabindex="-1">Message Sent</h2><p class="dim">Thank you, ${esc(name)}. We’ll reply to ${esc(mail)}, usually within a day.</p>`; w.querySelector('h2').focus({ preventScroll: true }); w.scrollIntoView({ block: 'center', behavior: window.tnFrame.still() ? 'auto' : 'smooth' });
+const w = $('#write'); w.classList.add('sent'); w.innerHTML = `<span class="ok" aria-hidden="true">${window.tnFrame.I.tick}</span><h2 tabindex="-1">Message Sent</h2><p class="dim">Thank you, ${esc(name)}. We’ll reply to ${esc(mail)}, usually within 24hrs.</p>`; w.querySelector('h2').focus({ preventScroll: true }); w.scrollIntoView({ block: 'center', behavior: window.tnFrame.still() ? 'auto' : 'smooth' });
     } catch (x) {
       b.disabled = false; say.innerHTML = `${x?.status === 429 ? 'That’s a lot for one day.' : 'That didn’t send.'} <a class="link" href="mailto:${MAIL}?subject=${encodeURIComponent('Tenner')}&body=${encodeURIComponent(text)}">Email us instead</a>`;
     }

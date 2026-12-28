@@ -351,7 +351,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* a locked Watchlist, with what's trending drifting behind it */
 .app main[data-k=wl]:has(>.wall){position:relative;overflow:hidden;min-height:100%}.app main[data-k=wl]>.wall{top:88px;height:408px;-webkit-mask-image:linear-gradient(transparent,#000 12% 46%,transparent 96%);mask-image:linear-gradient(transparent,#000 12% 46%,transparent 96%)}.app main[data-k=wl]>.wall+.hd{margin-top:0}.app main[data-k=wl]>.wall~.none{position:relative;z-index:1;margin-top:408px;padding:0 0 40px}
 .you{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}.app .page>.you{margin-top:88px}
-.page>.you:before{content:"";position:absolute;z-index:-1;left:50%;top:-40px;width:720px;max-width:100%;height:300px;transform:translateX(-50%);background:radial-gradient(closest-side,var(--win) 45%,transparent)}.page>.you{z-index:1}
+.page>.you:before{content:"";pointer-events:none;position:absolute;z-index:-1;left:50%;top:-40px;width:720px;max-width:100%;height:300px;transform:translateX(-50%);background:radial-gradient(closest-side,var(--win) 45%,transparent)}.page>.you{z-index:1}
 .app .you .av{width:80px;height:80px;font-size:34px;margin-bottom:8px;background:hsl(var(--h,211) 72% 46%)}.you .av svg{width:40px;height:40px}.you p{color:var(--dim)}.app .you>:is(.btn,.acts){margin-top:12px}
 .app .page>.glance{margin-top:32px}.glance{display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-areas:"mine see" "have see" "cards see";gap:16px 24px;align-items:start}.glance .mine{grid-area:mine}.have{grid-area:have}.cards{grid-area:cards;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px;align-items:start}.cards>div{display:grid;gap:16px}.glance aside{grid-area:see;position:sticky;top:24px}
 .app .glance .box{padding:16px 20px;margin:0}.app .cards .box{padding-bottom:8px}.app .glance h2{font-size:var(--t3);font-weight:700;letter-spacing:-.01em}.app .cards h2{margin-bottom:4px}.app .glance .li{min-height:48px}.cards .box>.looks+.li{border-top:0}
@@ -720,7 +720,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* Contact */
 .ctc .you p{text-wrap:balance}
 /* the form is a sheet you write on, like a new email: lines with hairlines between them, then the page */
-.app .ctc>:is(.mail,.fcs,.who-we){max-width:760px;margin-left:auto;margin-right:auto}.app .ctc>.mail{margin-top:32px;padding:4px 24px 16px}.app .ctc>.fcs{margin-top:16px}
+.app .ctc>:is(.mail,.fcs,.who-we){max-width:760px;margin-left:auto;margin-right:auto}.app .ctc>.mail{position:relative;z-index:1;margin-top:32px;padding:4px 24px 16px}.app .ctc>.fcs{margin-top:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .mln{display:flex;align-items:center;gap:16px;min-height:56px;border-bottom:1px solid var(--sep);transition:border-color .2s}.mln>span{flex:none;width:52px;color:var(--dim);font-size:15px}.mln:focus-within:not(:has(.seg)){border-color:var(--acc)}.mln:has([aria-invalid]){border-color:#ff453a}
 .app .mail :is(input,textarea){display:block;width:100%;min-width:0;border:0;padding:0;background:none;color:inherit;font:400 16px/1.5 var(--font);outline:none;caret-color:var(--acc)}.app .mail input{height:55px;font-weight:500}.mail ::placeholder{color:var(--dim);opacity:.8;font-weight:400}
 .app .mail textarea{min-height:232px;max-height:60vh;padding:18px 0;resize:none;field-sizing:content}.mail .mln .seg{flex:1;max-width:420px}.app .mail .seg button{flex:1 1 auto;padding:0 6px}
