@@ -8,6 +8,12 @@ const STREAMS = /netflix|prime video|amazon|disney\+|hulu|apple|peacock|paramoun
 const NEXTDAY = new Set([157950]);   // NCIS: Sydney: filed under Australia, on CBS the evening before Paramount+ here
 const ONTIME = new Set(['2026-12-25']);
 export const plus = (d, n) => (!d || !n || ONTIME.has(d) ? d : new Date(Date.parse(`${d}T12:00Z`) + n * 864e5).toISOString().slice(0, 10));
+// how long an episode usually is: the middle one of the first season's, as the newest can be a finale twice as long (Stranger Things: 129 minutes).
+// d: TMDB's page for a show, asked for with season/1
+export function usual(d) {
+  const l = (d['season/1']?.episodes || []).map((e) => e.runtime).filter((m) => m > 0).sort((a, b) => a - b);
+  return d.episode_run_time?.[0] || l[l.length >> 1] || d.last_episode_to_air?.runtime || null;
+}
 export function ukLate(d) {   // d: TMDB's page for a show. dl: days to add, us: nobody's said when the UK gets it
   const nets = (d.networks || []).map((x) => x.name || ''), has = (r) => nets.some((n) => r.test(n)), real = (d.genres || []).some((g) => /Documentary|Reality|Talk|News/.test(g.name));
   if (NEXTDAY.has(d.id)) return { dl: 1 };

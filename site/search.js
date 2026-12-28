@@ -19,31 +19,34 @@
     const T = new Map(), get = (n) => fetch(`data/${n}.json`).then((r) => r.ok ? r.json() : null).catch(() => null), day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), today = day.format(new Date()), l = (x) => Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [];
     const put = (k, x) => { const t = T.get(k); if (!t) T.set(k, { k, type: k[0] === 'm' ? 'movie' : 'tv', s: [], ...x }); else for (const f in x) if (x[f] && !(Array.isArray(x[f]) ? t[f]?.length : t[f])) t[f] = x[f]; return T.get(k); };
     const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: String(x.title || ''), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
-    let sets = [], hot = [], fresh = [], began = 0, asOf = 0, lock, no18, hid;   // (read again now and then, not for every title)
-    return {
-      size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets,
-      ok: (t) => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } return !!t?.img && !hid[t.k]?.[0] && !(no18 && ['18', 'R18', '', undefined].includes(t.c)) && (!lock || t.c === 'U' || t.c === 'PG'); },
+    let sets = [], hot = [], fresh = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid;
+    const rules = () => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } };   // (read again now and then, not for every title)
+    const self = {
+      size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets, ready: () => ready, busy: () => began === 2 && !full,   // busy: every title is still on its way
+      ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && ['18', 'R18', '', undefined].includes(t.c)) && (!lock || t.c === 'U' || t.c === 'PG'); },
       take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: String(x.title || ''), year: +x.year || null, img: file(x.poster) })),
       tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
       start() {
         if (began) return; began = 1;
-        get('trending').then((d) => { const o = d?.overall || {}; for (const s of l(d?.services)) for (const w of ['tv', 'movie']) for (const x of l(s[w])) if (x.id) { const t = card({ ...x, type: w }); if (!t.s.includes(s.key)) t.s = [...t.s, s.key]; } hot = [...Array(10).keys()].flatMap((i) => [['tv', l(o.tv)[i]], ['movie', l(o.movie)[i]]]).filter(([, x]) => x?.id).map(([type, x]) => card({ ...x, type })); find.fresh(); });
-        get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
-        get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items)).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, name: String(c.name || ''), pic: file(`/${st.get('tenner-lock') === '1' ? c.f || '' : c.b}.jpg`), n: c.k.length })); find.fresh(); });
+        const top = get('trending').then((d) => { const o = d?.overall || {}; for (const s of l(d?.services)) for (const w of ['tv', 'movie']) for (const x of l(s[w])) if (x.id) { const t = card({ ...x, type: w }); if (!t.s.includes(s.key)) t.s = [...t.s, s.key]; } hot = [...Array(10).keys()].flatMap((i) => [['tv', l(o.tv)[i]], ['movie', l(o.movie)[i]]]).filter(([, x]) => x?.id).map(([type, x]) => card({ ...x, type })); find.fresh(); });
+        const out = get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
+        Promise.all([top, out]).then(async () => { rules(); if (lock || no18) for (const [k, x] of Object.entries((await get('titles'))?.items || {})) if (T.has(k)) T.get(k).c ||= x?.c; }).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
+        get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items)).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? c.k.filter((k) => self.ok(T.get(k))).length : lock || no18 ? 0 : c.k.length; } })); find.fresh(); });
       },
       more() {
-        if (began > 1) return; began = 2; get('all').then((d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n)) return;
-          for (let i = 0; i < n; i++) { const id = d.t[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: String(d.n[i] || ''), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; t.s = d.sk.filter((x, j) => d.s[i] & 1 << j); t.pop = 1 - i / n; } find.fresh(); });
+        if (began > 1) return; began = 2; get('all').then((d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
+          for (let i = 0; i < n; i++) { const id = d.t[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: String(d.n[i] || ''), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; t.s = d.sk.filter((x, j) => d.s[i] & 1 << j); t.pop = 1 - i / n; } full = true; find.fresh(); });
       },
       all: (q) => { location.href = `./#q=${encodeURIComponent(q)}`; },
     };
+    return self;
   }
 
   // ---------- the search service ----------
   const asked = new Map();
   function ask(path) {   // undefined: on its way. null: it couldn't answer, and it's asked again in a while
     if (asked.has(path)) return asked.get(path).d; const e = { d: undefined }; asked.set(path, e);
-    fetch(API + path, { signal: AbortSignal.timeout?.(15e3) }).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((d) => { if (!Array.isArray(d?.results)) throw 0; e.d = d; if (path.startsWith('/search')) e.l = src.take(d); }).catch(() => { e.d = null; setTimeout(() => asked.delete(path), 15e3); }).then(find.fresh);
+    fetch(API + path, { signal: AbortSignal.timeout?.(15e3) }).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((d) => { if (!Array.isArray(d?.results)) throw 0; d.results = d.results.filter((x) => x && typeof x === 'object'); e.d = d; if (path.startsWith('/search')) e.l = src.take(d); }).catch(() => { e.d = null; setTimeout(() => asked.delete(path), 15e3); }).then(find.fresh);
   }
 
   // ---------- what's in it ----------
@@ -51,14 +54,14 @@
   const MOST = 24, art = (p, w = 'w342') => p ? `<img src="${IMG}${w}${esc(p)}" alt="" decoding="async" loading="lazy">` : '';
   const tile = (key, to, pic, name, sub, ico = '') => [key, `<a class="sk" href="./${esc(to)}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic || `<b>${esc(name)}</b>`}</span><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span></span></a>`];
   const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0]; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : ''); };
-  const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' ? p.dept : p.known?.[0] || p.dept || '');
+  const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' || st.prefs.get().no18 ? p.dept : p.known?.[0] || p.dept || '');
   const set = (c) => tile(`set-${c.id}`, `#collection/${c.id}`, art(c.pic, 'w780'), c.name, `${c.n} title${c.n === 1 ? '' : 's'}`);
   function look() {   // [the buttons, the tiles for the one that's on, a note when there are none]
     const now = fold(q) || q.trim().toLowerCase();
     if (!now) {
-      const seen = st.seen.map(), saved = st.saved.all().filter((x) => !seen[x.k]?.[0]).map((x) => src.get(x.k) || { k: x.k, type: x.type, title: x.title, year: x.year, img: file(x.poster), s: [] });
+      const seen = st.seen.map(), off = st.prefs.get().seenoff !== false, saved = st.saved.all().filter((x) => !off || !seen[x.k]?.[0]).map((x) => src.get(x.k) || { k: x.k, type: x.type, title: x.title, year: x.year, img: file(x.poster), s: [] });
       const l = [...src.tabs(), ['saved', 'Watchlist', saved]].map(([id, n, x]) => [id, n, x.filter(src.ok)]).filter((x) => x[2].length), on = l.find((x) => x[0] === tab) || l[0];
-      return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on };
+      return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && st.get('tenner-lock') !== '1' };
     }
     src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come)
     if (was !== now || had !== n) { const from = was && had === n && now.startsWith(was) ? near : src.titles(); nearFor = [now, n]; const got = [[], [], [], []]; for (const t of from) { const h = hit(t.title, now); if (h) got[h - 1].push(t); } near = got.reverse().flatMap((g) => g.sort((a, b) => (b.pop || 0) - (a.pop || 0))); }
@@ -68,10 +71,10 @@
       l = [...new Set([...l.filter((t) => hit(t.title, now) > 2), ...(asked.get(path)?.l || []).filter(src.ok), ...l])];
       people = (p?.results || []).filter((x) => file(x.photo) && x.pop > 1).slice(0, 12);
     }
-    const sets = now.length > 1 ? src.sets().filter((c) => c.n && foldName(c.name).includes(now)).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
+    const sets = now.length > 1 ? src.sets().filter((c) => foldName(c.name).includes(now) && c.n).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
     const star = people[0] && foldName(people[0].name) === now, lead = l.slice(0, star ? 0 : 6), by = { all: () => [...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
     const tabs = [['all', 'All', l.length + people.length + sets.length], ['tv', 'Shows', tv.length], ['movie', 'Films', films.length], ['people', 'People', people.length], ['sets', 'Collections', sets.length]].filter((x) => x[2]), on = tabs.some((x) => x[0] === tab) ? tab : 'all';
-    return { tabs, on, tiles: tabs.length ? by[on]() : [], wait: busy && !tabs.length, busy, failed };
+    return { tabs, on, tiles: tabs.length ? by[on]() : [], wait: (busy || src.busy()) && !tabs.length, failed };
   }
 
   // ---------- drawing it ----------
@@ -102,7 +105,7 @@
       else { box.className = 'fi-r off'; box.innerHTML = `<div class="none"><h2>${d.failed ? 'Search Couldn’t Load' : 'No Matches'}</h2><p class="dim">${d.failed ? 'Check your connection, then try again.' : st.get('tenner-lock') === '1' ? 'Family Mode only shows titles rated U or PG.' : 'Check the spelling, or try fewer words.'}</p></div>`; }
       if (!opening && !calm && old.size) glass.b.v += 150;   // the glass feels it land
     }
-    const n = d.tabs[0]?.[2] || 0, words = !q.trim() ? '' : d.wait ? 'Searching…' : `${n || 'No'} result${n === 1 ? '' : 's'}`, live = pane.querySelector('[role=status]'); if (live.textContent !== words) live.textContent = words;
+    const n = d.tabs[0]?.[2] || 0, words = !q.trim() ? '' : d.wait ? 'Searching…' : d.failed && !n ? 'Search couldn’t load' : `${n || 'No'} result${n === 1 ? '' : 's'}`, live = pane.querySelector('[role=status]'); if (live.textContent !== words) live.textContent = words;
     pane.classList.toggle('typed', !!q.trim() && !!n); arrows(); fit();
   }
   const arrows = () => { const [a, b] = pane.querySelectorAll('.arr button'); if (!a) return; const more = box.scrollWidth - box.clientWidth; a.parentElement.hidden = more < 8; a.disabled = box.scrollLeft < 4; b.disabled = box.scrollLeft > more - 4; };
@@ -110,7 +113,7 @@
   // ---------- the glass ----------
   // It's one outline: how wide and how far down it is, and how much its lower edge bows. Each is a spring, so it pours out of the
   // top edge as a drop, spreads, runs a little past its size and settles. Only the outline is redrawn; nothing inside is laid out again
-  const spring = (x, k, c) => ({ x, v: 0, to: x, k, c }), glass = { w: spring(0, 190, 21), h: spring(0, 210, 21), b: spring(0, 260, 15) }; let opening = false, going = false, closing = 0, tick = 0, last = 0;
+  const spring = (x, k, c) => ({ x, v: 0, to: x, k, c }), glass = { w: spring(0, 190, 21), h: spring(0, 210, 21), b: spring(0, 260, 15) }; let opening = false, going = false, went = false, closing = 0, tick = 0, last = 0;
   function outline() {
     const f = small.matches ? 0 : 44, W0 = pane.offsetWidth, cx = W0 / 2, h = Math.max(0, glass.h.x), full = W0 - 2 * f, w = Math.max(40, Math.min(glass.w.x, 1.02) * full), r = Math.min(44, h / 2), c = Math.min(small.matches ? 32 : 44, h / 2, w / 2), l = cx - w / 2, e = cx + w / 2, K = .45, b = Math.max(-w * .035, Math.min(w * .075, glass.b.x * Math.min(1, h / 120))), n = (x) => x.toFixed(1), y = h - c, g = (w / 2 - c) * .55;
     const d = `M${n(l - r)} 0C${n(l - r * K)} 0 ${n(l)} ${n(r * K)} ${n(l)} ${n(r)}L${n(l)} ${n(y)}C${n(l)} ${n(y + c * (1 - K))} ${n(l + c * K)} ${n(h)} ${n(l + c)} ${n(h)}C${n(l + c + g)} ${n(h)} ${n(cx - g)} ${n(h + b)} ${n(cx)} ${n(h + b)}C${n(cx + g)} ${n(h + b)} ${n(e - c - g)} ${n(h)} ${n(e - c)} ${n(h)}C${n(e - c * K)} ${n(h)} ${n(e)} ${n(y + c * (1 - K))} ${n(e)} ${n(y)}L${n(e)} ${n(r)}C${n(e)} ${n(r * K)} ${n(e + r * K)} 0 ${n(e + r)} 0Z`; pane.style.clipPath = `path("${d}")`; rim.setAttribute('d', d);   // (the hairline round it is the same line, so half of it shows)
@@ -124,7 +127,7 @@
   }
   const flow = () => { if (!tick) { last = performance.now(); tick = requestAnimationFrame(pour); } };
   function fit() {   // as tall as what's in it. On a phone, never under the keyboard
-    if (going) return; if (small.matches) { const v = window.visualViewport, room = Math.round((v ? v.height : innerHeight) - 20); if (room !== size) { size = room; pane.style.setProperty('--room', `${room}px`); } }
+    if (going) return; if (small.matches) { const v = window.visualViewport, room = Math.round((v ? v.height * v.scale : innerHeight) - 20); if (room !== size) { size = room; pane.style.setProperty('--room', `${room}px`); } }
     glass.h.to = pane.firstElementChild.offsetHeight; glass.w.to = 1; if (still()) { glass.h.x = glass.h.to; glass.w.x = 1; glass.b.x = 0; opening = false; outline(); } else flow();
   }
 
@@ -132,31 +135,33 @@
   function make() {
     el = document.createElement('dialog'); el.className = 'seek'; el.setAttribute('aria-label', 'Search');
     el.innerHTML = `<div class="fi"><div class="fi-in"><div class="fi-q">${I.find}<input type="search" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="80">${window.tnFrame.hint}<button type="button" class="every">Return for all results</button><button type="button" class="esc"><span>Esc to close</span><span>Cancel</span></button></div><div class="fi-b"><div class="fi-t" role="group" aria-label="Show"></div><div class="arr"><button type="button" class="btn sq" aria-label="Scroll back">${I.prev}</button><button type="button" class="btn sq" aria-label="Scroll forward">${I.next}</button></div></div><div class="fi-r"></div><p role="status"></p></div><svg class="rim" aria-hidden="true"><path/></svg></div>`;
-    app.append(el); pane = el.firstChild; box = pane.querySelector('.fi-r'); row = pane.querySelector('.fi-t'); rim = pane.querySelector('.rim path'); const inp = pane.querySelector('input'), all = () => { if (q.trim()) { const k = row.querySelector('[aria-pressed=true]')?.dataset.t; leave(); src.all([...q.trim()].slice(0, 80).join(''), k); } };
+    app.append(el); pane = el.firstChild; box = pane.querySelector('.fi-r'); row = pane.querySelector('.fi-t'); rim = pane.querySelector('.rim path'); const inp = pane.querySelector('input'), all = () => { if (q.trim()) { const k = row.querySelector('[aria-pressed=true]')?.dataset.t; went = true; leave(); src.all([...q.trim()].slice(0, 80).join(''), k); } };
     inp.addEventListener('input', () => { q = inp.value; clearTimeout(typing); typing = setTimeout(() => { settled = q; show(); }, 220); show(); });
-    inp.addEventListener('keydown', (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); all(); } else if (e.key === 'ArrowDown') { e.preventDefault(); box.querySelector('a')?.focus(); } });
+    inp.addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) return;   // still choosing characters (Safari only says so with 229)
+      if (e.key === 'Enter') { e.preventDefault(); all(); } else if (e.key === 'ArrowDown') { e.preventDefault(); box.querySelector('a')?.focus(); } });
     box.addEventListener('keydown', (e) => { const a = e.target.closest('.sk'), by = small.matches ? 3 : 1, l = [...box.querySelectorAll('a')], i = l.indexOf(a), to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: small.matches ? i + by : i, ArrowUp: small.matches ? i - by : -1 }[e.key]; if (i < 0 || to === undefined) return; e.preventDefault(); if (to < 0) inp.focus(); else l[to]?.focus(); });
     row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; show(); } });
     pane.querySelector('.esc').addEventListener('click', (e) => { e.preventDefault(); leave(); }); pane.querySelector('.every').addEventListener('click', (e) => { e.preventDefault(); all(); });
     pane.querySelectorAll('.arr button').forEach((b, i) => b.addEventListener('click', () => box.scrollBy({ left: (i ? 1 : -1) * box.clientWidth * .8, behavior: still() ? 'auto' : 'smooth' })));
     box.addEventListener('scroll', arrows, { passive: true }); box.addEventListener('touchmove', () => inp.blur(), { passive: true });   // the keyboard makes room as you scroll
-    box.addEventListener('wheel', (e) => { if (small.matches || Math.abs(e.deltaX) > Math.abs(e.deltaY) || box.scrollWidth <= box.clientWidth) return; e.preventDefault(); box.scrollLeft += e.deltaY; }, { passive: false });
+    box.addEventListener('wheel', (e) => { if (small.matches || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || box.scrollWidth <= box.clientWidth) return; e.preventDefault(); box.scrollLeft += e.deltaY; }, { passive: false });
     box.addEventListener('load', (e) => { e.target.dataset.ok = ''; }, true); box.addEventListener('error', (e) => { const i = e.target, p = i.closest?.('.ps'); if (p) p.innerHTML = `<b>${esc(p.nextElementSibling?.textContent || '')}</b>`; }, true);
-    let out = false; el.addEventListener('pointerdown', (e) => { out = e.target === el; }); el.addEventListener('click', (e) => { if (e.target === el && out) leave(); else if (e.target.closest('.sk[href]') && !(e.metaKey || e.ctrlKey || e.shiftKey)) setTimeout(leave); });
-    el.addEventListener('cancel', (e) => { e.preventDefault(); leave(); }); el.addEventListener('close', () => { if (!going) { cancelAnimationFrame(tick); tick = 0; } });
-    addEventListener('resize', () => { if (el.open) show(); }); window.visualViewport?.addEventListener('resize', () => { if (el.open) fit(); }); addEventListener('popstate', () => find.shut()); addEventListener('pageshow', (e) => { if (e.persisted && el.open) end(); });
+    let out = false; el.addEventListener('pointerdown', (e) => { out = e.target === el; }); el.addEventListener('click', (e) => { if (e.target === el && out) leave(); else if (e.target.closest('.sk[href]') && !(e.metaKey || e.ctrlKey || e.shiftKey)) { went = true; setTimeout(leave); } });
+    el.addEventListener('cancel', (e) => { e.preventDefault(); leave(); }); el.addEventListener('close', () => { if (!el.open) end(); });   // (closed by something else, such as the card for a locked account)
+    addEventListener('resize', () => { if (el.open) show(); }); small.addEventListener('change', () => { if (el.open) { row._h = ''; show(); } });   // (a phone's buttons sit elsewhere)
+    window.visualViewport?.addEventListener('resize', () => { if (el.open) fit(); }); addEventListener('popstate', () => find.shut()); addEventListener('pageshow', (e) => { if (e.persisted && el.open) end(); });
   }
   function open(words = '') {
     if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; if (!el) make(); src ||= find.source || files(); src.start();
     const inp = pane.querySelector('input'); if (el.open && !going) { inp.focus(); inp.select(); return; }
-    clearTimeout(closing); going = false; el.classList.remove('bye'); q = settled = inp.value = words; tab = ''; if (!el.open) { drawn = ''; row._h = ''; box.replaceChildren(); glass.w.x = .34; glass.h.x = 0; glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; opening = true; el.showModal(); if (!still()) pane.firstChild.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 70, easing: 'ease-out', fill: 'backwards' }); }
+    clearTimeout(closing); going = went = false; el.classList.remove('bye'); q = settled = inp.value = words; tab = ''; if (!el.open) { drawn = ''; row._h = ''; box.replaceChildren(); glass.w.x = .34; glass.h.x = 0; glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; opening = true; el.showModal(); if (!still()) pane.firstChild.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 70, easing: 'ease-out', fill: 'backwards' }); }
     document.documentElement.classList.add('finding'); glass.h.k = 210; glass.h.c = 21; outline(); inp.focus({ preventScroll: true }); if (words) inp.select(); show();
   }
   function leave() {   // back up into the edge it came from
     if (!el.open || going) return; if (still()) { end(); return; } going = true; el.classList.add('bye'); glass.h.to = -40; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; flow(); closing = setTimeout(end, 600);   // (and closed by then, even on a slow device)
   }
-  function end() { clearTimeout(closing); cancelAnimationFrame(tick); tick = 0; el.close(); document.documentElement.classList.remove('finding'); going = false; opening = false; el.classList.remove('bye'); clearTimeout(typing); }
+  function end() { clearTimeout(closing); cancelAnimationFrame(tick); tick = 0; el.close(); if (went) { went = false; if (!document.querySelector('dialog[open]')) app.querySelector('.body')?.focus({ preventScroll: true }); } document.documentElement.classList.remove('finding'); going = false; opening = false; el.classList.remove('bye'); clearTimeout(typing); }
 
   addEventListener('click', (e) => { const b = e.target.closest?.('[data-find]'); if (b && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); open(b.dataset.find); } });
-  addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(); if ((k === 'k' && mod) || (k === '/' && !mod && !e.target.closest?.('input,textarea,select'))) { if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; e.preventDefault(); open(); } });
+  addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if ((k === 'k' && mod) || (k === '/' && !mod && (going || !e.target.closest?.('input,textarea,select')))) { if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; e.preventDefault(); open(); } });
 })();

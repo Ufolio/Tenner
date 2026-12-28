@@ -19,7 +19,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { plus, ukLate, ukNext } from './uk-day.mjs';
+import { plus, ukLate, ukNext, usual } from './uk-day.mjs';
 import { buildFlix, flixNow } from './flixpatrol.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -773,7 +773,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
   const others = due.filter((k) => !chartKeys.has(k)), order = [...due.filter((k) => chartKeys.has(k)).slice(0, 350 - Math.min(100, others.length))]; order.push(...others.slice(0, 350 - order.length));
   const fetched = await pool(order.map((k) => async () => {
     const type = k[0] === 'm' ? 'movie' : 'tv', id = k.slice(1);
-    try { return [k, await tmdb(`/${type}/${id}`, { language: 'en-GB', append_to_response: `watch/providers,videos,images,${type === 'movie' ? 'release_dates' : 'content_ratings,external_ids'}`, include_image_language: 'en,null' })]; }
+    try { return [k, await tmdb(`/${type}/${id}`, { language: 'en-GB', append_to_response: `watch/providers,videos,images,${type === 'movie' ? 'release_dates' : 'content_ratings,external_ids,season/1'}`, include_image_language: 'en,null' })]; }
     catch { return [k, null]; }
   }));
   for (const [k, d] of fetched) {
@@ -786,7 +786,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
       : (d.content_ratings?.results || []).find((r) => r.iso_3166_1 === REGION)?.rating;
     const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type));
     const trailer = (vids.find((v) => v.type === 'Trailer' && v.official) || vids.find((v) => v.type === 'Trailer') || vids[0])?.key;
-    const runtime = type === 'movie' ? d.runtime : (d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || null);
+    const runtime = type === 'movie' ? d.runtime : usual(d);
     const uk = type === 'tv' ? ukNext(d, new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' })) : { dl: (d.production_companies || []).some((c) => /^HBO Documentary/.test(c.name)) ? 1 : undefined };   // shows: the next episode's day here, for the countdown
     // its logo, shown over the artwork in place of the name (English or wordless, the best liked; the file name only)
     const logo = (d.images?.logos || []).filter((x) => x.file_path && (x.iso_639_1 === 'en' || !x.iso_639_1) && x.aspect_ratio >= 1)
