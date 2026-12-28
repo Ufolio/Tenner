@@ -108,7 +108,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   menus, Peek). Add a new popup to that rule, never a glass of its own. Inside one, hide what scrolls under a bar with a mask, since glass on glass doesn't blur.
 - **Browse's own search box** is a real box (`data-i=q`): what it finds goes on Browse under the banner, at `#q=`. The banner's X puts it away on that device.
 - **Search** (`site/search.js`, on every page): a frosted panel that pours down from the top edge. Every other search box and button is only a way in to it
-  (`data-find`, with any words to start with), as are `/`, Command K and `#search`; nobody types in the menu itself, whose box looks just like Tenner TV's. The main site gives it its own titles and rules
+  (`data-find`, with any words to start with), as are `/`, Command K and `#search`; nobody types in the menu itself. The main site gives it its own titles and rules
   (`tnFind.source` in `tenner.js`), so Family Mode, hidden titles and dates match; About, Contact, Account, Legal and shared lists read the same data files. Before typing:
   Trending, New This Week, Leaving Soon, and Watchlist signed in; then All, Shows, Films, People, Collections. Return opens `#q=`, the full page. The glass is one
   `clip-path` drawn from three springs (`pour()`): only the outline moves, nothing inside is laid out again. With animations off it just appears.
@@ -118,7 +118,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   Shows or Films, the genre and Browse's sort and score are in the Filter sheet (`filt`, a `layer()`; `s.filt`), which has no address: Back closes it.
   The button is blue while something's filtered. Never bring back a third row of controls: the owner found it looked like a template.
   Posters in rows are 142 wide, New This Week and Out Now are wide pictures (`landed()`), and a locked Watchlist has posters drifting behind it (on computers too).
-- **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`). The sidebar on every page, Tenner TV's too, is one plain Apple grey (`--side`), completely still, ending in a hairline: no pictures behind it (the owner's rule). In Day the page
+- **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`). The sidebar on every page is one plain Apple grey (`--side`), completely still, ending in a hairline: no pictures behind it (the owner's rule). In Day the page
   behind the words is white, so they turn dark and the title's name stands in for its logo, as on Top 10. Phones keep the picture full width, with its logo in Day too; the grey buttons on it are solid in Day so they read.
 - **The spotlight** (`PIN` in `tenner.js`): one title that opens Home's splash and New, has a row with its films on Home, and a wide picture on Tonight and Browse (`band()`), from `from` to
   `lead`; then it's just one of the splashes until `until`. It never touches the charts, and shows whatever services and filters are chosen (the owner's choice); only marking it Not Interested hides it. Now: Harry Potter, 25 to 31 December 2026.
@@ -188,7 +188,6 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 
 ## How we work
 - **Tenner** goes live whenever something's ready, as often as needed.
-- **Tenner TV** is a separate project, in beta, and gets one update a week for new features and design changes, which wait on a branch until then (the owner's choice, 27 December 2026). New features only when the owner asks. Bug fixing sessions cover it, and its bug fixes go live as soon as they're ready, like Tenner's.
 - Merge and push without asking. Always `git pull --rebase` first (the site is also edited from another device).
 - Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js site-worker/index.js`. The server only lets styles and scripts be kept if their version is its own.
 - After each update: a quick code check, and remove any code that's no longer used.
@@ -206,7 +205,7 @@ before the update is called done. A new data file or automatic job gets a line i
 - **FlixPatrol** (`scripts/flixpatrol.mjs`, secret `FLIXPATROL_API_KEY`, paid monthly by the owner): services' own daily UK Top 10s, used as they come for each service's chart, in place of Tenner's ranking, and the biggest part of the All UK chart (`rankUK`; the owner's choice, as more reliable). Shown with their permission **as long as they're credited with a link wherever a chart appears** (`byFlix()` in `tenner.js`, the share picture, Home's foot, About, Legal): never remove it. About 1,000 calls a month: capped at 30 a day and 900 a month in the script, so don't call it from anywhere else. A list over three days old, not whole, or missing falls back to Tenner's ranking (Netflix's to its own weekly Top 10, kept in `netflix-status.json`). `data/flixpatrol.json` holds the lists and the calls used; `check-live.mjs` and the health email watch both. No UK list there for NOW, Discovery+, Tubi or the free channels.
 - **The UK's order** (`buildUK`, `rankUK` in `fetch-data.mjs`): TMDB's popularity is worldwide, so the charts are ranked six parts by what the UK looked up on Wikipedia over the last three days (`data/uk.json`, one gentle request a day, matched to titles by Wikidata) to four of TMDB's popularity, plus a nudge for a place in Netflix's official UK Top 10 (kept small: only Netflix publishes one, and more filled the chart with Netflix). No UK figures: TMDB's order. Netflix's own chart stays Netflix's. TMDB's own order is kept as `world` in `trending.json`: Charts Worldwide, under the UK chart on Top 10. Places from before the change (`uk` in `history.json`) aren't compared.
 - **New titles TMDB hasn't placed yet** (`findGaps`, `placeOf`): every hour the most popular new shows and films, and whatever the UK is looking up, are checked. One TMDB lists nowhere in the UK counts as on a service, for 45 days at most, when there's proof: the new releases list plus its own page there, the service or UK channel it was made for, or a film's digital release naming it (`gaps` in `trending.json`). A popular one with no proof goes in `unplaced`, and check-live.mjs fails on its third day so somebody looks.
-- **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema, title details and Tenner TV's listings rebuilt and saved to `live-site`; keeps its own schedule alive.
+- **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema and title details rebuilt and saved to `live-site`; keeps its own schedule alive.
 - **A service that disappears** from TMDB keeps its last chart for up to two weeks (`kept` in `trending.json`); `check-live.mjs` complains after two days.
 - **About's big 1** is the UK's No. 1 show, from `trending.json` (`aboutPics()` in `frame.js`), in TMDB's own crop round the star (`w600_and_h900_face`).
   GitHub skips many scheduled runs, so it's asked three times an hour and a try that finds the live chart under 40 minutes
@@ -248,15 +247,8 @@ before the update is called done. A new data file or automatic job gets a line i
   `/auth/password/verify` answers 403 with `needKey` when the link isn't enough by itself. Changing the password signs other
   devices out. `PUT /me/data` never loses a change made on another device at the same moment (409 "Busy" if it can't get in).
   It makes its own small tables (`tries`, `pushses`, `gone`, `photos`, `digests`) when it first needs them.
-- **Tenner TV** (tv.tenner.stream, a beta; a route on tenner-site in the Cloudflare dashboard): one page, `site/tv.html`, `tv.js`, `tv.css`
-  (only what a guide adds to `tenner.css`) and `tv-sw.js`, at every address on that host (`site-worker/index.js`). It goes out with the site and
-  has the same version. Paths are a channel's key (`/bbcone`, `?at=` its start in minutes, base 36) or a page (`/films`).
-  - Listings: `scripts/fetch-tv.mjs`, a step of the hourly charts job, from the open Freeview EPG feed into `site/data/tv/`: `index.json`, a file for
-    each channel, films, sport, kids, `find.json`, `onair.json` (for Watchlist alerts) and `match.json` (TMDB matches, kept a month). If
-    the feed's down the last files stay up. A new channel is added by itself under More Channels; `LIST` gives it a name, a logo (`site/ch/`) and a Watch link.
-  - Signing in goes through tenner.stream (`account.html?to=tv`, `/me/handoff`) and comes back with `#signin=`, taken only if this tab asked. Stars
-    and reminders are kept in the account's data as `tv` (merged in `auth.js`). Stars changed on a device wait in `tenner-tv-ops` and go on top of the account's list.
-  - Send Feedback posts to `/feedback` on the accounts Worker, which emails tv@tenner.stream; if it can't, the box offers email instead.
+- **Tenner TV is closed** (the owner's decision, 28 December 2026: all the effort goes into Tenner). tv.tenner.stream stays up as a notice saying it'll be back (`site/tv.html`, at every address there, by `site-worker/index.js`), which also clears what the guide kept on people's devices. Its code, with how to bring it back, is on the branch `tenner-tv-archive`.
+  The accounts Worker still has its parts (`/me/handoff`, `/feedback` without `contact`, the `tv` data, On Freeview alerts), which do nothing now: take them out with its next update, and move the charts alarm from tv@ to support@tenner.stream.
 - **The Staff Portal** (`staff.html`, `staff.js`, `staff.css`; `worker/src/staff.js`): looking after accounts. One account can use it, by being
   signed in: the only row the `staff` table can hold, put in by hand in Cloudflare's D1 console and never written by any code. The server checks it on
   every request; `staff: true` with that account's data only shows its Staff Portal button in Settings (`tenner-staff`). Never put whose it is in the code.
@@ -265,8 +257,8 @@ before the update is called done. A new data file or automatic job gets a line i
   - Signing devices out (by staff, or from the Account page) also drops an email or password change still waiting to be confirmed. Signing in must never depend on the log's rules (`RULES` in `staff.js`), only the portal does. So does a lock, and nothing on a locked account can change until it's unlocked: a new step that confirms or moves something passes `gate()` a message for it.
   - It never shows Watchlists, notes, passwords or passkeys. Everything done, and every account opened, goes in `stafflog`, which the database won't let anyone change for a year. The Privacy Policy says all this: change them together.
 - **Alerts and the Sunday email** (the search/accounts Worker's hourly cron): Watchlist alerts for arrivals each hour; from
-  9am UK time a morning pass for new episodes out today, titles leaving within three days, Watchlist titles on Freeview
-  later that day and ones that got cheaper to rent or buy (`push.js`); on Sunday mornings
+  9am UK time a morning pass for new episodes out today, titles leaving within three days
+  and ones that got cheaper to rent or buy (`push.js`); on Sunday mornings
   the opt-in Sunday email through Resend, with a signed unsubscribe link (`digest.js`).
 - **The daily check** (a job in `charts.yml`): runs `check-live.mjs` each morning, and fails a fortnight before tenner.stream's
   registration runs out (from its public RDAP record). A failed run makes GitHub email the owner.

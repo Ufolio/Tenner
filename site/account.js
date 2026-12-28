@@ -48,15 +48,13 @@
       const or = $('.or'); if (or) or.hidden = false;
     }).catch(() => {});
   }
-  // Tenner TV sent you here to sign in (?to=tv): it's handed a session of its own, and you go back to it
-  const tv = async () => { if (new URLSearchParams(location.search).get('to') !== 'tv' || !A.token()) return false; try { location.replace((await A.call('POST', '/me/handoff')).to); return true; } catch (e) { return e.status !== 401 && e.status !== 423 && confirm('Couldn’t take you back to Tenner TV. Try again?') ? tv() : false; } };
   // the Watchlist's own link sent you here (?to=watchlist): that's where signing in ends, by an emailed link too
   const asked = () => { try { return JSON.parse(sessionStorage.getItem('tenner-want')); } catch { return null; } };
-  if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?(in\b|to=tv)/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
+  if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?in\b/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
   let remember = get('tenner-keep') !== '0', me = null, f = { mode: 'in', email: '' };
   async function enter({ token, user }) {
     try { if (get('tenner-want')) sessionStorage.setItem('tenner-want', get('tenner-want')); } catch {} ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
-    dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync(); if (await tv()) return;
+    dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync();
     sessionStorage.setItem('tenner-hello', '1'); if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
     if (!/^\?in\b/.test(location.search)) { dispatchEvent(new Event('tn:in')); return; }
     // back to where you were, with a welcome. A move link came straight here, so there's no page of Tenner's behind it
@@ -196,7 +194,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   const act = {
     devs: () => tip(matchMedia('(hover:hover)').matches || !$('#devs').matches(':popover-open')),
     peek(_, b) { const i = $('#pw'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); b.title = on ? 'Hide password' : 'Show password'; b.innerHTML = on ? I.shut : I.eye; },
-    shut() { try { sessionStorage.removeItem('tenner-want'); } catch {} if (new URLSearchParams(location.search).get('to') === 'tv') location.href = 'https://tv.tenner.stream/'; else if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.href = './'; },
+    shut() { try { sessionStorage.removeItem('tenner-want'); } catch {} if (document.referrer.startsWith(location.origin + '/') && history.length > 1) history.back(); else location.href = './'; },
     in: () => mode('in'), up: () => mode('up'), remember(_, b) { remember = !remember; put('tenner-keep', remember ? null : '0'); b.setAttribute('aria-checked', remember); },
     async forgot() { const e = $('#em').value.trim(); if (!e) { wrong($('#em'), 'Enter your email above, then press Forgot password again'); return; } await A.call('POST', '/auth/password/forgot', { email: e }); put('tenner-forgot', e.toLowerCase()); msg(`If there’s an account for ${e}, we’ve emailed it a link to choose a new password. Check your inbox (and junk).`); },
     async resend() { await A.call('POST', '/auth/password/resend', { email: f.email }); msg('Sent. It can take a minute to arrive'); },
@@ -239,7 +237,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   const h = new URLSearchParams(location.hash.slice(1)); if (h.has('reset') || h.has('verify')) history.replaceState(null, '', location.pathname);
   if (h.has('reset')) f = { mode: 'reset', token: h.get('reset'), email: h.get('e') || '' };
   addEventListener('hashchange', () => { if (/^#(reset|verify)=/.test(location.hash)) location.reload(); });
-  draw(); if (!h.has('verify') && !h.has('reset')) tv();
+  draw();
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify'), ticket: get('tenner-ticket') }).then(async (d) => {
     const asked = !A.user() && !!d.verified && get('tenner-signup') === d.verified;
     if (asked || theirs(d, d.verified || d.user.name)) await enter(d);

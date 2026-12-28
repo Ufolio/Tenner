@@ -32,7 +32,6 @@ export function compose(f) {
     ...(f.flix ? [row('FlixPatrol', 'Services’ UK Top 10s', at(`${f.flix.last}T23:59:59Z`), 96, f.flix.last ? `${many(f.flix.n, 'service')}, up to ${day(f.flix.last)}` : 'No charts')] : []),
     row('Watchmode', 'New releases', at(f.fresh), 48),
     row('Wikidata', 'Awards', at(f.awards), 240),
-    row('Freeview listings', 'Tenner TV', at(f.tv), 4),
     row('Full catalogue', f.titles ? `${num(f.titles)} titles` : 'Browse and search', at(f.all), 50),
     row('Accounts service', 'Sign-in, alerts and emails', at(f.accounts), 4),
   ];
@@ -70,7 +69,7 @@ async function gather(now) {
   ]);
   const all = read('all'), fp = read('flixpatrol'), fpd = Object.values(fp.charts || {}).map((c) => c.date).sort();
   return { now, fails, passed, credits, days, runs: ran, accounts, trending: read('trending').generatedAt, uk: Object.keys(read('uk').days || {}).sort().at(-1), trakt: read('trakt').generatedAt, netflix: read('netflix-status').week, flix: fp.on ? { last: fpd.at(-1), n: fpd.length, calls: fp.calls?.t || 0 } : null,
-    fresh: read('new').generatedAt, awards: read('honours').awardsAt, tv: read('tv/index').generatedAt, all: all.generatedAt, titles: all.t?.length };
+    fresh: read('new').generatedAt, awards: read('honours').awardsAt, all: all.generatedAt, titles: all.t?.length };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

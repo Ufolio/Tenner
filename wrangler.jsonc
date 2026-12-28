@@ -1,5 +1,5 @@
 // The main site (tenner.stream) on Cloudflare Workers. The domain itself is attached in the Cloudflare dashboard.
-// Tenner TV (tv.tenner.stream) is served by this one too. worker/ (search and accounts) is separate, with its own wrangler.toml.
+// tv.tenner.stream (Tenner TV, now closed) is a notice, served by this one too. worker/ (search and accounts) is separate, with its own wrangler.toml.
 {
   "name": "tenner-site",
   "main": "site-worker/index.js",
@@ -10,7 +10,7 @@
     "directory": "site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // the data, logos and fonts go straight out: they need nothing doing to them, and don't count towards the Worker's daily requests
-    "run_worker_first": ["/*", "!/data/*", "!/svc/*", "!/ch/*", "!/fonts/*"]
+    // the data, icons and fonts go straight out: they need nothing doing to them, and don't count towards the Worker's daily requests
+    "run_worker_first": ["/*", "!/data/*", "!/svc/*", "!/fonts/*"]
   }
 }

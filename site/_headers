@@ -40,10 +40,6 @@
   Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-/ch/*
-  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'
-  X-Content-Type-Options: nosniff
-  Strict-Transport-Security: max-age=31536000
 /fonts/*
   Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff

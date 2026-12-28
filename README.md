@@ -1,6 +1,6 @@
 # Tenner
 
-The UK's top 10 shows and films on every big streaming service, refreshed every hour: [tenner.stream](https://tenner.stream). With it, Tenner TV, a guide to every Freeview channel: [tv.tenner.stream](https://tv.tenner.stream).
+The UK's top 10 shows and films on every big streaming service, refreshed every hour: [tenner.stream](https://tenner.stream).
 
 ## How it works
 
