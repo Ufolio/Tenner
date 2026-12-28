@@ -45,12 +45,12 @@
       "url": "./#search"
     },
     {
-      "name": "New",
-      "url": "./#new"
-    },
-    {
       "name": "Top 10",
       "url": "./#top10"
+    },
+    {
+      "name": "New",
+      "url": "./#new"
     },
     {
       "name": "Browse",

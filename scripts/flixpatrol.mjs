@@ -1,7 +1,7 @@
 // FlixPatrol's daily UK Top 10s, by service: what's really being watched, from the services' own Top 10s. Paid for (their Start plan),
 // and shown with their permission as long as they're credited with a link, so every chart from here says so on the site.
 // The plan allows about 1,000 calls a month, so each service is asked for a few times a day until that day's chart is in, and never past
-// the caps below. The answers are kept in data/flixpatrol.json. Whatever's missing, late or odd, Tenner's own way of ranking stands in.
+// the caps below (every six hours is four times a day for six services, inside the 29, so a chart that comes late in the day is still found). The answers are kept in data/flixpatrol.json. Whatever's missing, late or odd, Tenner's own way of ranking stands in.
 const API = 'https://api.flixpatrol.com/v2', V = 2, A_DAY = 29, A_MONTH = 900;   // (29 a day is under the 900 in the longest month, so there's always some left for its last days)
 // their number for each service, checked against its name before it's trusted
 const CO = {
@@ -35,7 +35,7 @@ export function readRows(list, co, uk, today) {
 
 // was: the last data/flixpatrol.json. Never throws: what went wrong is in `err`, and said in the run's log
 export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn = console.warn, late = 0 } = {}) {
-  const today = ukDate(now), ago = (n) => ukDate(now - n * 864e5), old = was?.v === V ? was : {}, out = { v: V, generatedAt: new Date(now).toISOString(), on: !!key, ids: { ...old.ids }, calls: { ...old.calls }, tried: { ...old.tried }, charts: { ...old.charts }, auth: old.auth };
+  const today = ukDate(now), ago = (n) => ukDate(now - n * 864e5), old = was?.v === V ? was : {}, out = { v: V, generatedAt: new Date(now).toISOString(), on: !!key, ids: { ...old.ids }, calls: { ...was?.calls }, tried: { ...old.tried }, charts: { ...old.charts }, auth: old.auth };
   if (!key) return out;
   if (out.calls.d !== today) { out.calls.d = today; out.calls.n = 0; } if (out.calls.m !== today.slice(0, 7)) { out.calls.m = today.slice(0, 7); out.calls.t = 0; }
   const left = () => out.calls.n < A_DAY && out.calls.t < A_MONTH && !(late && Date.now() > late);
@@ -44,7 +44,7 @@ export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn 
     for (const how of out.auth ? [out.auth] : ['plain', 'coded']) {
       if (!left()) throw Object.assign(new Error('the day’s calls are used up'), { stop: 1 });
       out.calls.n++; out.calls.t++;
-      const r = await get(url, { headers: { authorization: auths[how], accept: 'application/json', 'user-agent': 'Tenner/1.0 (https://tenner.stream)' }, signal: AbortSignal.timeout(20e3) });
+      const r = await get(url, { headers: { authorization: auths[how], accept: 'application/json', 'user-agent': 'Tenner/1.0 (https://tenner.stream)' }, signal: AbortSignal.timeout(20e3) }).catch((err) => { throw Object.assign(new Error(err.message), { stop: 1 }); });   // no answer at all: one call an hour finds out when it's back, not twenty seconds for every service
       if (r.status === 401 || r.status === 403) { if (!out.auth) continue; out.auth = undefined; break; }
       if (!r.ok) throw Object.assign(new Error(`${r.status}`), { stop: r.status === 429 || r.status === 402 || r.status >= 500 });
       out.auth = how; return r.json();
@@ -52,7 +52,7 @@ export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn 
     throw Object.assign(new Error('it didn’t accept the key'), { stop: 1 });
   };
   const url = (path, q = {}) => `${API}/${path}?${new URLSearchParams(q)}`, said = [];
-  const due = Object.keys(CO).filter((k) => { const c = out.charts[k], since = (now - (Date.parse(out.tried[k]) || 0)) / 3600e3; return c?.at?.tv === today && c.at.movie === today ? false : since >= (c ? c.date >= ago(1) ? 6 : 3 : out.ids[k] === 0 ? 168 : out.ids[k] ? 24 : 3) - .2; });
+  const due = Object.keys(CO).filter((k) => { const c = out.charts[k], since = (now - (Date.parse(out.tried[k]) || 0)) / 3600e3; return c?.at?.tv === today && c.at.movie === today ? false : since >= (c ? 6 : out.ids[k] === 0 ? 168 : out.ids[k] ? 24 : 3) - .2; });
   if (due.length) try {
     if (!out.ids.uk) {
       const l = (await ask(url('countries', { 'code[eq]': 'GB' }))).data, c = (Array.isArray(l) ? l : []).map(open).find((x) => x.code === 'GB' || x.name === 'United Kingdom');

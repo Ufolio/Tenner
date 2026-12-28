@@ -11,13 +11,14 @@
 //   i posters (no slash or .jpg)   g genres, a letter each from gi   s services, a bit each from sk   c age rating, from ck (0: none known)
 import { mkdir, writeFile } from 'node:fs/promises';
 import { buildCollections } from './collections.mjs';
+import { AGES, ageOf } from './title.mjs';
 import { usual } from './uk-day.mjs';
 import { OCCASIONS, occasionsOn } from './occasions.mjs';
 import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn } from './fetch-data.mjs';
 
 const OUT = new URL('../site/data/', import.meta.url), began = Date.now(), secs = () => (Date.now() - began) / 1000, today = Math.floor(Date.now() / 864e5);
-const BUSY = 24, CERTS = ['U', 'PG', '12', '12A', '15', '18', 'R18'];
-const old = await savedCopy('all.json'), memo = await savedCopy('ratings.json'), had = memo?.items || {}, left = memo?.left || {}, len = memo?.len || {}, picked = await savedCopy('picks.json');
+const BUSY = 24;
+const old = await savedCopy('all.json'), memo = await savedCopy('ratings.json'), had = memo?.items || {}, left = memo?.left || {}, len = memo?.len || {}, films = memo?.films || {}, hourly = (await savedCopy('titles.json'))?.items || {}, picked = await savedCopy('picks.json');
 const age = (Date.now() - Date.parse(old?.generatedAt || 0)) / 36e5;
 if (age < 20 && !process.argv.includes('--now')) { console.log(`The full catalogue is ${age.toFixed(1)} hours old, so it isn't due`); process.exit(0); }
 
@@ -58,7 +59,7 @@ for (const [bit, s] of SERVICES.entries()) {
     if (!r.poster_path || r.adult) continue;
     const k = type[0] + r.id, x = all.get(k); if (x) { x.s |= 1 << bit; continue; }
     const date = (type === 'tv' ? r.first_air_date : r.release_date) || '';
-    all.set(k, { k, n: (type === 'tv' ? r.name : r.title) || '', d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0, b: (r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
+    all.set(k, { k, n: (type === 'tv' ? r.name : r.title) || '', d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0, b: (hourly[k]?.bd || r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
   }
 }
 console.log(`${all.size} titles after ${secs().toFixed(0)}s; ${again} lists read again for ${lost} that had slipped, ${missed} still missing`); if (missed > all.size * .02) throw new Error(`${missed} titles slipped between TMDB's pages`);
@@ -74,7 +75,16 @@ await long('movie', 20, 200); await long('tv', 5, 120);
 console.log(`running times after ${secs().toFixed(0)}s`);
 
 // age ratings: films by asking for each rating in turn, shows one at a time, with their length (new ones first, then the oldest answers), as time allows
-for (const c of CERTS) for (const r of await whole('movie', { with_watch_providers: every, certification_country: 'GB', certification: c })) { const x = all.get(`m${r.id}`); if (x) x.c = c; }
+const twice = new Set();
+for (const c of AGES) for (const r of await whole('movie', { with_watch_providers: every, certification_country: 'GB', certification: c })) { const x = all.get(`m${r.id}`); if (x) { if (x.c) twice.add(x); x.c = c; } }
+// a film rated more than once comes up under each (the strictest stands until it's known): which one is newest is in the hourly details, or asked for, and again after 60 days
+let aged = 0; const unsure = [...twice].filter((x) => !hourly[x.k] && !(today - films[x.k]?.[1] <= 60));
+await pool(unsure.map((x) => async () => {
+  if (secs() > 270) return;
+  try { films[x.k] = [ageOf({ release_dates: await tmdb(`/movie/${x.k.slice(1)}/release_dates`) }, 'movie') || x.c, today]; aged++; } catch { /* next time */ }
+}), BUSY);
+console.log(`${twice.size} films rated more than once, ${aged} of ${unsure.length} asked about`);
+for (const k of Object.keys(films)) if (!all.has(k)) delete films[k]; for (const x of twice) x.c = films[x.k]?.[0] || x.c;
 // a film's own length: the search above also finds it by the longer cuts shown elsewhere. Asked for once, for the films Tonight can offer
 let timed = 0; const untimed = [...all.values()].filter((x) => x.k[0] === 'm' && x.r >= 63 && x.v >= 100 && !len[x.k]).sort((a, b) => b.p - a.p);
 await pool(untimed.map((x) => async () => {
@@ -87,10 +97,11 @@ const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filte
 let asked = 0;
 await pool(due.map((x) => async () => {
   if (secs() > 270) return;
-  try { const d = await tmdb(`/tv/${x.k.slice(1)}`, { append_to_response: 'content_ratings,season/1' }); had[x.k] = [d.content_ratings?.results?.find((r) => r.iso_3166_1 === 'GB')?.rating || '', today, usual(d) || 0, 1]; asked++; } catch { /* next time */ }
+  try { const d = await tmdb(`/tv/${x.k.slice(1)}`, { append_to_response: 'content_ratings,season/1' }); had[x.k] = [ageOf(d, 'tv'), today, usual(d) || 0, 1]; asked++; } catch { /* next time */ }
 }), BUSY);
 for (const x of shows) { x.c = had[x.k]?.[0] || ''; x.m = had[x.k]?.[2] || x.m; }
 for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];
+for (const x of all.values()) if (hourly[x.k]) x.c = hourly[x.k].c || '';   // what the hourly files know is newer, and the two never differ
 
 const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p);
 // the services each title was on yesterday, by name, so taking one out or adding one can't mix the rest up
@@ -148,7 +159,7 @@ const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filt
 await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), on, added: news }));
 console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${came.length} arrived`);
 await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length, ...(fell.length ? { fell } : {}) }));   // for the About page (and check-live.mjs)
-await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, left, len }));
+await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, films, left, len }));
 
 // last, so nothing here can hold up the rest: if it fails, or takes too long, yesterday's collections stay
 try { await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), Math.max(3e4, 48e4 - secs() * 1e3))), buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today })]); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }

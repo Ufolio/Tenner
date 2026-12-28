@@ -20,6 +20,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plus, ukLate, ukNext, usual } from './uk-day.mjs';
+import { ageOf, wideOf } from './title.mjs';
 import { buildFlix, flixNow } from './flixpatrol.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -119,6 +120,9 @@ export function tmdb(path, params = {}) {
 const watchPage = (type, id) => `https://www.themoviedb.org/${type}/${id}/watch?locale=${REGION}`;
 // a title without what only Netflix's own chart says of it (its season, its weeks, its page there), for another service's
 const plain = ({ season, weeks, ...it }) => ({ ...it, url: watchPage(it.type, it.id) });
+// wide pictures chosen by the last run in place of TMDB's own, which have the title written on them (wideOf): only a title's full details say so, and lists don't
+let bare = {};
+const wide = (r, type) => bare[`${type[0]}${r.id}`]?.bd || r.backdrop_path || '';
 function toItem(r, type) {
   const title = type === 'movie' ? r.title : r.name;
   const date = type === 'movie' ? r.release_date : r.first_air_date;
@@ -131,7 +135,7 @@ function toItem(r, type) {
     rating: r.vote_count >= 20 ? Math.round(r.vote_average * 10) / 10 : null,
     popularity: Math.round(r.popularity * 10) / 10,
     poster: r.poster_path ? `${IMG}/w342${r.poster_path}` : null,
-    backdrop: r.backdrop_path ? `${IMG}/w1280${r.backdrop_path}` : null,
+    backdrop: wide(r, type) ? `${IMG}/w1280${wide(r, type)}` : null,
     url: watchPage(type, r.id),
   };
 }
@@ -789,9 +793,6 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
     const type = k[0] === 'm' ? 'movie' : 'tv', gb = d['watch/providers']?.results?.[REGION] || {};
     const ids = (list) => (list || []).sort((a, b) => a.display_priority - b.display_priority).map((p) => {
       providers[p.provider_id] = [p.provider_name, p.logo_path || '']; return p.provider_id; });
-    const cert = type === 'movie'
-      ? (d.release_dates?.results || []).find((r) => r.iso_3166_1 === REGION)?.release_dates?.map((x) => x.certification).find(Boolean)
-      : (d.content_ratings?.results || []).find((r) => r.iso_3166_1 === REGION)?.rating;
     const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type));
     const trailer = (vids.find((v) => v.type === 'Trailer' && v.official) || vids.find((v) => v.type === 'Trailer') || vids[0])?.key;
     const runtime = type === 'movie' ? d.runtime : usual(d);
@@ -806,12 +807,12 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
       sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
       sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,   // which seasons those are, when some are empty
       en: type === 'tv' && /Ended|Canceled/.test(d.status || '') ? 1 : undefined,
-      at: Date.now(), rt: runtime || undefined, se: type === 'tv' ? d.number_of_seasons || undefined : undefined, c: cert || undefined,
+      at: Date.now(), rt: runtime || undefined, se: type === 'tv' ? d.number_of_seasons || undefined : undefined, c: ageOf(d, type) || undefined,
       g: (d.genres || []).map((g) => g.name).slice(0, 3), tl: d.tagline || undefined,
       im: d.imdb_id || d.external_ids?.imdb_id || undefined,   // its IMDb ID, for finding its links on Wikidata
       f: ids(gb.flatrate), fr: ids([...(gb.free || []), ...(gb.ads || [])]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logo,
-      // wide artwork for New's banners
-      bd: (newKeys.has(k) && d.backdrop_path) || old?.items?.[k]?.bd,
+      // wide artwork: for New's banners, and for any whose own on TMDB has the title written on it (the next run puts it everywhere: see wide)
+      bd: newKeys.has(k) || wideOf(d) !== (d.backdrop_path || '') ? wideOf(d) || undefined : undefined,
     }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
   }
   // everything else we still want and already had carries over untouched
@@ -966,7 +967,7 @@ async function markSeason(season, ids, byId, more, base) {
   for (const { type, key, res } of await readTop(listsOf(ids, { ...base, with_keywords: kw }), 2)) for (const r of res.results || []) {
     if (!r.poster_path) continue;
     const id = `${type[0]}${r.id}`; let it = byId.get(id);
-    if (!it) { more[id] = [clip(r.overview), r.backdrop_path || '']; it = catalogueItem(r, type); byId.set(id, it); }
+    if (!it) { more[id] = [clip(r.overview), wide(r, type)]; it = catalogueItem(r, type); byId.set(id, it); }
     if (!it.s.includes(key)) it.s.push(key);
     it.xm = 1;
   }
@@ -990,7 +991,7 @@ export async function buildCatalogue(ids, gaps = []) {
     if (!it) {
       // the details Browse shows when you hover a poster (description and artwork), kept in their own file so the
       // catalogue stays small; Browse fetches them only when someone first hovers
-      more[id] = [clip(r.overview), r.backdrop_path || ''];
+      more[id] = [clip(r.overview), wide(r, type)];
       it = catalogueItem(r, type);
       byId.set(id, it);
     }
@@ -1083,11 +1084,11 @@ export async function buildCinema() {
   const shape = async (r) => {
     let date = null, cert = null;
     try {
-      const gb = (await tmdb(`/movie/${r.id}/release_dates`)).results?.find((x) => x.iso_3166_1 === REGION)?.release_dates || [];
+      const d = await tmdb(`/movie/${r.id}`, { language: 'en-GB', append_to_response: 'release_dates,images', include_image_language: 'en,null' }), gb = d.release_dates?.results?.find((x) => x.iso_3166_1 === REGION)?.release_dates || [];
       // this release's date: an old film back in cinemas has its first one listed too (It's a Wonderful Life: 1946)
       const by = gb.filter((x) => x.type === 3 || x.type === 2).sort((a, b) => b.type - a.type || a.release_date.localeCompare(b.release_date));
       const pick = (by[0]?.release_date.slice(0, 10) < day(-365) && by.find((x) => x.release_date.slice(0, 10) >= day(-42))) || by[0];
-      date = pick?.release_date?.slice(0, 10) || null; cert = gb.map((x) => x.certification).find(Boolean) || null;
+      date = pick?.release_date?.slice(0, 10) || null; cert = ageOf(d, 'movie') || null; r = { ...r, backdrop_path: wideOf(d) };
     } catch {}
     const it = toItem(r, 'movie');
     return { id: it.id, title: it.title, year: it.year, date: date || r.release_date || null, cert, overview: it.overview, rating: it.rating,
@@ -1164,8 +1165,9 @@ export async function buildTitlePages() {
     const on = (own.length ? own : names).map(BRAND).filter((b) => !seen.has(b) && seen.add(b)).slice(0, 3);
     const where = on.length ? `On ${on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on.at(-1)}` : on[0]} in the UK` : (x.re?.length || x.bu?.length) ? 'To rent or buy in the UK' : 'Where to watch it in the UK';
     const kind = k[0] === 'm' ? 'Film' : 'Show', year = t.year ? ` · ${t.year}` : '';
-    const ov = String(t.overview || '').replace(/\s+/g, ' ').trim(), desc = `${kind}${year} · ${where}.${ov ? ` ${ov.length > 160 ? `${ov.slice(0, 157).replace(/\s+\S*$/, '')}…` : ov}` : ''}`;
-    const url = `https://tenner.stream/t/${k}/`, img = /^https:\/\/image\.tmdb\.org\//.test(t.art || '') ? t.art : 'https://tenner.stream/og.jpg?v=2';
+    const ov = String(t.overview || '').replace(/\s+/g, ' ').trim(), desc = `${kind}${year} · ${where}.${ov ? ` ${ov.length > 160 ? `${ov.slice(0, 157).replace(/\s+\S*$/, '').replace(/[\s.,;:–—-]+$/, '')}…` : ov}` : ''}`;
+    const url = `https://tenner.stream/t/${k}/`, art = /^https:\/\/image\.tmdb\.org\//.test(t.art || '') ? t.art : '', tall = /\/w(185|342)\//.test(art);   // tall: a poster, for a title with no wide picture. Asked for bigger (some apps won't show one under 200 wide), and shown whole, not cut to a strip
+    const img = art.replace(/\/w(185|342)\//, '/w500/') || 'https://tenner.stream/og.jpg?v=2';
     const html = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(t.title)} · Tenner</title>
@@ -1176,7 +1178,7 @@ export async function buildTitlePages() {
 <meta property="og:type" content="${k[0] === 'm' ? 'video.movie' : 'video.tv_show'}"><meta property="og:site_name" content="Tenner">
 <meta property="og:title" content="${esc(t.title)}${t.year ? ` (${esc(t.year)})` : ''}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="${tall ? 'summary' : 'summary_large_image'}">
 <style>html{background:#000;color-scheme:dark}</style>
 <script>location.replace('../../?t=${k}')</script>
 <noscript><meta http-equiv="refresh" content="0; url=../../?t=${k}"></noscript>
@@ -1263,6 +1265,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // 1. The chart. If TMDB has a bad hour, keep the chart that's live (it says how old it is); with nothing live to
     //    fall back on, the run fails and GitHub keeps the last deployment up.
     console.log(`TMDB key type: ${tmdbShort ? 'short API key' : /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(tmdbSecret) ? 'long access token' : 'not recognised as either TMDB key'}`);
+    bare = (await liveCopy('titles.json'))?.items || {};
     let built = null;
     try { built = await buildTrending(); checkTrending(built.data); }
     catch (err) { warn('Chart', `TMDB failed (${err.message}), so keeping the live chart`); built = null; }
@@ -1372,7 +1375,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       await write('cinema.json', prev && hoursOld(prev) < 72 ? prev : { generatedAt: prev?.generatedAt, now: [], soon: [] });
     }
 
-    // 3a2. The worldwide lists. The last ones carry on for up to three days, then go
+    // 3a2. Trakt's most anticipated. The last list carries on for up to three days, then goes
     let trakt = null;
     {
       const prev = await liveCopy('trakt.json');

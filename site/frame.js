@@ -2,6 +2,8 @@
 // account, About, Privacy and shared-list pages carry <body data-page> and have it put round them here.
 (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // outside words in the site's own quotes and apostrophes: ’90s, ‘’Allo ’Allo!’, 5′11″
+  const curl = (s) => /['"]/.test(s) ? s.replace(/(\d)'(\s?\d{1,2})"/g, '$1′$2″').replace(/(^|[\s([{—–/‘'-])"/g, '$1“').replace(/"/g, '”').replace(/(^|[^\p{L}\d])'(?=(\d0s|til|tis|twas|em|cause|allo|bout|n)(?![\p{L}\d]))/giu, '$1’').replace(/(^|[\s([{—–/“-])'(?=\S)/g, '$1‘').replace(/'/g, '’') : s;
   const UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), XMAS = () => { const [, m, d] = UK.format(new Date(Date.now() + 6e4)).split('-').map(Number); return m === 12 && d <= 26; };   // Christmas goes at 23:59 on Boxing Day, UK time, and is back on 1 December
   const svg = (p, z = 18) => `<svg width="${z}" height="${z}" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const GRID = '<rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.500"/><rect x="10" y="2.500" width="5.500" height="5.500" rx="1.500"/><rect x="2.500" y="10" width="5.500" height="5.500" rx="1.500"/><rect x="10" y="10" width="5.500" height="5.500" rx="1.500"/>';
@@ -62,7 +64,7 @@
     return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
-  window.tnFrame = { esc, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
+  window.tnFrame = { esc, curl, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -156,7 +158,7 @@
     addEventListener('popstate', off); addEventListener('tn:account', off); d.addEventListener('close', () => { removeEventListener('popstate', off); removeEventListener('tn:account', off); });
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-p]'); if (busy || d.classList.contains('bye')) return; if (b?.dataset.p === 'stay') { shut(); return; } if (!b) return;
- busy = true; d.querySelectorAll('.btn').forEach((x) => { x.disabled = true; }); say('One moment…');
+      busy = true; d.querySelectorAll('.btn').forEach((x) => { x.disabled = true; }); say('One moment…');
       try {
         await A.call('POST', '/me/prove', {}).catch((x) => { if (x.status !== 404) throw x; });   // (404: the accounts service from before it asked)
         if (!confirm('Delete your Tenner account? Everything in it goes for good, on every device. This cannot be undone.')) { busy = false; shut(); return; }
