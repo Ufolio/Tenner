@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.85.0';
+  const st = window.tnStore, { API } = st, { esc, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.85.1';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, sameName, hit, sift, merge, slips } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1375,7 +1375,13 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   const showing = () => { if (s.toast !== FULL) say(!mine.length ? 'Showing all services' : mine.length === 1 ? `Showing ${NAME[mine[0]]} only` : mine.length < 4 ? `Showing ${list(order().map((k) => NAME[k]))}` : `Showing ${mine.length} services`); };
   const inStrip = (jump) => requestAnimationFrame(() => { const b = $('.picks [aria-pressed=true]', body), p = b?.parentNode; if (p) p.scrollTo({ left: b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2, behavior: jump || calm() ? 'auto' : 'smooth' }); });   // the picked service, brought to the middle
   const toTop = () => { body.scrollTop = 0; }, unslide = (not = '') => slid.forEach((r) => { if (body.contains(r) && !(not && r.matches(not))) r.scrollLeft = 0; });
-  const refilter = () => soften(() => { s.hero = 0; heroes = []; s.max = STEP; arm(); opening = true; now(); toTop(); unslide('.gen'); }, body.scrollTop < 300);
+  // Changing the services or a filter leaves you where you were: the row you're looking at stays put while its titles change. A long list goes back to its own first line, never up past it
+  const spot = () => { const y = body.scrollTop; if (y < 24) return () => { body.scrollTop = 0; };
+    const from = topEl.offsetHeight, at = (e) => e.getBoundingClientRect().top - body.getBoundingClientRect().top, name = (e) => $('h2', e).textContent.replace(/^(The|Your) /, ''), rows = () => [...body.querySelectorAll('.page>.shelf')].filter((e) => $('h2', e));
+    const row = rows().find((e) => at(e) + e.offsetHeight > from + 40), was = row && [name(row), at(row)];
+    return () => { const same = was && rows().find((e) => name(e) === was[0]), list = !row && $('.page .grid,.page .box', body), first = list ? at(list) + body.scrollTop - from - 16 : 1 / 0;
+      body.scrollTop = same ? body.scrollTop + at(same) - was[1] : Math.min(y, Math.max(0, first)); lastY = body.scrollTop; }; };
+  const refilter = () => { const stay = spot(); soften(() => { s.hero = 0; heroes = []; s.max = STEP; arm(); opening = body.scrollTop < 24; now(); stay(); unslide('.gen'); }, body.scrollTop < 300); };
   const share = async (o) => { if (navigator.share) { try { await navigator.share(o); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(o.url || o.text); say('Link copied'); } catch { say('Couldn’t copy the link'); } };
   const keepNote = (t, v) => { if (!st.notes.set(asSaved(t), v.slice(0, 280))) say(FULL); };
   const setMine = (l) => { const to = l.length === S.length ? [] : S.map((x) => x[0]).filter((k) => l.includes(k)); st.services.set(to); if (`${st.services.get()}` !== `${to}`) say(FULL); };
