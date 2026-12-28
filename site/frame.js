@@ -25,7 +25,8 @@
   const NAV = [['home', 'Home'], ['new', 'New'], ['top10', 'Top 10'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
   const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.prefs.get().seenoff === false ? {} : st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
-  const link = (k, n, now, c = '') => `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
+  // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
+  const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${I[k]}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
   // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
   const me = (small, now) => {

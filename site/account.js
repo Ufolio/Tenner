@@ -50,16 +50,20 @@
   }
   // Tenner TV sent you here to sign in (?to=tv): it's handed a session of its own, and you go back to it
   const tv = async () => { if (new URLSearchParams(location.search).get('to') !== 'tv' || !A.token()) return false; try { location.replace((await A.call('POST', '/me/handoff')).to); return true; } catch (e) { return e.status !== 401 && e.status !== 423 && confirm('Couldn’t take you back to Tenner TV. Try again?') ? tv() : false; } };
+  // the Watchlist's own link sent you here (?to=watchlist): that's where signing in ends, by an emailed link too
+  const asked = () => { try { return JSON.parse(sessionStorage.getItem('tenner-want')); } catch { return null; } };
+  if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?in\b/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
   let remember = get('tenner-keep') !== '0', me = null, f = { mode: 'in', email: '' };
   async function enter({ token, user }) {
     try { if (get('tenner-want')) sessionStorage.setItem('tenner-want', get('tenner-want')); } catch {} ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
     dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync(); if (await tv()) return;
-    sessionStorage.setItem('tenner-hello', '1'); if (!/^\?in\b/.test(location.search)) { dispatchEvent(new Event('tn:in')); return; }
+    sessionStorage.setItem('tenner-hello', '1'); if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
+    if (!/^\?in\b/.test(location.search)) { dispatchEvent(new Event('tn:in')); return; }
     // back to where you were, with a welcome. A move link came straight here, so there's no page of Tenner's behind it
     if (document.referrer.startsWith(location.origin + '/') && history.length > 1 && !/^{"take/.test(sessionStorage.getItem('tenner-want'))) history.back(); else location.replace('./');
   }
 
-  { let w = null; try { w = JSON.parse(sessionStorage.getItem('tenner-want')); } catch {} if (w && !A.token()) f.note = w.take ? 'Sign in to bring your Watchlist to this device' : `Sign in to add ${w.save?.title || 'this'} to your Watchlist`; }
+  { const w = asked(); if (w && !A.token()) f.note = w.list ? 'Sign in to see your Watchlist' : w.take ? 'Sign in to bring your Watchlist to this device' : `Sign in to add ${w.save?.title || 'this'} to your Watchlist`; }
   // the page is drawn inside `hold`, so the posters behind it keep drifting; it fades in only when it's a different page
   main.innerHTML = '<div class="scene"></div><div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
   const putIn = (name, html) => {   // drawn again after every change: where you were, and a new password half typed, stay put
