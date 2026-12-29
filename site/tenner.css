@@ -44,10 +44,10 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .find:focus-within{outline:var(--ring)}
 .app .find input{flex:1;min-width:0;background:none;border:0;outline:0;padding:0;color:var(--ink);-webkit-appearance:none}
 .nav{display:flex;flex-direction:column;gap:1px}
-.app .nav a,.app .nav .out{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:var(--r2);width:100%}
+.app .nav :is(a,.out,.fam-m){display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:var(--r2);width:100%}
 .app a{color:inherit;text-decoration:none;cursor:default}
 .nav svg{color:var(--accink)}
-.app .nav a{position:relative}
+.app .nav :is(a,.fam-m){position:relative}.fam-m .sw{margin-right:-2px}@media(hover:hover){.app .nav .fam-m:hover{background:var(--ctl)}}
 .nav .ct{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}.side .nav .ct{color:inherit;opacity:.8}
 .foot{margin-top:auto}
 /* toolbar */
@@ -367,11 +367,11 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* Tablets and narrow windows: the sidebar becomes a slim rail, so every service fits */
 @media(min-width:761px) and (max-width:1100px){
 .app{--m:24px}.side{width:84px;padding:16px 7px 12px 8px}.app .side .brand{justify-content:center;font-size:0;gap:0;margin-bottom:16px}.side .brand img{width:36px;height:36px}.side .find{display:none}.app .side button.find{display:flex;flex:none;flex-direction:column;justify-content:center;gap:4px;height:52px;margin:0 0 4px;padding:0;background:none;font-size:11px}.side button.find>span{opacity:1}.app .side .fw{display:block}.side .find .hint{display:none}.side button.find svg{width:18px;height:18px;color:var(--accink)}
-.app .side .nav{gap:4px}.app .side .nav a,.app .side .nav .out{position:relative;flex-direction:column;justify-content:center;gap:4px;height:52px;padding:0;font-size:11px;font-weight:500}.side .nav .ct{position:absolute;margin:0;left:calc(50% + 12px);top:4px;font-size:11px}
+.app .side .nav{gap:4px}.app .side .nav :is(a,.out,.fam-m){position:relative;flex-direction:column;justify-content:center;gap:4px;height:52px;padding:0;font-size:11px;font-weight:500}.app .side .fam-m{line-height:1.1}.side .fam-m :is(.sw,.fw2){display:none}.app .side .fam-m[aria-checked=true]{background:var(--fill);color:#fff}.side .fam-m[aria-checked=true] svg{color:#fff}.side .nav .ct{position:absolute;margin:0;left:calc(50% + 12px);top:4px;font-size:11px}
 .tool{gap:16px}.app .end .pop{width:128px}
 }
 /* Fingers need bigger targets than a mouse */
-@media(min-width:761px) and (pointer:coarse){.seg,.app .pop,.app .btn,.app .link,.app .in,.app .top .lock{height:40px}.app .btn.sq{width:40px}.app .svc{width:40px;height:40px}.app .nav a,.app .nav .out{height:44px}.app .menu button{height:44px}.app .dots button{width:24px;height:40px}.hues button{position:relative}.hues button:after{content:"";position:absolute;inset:-9px 0}.app .foot-note>a{min-height:40px;display:inline-flex;align-items:center}}
+@media(min-width:761px) and (pointer:coarse){.seg,.app .pop,.app .btn,.app .link,.app .in{height:40px}.app .btn.sq{width:40px}.app .svc{width:40px;height:40px}.app .nav :is(a,.out,.fam-m){height:44px}.app .menu button{height:44px}.app .dots button{width:24px;height:40px}.hues button{position:relative}.hues button:after{content:"";position:absolute;inset:-9px 0}.app .foot-note>a{min-height:40px;display:inline-flex;align-items:center}}
 @media(max-width:960px) and (max-height:480px){.app .ten-l[data-one] .svs{display:none}}
 @media(max-width:300px){.hd,.opts{flex-wrap:wrap}.seg{max-width:100%;overflow-x:auto}.app .tabs a{font-size:0}}
 @media(min-width:761px) and (max-width:1199px){.app .svcs{gap:6px}.app .svc{width:38px;height:38px}}
@@ -749,9 +749,9 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 @media(max-width:1560px){.news button:nth-child(3){display:none}}@media(max-width:1300px) and (min-width:761px){.news button:nth-child(2){display:none}}@media(max-width:1100px) and (min-width:761px){.ten-b{gap:12px}}
 
 /* Family Mode, at the top of Home: at the end of the toolbar, or just under it where there isn't room (fingers get bigger services) */
-.app .lock{position:relative;flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 12px;border-radius:var(--r2);font-size:14px;white-space:nowrap;background:var(--ctl)}.lock .dim{margin-left:4px;color:inherit;opacity:.72}.lock .sw{margin-left:4px}
+.app .lock{flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-radius:var(--r2);font-size:14px;white-space:nowrap;background:var(--ctl)}.lock .dim{margin-left:4px;color:inherit;opacity:.72}.lock .sw{margin-left:4px}
 .app:not(.down) .over .lock{background:color-mix(in srgb,var(--win) 80%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}
-@media(max-width:1399px),(max-width:1499px) and (pointer:coarse){.app .lock{position:absolute;right:var(--m);top:100%;transition:opacity .2s ease,visibility .2s}.moved .lock{opacity:0;visibility:hidden}}@media(max-width:760px){.app .lock{height:36px;right:16px}}
+.app .lock{position:absolute;right:16px;top:100%;height:36px;transition:opacity .2s ease,visibility .2s}.moved .lock{opacity:0;visibility:hidden}
 @media(prefers-reduced-transparency:reduce){.app:not(.down) .over .lock{background:color-mix(in srgb,var(--ink) 8%,var(--win));-webkit-backdrop-filter:none;backdrop-filter:none}}
 
 /* Privacy and Terms, after Settings: a card for each document, whose sections fold away, with the short version beside them */
@@ -763,7 +763,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .legal .faq .tx{max-width:68ch;padding-bottom:20px;font-size:15px;line-height:1.6}.app .legal .faq .tx p{margin:0 0 12px;padding:0;color:inherit;font-size:inherit;line-height:inherit}.legal .tx :is(ul,ol){margin:0 0 12px;padding-left:20px}.legal .tx li{margin:6px 0}.app .legal .faq .tx>:last-child{margin-bottom:0}.legal .tx strong{font-weight:600}
 .app .legal .tx .rows{list-style:none;margin:16px 0;padding:0 16px;border-radius:var(--r2);background:var(--ctl)}.legal .tx .rows li{margin:0;padding:12px 0;color:var(--dim);overflow-wrap:anywhere}.legal .tx .rows li+li{border-top:1px solid var(--sep)}.legal .rows :is(strong,b){color:var(--ink);font-weight:600}.legal .pairs li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}
 .ticks{list-style:none;margin:0;padding:0}.ticks li{display:flex;align-items:center;gap:12px;min-height:44px}.ticks li+li{border-top:1px solid var(--sep)}.ticks svg{color:var(--accink)}
-.app .help p{margin:4px 0 16px;text-wrap:balance}
+.app .ab .help{margin-top:16px;padding-block:20px}.app .help p{margin:4px 0 16px;text-wrap:balance}
 @media(max-width:1100px){.small-print{grid-template-columns:minmax(0,1fr);gap:16px}.small-print aside{display:contents}.small-print aside .box:first-child{order:-1}}
 @media(max-width:760px){.app .legal .you{margin-top:64px}.legal .faq .tx{font-size:16px}}
 /* a locked account: covers the whole page */
@@ -896,3 +896,13 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .app .ten .tens>:not([aria-pressed=true],.fam),.app .ten-h .seg{background-color:color-mix(in srgb,var(--ink) 8%,var(--win));-webkit-backdrop-filter:none;backdrop-filter:none}.film::backdrop{background:#000}}
 /* on paper: the page itself, all of it, in black on white. On screen it scrolls in a box, which would print only what's showing */
 @media print{html,body,.app,.app .pane,.app .body{display:block;height:auto;overflow:visible;background:none}html .app,[data-theme] .app{--win:#fff;--grp:#fff;--ctl:transparent;--ink:#000;--dim:#444;--sep:#ccc;--accink:#0058b0;color-scheme:light}.app :is(.side,.glows,.top,.tabs,.live,.wall,.skip,.foot-note),.small-print aside{display:none}.app .body{padding:0}.app .page:not(.ab){padding:0;max-width:none}.app .legal .you{margin-top:0}.small-print{display:block}.cine,.zero{height:620px;break-inside:avoid}.cdb{break-inside:avoid}.legal :is(summary,.hd){break-after:avoid}.haze.floor{display:none}.slides .cdb .c{transform:none!important}.ab .rg,.ab .n5 li{opacity:1!important}.ab{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* Browsers without color-mix() (Safari before 16.2, Chrome before 111): plain surfaces in place of the glass, so words can always be read */
+@supports not (color:color-mix(in srgb,red,red)){.app,.app .rl{--ring:3px solid var(--acc)}
+.app,[data-theme=light] .app{--glass:var(--menu)}.app .side{background:var(--side)}.app .pane>.tabs{--dim:var(--ink);background:var(--win)}html .app .top:has(*):before{background:var(--win)}
+.app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
+.app:not(.down) .over :is(.end .seg,.end .pop),.app .ten .tens>:not([aria-pressed=true],.fam),.app .ten-h .seg{background-color:var(--menu)}
+.ten-p>div{opacity:.24}}
+/* and without :has() (Chrome before 105, Firefox before 121) */
+@supports not selector(:has(a)){.app{--hd:64px;height:100vh}.ten{--rung:clamp(56px,calc((100vh - 228px)/10),96px);min-height:100vh}.ten-p{height:100vh}.ps{position:relative}
+.top:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--win)}.app:not(.down) .top.over:before{opacity:0}
+@media(max-width:760px){.app{--hd:calc(var(--sa) + 112px)}.app:not(.down) .top.over{--ink:#fff;--accink:#fff;--ctl2:rgba(255,255,255,.22);color:#fff}}}

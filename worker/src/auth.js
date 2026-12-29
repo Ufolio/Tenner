@@ -122,12 +122,12 @@ async function sessionUser(req, env) {
   if (now() - row.seen > 864e5) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE token = ?').bind(now(), h).run();
   return { ...row, token: h };
 }
-async function newSession(env, userId, req) {
+async function newSession(env, userId, req, hash = '') {
   await gate(env, userId);   // every way in comes through here
   const t = rand(32), ua = req.headers.get('user-agent') || '';
   const label = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Browser';
-  // (asked again as it's written: the account may have been deleted, suspended or banned a moment ago)
-  if (!(await env.DB.prepare("INSERT INTO sessions (token, user_id, label, created, seen) SELECT ?1, id, ?2, ?3, ?3 FROM users WHERE id = ?4 AND NOT EXISTS (SELECT 1 FROM holds WHERE user_id = ?4 AND kind != 'lock' AND (until IS NULL OR until > ?3))").bind(await hashToken(t), label, now(), userId).run()).meta.changes) { await gate(env, userId); throw new Error('That account has been deleted'); }
+  // (asked again as it's written: the account may have been deleted, suspended or banned, or its password changed, a moment ago)
+  if (!(await env.DB.prepare("INSERT INTO sessions (token, user_id, label, created, seen) SELECT ?1, id, ?2, ?3, ?3 FROM users WHERE id = ?4 AND NOT EXISTS (SELECT 1 FROM holds WHERE user_id = ?4 AND kind != 'lock' AND (until IS NULL OR until > ?3)) AND (?5 = '' OR EXISTS (SELECT 1 FROM passwords WHERE user_id = ?4 AND hash = ?5))").bind(await hashToken(t), label, now(), userId, hash).run()).meta.changes) { await gate(env, userId); throw hash ? new Bad('That email and password don’t match', 401) : new Error('That account has been deleted'); }
   return t;
 }
 // a colour for a new account's initials: one of the seven the account page offers (HUES in account.js)
@@ -147,7 +147,7 @@ export function merge(a = {}, b = {}) {
   const byK = new Map();
   for (const x of [...(a.watchlist || []), ...(b.watchlist || [])]) if (x?.k && (!byK.has(x.k) || (x.at || 0) > (byK.get(x.k).at || 0))) byK.set(x.k, x);
   const watchlist = [...byK.values()].filter((x) => !(removed[x.k] >= (x.at || 0))).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 500);
-  const cut = now() - 120 * 864e5; for (const k of Object.keys(removed)) if (removed[k] < cut) delete removed[k];
+  const cut = now() - 200 * 864e5; for (const k of Object.keys(removed)) if (removed[k] < cut) delete removed[k];
   const progress = {}, pat = {};
   for (const k of new Set([...Object.keys(a.progress || {}), ...Object.keys(b.progress || {}), ...Object.keys(a.pat || {}), ...Object.keys(b.pat || {})])) {
     const ta = a.pat?.[k] || 0, tb = b.pat?.[k] || 0, pick = tb > ta ? b : ta > tb ? a : null;
@@ -175,12 +175,12 @@ export function merge(a = {}, b = {}) {
     seen: mergeMarks(a.seen, b.seen, 3000), hidden: mergeMarks(a.hidden, b.hidden, 1000), notes: mergeMarks(a.notes, b.notes, 1000) };
 }
 // what you've watched, what you're not interested in and your notes: { k: [on or note, when, title, year, poster] },
-// the newest change wins title by title; removals are forgotten after 120 days
+// the newest change wins title by title; removals are forgotten after 200 days (longer than a device stays signed in, 180, so an old one never brings them back)
 function mergeMarks(a = {}, b = {}, max = 1000) {
-  const out = { ...(a || {}) }, cut = now() - 120 * 864e5;
+  const out = { ...(a || {}) }, cut = now() - 200 * 864e5;
   for (const [k, v] of Object.entries(b || {})) if (!out[k] || v[1] > out[k][1]) out[k] = v;
   for (const k of Object.keys(out)) if (!out[k][0] && out[k][1] < cut) delete out[k];
-  return Object.fromEntries(Object.entries(out).sort((x, y) => y[1][1] - x[1][1]).slice(0, max));
+  return Object.fromEntries(Object.entries(out).sort((x, y) => !!y[1][0] - !!x[1][0] || y[1][1] - x[1][1]).slice(0, max));
 }
 // a device whose clock is wrong can't date a change in the future: nothing later could ever undo it
 const at = (t) => Math.max(0, Math.min(+t || 0, now()));
@@ -312,7 +312,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const u = await env.DB.prepare('SELECT u.id, u.name, u.picture, u.hue, d.data FROM users u LEFT JOIN userdata d ON d.user_id = u.id WHERE u.share_id = ?').bind(mm[1]).first();
       if (!u || await held(env, u.id)) return fail('This list isn’t shared any more', 404);
       const d = JSON.parse(u.data || '{}');
-      return ok({ name: u.name, picture: u.picture, hue: u.hue, list: (d.watchlist || []).map(({ k, type, title, year, poster }) => ({ k, type, title, year, poster })) });
+      return ok({ name: u.name, picture: u.picture, hue: u.hue, list: (d.watchlist || []).filter((x) => d.settings?.seenoff === false || !d.seen?.[x.k]?.[0] || (x.at || 0) >= d.seen[x.k][1]).map(({ k, type, title, year, poster }) => ({ k, type, title, year, poster })) });
     }
 
     // ---- passkeys: a new account, or another passkey for yours
@@ -345,7 +345,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (me && me.id !== ch.user_id) throw new Error('Something went wrong');
       const ua = req.headers.get('user-agent') || '', label = /iPhone|iPad|Mac/.test(ua) ? 'iCloud Keychain' : /Android/.test(ua) ? 'Google Password Manager' : /Windows/.test(ua) ? 'Windows Hello' : 'Passkey';
       const made = await env.DB.batch([...(me ? [] : [env.DB.prepare('INSERT INTO users (id, name, hue, created) VALUES (?, ?, ?, ?)').bind(ch.user_id, ch.name, startHue(), now())]),   // (both or neither)
-        env.DB.prepare('INSERT INTO passkeys (id, user_id, jwk, alg, counter, label, created) SELECT ?, id, ?, ?, ?, ?, ? FROM users WHERE id = ?').bind(credId, JSON.stringify(jwk), alg, ad.counter, label, now(), ch.user_id)]);
+        env.DB.prepare('INSERT INTO passkeys (id, user_id, jwk, alg, counter, label, created) SELECT ?1, id, ?2, ?3, ?4, ?5, ?6 FROM users WHERE id = ?7 AND (?8 = \'\' OR EXISTS (SELECT 1 FROM sessions WHERE token = ?8))').bind(credId, JSON.stringify(jwk), alg, ad.counter, label, now(), ch.user_id, me?.token || '')]);
       if (!made.at(-1).meta.changes) throw new Error('That account has been deleted');
       if (me) return ok({ ok: true });
       const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(ch.user_id).first();
@@ -353,7 +353,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if (p === '/auth/login/start' && m === 'POST') {
       const id = rand(16), challenge = rand(32);
-      if (await over(env, `li:${caller(req)}`, 60, 36e5)) return fail(SLOW, 429);
+      if (await over(env, `li:${caller(req)}`, 60, 36e5) || await over(env, `ln:${network(req)}`, 300, 36e5)) return fail(SLOW, 429);
       await env.DB.prepare('INSERT INTO challenges (id, challenge, expires) VALUES (?, ?, ?)').bind(id, challenge, now() + 5 * 60e3).run();
       return ok({ id, options: { challenge, rpId, timeout: 120000, userVerification: 'preferred', allowCredentials: [] } });
     }
@@ -380,7 +380,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
           }
           await eraseUser(env, ctx, owner.id);
         }
-        await env.DB.prepare('UPDATE users SET google_sub = ?, email = ?, picture = COALESCE(picture, ?) WHERE id = ?').bind(g.sub, mail, g.picture || null, me.id).run();
+        await env.DB.prepare('UPDATE users SET google_sub = ?, email = ?, picture = COALESCE(picture, ?) WHERE id = (SELECT user_id FROM sessions WHERE token = ?)').bind(g.sub, mail, g.picture || null, me.token).run();
         return ok({ ok: true });
       }
       let u = owner;
@@ -489,7 +489,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       await clearTries(env, `li:${email}|${caller(req)}`);
       if (env.RESEND_API_KEY && !await isVerified(env, email, row.user_id)) return json({ error: 'Confirm your email first: tap the link we sent you', unverified: email, ticket: await ticket(env, row.user_id) }, 403, cors);
       const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row.user_id).first();
-      return ok({ token: await newSession(env, row.user_id, req), user: publicUser(u) });
+      return ok({ token: await newSession(env, row.user_id, req, row.hash), user: publicUser(u) });
     }
 
     // ---- everything else needs you signed in
@@ -579,7 +579,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const salt = rand(16), hash = await pwHash(salt, key);
       if (env.RESEND_API_KEY && !await isVerified(env, email, me.id)) {   // kept to one side until the link's been tapped, so a slip changes nothing
         if (await tooMuchMail(env, req)) return fail(SLOW, 429);
-        await env.DB.batch([env.DB.prepare('INSERT OR REPLACE INTO challenges (id, challenge, user_id, name, expires) VALUES (?, ?, ?, ?, ?)').bind(`pw:${me.id}`, `${salt}|${hash}`, me.id, email, now() + DAY),
+        await env.DB.batch([env.DB.prepare('INSERT OR REPLACE INTO challenges (id, challenge, user_id, name, expires) SELECT ?, ?, user_id, ?, ? FROM sessions WHERE token = ?').bind(`pw:${me.id}`, `${salt}|${hash}`, email, now() + DAY, me.token),
           env.DB.prepare('DELETE FROM verifies WHERE user_id = ? AND email != ?').bind(me.id, email)]);
         return await sendVerify(env, me.id, email).catch(() => false) ? ok({ verify: email }) : fail('We couldn’t send the email. Try again later', 502);
       }
@@ -638,8 +638,10 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const ask = !sure && await unproved(env, me); if (!ask) return ok({ ok: true });
       if (body.later !== true || ask.prove.password) return json(ask, 403, cors);
       if (!ask.prove.from) {
+        if (me.google_sub && me.email && env.RESEND_API_KEY) {   // the wait only starts once they've been told: a stolen sign-in mustn't run it out in silence
+          const mail = laterMail(); if (await over(env, `lt:${me.id}`, 3, DAY) || !await post(env, me.email, mail.subject, { ...mail, reset: true, warns: true })) return fail('We can’t send the email this needs right now. Try again tomorrow', 503);
+        }
         await env.DB.prepare('INSERT OR REPLACE INTO challenges (id, challenge, user_id, expires) VALUES (?, ?, ?, ?)').bind(`wait:${me.token}`, '', me.id, now() + LATER + OPEN).run();
-        if (me.google_sub && me.email) await tell(env, ctx, me.id, me.email, 'sign-in', laterMail());
       }
       return ok({ from: ask.prove.from || now() + LATER });
     }
@@ -795,9 +797,9 @@ export async function sendMail(env, to, subject, { html, text, headers, idem, re
   return r.ok || (idem && r.status === 409) || (r.status === 400 || r.status === 422 ? null : false);   // null: it won't have this address, however often it's asked
 }
 // the mail service sends 100 a day: stop short of it, whoever's asking
-// (and everything but password resets stops sooner still, so there's always some left for those)
+// (and everything but password resets stops sooner still, so there's always some left for those. Warnings that something about an account changed have a few of their own)
 export const othersFull = (env) => over(env, 'mail-o', 70, DAY);
-export const post = async (env, to, subject, m) => !(!m.reset && await othersFull(env)) && !await over(env, 'mail', 95, DAY) && await sendMail(env, to, subject, m) === true;
+export const post = async (env, to, subject, m) => !(!m.reset && await othersFull(env)) && !(m.warns && !await over(env, 'mail-w', 8, DAY) ? false : await over(env, 'mail', 90, DAY)) && await sendMail(env, to, subject, m) === true;
 // emails asked for from one connection, and from one network
 const tooMuchMail = async (env, req) => await over(env, `ml:${caller(req)}`, 12, DAY) || await over(env, `mn:${network(req)}`, 30, DAY);
 // The Contact page's form: it goes to support once they've confirmed their address, with Reply going to whoever wrote it.
@@ -861,7 +863,7 @@ function resetMail(link) {
   return { reset: true, text, html: mailShell('Reset Your Password', 'Someone (hopefully you) asked to reset the password for your Tenner account.', link, 'Choose a New Password', 'The link works for an hour. If you didn’t ask, ignore this email and nothing changes.') };
 }
 // to the address an account had, when its email or password is changed: if it wasn't them, they need to know
-const tell = async (env, ctx, id, to, what, mail) => { if (env.RESEND_API_KEY && !await over(env, `nt:${id}|${what}`, 2, DAY)) ctx.waitUntil(post(env, to, mail?.subject || `Your Tenner ${what} was changed`, { ...(mail || changedMail(what)), reset: true }).catch(() => {})); };
+const tell = async (env, ctx, id, to, what, mail) => { if (env.RESEND_API_KEY && !await over(env, `nt:${id}|${what}`, 2, DAY)) ctx.waitUntil(post(env, to, mail?.subject || `Your Tenner ${what} was changed`, { ...(mail || changedMail(what)), reset: true, warns: true }).catch(() => {})); };
 function changedMail(what) {
   const text = `The ${what} for your Tenner account was just changed.\n\nIf that was you, there’s nothing to do. If it wasn’t, write to support@tenner.stream straight away.\n\nTenner · tenner.stream`;
   return { text, html: mailShell(`Your ${what === 'password' ? 'Password' : 'Email Address'} Was Changed`, `The ${what} for your Tenner account was just changed. If that was you, there’s nothing to do.`, 'mailto:support@tenner.stream', 'It Wasn’t Me', 'If it wasn’t you, tell us straight away and we’ll help you get your account back.') };
