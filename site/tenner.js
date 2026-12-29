@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.20';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.21';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -201,7 +201,7 @@
   // how Tonight was set, for this visit: signing in is a page of its own, and coming back from it would start again at Just Me
   const TON = 'tenner-tonight'; try { const [m, n, w] = JSON.parse(sessionStorage.getItem(TON)); if (m === 'deck') s.mode = m; if (n >= 20 && n <= 200) s.time = +n; if (/^(two|fam)$/.test(w)) s.who = w; } catch {}
 
-  const HOME = () => s.view === 'home', kindSeg = () => `${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}`;
+  const HOME = () => s.view === 'home', LOGOS = () => HOME() || s.view === 'new', kindSeg = () => `${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}`;
   const filtBtn = () => btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' });
   const roomy = matchMedia('(min-width:1220px),(min-width:980px) and (max-width:1100px)');   // the top row has space for everything: otherwise the day, Hide Watched and the rest are on the line under it
   const small = matchMedia('(max-width: 760px)');   // a phone: Settings is a sheet over the page you're on
@@ -1347,6 +1347,13 @@ ${all}</div>`;
     if (v === 'all' && history.state?.top) { history.back(); return; }   // back where it started, not another copy of it
     const l = ['all', ...SVCS()], way = l.indexOf(v) < l.indexOf(tenKey()) ? -1 : 1; pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10/${v}`); shown = urlOf(); now(); toTop(); }, way);
   }
+  // Browse's title goes up into the strip as it scrolls away, and back to its place as you return (.tt in tenner.css)
+  let tucked = null, tuckAt = null, tuckFor = '';
+  function tuck() {
+    const h = s.view === 'browse' ? $('h1', body) : null, id = h ? `${small.matches}` : ''; if (h === tucked && id === tuckFor) return;
+    tuckAt?.disconnect(); tucked = h; tuckFor = id; if (!h) { app.classList.remove('put'); return; }
+    const y = topEl.offsetHeight; tuckAt = new IntersectionObserver((l) => { const e = l.at(-1); app.classList.toggle('put', e.intersectionRatio < .5 && e.boundingClientRect.top < y); }, { root: body, rootMargin: `-${y}px 0px 0px`, threshold: .5 }); tuckAt.observe(h);
+  }
   let strip = null, stripX = 0, notchIn = null; const notchFits = new ResizeObserver(([e]) => e.target.isConnected && app.style.setProperty('--notch', `${Math.ceil(e.contentRect.width)}px`));   // (its width can only flow from one number to another)
   function paintAll() {
     window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
@@ -1359,9 +1366,10 @@ ${all}</div>`;
     paint(side, sideOf(tab, deep || one || s.view === 'collection' || (s.view === 'browse' && s.genre && !s.q.trim())));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && asked.get(`/title/${s.id}`)?.d === undefined) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && !!data.trending && !(locked && settledData && !data.titles)) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
-    const bar = !(s.view === 'settings' || deep), slim = !/^(home|top10)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar);   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
+    const bar = !(s.view === 'settings' || deep), slim = !/^(home|new|top10)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar);   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
     app.classList.toggle('decked', s.view === 'tonight' && s.mode === 'deck');
-    paint(topEl, `<div class="mob">${deep || one || s.view === 'collection' ? backOf : ''}${brandOf}${deep ? (it?.title ? endsOf(s.id) : '') : `${/^(home|top10|settings)$/.test(s.view) ? '' : famOn() + filtBtn()}${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${!bar ? '' : !small.matches && s.view === 'top10' ? notch() : `<div class="tool">${s.view === 'top10' ? `${which()}${showSeg()}${famOn()}${filtBtn()}` : !HOME() ? `<div class="end">${kindSeg()}</div>` : `<div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Your streaming services. Switch off the ones you don’t have"><button type="button" class="svc word" data-k="all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services">All</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} data-k="${k}" aria-pressed="${!mine.length || mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div>`}${HOME() ? `<div class="end">${kindSeg()}</div>` : ''}${HOME() ? filtBtn() : ''}${HOME() && small.matches ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
+    const titled = s.view === 'browse' ? `<span class="tt" aria-hidden="true">${s.genre && !s.q.trim() && (small.matches || hallPic()) ? esc(s.genre) : 'Browse'}</span>` : '';
+    paint(topEl, `<div class="mob">${deep || one || s.view === 'collection' ? backOf : ''}${brandOf}${titled}${deep ? (it?.title ? endsOf(s.id) : '') : `${/^(home|new|top10|settings)$/.test(s.view) ? '' : famOn() + filtBtn()}${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${!bar ? '' : !small.matches && s.view === 'top10' ? notch() : `<div class="tool">${s.view === 'top10' ? `${which()}${showSeg()}${famOn()}${filtBtn()}` : !LOGOS() ? `${titled}<div class="end">${kindSeg()}</div>` : `<div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Your streaming services. Switch off the ones you don’t have"><button type="button" class="svc word" data-k="all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services">All</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} data-k="${k}" aria-pressed="${!mine.length || mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div>`}${LOGOS() ? `<div class="end">${kindSeg()}</div>${HOME() ? '' : famOn()}${filtBtn()}` : ''}${HOME() && small.matches ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
     const inside = $('.notch>div', topEl); if (inside && inside !== notchIn) { notchIn = inside; notchFits.disconnect(); notchFits.observe(notchIn); }
     const l = $('.svcs', topEl); if (l && l !== strip) { strip = l; if (stripX) l.scrollLeft = stripX; }   // back from a page without the services: they're where you left them
     const f = body.contains(document.activeElement) && document.activeElement !== body && document.activeElement;
@@ -1374,7 +1382,7 @@ ${all}</div>`;
     if (off && !tx.isConnected && main.isConnected && $('.hero', main)) {   // the splash's old words fade as the new ones come
       tx.classList.add('bye'); fadeOff(tx, $('.hero', main), off);
     }
-    paint(tabs, tabsOf(tab));
+    paint(tabs, tabsOf(tab)); tuck();
     toastIt();
     if (peekAt) { if (peekAt.a.isConnected && T.get(peekAt.k)) { paint(peekEl, sound(() => peekOf(peekAt.k), () => '')); keep(); } else peekHide(); }
     sheet.paint(); whos.paint(); mateSeen(); filt.paint(); if (s.cine) theReel().then((r) => { if (s.cine) r.show(); }, () => {}); else cine?.hide(); const t = s.cine ? 'Trailer Reel' : s.sheet ? 'Settings' : s.face ? asked.get(`/person/${s.face}`)?.d?.name : s.view === 'title' ? T.get(s.id)?.title : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : s.hall && s.genre ? s.genre : s.view === 'collections' ? 'Collections' : s.view === 'collection' ? setOf.get(s.set)?.name : s.q ? `Results for ${s.q}` : s.view === 'top10' && s.svc ? tenName(tenKey(), s.show || s.kind || 'tv') : pages().find(([k]) => k === s.view)?.[1];
