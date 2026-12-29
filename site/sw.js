@@ -1,10 +1,10 @@
 // Tenner's service worker: lets the installed app open instantly and still work with no connection.
 // Pages, scripts, styles and the hourly data: the network first (so a new deploy or a new hour always wins), with the
-// last copy kept for when there's no connection, or when the network is too slow to answer within a few seconds. Fonts
+// last copy kept for when there's no connection, or when the network is slow to answer. This version's own scripts and styles: from the cache. Fonts
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.99.21', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.99.22', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -70,6 +70,7 @@ async function networkFirst(e) {
   const key = new URL(req.url); key.searchParams.delete('v'); key.searchParams.delete('b'); const nav = req.mode === 'navigate'; if (nav || key.pathname.includes('/data/')) key.search = '';   // a page is the same file whatever's after the ?
   const v = new URL(req.url).searchParams.get('v'), other = !!v && v !== VERSION && /\.(js|css)$/.test(key.pathname);   // another version's script or styles: never kept here, nor ours handed over in their place, so the two never mix
   const kept = async () => other ? null : (await c.match(key.toString())) || (nav ? c.match(`${key.origin}${key.pathname}.html`) : null);   // /about is about.html
+  if (v === VERSION && /\.(js|css)$/.test(key.pathname)) { const hit = await c.match(key.toString()); if (hit) return hit; }   // this version's own script or styles never change, so there's nothing to ask
   // no connection and no copy of this page: a shared title's link opens that title at home, anything else opens home
   const shared = nav && key.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);
   const fromCache = async () => (await kept()) || (shared ? Response.redirect(`./?t=${shared[1]}`) : nav ? key.pathname.split('/').length > 2 ? Response.redirect('/') : c.match('./') : null);
@@ -79,8 +80,8 @@ async function networkFirst(e) {
     if (keeps(res) && !other) { const copy = res.clone(); e.waitUntil((nav ? copy.clone().text() : Promise.resolve('')).then((t) => /\.js\?v=/.test(t) && !t.includes(`.js?v=${VERSION}"`) ? null : c.put(key.toString(), copy))); }   // (nor a newer page: the worker that comes with it keeps that)
     return res.status >= 500 || (v && !keeps(res)) ? (await kept()) || res : res;   // the server's in trouble, or on another version now: the last good copy of this one
   });
-  // a slow connection (a train, a lift): after 4 seconds show the last copy, if there is one, rather than a blank page
-  const slow = new Promise((r) => setTimeout(r, 4000)).then(kept);
+  // a slow connection (a train, a lift): a page after 0.7 seconds, the data after two, show the last copy, if there is one, rather than a blank page
+  const slow = new Promise((r) => setTimeout(r, nav ? 700 : 2000)).then(kept);
   try {
     return await Promise.race([net, slow.then((hit) => hit || net)]);
   } catch (err) {

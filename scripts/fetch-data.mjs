@@ -355,6 +355,8 @@ export async function useFlix(data, flix, cands) {
 }
 // The charts, put in the UK's order: six parts what the UK is looking up to four of TMDB's popularity, and a nudge for a place in
 // a service's own UK Top 10 (FlixPatrol's, or Netflix's; only a nudge: not every service has one, so more than that fills the chart with those that do). With no UK figures it's TMDB's order, as it always was. Those charts are left as they are.
+// the one opening Home's splash today, if there is one
+export const leading = (src, day) => [...src.matchAll(/\{ k: '([mt]\d+)', svc: '\w+', from: '([\d-]+)', lead: '([\d-]+)'/g)].find(([, , from, to]) => from <= day && day <= to)?.[1];
 const UK_LEAST = 700;   // views a day, about where the top thousand ends
 // The titles Tenner is promoting today (PINS in site/tenner.js): in the All UK chart, one that's all but level with the title above goes
 // ahead of it. One place at most, never past a clear lead, and never in a service's own chart. About and the Terms say so.
@@ -832,6 +834,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
       im: d.imdb_id || d.external_ids?.imdb_id || undefined,   // its IMDb ID, for finding its links on Wikidata
       f: ids(gb.flatrate), fr: ids(openOn(gb)[1]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logo,
       // wide artwork: for New's banners, and for any whose own on TMDB has the title written on it (the next run puts it everywhere: see wide)
+      ov: newKeys.has(k) ? clip(d.overview) || undefined : undefined,   // its story, so New's hover cards have it at once
       bd: newKeys.has(k) || wideOf(d) !== (d.backdrop_path || '') ? wideOf(d) || undefined : undefined,
     }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
   }
@@ -1456,7 +1459,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       } catch (err) { warn('Links', err.message); }
       for (const { g } of gaps) { const x = g.on && titles.items[g.k], id = x && !x.f && !x.fr && Object.entries(titles.providers).find(([, p]) => p[0] === g.on)?.[0]; if (id) x.fr = [+id]; }   // on a free channel TMDB hasn't listed yet
       await write('titles.json', titles);
-      if (feat) { for (const x of feat.items) { const lg = titles.items[key(x.type, x.id)]?.lg; if (lg) x.lg = lg; else delete x.lg; } await write('featured.json', feat); }   // each one's logo, so Home's splash is whole before the big files arrive
+      if (feat) { for (const x of feat.items) { const lg = titles.items[key(x.type, x.id)]?.lg; if (lg) x.lg = lg; else delete x.lg; } feat.lead = +leading(await readFile(join(OUT, '..', 'tenner.js'), 'utf8').catch(() => ''), new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/London' }))?.slice(1) || undefined; await write('featured.json', feat); }   // each one's logo, so Home's splash is whole before the big files arrive
       try {   // awards and weeks at No. 1, for the title pages (the last copy carries on if a source is down)
         const named = {};
         for (const x of catalogue?.items || []) named[`${x.t[0]}${x.i}`] = { title: x.n, year: +String(x.d || '').slice(0, 4) || null };

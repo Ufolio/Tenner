@@ -52,10 +52,9 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .foot{margin-top:auto}
 /* toolbar */
 .pane{background:var(--win);flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
-/* Browse's title, small, in the strip: it rises out of the big one's place as that goes under, and drops back (tuck() in tenner.js) */
-.tt{font-size:20px;line-height:26px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(34px) scale(1.4);transform-origin:0 50%;pointer-events:none;transition:transform .38s var(--ease),opacity .2s ease}.put .tt{opacity:1;transform:none}
-main[data-k=br] h1{transition:opacity .2s ease}.put main[data-k=br] h1{opacity:0}.app .mob .brand{transition:opacity .2s ease}
-@media(max-width:760px){.mob{position:relative}.tt{position:absolute;left:16px;top:calc(var(--sa) + 9px);max-width:calc(100vw - 250px);font-size:17px;transform:translateY(38px) scale(1.7)}.put .mob .brand{opacity:0;pointer-events:none}}
+/* Browse's title: one word that glides between its place on the page and the strip (tuck() in tenner.js). On phones it takes the word Tenner's place */
+.tt{position:absolute;left:var(--m);top:32px;margin-top:-.6em;line-height:1.2;font-weight:700;white-space:nowrap;transform-origin:0 50%;pointer-events:none;animation:fade .3s ease}.glides .body h1{opacity:0}
+@media(max-width:760px){.mob{position:relative}.tt{left:50px;top:calc(var(--sa) + 22px)}}
 /* the notch: frosted glass hanging from the top edge, with an iPhone's shoulders (12px) and corners (20px). Its shape is a mask in six pieces, so it can be any width */
 .app .notch{pointer-events:auto;position:absolute;top:0;left:50%;width:calc(var(--notch,0px) + 48px);height:56px;transform:translateX(-50%);color:var(--ink);transition:width .5s cubic-bezier(.34,1.3,.5,1);animation:notch .5s var(--ease);
 background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 54%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);
@@ -198,10 +197,10 @@ main{animation:arrive .22s ease-out}@keyframes arrive{from{opacity:.45}}.shelf{a
 .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}.sb{font-size:13px}
 .app .menu button{height:44px}.menu{top:50px}.app .link{display:inline-flex;align-items:center;height:44px}
 .app .find{display:flex;height:44px;margin:0;width:100%}
-.tabs{display:flex;flex:none;border-top:1px solid var(--sep);background:var(--win);padding:4px 4px max(8px,env(safe-area-inset-bottom))}
-.app .tabs a{flex:1;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--dim)}
+.tabs{display:flex}
+.app .tabs a{flex:1;height:48px;display:grid;place-items:center;color:var(--dim)}.tabs a span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .app .tabs a[aria-current=page]{color:var(--accink)}
-.app .tabs a{position:relative}.tabs a:before{content:"";position:absolute;z-index:-1;inset:2px max(0px,calc(50% - 30px));border-radius:var(--r3);pointer-events:none}.tabs a[aria-current=page]:before{background:var(--pill)}
+.app .tabs a{position:relative}.tabs a:before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 24px);border-radius:24px;pointer-events:none}.tabs a[aria-current=page]:before{background:var(--pill)}
 }
 
 /* ---------- what the live site needs beyond the design ---------- */
@@ -240,7 +239,7 @@ margin-top:32px}.app :is(.credit,.src) a{position:relative;color:var(--accink)}:
 .app .link{cursor:pointer}
 @media (prefers-reduced-transparency:reduce){.top:has(*):before{background:var(--win);backdrop-filter:none;-webkit-backdrop-filter:none}}
 @media (prefers-reduced-motion:reduce){*,:before,:after,::backdrop{animation:none!important;transition:none!important}}
-@media(max-width:760px){.toast{white-space:normal;width:max-content;max-width:90vw;text-align:center;text-wrap:balance;bottom:84px}.app.decked .toast{bottom:auto;top:calc(72px + env(safe-area-inset-top))}.ppl>*{width:92px}.ph{width:80px;height:80px}.menu.up{bottom:50px}.nt{font-size:13px}}
+@media(max-width:760px){.toast{white-space:normal;width:max-content;max-width:90vw;text-align:center;text-wrap:balance;bottom:calc(var(--tb) + 8px)}.app.decked .toast{bottom:auto;top:calc(72px + env(safe-area-inset-top))}.ppl>*{width:92px}.ph{width:80px;height:80px}.menu.up{bottom:50px}.nt{font-size:13px}}
 /* ---------- the account, About, Privacy and dialogs ---------- */
 .app .in{height:32px;padding:0 12px;border:0;border-radius:var(--r2);background:var(--ctl);color:var(--ink);min-width:0;text-overflow:ellipsis;-webkit-appearance:none}.li .in{width:200px}
 .app .red{color:var(--red)}
@@ -331,14 +330,15 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(max-width:760px){.advent{margin:0 -16px;border-radius:0;padding:56px 16px 80px}.doors{grid-template-columns:repeat(4,1fr);gap:9px}.app .door.last:not(.now){grid-row:7/9}.app .day .door.now{aspect-ratio:5/3}.app .count h2{font-size:28px}.clock{width:100%}.clock span{flex:1;min-width:0}.leaf b{font-size:27px}.now .leaf b,.last .leaf b{font-size:62px}.leaf i{right:9px;width:7px;height:7px}}
 /* Phones: the page runs under a glass header and tab bar, and the header folds to the services as you scroll down */
 @media(max-width:760px){
-.app{--m:16px;--g:12px;--n:3;--sa:max(8px,env(safe-area-inset-top));--hd:calc(var(--sa) + 44px);--tb:calc(57px + max(8px,env(safe-area-inset-bottom)))}.app.tools:not(.slimmed){--hd:calc(var(--sa) + 112px)}
+.app{--m:16px;--g:12px;--n:3;--sa:max(8px,env(safe-area-inset-top));--hd:calc(var(--sa) + 44px);--tl:max(12px,env(safe-area-inset-bottom) - 8px);--tb:calc(68px + var(--tl))}.app.tools:not(.slimmed){--hd:calc(var(--sa) + 112px)}
 .top{transition:transform .32s cubic-bezier(.3,.8,.3,1)}.mob{padding-top:var(--sa)}.top.slim .tool{display:none}
 .top:has(*):before{transition:opacity .25s ease}
 .mob{transition:opacity .22s ease,visibility .22s}
 .fold .top:not(.slim){transform:translateY(-44px)}.fold .top:not(.slim) .mob{opacity:0;visibility:hidden}
 .app .body{padding-bottom:var(--tb);scroll-padding-bottom:calc(var(--tb) + 8px)}
-.pane>.tabs{--pill:rgba(255,255,255,.14);--accink:#a4d2ff;--dim:color-mix(in srgb,var(--ink) 74%,transparent);position:absolute;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--win) 70%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}[data-theme=light] .pane>.tabs{--pill:rgba(0,0,0,.08);--accink:#003f86}
-.app :is(.tabs,.vids,.ov-c) :focus-visible{outline-offset:-3px}.app .tabs a{min-width:0;font-weight:500}.app .tabs a:active svg{transform:scale(.88)}.tabs svg{transition:transform .15s ease}
+/* the phone's bar: a capsule of frosted glass floating over the page, its edge catching the light. The page you're on is solid, in a true circle */
+.pane>.tabs{--pill:rgba(255,255,255,.17);--accink:#fff;--dim:rgba(255,255,255,.74);position:absolute;left:0;right:0;bottom:var(--tl);z-index:5;width:calc(100% - 32px);max-width:380px;margin:0 auto;padding:6px 1px;border-radius:30px;background:color-mix(in srgb,var(--menu) 62%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),inset 0 1px 1px -.5px rgba(255,255,255,.34),0 8px 28px rgba(0,0,0,.36)}[data-theme=light] .pane>.tabs{--pill:rgba(0,0,0,.09);background:color-mix(in srgb,var(--menu) 74%,transparent);--accink:#000;--dim:rgba(0,0,0,.66);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12),inset 0 1px 1px -.5px #fff,0 8px 28px rgba(0,0,0,.16)}
+.app :is(.tabs,.vids,.ov-c) :focus-visible{outline-offset:-3px}.app .tabs a{min-width:0}.app .tabs a:active svg{transform:scale(.88)}.tabs svg{transition:transform .15s ease}
 .hero{touch-action:pan-y}.app .hero :is(a,button){touch-action:pan-y}.hero .bg.next{animation:none}
 .app .mob .brand,.app .mob .bk,.app .wide-f{line-height:26px}
 .app .mob .bk{width:auto;padding:0 12px 0 4px!important;margin-right:auto;font-size:17px;color:var(--glasslink)}.app .mob .bk~.brand{display:none}
@@ -355,8 +355,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 
 .one .cols .li{min-height:76px;margin:0;width:100%;padding:8px 0}.one .cols .li .ps{width:42px}.one .cols .li+.li{border-top:1px solid var(--sep);border-radius:0}.one section>.dim{margin-top:16px;font-size:13px}
 }
-@media(max-width:350px){.app .tabs a{font-size:10px}}
-@media(max-width:760px) and (prefers-reduced-transparency:reduce){.app .top:has(*):before,.app .pane>.tabs{background:var(--win);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(max-width:760px) and (prefers-reduced-transparency:reduce){.app .top:has(*):before,.app .pane>.tabs{background:var(--win);-webkit-backdrop-filter:none;backdrop-filter:none}.app .pane>.tabs{background:var(--menu)}}
 /* Columns stretch and gutters stay fixed, so rows and grids share the same edges at every width */
 @media(min-width:761px){.app{--n:4}}@media(min-width:900px){.app{--n:5}}@media(min-width:1241px){.app{--n:6}}@media(min-width:1481px){.app{--n:7}}@media(min-width:1761px){.app{--n:8}}@media(min-width:2101px){.app{--n:10}}
 /* Sections sit further apart than the things inside them */
@@ -375,7 +374,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* Fingers need bigger targets than a mouse */
 @media(min-width:761px) and (pointer:coarse){.seg,.app .pop,.app .btn,.app .link,.app .in{height:40px}.app .btn.sq{width:40px}.app .svc{width:40px;height:40px}.app .nav :is(a,.out,.fam-m){height:44px}.app .menu button{height:44px}.app .dots button{width:24px;height:40px}.hues button{position:relative}.hues button:after{content:"";position:absolute;inset:-9px 0}.app .foot-note>a{min-height:40px;display:inline-flex;align-items:center}}
 @media(max-width:960px) and (max-height:480px){.app .ten-l[data-one] .svs{display:none}}
-@media(max-width:300px){.hd,.opts{flex-wrap:wrap}.seg{max-width:100%;overflow-x:auto}.app .tabs a{font-size:0}}
+@media(max-width:300px){.hd,.opts{flex-wrap:wrap}.seg{max-width:100%;overflow-x:auto}}
 @media(min-width:761px) and (max-width:1199px){.app .svcs{gap:6px}.app .svc{width:38px;height:38px}}
 @media(min-width:1101px) and (max-width:1199px) and (pointer:coarse){.app .end .pop{width:128px}}
 /* ---------- Settings: posters, everything at a glance and a live preview on computers ---------- */
@@ -895,7 +894,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 /* Browsers without color-mix() (Safari before 16.2, Chrome before 111): plain surfaces in place of the glass, so words can always be read */
 @supports not (color:color-mix(in srgb,red,red)){
 .app .notch,[data-theme] .app .notch{background:var(--menu)}.app,.app .rl{--ring:3px solid var(--acc)}
-.app,[data-theme=light] .app{--glass:var(--menu)}.app .side{background:var(--side)}.app .pane>.tabs{--dim:var(--ink);background:var(--win)}html .app .top:has(*):before{background:var(--win)}
+.app,[data-theme=light] .app{--glass:var(--menu)}.app .side{background:var(--side)}html .app .top:has(*):before{background:var(--win)}
 .app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
 .app:not(.down) .over :is(.end .seg,.end .pop),.app .ten .tens>:not([aria-pressed=true]){background-color:var(--menu)}
 .ten-p>div{opacity:.24}}

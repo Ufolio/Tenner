@@ -55,7 +55,22 @@
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}Back</button>`;
   const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
-  const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
+  // the phone's bar is icons alone: an outline each, solid (the second drawing) for the page you're on. The name's still there for VoiceOver
+  const TI = {
+    home: ['<path d="M3.9 10.9 12 4l8.1 6.9v7.2a2.1 2.1 0 0 1-2.1 2.1H6a2.1 2.1 0 0 1-2.1-2.1z"/><path d="M9 20.2v-4.7a1.4 1.4 0 0 1 1.4-1.4h3.2a1.4 1.4 0 0 1 1.4 1.4v4.7"/>',
+      '<path fill="currentColor" d="M3.9 10.9 12 4l8.1 6.9v7.2a2.1 2.1 0 0 1-2.1 2.1h-2.8v-4.5a1.6 1.6 0 0 0-1.6-1.6h-3.2a1.6 1.6 0 0 0-1.6 1.6v4.5H6a2.1 2.1 0 0 1-2.1-2.1z"/>'],
+    top10: ['<path d="M8.2 19.6V6.4a2 2 0 0 1 2-2h3.6a2 2 0 0 1 2 2v13.2M8.2 11.4H5.7a1.8 1.8 0 0 0-1.8 1.8v4.6a1.8 1.8 0 0 0 1.8 1.8h12.6a1.8 1.8 0 0 0 1.8-1.8v-2a1.8 1.8 0 0 0-1.8-1.8h-2.5"/><path d="M10.9 9.4 12.5 8.3v6.2"/>',
+      '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M7.75 6.2A2.65 2.65 0 0 1 10.4 3.55h3.2a2.65 2.65 0 0 1 2.65 2.65v14.25h-8.5ZM13.5 7.9a1 1 0 0 0-1.57-.82l-1.75 1.2a1 1 0 0 0 1.13 1.65l.19-.13v5.1a1 1 0 0 0 2 0ZM6.45 10.55v9.9H5.7a2.65 2.65 0 0 1-2.65-2.65v-4.6a2.65 2.65 0 0 1 2.65-2.65ZM17.55 13.15h.75a2.65 2.65 0 0 1 2.65 2.65v2a2.65 2.65 0 0 1-2.65 2.65h-.75Z"/>'],
+    new: ['<rect x="3.95" y="5.3" width="16.1" height="14.85" rx="2.9"/><path d="M8.2 3.85v2.9M15.8 3.85v2.9M3.95 9.9h16.1"/><path fill="currentColor" stroke-width="1.4" d="M10.6 12.8v4.6l3.9-2.3z"/>',
+      '<path fill="currentColor" stroke="none" d="M3.1 8.7v-.5a3.75 3.75 0 0 1 3.75-3.75h.5V3.85a.85.85 0 0 1 1.7 0v.6h5.9v-.6a.85.85 0 0 1 1.7 0v.6h.5A3.75 3.75 0 0 1 20.9 8.2v.5z"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M3.1 10.4h17.8v6.85A3.75 3.75 0 0 1 17.15 21H6.85a3.75 3.75 0 0 1-3.75-3.75zM9.9 13.2v5a.7.7 0 0 0 1.06.6l4.2-2.5a.7.7 0 0 0 0-1.2l-4.2-2.5a.7.7 0 0 0-1.06.6z"/>'],
+    tonight: ['<path d="M10.4 4.05a6.85 6.85 0 0 0 9.55 9.55A8.25 8.25 0 1 1 10.4 4.05z"/><path fill="currentColor" stroke-width="1.4" d="M15.2 4.9v5.2l4.4-2.6z"/>',
+      '<path fill="currentColor" d="M10.4 4.05a6.85 6.85 0 0 0 9.55 9.55A8.25 8.25 0 1 1 10.4 4.05z"/><path fill="currentColor" stroke-width="1.4" d="M15.2 4.9v5.2l4.4-2.6z"/>'],
+    browse: ['<path d="M12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM15.900 8.100l-2.200 5.600-5.600 2.200 2.200-5.600z"/>',
+      '<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 2.650a9.350 9.350 0 1 1 0 18.700 9.350 9.350 0 0 1 0-18.700zM16.900 7.100l-6.900 2.900-2.900 6.900 6.900-2.900z"/>'],
+    watchlist: ['<path d="M6 5.9a2.1 2.1 0 0 1 2.1-2.1h7.8A2.1 2.1 0 0 1 18 5.9v14.3l-6-4.3-6 4.3z"/>',
+      '<path fill="currentColor" d="M6 5.9a2.1 2.1 0 0 1 2.1-2.1h7.8A2.1 2.1 0 0 1 18 5.9v14.3l-6-4.3-6 4.3z"/>'],
+  };
+  const tabs = (now) => NAV.map(([k, n]) => { const on = k === now; return `${link(k, '', now).split('>')[0]}><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round">${TI[k][+on]}</svg><span>${n}</span></a>`; }).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
   // About's pictures: the No. 1 for the top, the title on box 8's, ten posters, and more for the wall
