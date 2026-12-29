@@ -46,7 +46,7 @@
           if (confirm(`That Google account is linked to ${o.name ? `“${o.name}”` : 'another Tenner account'}, made ${day(o.created)}${+o.titles ? `, with ${many(+o.titles, 'title')} on its Watchlist` : ''}. Delete that account and link Google to this one instead? This can’t be undone.`)) go(true).catch(bad);
         }
       } });
-      el.innerHTML = ''; window.google.accounts.id.renderButton(el, { type: 'standard', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(400, Math.floor((el.clientWidth || 300) / 1.1)) });   // (Google's is 40 tall: the styles bring it up to 44, like the rest)
+      el.innerHTML = ''; window.google.accounts.id.renderButton(el, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(400, Math.floor((el.clientWidth || 300) / 1.1)) });   // (Google's is 40 tall: the styles bring it up to 44, like the rest)
       const or = $('.or'); if (or) or.hidden = false;
     }).catch(() => (el.closest('.li') || el).remove());   // (Google can't be reached: no gap, or name with nothing beside it, where its button would be)
   }
