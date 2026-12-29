@@ -63,7 +63,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   (CSS transitions, View Transitions, scroll-driven animations). Only when Settings → Animations is on, and never when
   the device asks for Reduce Motion. Motion must never pull content away from an edge (e.g. a top image leaving a gap).
 - **Generous, legible lists.** Room to breathe, hairline separators, title-style headings.
-- **Respect the device's settings:** Dark Mode and light (test both), Reduce Motion, Reduce Transparency
+- **Respect the device's settings:** Reduce Motion, Reduce Transparency
   (`prefers-reduced-transparency`: glass becomes solid), larger text, keyboard and VoiceOver (labels on every icon).
 - **Native first.** Use what Safari and iOS provide: `<select>` menus, `<dialog>` for sheets and alerts, the iOS switch
   (`<input type="checkbox" switch>` with a drawn fallback), the share sheet (`navigator.share`), passkeys, web push,
@@ -90,7 +90,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **The splash:** a big picture of a trending title that melts into the toolbar and page, with the title's own logo.
 - **Quiet controls:** small corners (8px controls and pictures, 12px boxes and popups), one blue for the main action, grey for the
   rest, no gradients, glows, frosted cards or decoration. Grouped boxes with hairlines, the way System Settings does it.
-- **Night is black (`#000`), Day is white (`#fff`)**, every page and bar included; only the sidebar, boxes and buttons are tinted.
+- **Tenner is dark, always** (the owner, 29 December 2026: "Remove day mode and all code relating to it"): black (`#000`), every page and bar included; only the sidebar, boxes and buttons are tinted.
 - **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 32px on
   computers, and 36px on phones with 44px to tap.
 - **Chart numbers:** a frosted glass tab in the poster's top left corner, with no border (`.rk`), and plain numbers in lists
@@ -137,8 +137,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   Shows or Films, the genre and Browse's sort and score are in the Filter sheet (`filt`, a `layer()`; `s.filt`), which has no address: Back closes it.
   The button is blue while something's filtered. Never bring back a third row of controls: the owner found it looked like a template.
   Posters in rows are 142 wide, New This Week is wide pictures (`landed()`), and a locked Watchlist has posters drifting behind it (on computers too).
-- **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`). The sidebar's design is fixed (the owner's own spec, 29 December 2026: match it, don't redesign it): `--side` at 70% with `blur(42px) saturate(1.6)`, over the current splash (`--wash`, set by `tnFrame.wash`; `.glows.on:after`), 280px wide (he had it widened), 32px rows with 12px corners, the lit pill, the blue Sign In and a hairline. The menu itself never scrolls with the page; the colour behind follows Home's splash, and other pages keep the last one. In Day the page
-  behind the words is white, so they turn dark and the title's name stands in for its logo, as on Top 10. Phones keep the picture full width, with its logo in Day too; the grey buttons on it are solid in Day so they read.
+- **Home's splash on computers:** the picture is whole on the right and fills the top right corner, and melts away to the left and bottom (two masks on `.art`; the bar above is clear until the page scrolls, `.down`). The sidebar's design is fixed (the owner's own spec, 29 December 2026: match it, don't redesign it): `--side` at 70% with `blur(42px) saturate(1.6)`, over the current splash (`--wash`, set by `tnFrame.wash`; `.glows.on:after`), 280px wide (he had it widened), 32px rows with 12px corners, the lit pill, the blue Sign In and a hairline. The menu itself never scrolls with the page; the colour behind follows Home's splash, and other pages keep the last one. Phones keep the picture full width.
 - **The spotlight** (`PINS` in `tenner.js`): one title that opens Home's splash and New, has a row with its films on Home, and a wide picture on Tonight and Browse (`band()`), from `from` to
   `lead`; then it's just one of the splashes until `until`. In the All UK chart it goes ahead of the title above when they're all but level (`LEVEL` in `fetch-data.mjs`; the owner's "slight nudge", 29 December 2026): one place at most, never a service's own chart, and About and the Terms say so. It only shows with its own service chosen, or all of them (the owner's choice, 3.53.0), and where the filters allow it. `PINS` lists them in order and the next takes over by itself when one's `until` passes: Harry Potter (leads 25 to 31 December 2026, one of the splashes to 13 January 2027), then 3 Body Problem's Season 2 (leads 14 to 20 January, one of the splashes to 14 February). A new season has `season` and `out`; its day is read from the list of what's coming, so it's never promised without word.
 - **Home's rows:** the Top 10s, New This Week, Coming Soon, Leaving Soon, Trailer Reel, the time of year's row, then Also Popular Now (`proving()`: in several services' charts, climbing or new to one, and not already on the page). Then two rows by genre (`byGenre()`, names in `CALL`): "Dramas We Think You'll Love" and "Love Horror? Try These",
@@ -214,7 +213,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Posters** lift to 1.04 on a short spring with a deeper shadow (`--lift`) when pointed at; on Home the rest of that row goes to 85%. Pressed is .98.
 - **Nothing off the page:** no element may run past the edge of the screen (check 320, 375, 390, 430, 768, 1100, 1440px).
 - **Writing:** plain British English, short and friendly, no jargon.
-- **Before shipping anything visual:** screenshot it on phone and computer, light and dark, and look at it critically.
+- **Before shipping anything visual:** screenshot it on phone and computer, and look at it critically.
 
 ## How we work
 - **Tenner** goes live whenever something's ready, as often as needed.
@@ -222,7 +221,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js site-worker/index.js`. The server only lets styles and scripts be kept if their version is its own.
 - After each update: a quick code check, and remove any code that's no longer used.
 - **A tap has to be meant.** One guard in `frame.js` covers every page: a touch opens nothing if the finger slid more than 10px, the page was moving, or what's under it changed. New gestures needn't check for themselves.
-- Test what you change (Playwright on phone and computer sizes, both themes); run the worker's auth tests after touching accounts.
+- Test what you change (Playwright on phone and computer sizes); run the worker's auth tests after touching accounts.
 
 ## After every push: check it's live and running (the owner's standing rule)
 `site-worker/index.js` marks every page `no-transform`: without it Cloudflare adds its analytics and a cookie, and Tenner promises neither.
@@ -301,7 +300,7 @@ before the update is called done. A new data file or automatic job gets a line i
 - **The weekly health email** (`scripts/health.mjs`, a step in `charts.yml`): from 8am on Mondays the hourly job runs `check-live.mjs`, reads
   each source's age, Watchmode's allowance and the domain's renewal, and writes the email in plain English to
   `data/health.json`, which remembers the week, so a missed Monday is made up for. The accounts service sends it (it holds the email key). A new source gets a row in `compose()`.
-- **How emails look** is one page, `scripts/mail.mjs`, used by the accounts service and the health email: Day's colours on each part, Night's at the top for mail apps that follow it. A new email goes through `mailPage()`.
+- **How emails look** is one page, `scripts/mail.mjs`, used by the accounts service and the health email: light colours on each part, dark ones at the top for mail apps that follow them. A new email goes through `mailPage()`.
 - Anything new should follow the same pattern: no step that needs a person, a fallback when a source is down, and a check
   in `check-live.mjs`.
 

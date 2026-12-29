@@ -1190,8 +1190,6 @@ export async function buildTitlePages() {
     const ov = String(t.overview || '').replace(/\s+/g, ' ').trim(), desc = `${kind}${year} · ${where}.${ov ? ` ${ov.length > 160 ? `${ov.slice(0, 157).replace(/\s+\S*$/, '').replace(/[\s.,;:–—-]+$/, '')}…` : ov}` : ''}`;
     const url = `https://tenner.stream/t/${k}/`, art = /^https:\/\/image\.tmdb\.org\//.test(t.art || '') ? t.art : '', tall = /\/w(185|342)\//.test(art);   // tall: a poster, for a title with no wide picture. Asked for bigger (some apps won't show one under 200 wide), and shown whole, not cut to a strip
     const img = art.replace(/\/w(185|342)\//, '/w500/') || 'https://tenner.stream/og.jpg?v=2';
-    // white from the start for people using Day. The site's Worker only lets this very script run (LIGHT in site-worker/index.js): change both together
-    const LIGHT = `try{const t=localStorage.getItem('tenner-theme');if(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.style.cssText='background:#fff;color-scheme:light'}catch{}`;
     const html = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(t.title)} · Tenner</title>
@@ -1203,7 +1201,7 @@ export async function buildTitlePages() {
 <meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="${tall ? 'summary' : 'summary_large_image'}">
 <style>html{background:#000;color-scheme:dark}</style>
-<script>${LIGHT}location.replace('../../?t=${k}')</script>
+<script>location.replace('../../?t=${k}')</script>
 <noscript><meta http-equiv="refresh" content="0; url=../../?t=${k}"></noscript>
 </head><body></body></html>
 `;
