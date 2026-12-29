@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.4';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.5';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1459,7 +1459,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   const keepNote = (t, v) => { if (!st.notes.set(asSaved(t), v.slice(0, 280))) say(fullOf(st.notes)); };
   const setMine = (l) => { const to = l.length === S.length ? [] : SVCS().filter((k) => l.includes(k)), kept = () => `${st.services.get()}` === `${to}`; st.services.set(to); remember(); if (!kept()) say(FULL); return kept(); };
   // the services at the top are on or off for the whole of Tenner: off hides its titles, unless another one that's on has them too
-  let tapped = ['', 0], had = null;
+  let tapped = ['', 0]; const HAD = 'tenner-had';   // HAD: the services that were on before All, for this visit
   function flip(k) {
     if (tapped[0] === k && Date.now() - tapped[1] < 500) return; tapped = [k, Date.now()];   // (a double tap is one)
     const was = mine, l = was.length ? was : SVCS(), off = l.includes(k); if (off && l.length === 1) { say('Keep at least one service on'); return; }
@@ -1504,7 +1504,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     filter() { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
     genre(v) { s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { addEventListener('popstate', () => setTimeout(v === 'dice' ? dice : chartCard), { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
-    allSvc() { const was = mine, to = was.length ? [] : had; if (!to) return; had = was.length ? was : null; if (setMine(to)) { anew(); say(to.length ? 'Back to your services' : 'Showing every service', was); } },   // (a second tap goes back to the ones you had)
+    allSvc() { const was = mine; let to = []; try { if (!was.length) to = JSON.parse(sessionStorage.getItem(HAD)).filter((k) => NAME[k]); sessionStorage.setItem(HAD, JSON.stringify(was)); } catch {} if (!was.length && !to.length) return; if (setMine(to)) { anew(); say(to.length ? 'Back to your services' : 'Showing every service', was); } },   // (a second tap goes back to the ones you had)
     svc: flip,
     mine: flip, tab(v) { s.tab = v; draw(); $('.sh-b', sheet.el).scrollTop = 0; },
     kind(v) { s.kind = v; st.put('tenner-kind', v || 'both'); refilter(); }, clear() { const was = narrowed(); s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.min = '0'; if (s.hall || !was) go('#browse'); refilter(); place(); },

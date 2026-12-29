@@ -941,7 +941,8 @@ export async function buildPrices(films, prev) {
     asked++;
     try {
       const list = await getJSON(`https://api.watchmode.com/v1/title/${t === 'movie' ? 'movie' : 'tv'}-${k.slice(1)}/sources/?regions=${REGION}`, { 'X-API-Key': key }, 2);
-      const o = (Array.isArray(list) ? list : []).filter((x) => (x.type === 'rent' || x.type === 'buy') && x.price > 0 && (!x.region || x.region === REGION))
+      if (!Array.isArray(list)) throw new Error('not a list');
+      const o = list.filter((x) => (x.type === 'rent' || x.type === 'buy') && x.price > 0 && (!x.region || x.region === REGION))
         .map((x) => [x.name, x.type, +x.price]).sort((a, b) => a[2] - b[2]);
       out.items[k] = { at: now, o };
     } catch (err) {
