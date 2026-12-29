@@ -10,7 +10,7 @@
     "directory": "site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // the data, icons and fonts go straight out: they need nothing doing to them, and don't count towards the Worker's daily requests
-    "run_worker_first": ["/*", "!/data/*", "!/svc/*", "!/fonts/*"]
+    // the data, icons, pictures and fonts go straight out: they need nothing doing to them, and don't count towards the Worker's daily requests
+    "run_worker_first": ["/*", "!/data/*", "!/svc/*", "!/fonts/*", "!/*.png", "!/*.svg", "!/*.webp", "!/*.ico", "!/*.webmanifest", "!/og.jpg"]
   }
 }

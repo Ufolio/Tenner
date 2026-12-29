@@ -11,7 +11,7 @@
   const arr = (k) => { try { const x = JSON.parse(get(k) || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
   const say = (n) => dispatchEvent(new Event(n));
   const KINDS = ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'];   // what a page hears when something kept here changes
-  const MONTHS4 = 120 * 864e5;
+  const MONTHS = 200 * 864e5;   // how long something taken off is remembered: longer than a device stays signed in, so an old one never brings it back
   // when a change was made: always after the one it replaces, even if that came from a device whose clock runs fast
   const stamp = (was) => Math.max(Date.now(), (+was || 0) + 1);
   // when each thing last changed, so the newest wins when two devices meet
@@ -50,10 +50,11 @@
     MAX, map: () => obj(key), get(k) { const v = obj(key)[k]; return v?.[0] ? v : null; }, has(k) { return !!this.get(k); },
     list: () => Object.entries(obj(key)).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => ({ k, v: v[0], at: v[1], title: v[2] || '', year: v[3] || null, poster: v[4] || null, type: k[0] === 'm' ? 'movie' : 'tv' })),
     set(t, v) {
-      const m = obj(key), old = Date.now() - MONTHS4;
+      const m = obj(key), old = Date.now() - MONTHS;
       m[t.k] = [v || 0, stamp(m[t.k]?.[1]), String(t.title || '').slice(0, 200), t.year ? String(t.year).slice(0, 4) : null, t.poster || null];
       for (const [k, x] of Object.entries(m)) if (!x?.[0] && x?.[1] < old) delete m[k];
-      const ks = Object.keys(m); if (ks.length > MAX) ks.sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - MAX).forEach((k) => delete m[k]);
+      const ks = Object.keys(m); if (ks.length > MAX) ks.filter((k) => !m[k][0] && k !== t.k).sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - MAX).forEach((k) => delete m[k]);   // what's been taken off goes first
+      if (Object.keys(m).length > MAX) return false;   // full: nothing of yours is dropped to make room
       const ok = put(key, JSON.stringify(m)); say('tn:marks'); return ok;
     },
   });
@@ -61,7 +62,7 @@
   const stars = {
     map: () => obj('tenner-stars'), has: (k) => !!obj('tenner-stars')[k]?.[0],
     toggle(k) {
-      const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS4; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
+      const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
       for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
       const ok = put('tenner-stars', JSON.stringify(m)); say('tn:saved'); return ok ? on : null;
     },
@@ -93,7 +94,7 @@
   };
 
   // ---------- the account ----------
-  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here', UNSENT = 'tenner-unsent', LEFT = 'tenner-left', OWED = 'tenner-owed';
+  const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here', UNSENT = 'tenner-unsent', LEFT = 'tenner-left', OWED = 'tenner-owed', SENT = 'tenner-sent';
   if (Date.now() - obj(LEFT).at > 2592e6) put(LEFT, null);   // kept a month at most, whoever comes back
   const brief = () => get(KEEP) === '0' && !!get(SES);   // signed in without "stay signed in": ends soon after the last window closes
   let beat = 0;
@@ -115,7 +116,7 @@
     locked: () => !!get(SES) && get(HELD) === '1',
     lock(on) { if (on === account.locked()) return; put(HELD, on ? '1' : null); say('tn:locked'); if (!on) { say('tn:saved'); soon(); } },
     // signed out, however it came about: your Watchlist and the rest leave with you (the account keeps them), and so do this device's alerts
-    forget() { [SES, ACC, KEEP, ALIVE, HELD, OWED, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); uncache(); say('tn:locked'); say('tn:account'); },
+    forget() { [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); uncache(); say('tn:locked'); say('tn:account'); },
     // Sign Out: anything not in the account yet goes there first. If it can't, you choose. True once you're out
     leave() {
       return leaving ||= (async () => {
@@ -159,7 +160,7 @@
     // send what's here, get back both sides merged; anything changed here meanwhile goes round again
     sync() {
       const t = get(SES); if (!t) return Promise.resolve(null); if (busy) return busy;
-      const was = JSON.stringify(account.local()), l = obj(LEFT); let again = false;
+      const was = JSON.stringify(account.local()), l = obj(LEFT), from = Date.now(); let again = false;
       // changes made here before this device was signed out from somewhere else go back to the same account, for a month
       const mine = l.data && l.who === account.user()?.created; if (l.at && !mine) put(LEFT, null);
       const first = mine ? account.call('PUT', '/me/data', { data: l.data }).then(() => put(LEFT, null), (e) => { if (e.status === 400 || e.status === 413) put(LEFT, null); }) : Promise.resolve();   // (kept until the account has them)
@@ -168,9 +169,9 @@
         if (!!staff !== account.staff()) { put('tenner-staff', staff ? '1' : null); say('tn:account'); }
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
         account.stale = false;
-        if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; put(OWED, '0'); }
+        if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; put(OWED, '0'); put(SENT, String(from)); }
         return data;
-      }).catch(() => { if (get(SES) === t) { account.stale = true; if (get(OWED) !== '0') owed = true; } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
+      }).catch(() => { if (get(SES) === t) { account.stale = true; if (get(OWED) !== '0') { owed = true; if (!account.locked()) { clearTimeout(timer); timer = setTimeout(account.sync, 3e4); } } say('tn:late'); } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
       return busy;
     },
   };
@@ -188,11 +189,21 @@
   }
   const soon = () => { if (quiet || !get(SES)) return; owed = true; put(OWED, '1'); clearTimeout(timer); timer = setTimeout(account.sync, 1200); };
   KINDS.forEach((e) => addEventListener(e, soon));
+  // the page is being left: what's changed goes now, on its own (a browser lets a page that's closing send 64 KB). It's all sent again next time, so nothing hangs on the answer
+  let parted = '';
+  const parting = () => {
+    if (!owed || !get(SES) || leaving || account.locked()) return;
+    const l = account.local(), from = +get(SENT) || 0, some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => (Array.isArray(v) ? v[1] : v) >= from)), pat = some(l.pat);
+    const data = { ...l, watchlist: l.watchlist.filter((x) => (x.at || 0) >= from), removed: some(l.removed), pat, progress: Object.fromEntries(Object.keys(pat).map((k) => [k, l.progress[k] || null])), ...Object.fromEntries(['stars', 'swipes', 'seen', 'hidden', 'notes'].map((n) => [n, some(l[n])])) };
+    const said = JSON.stringify({ data }); if (said === parted) return; parted = said;   // (hidden and then closed: once is enough)
+    fetch(`${API}/me/data`, { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` }, body: said }).catch(() => { parted = ''; });
+  };
+  addEventListener('pagehide', parting); document.addEventListener('visibilitychange', () => { if (document.hidden) parting(); });
   // without "stay signed in", the last window closed a while ago: out, with anything unsent sent first
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !here && navigator.onLine && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
       put(UNSENT, JSON.stringify({ t: get(SES), who: account.user()?.created, at: Date.now(), data: account.local() }));
-      [SES, ACC, KEEP, ALIVE, HELD, OWED, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe(); uncache();
+      [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe(); uncache();
       addEventListener('load', () => alerts.disable());
     } }
   // what that left behind waits here until the account has it, however long the connection takes (two weeks at most)
