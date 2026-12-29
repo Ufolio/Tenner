@@ -161,7 +161,7 @@
   // Delete Account, from Settings or the Account page: first what you'd be giving up, then the device's own question, then it's gone and you're back on Home
   // (it has to be sure it's you first, which only the Account page can ask: from Settings you're taken there, to `go` on with it)
   window.tnFrame.part = (go) => {
-    const st = window.tnStore, A = st.account, n = st.saved.all().length, far = Object.keys(st.progress.all()).length, many = (x, w) => `${x.toLocaleString('en-GB')} ${w}${x === 1 ? '' : 's'}`;
+    const st = window.tnStore, A = st.account, n = st.saved.due().length, far = Object.keys(st.progress.all()).length, many = (x, w) => `${x.toLocaleString('en-GB')} ${w}${x === 1 ? '' : 's'}`;
     let busy = false; const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up:</p><ul>${[
       [I.watchlist, 'Your Watchlist', n ? `${many(n, 'title')}, on every device` : 'Save anything, and see it on every device'],
       [I.tv, 'Your place in every show', far ? `You’re following ${many(far, 'show')}` : 'Pick up where you left off'],

@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.97.2';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.97.3';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -355,7 +355,7 @@
   const everyOn = (t, on) => { const own = order(); return [...nowAt(t)].sort((a, b) => (b === on) - (a === on) || own.includes(b) - own.includes(a) || S.findIndex((x) => x[0] === a) - S.findIndex((x) => x[0] === b)); };
   // the first at an app's size, the rest tucked behind it: they glide out as you hover, or at a tap on a phone
   const onIt = (k) => k === 'free' ? 'Free to Watch' : `on ${NAME[k] || 'streaming'}`, OnIt = (k) => k === 'free' ? 'Free to Watch' : `On ${NAME[k] || 'streaming'}`;   // (nobody says 'on Free to Watch')
-  const marks = (t, c = '', on = '', only = 0) => { const l = only && t.s.includes(on) ? [on] : everyOn(t, on), say = esc(l.map((k) => NAME[k]).join(', ')); return l.length ? `<span class="svs${l.length > 1 ? ' many' : ''} ${c}" role="img" aria-label="On ${say}" title="${say}">${l.map((k, n) => `<i style="z-index:${9 - n}">${im(ico(k), 'ico')}</i>`).join('')}</span>` : ''; };
+  const marks = (t, c = '', on = '', only = 0) => { const l = only && t.s.includes(on) ? [on] : everyOn(t, on), most = l.filter((k) => k !== 'free').map((k) => NAME[k]).join(', '), say = most && `On ${most}${l.includes('free') ? ' and free to watch' : ''}` || 'Free to Watch'; return l.length ? `<span class="svs${l.length > 1 ? ' many' : ''} ${c}" role="img" aria-label="${esc(say)}" title="${esc(say)}">${l.map((k, n) => `<i style="z-index:${9 - n}">${im(ico(k), 'ico')}</i>`).join('')}</span>` : ''; };
   const act = (a, v) => `data-a="${a}"${v === undefined ? '' : ` data-v="${esc(v)}"`}`;
   const breaks = (x) => String(x).replace(/^(\S+) (?=\S+ )/, '$1\u00a0').replace('Sci-', 'Sci-\u2060').replace('Documentary', 'Docu\u00admentary');   // words on a small card: they break where they read best, never mid-word
   // o.on: the service its date is for, so no other's icon stands beside it
@@ -1119,7 +1119,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
       t.r && P.ratings !== false && { name: 'Rating', big: t.r.toFixed(1), stars: t.r },
       t.type === 'tv' ? t.sz?.length && { name: t.sz.length === 1 ? 'Season' : 'Seasons', big: t.sz.length, say: ((n) => t.soon && n === 1 ? 'The first' : many(n, 'episode'))(t.sz.reduce((a, b) => a + b, 0)) } : t.rt && { name: 'Length', big: hm(t.rt), say: !w?.href ? (t.rt < 60 ? 'Under an hour' : `${t.rt} minutes`) : `Now until ${new Date(Math.ceil(Date.now() / 3e5) * 3e5 + t.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` },
       t.type === 'tv' && t.rt && { name: 'Length', big: hm(t.rt), say: 'An episode' }, t.c && { name: 'Age', big: t.c, say: 'UK rating' },
-      ways.length > 1 && { name: 'Where to Watch', big: (wat.match(/class="li/g) || []).length, svcs: ways }, t.year && { name: ahead ? 'Year' : t.type === 'tv' ? 'First Shown' : 'Released', big: t.year, say: ahead ? (t.year > +today().slice(0, 4) ? 'New next year' : 'New this year') : ((n) => n < 1 ? 'This year' : n < 2 ? 'Last year' : n + ' years ago')(today().slice(0, 4) - t.year) }].filter(Boolean).slice(0, 6);
+      ways.length > 1 && { name: 'Where to Watch', big: (wat.match(/class="li/g) || []).length, svcs: ways }, t.year && { name: ahead ? 'Year' : t.type === 'tv' ? 'First Shown' : 'Released', big: t.year, say: ahead ? ((n) => n > 1 ? `In ${n} years` : n > 0 ? 'New next year' : 'New this year')(t.year - today().slice(0, 4)) : ((n) => n < 1 ? 'This year' : n < 2 ? 'Last year' : n + ' years ago')(today().slice(0, 4) - t.year) }].filter(Boolean).slice(0, 6);
     // the rest of what TMDB knows about it, asked for afresh each time a page opens
     const inf = x?.info || {}, by = (re) => [...new Set((cr?.crew || []).filter((c) => re.test(c.role)).map((c) => c.name))].slice(0, 2).join(', ');
     const going = t.info?.nx || [inf.last, ...(x?.seasons || []).map((v) => v.date)].some((d) => Date.now() - Date.parse(d) < 3 * 365 * DAY);   // TMDB can leave a show open for decades: it's only said of one that's been on in the last three years
@@ -1350,12 +1350,13 @@ ${all}</div>`;
     const spring = (k, c, x = 0) => ({ x, v: 0, to: x, k, c }), end = at(y) + box.offsetHeight;
     Object.assign(el, { _y: body.scrollTop, _: { t, cx, top: at(y), foot: t.b - t.t, h: spring(92, 13.5), w1: spring(115, 14.5), b: spring(240, 13), size: { x: spring(170, 19, x), w: spring(170, 19, w), end: spring(170, 17, end) } } });
     const tag = $('.yo', el), wr = $('.yo', b).getBoundingClientRect(); Object.assign(tag.style, { left: `${wr.left}px`, top: `${wr.top - t.t}px`, font: getComputedStyle(b).font, letterSpacing: getComputedStyle(b).letterSpacing });
+    el._.tag = [(t.l + t.r) / 2 - 6.5 - wr.left - wr.width / 2, f.top + f.height / 2 - wr.top - wr.height / 2];   // the word and its arrow glide into the place the icons leave, level with the logos beside them
     folder = el; app.classList.add('opened'); b.setAttribute('aria-expanded', 'true'); if (b.matches(':focus-visible')) $('.sv', el).focus({ preventScroll: true });
     if (calm()) { el._.h.x = el._.w1.x = 1; folderDraw(el); } else { folderIcons(el, 1); folderPour(el, 1); el.lastChild.style.pointerEvents = 'none'; setTimeout(() => { el.lastChild.style.pointerEvents = ''; }, 400); }   // (a second click on Yours would land on an icon passing over it)
   }
   const folderCols = (n) => innerHeight < 620 ? Math.min(n, Math.floor((innerWidth - 56) / 76)) : n < 5 && n !== 3 ? 2 : 3, folderX = (cx, w) => Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
   function folderDraw(el) {
-    const { t, cx, top, foot, h, w1, b, size } = el._, { x: { x }, w: { x: w }, end: { x: end } } = size, go = Math.max(0, h.x), wide = Math.max(0, w1.x), E = EDGE, n = (v) => v.toFixed(1), tw = t.r - t.l, mix = (a, z, k) => a + (z - a) * k;
+    const { t, cx, top, foot, h, w1, b, size, tag } = el._, { x: { x }, w: { x: w }, end: { x: end } } = size, go = Math.max(0, h.x), wide = Math.max(0, w1.x), E = EDGE, n = (v) => v.toFixed(1), tw = t.r - t.l, mix = (a, z, k) => a + (z - a) * k;
     const B = mix(foot, end, go), fall = Math.max(0, B - foot), T = foot + Math.min(top - foot, fall * .45), wn = mix(tw, Math.max(small.matches ? 66 : 54, tw * .62), Math.min(1, fall / 40)) * (1 - .2 * Math.sin(Math.PI * Math.min(1, go))), l = Math.min(cx - wn / 2, mix(cx - tw * .36, x, wide)) + E, r = Math.max(cx + wn / 2, mix(cx + tw * .36, x + w, wide)) + E, c = Math.min(32, (B - T) / 2, (r - l) / 2), g = (r - l) / 2 - c, m = (l + r) / 2, bow = Math.max(-Math.min(18, g * .15), Math.min((r - l) * .1, g * .5, b.x * Math.min(1, fall / 90)));
     // the neck draws in as the drop falls, thinnest half way, and thickens again as it settles
     const nl = cx - wn / 2 + E, nr = cx + wn / 2 + E, my = (foot + T) / 2, fl = Math.max(0, Math.min(26, nl - l - c)), fr = Math.max(0, Math.min(26, r - c - nr)), K = .45, q = t.c, tl = t.l + E, tr = t.r + E;
@@ -1363,7 +1364,7 @@ ${all}</div>`;
       + `C${n(nr)} ${n(mix(my, T, .8))} ${n(nr + fr * .35)} ${n(T)} ${n(nr + fr)} ${n(T)}L${n(Math.max(nr + fr, r - c))} ${n(T)}C${n(r - c * K)} ${n(T)} ${n(r)} ${n(T + c * K)} ${n(r)} ${n(T + c)}L${n(r)} ${n(B - c)}`
       + `C${n(r)} ${n(B - c * K)} ${n(r - c * K)} ${n(B)} ${n(r - c)} ${n(B)}C${n(r - c - g * .55)} ${n(B)} ${n(m + g * .55)} ${n(B + bow)} ${n(m)} ${n(B + bow)}C${n(m - g * .55)} ${n(B + bow)} ${n(l + c + g * .55)} ${n(B)} ${n(l + c)} ${n(B)}C${n(l + c * K)} ${n(B)} ${n(l)} ${n(B - c * K)} ${n(l)} ${n(B - c)}`
       + `L${n(l)} ${n(T + c)}C${n(l)} ${n(T + c * K)} ${n(l + c * K)} ${n(T)} ${n(Math.min(l + c, nl - fl))} ${n(T)}L${n(nl - fl)} ${n(T)}C${n(nl - fl * .35)} ${n(T)} ${n(nl)} ${n(mix(my, T, .8))} ${n(nl)} ${n(my)}C${n(nl)} ${n(foot - 4)} ${n(tl)} ${n(foot)} ${n(tl)} ${n(foot - q)}Z`;
-    const [shade, glass, rim] = el.children; glass.style.clipPath = `path("${d}")`; rim.firstChild.setAttribute('d', d);
+    const [shade, glass, rim, yo] = el.children; yo.style.transform = `translate(${tag.map((v) => n(v * go)).join('px,')}px)`; glass.style.clipPath = `path("${d}")`; rim.firstChild.setAttribute('d', d);
     Object.assign(shade.style, { left: `${l - E}px`, top: `${T}px`, width: `${r - l}px`, height: `${B - T}px`, opacity: Math.min(1, go) });
   }
   function folderPour(el, on, then) {
