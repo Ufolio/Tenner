@@ -220,8 +220,10 @@ const madeFor = (n, uk) => /^(hbo|hbo max|max)$/i.test(n) ? 'hbomax' : /^apple t
 // the free channel's own name, as TMDB has it among the places to watch
 const channelOf = (d) => (d.networks || []).map((n) => /^bbc/i.test(n.name) ? 'BBC iPlayer' : /^itv/i.test(n.name) ? 'ITVX' : /^(channel 4|e4)$/i.test(n.name) ? 'Channel 4' : /^(channel )?5$/i.test(n.name) ? '5' : '').find(Boolean);
 const inHouse = (n) => serviceFor(String(n || '').replace(/ (amazon|apple tv) channel$/i, ''))?.key || null;
+// where it can be watched without renting. Prime Video under "free" alone is a free first episode of another service's show (Stick, Frisco King), so it doesn't count
+const openOn = (gb) => { const f = gb.flatrate || [], prime = (p) => serviceFor(p.provider_name, p.provider_id)?.key === 'prime'; return [f, [...(gb.free || []), ...(gb.ads || [])].filter((p) => !prime(p) || /free|ads/i.test(p.provider_name) || f.some(prime))]; };
 export function placeOf(d, type, listed) {   // a title's service here, or '' when TMDB has it placed already, or null when nobody can say
-  const gb = d['watch/providers']?.results?.[REGION] || {}, on = ['flatrate', 'free', 'ads'].flatMap((w) => gb[w] || []);
+  const gb = d['watch/providers']?.results?.[REGION] || {}, on = openOn(gb).flat();
   if (on.some((p) => serviceFor(p.provider_name, p.provider_id))) return '';
   const inside = on.map((p) => inHouse(p.provider_name)).find(Boolean); if (inside) return inside;
   if (on.length || gb.rent?.length || gb.buy?.length) return '';
@@ -389,7 +391,7 @@ export function rankUK(data, cands, pull, hits, picks = []) {
 export async function findHits(pull) {
   const l = await pool(Object.entries(pull).sort((a, b) => b[1] - a[1]).slice(0, 300).map(([k]) => async () => {
     const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: 'watch/providers' }).catch(() => null), gb = d?.['watch/providers']?.results?.[REGION]; if (!gb || !d.poster_path || d.adult) return null;
-    const on = [...new Set(['flatrate', 'free', 'ads'].flatMap((w) => gb[w] || []).map((p) => serviceFor(p.provider_name, p.provider_id)?.key).filter(Boolean))];
+    const on = [...new Set(openOn(gb).flat().map((p) => serviceFor(p.provider_name, p.provider_id)?.key).filter(Boolean))];
     return on.length ? { type, it: toItem(d, type), on } : null;
   }));
   return l.filter(Boolean);
@@ -828,7 +830,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
       at: Date.now(), rt: runtime || undefined, se: type === 'tv' ? d.number_of_seasons || undefined : undefined, c: ageOf(d, type) || undefined,
       g: (d.genres || []).map((g) => g.name).slice(0, 3), tl: d.tagline || undefined,
       im: d.imdb_id || d.external_ids?.imdb_id || undefined,   // its IMDb ID, for finding its links on Wikidata
-      f: ids(gb.flatrate), fr: ids([...(gb.free || []), ...(gb.ads || [])]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logo,
+      f: ids(gb.flatrate), fr: ids(openOn(gb)[1]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logo,
       // wide artwork: for New's banners, and for any whose own on TMDB has the title written on it (the next run puts it everywhere: see wide)
       bd: newKeys.has(k) || wideOf(d) !== (d.backdrop_path || '') ? wideOf(d) || undefined : undefined,
     }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
@@ -964,10 +966,10 @@ export async function buildPrices(films, prev) {
 // i id, t 'tv'|'movie', n title, d first date, r rating (when 20+ votes), v votes, p popularity, img poster path,
 // g genre ids, s services it was found on.
 const PAGES = 5;
-// Seasonal titles (xm: 1), found by TMDB's keyword. From November, so it's ready when the site shows Christmas (frame.js: December to Boxing Day).
+// Seasonal titles (xm: 1), found by TMDB's keyword. From November, so it's ready when the site shows Christmas (frame.js: December to Boxing Day), into January, so the site can leave them out of its ordinary rows.
 export function seasonNow(now = new Date()) {
   const md = now.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }).slice(5);
-  return md >= '11-02' && md <= '12-26' ? 'christmas' : null;
+  return md >= '11-02' || md <= '01-20' ? 'christmas' : null;
 }
 // the first pages of several searches. TMDB sometimes re-orders a list while it's being read, and titles slip between the pages: a search
 // that came back with fewer than it should is read once more. lists: [{ type, key: the service, q }]

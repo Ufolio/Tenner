@@ -75,7 +75,7 @@
   async function enter({ token, user }) {
     ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
     dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync();
-    sessionStorage.setItem('tenner-hello', '1'); if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
+    try { sessionStorage.setItem('tenner-hello', '1'); } catch { location.replace(asked()?.list ? './#watchlist' : './'); return; } if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
     if (!/^\?in\b/.test(location.search)) { const w = asked(); if (w?.save?.k) { sessionStorage.removeItem('tenner-want'); if (w.n) put('tenner-had', String(w.n)); if (!window.tnStore.saved.has(w.save.k)) { window.tnStore.saved.toggle(w.save); me = null; draw(); } } dispatchEvent(new Event('tn:in')); return; }
     // back to where you were, with a welcome. A move link came straight here, so there's no page of Tenner's behind it
     if (document.referrer.startsWith(location.origin + '/') && history.length > 1 && !/^{"take/.test(sessionStorage.getItem('tenner-want'))) history.back(); else location.replace('./');

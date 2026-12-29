@@ -155,11 +155,11 @@ for (const o of OCCASIONS) if (show || Object.values(on).flat().some((x) => x.id
 // flicker), nor an old title that has just had its fifth rating; and a service that gains hundreds at once is a slip, not news
 const day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
 // (nor is a service Tenner has only just added, or one that grows by a tenth in a day)
-const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d]) => Date.now() - Date.parse(d) < 14 * 864e5));
-for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= day;
+const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d]) => Date.now() - Date.parse(d) < 14 * 864e5).map(([k, d, on]) => [k, [d, on]]));
+for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= [day, SERVICES.filter((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit).map((v) => v.key)];   // and which services it's new to
 for (const [k, d] of Object.entries(left)) if (today - d >= 30) delete left[k]; for (const [k, s] of before) if (s & ~(all.get(k)?.s || 0)) left[k] = today;
 const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filter(([k]) => byKey.has(k)), some = [...new Set([...Object.values(rows).flat(), ...news.map(([k]) => byKey.get(k))])];
-await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), on, added: news }));
+await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), on, added: news.map(([k, [d, on]]) => on ? [k, d, on] : [k, d]) }));
 console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${came.length} arrived`);
 await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length, ...(fell.length ? { fell } : {}) }));   // for the About page (and check-live.mjs)
 await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, films, left, len }));

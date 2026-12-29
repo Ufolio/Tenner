@@ -151,7 +151,7 @@
     },
     wipe() {
       clearTimeout(timer);
-      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes'].forEach((k) => put(k, null));
+      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes', 'tenner-before-all'].forEach((k) => put(k, null));
       KINDS.forEach(say);
     },
     local() {

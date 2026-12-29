@@ -184,9 +184,7 @@ main{animation:arrive .22s ease-out}@keyframes arrive{from{opacity:.45}}.shelf{a
 .app{font-size:15px}.side{display:none}
 .mob{display:flex;align-items:center;gap:4px;padding:8px 8px 0 16px}.app .mob .brand{margin-right:auto;padding:0;font-size:17px}
 .app .mob .btn{width:44px;height:44px;background:none}
-.tool{height:68px;gap:0;padding:0 8px 8px 0}.end{display:none}.tool>.seg{margin:0 4px 0 auto}.app .page.one{padding-top:0;margin-top:-56px}.app .pick .pop{width:132px}
-/* a phone's Top 10: the service button stands above the title, on the same line as Shows and Films in the bar, and scrolls away with the page */
-.app:not(.moved) .top:has(.tool>.seg){pointer-events:none}.app:not(.moved) .top:has(.tool>.seg):before{opacity:0}.app:not(.moved) .top:has(.tool>.seg) :is(.mob,.tool>*){pointer-events:auto}
+.tool{height:68px;gap:0;padding:0 8px 8px 0}.end{display:none}.tool>.seg{margin:0 4px 0 auto}.app .tool>.pop{flex:0 1 132px;width:auto;min-width:0;margin:0 8px 0 16px}.app .page.one{padding-top:4px}
 .svcs{flex:1;min-width:0;padding:6px 28px 6px 16px;scroll-padding:28px;margin:0;gap:12px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.app .svc{width:44px;height:44px}
 .seg,.app .pop,.app .btn{height:36px;font-size:14px}.app .seg button{padding:0 12px}.app .btn.sq:not(.mob *){width:36px}.app .pop{max-width:none}
 .page{padding:16px 16px 32px}.page>*+*{margin-top:32px}
@@ -220,7 +218,7 @@ html{background:#000}html[data-theme=light]{background:#fff}body{overflow:hidden
 .hero .tx:has(.wait) .on{animation:fade .3s ease 1.2s backwards}.hero .tx:has(.lg) .on{animation:come .3s ease}@keyframes come{from{opacity:0}}
 .li .cp{flex:1}.nt{display:block;font-size:12px;margin-top:1px;white-space:normal}
 .li .rt{display:flex;gap:12px;align-items:center}.fv{margin-left:auto;text-align:right;text-wrap:balance;min-width:0;overflow-wrap:anywhere}.fv i{display:inline-block;font-style:normal}.bio{white-space:pre-line}.li>.dim:has(+.fv){flex:none}
-.mv{font-size:11px;font-variant-numeric:tabular-nums;color:var(--dim)}.mv i{font-style:normal;font-size:8px;margin-right:2px;vertical-align:1px}.mv.up{color:var(--green)}.mv.dn{color:var(--red)}
+.mv{font-size:11px;font-variant-numeric:tabular-nums;color:var(--dim)}.mv i{font-style:normal;font-size:8px;margin-right:2px;vertical-align:1px}.mv.up{color:var(--green)}[data-theme=light] .ten .mv.up{color:color-mix(in srgb,var(--green) 55%,#000)}.mv.dn{color:var(--red)}
 .wrap{flex-wrap:wrap}
 .menu.up{top:auto;bottom:36px;transform-origin:0 100%}
 .ck{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.5px var(--ctl2)}[aria-pressed=true] .ck{background:var(--fill);color:#fff;box-shadow:none}
@@ -255,7 +253,7 @@ margin-top:32px}.app :is(.credit,.src) a{position:relative;color:var(--accink)}:
 @media(max-width:340px){.app .seg button{padding:0 8px}}
 /* Row titles: big enough for SF's display cut, and clearly above the posters */
 .app .page .hd h2{text-wrap:balance}@media(max-width:350px){:root{--t2:21px}}
-.app :is(.page,.wld) :where(:not(.box))>.hd h2,.app .form .hd h3,.app :is(.none,.sh-t,.ov-a,.ov-c) h2{font-size:var(--t2);line-height:1.25;font-weight:700;letter-spacing:-.018em}
+.app :is(.page,.wld) :where(:not(.box))>.hd h2,.app .wld>.hd h2,.app .form .hd h3,.app :is(.none,.sh-t,.ov-c) h2{font-size:var(--t2);line-height:1.25;font-weight:700;letter-spacing:-.018em}
 .ttl{min-width:0}.ttl .dim{margin-top:2px;font-size:13px;line-height:1.35;text-wrap:balance}.ttl+.r{align-self:flex-start;height:calc(var(--t2)*1.25);margin-block:0}   /* Home's Top 10s: where from, under the heading, with See All on the heading's own line */
 .page section>.hd{margin-bottom:12px}.page section>.hd .ico{width:26px;height:26px}
 /* Chart numbers: a frosted glass tab in the corner of the poster */
@@ -346,7 +344,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 }
 /* Top 10 on a phone: pick a service, see its chart */
 @media(max-width:760px){
-.app .page.one>.hd{margin:16px 0 0}.app .page.one>*+*{margin-top:12px}
+.app .page.one>*+*{margin-top:12px}
 .app .topone{position:relative;display:flex;align-items:flex-end;gap:14px;height:min(52vw,300px);padding:16px;border-radius:var(--r3);overflow:hidden;background:#151517;box-shadow:var(--art);color:#fff}.topone>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}.topone:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(0,0,0,.86))}
 .topone b,.topone .cp{position:relative;z-index:1}.topone b{font-size:64px;line-height:.78}.topone .cp{min-width:0}.app .topone .nm{font-size:24px;line-height:1.15}.app .topone .sb{color:rgba(255,255,255,.85)}
 .one .sb:has(>.ico){padding:1px;margin:1px -1px -1px}.one .sb>.ico{flex:none;width:18px;height:18px;margin-right:2px}
@@ -546,14 +544,15 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .ten-g{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(348px,1fr);gap:clamp(24px,5vw,80px);padding:0 var(--m) 24px}   /* (348: Watch, Watchlist and More Info on one line) */
 .ten-l{position:relative;margin-left:-12px;min-height:calc(var(--rung)*10 + 29px)}   /* (as tall as all ten and their foot when there are fewer, so the picked title's words stay on the faded part of its picture) */
 .app .ten-l button{position:relative;display:flex;align-items:center;gap:16px;width:100%;height:var(--rung);padding:0 12px;border-radius:var(--r3);text-align:left}.ten-l b{flex:none;width:56px;font-size:38px;line-height:1;text-align:center}.ten-l .nm{font-size:17px;line-height:1.2}
-.ten-l .sb{font-size:13px}.ten-l>.dim{margin:12px 12px 0;font-size:12px}
+.app .ten-l .sb{display:block;text-overflow:ellipsis;font-size:13px}.ten-l>.dim{margin:12px 12px 0;font-size:12px}
 .ten-i{flex:none;height:calc(var(--rung) - 18px);aspect-ratio:7/4;border-radius:var(--r2);overflow:hidden;background:var(--ctl);box-shadow:var(--art);transition:transform .28s var(--ease)}.ten-i img{display:block;width:100%;height:100%;object-fit:cover}
 .ten-on{position:absolute;inset:0 0 auto;height:var(--rung);border-radius:var(--r3);background:var(--ctl2);transform:translateY(calc(var(--i)*var(--rung)));transition:transform .38s cubic-bezier(.3,1.2,.4,1)}
 @media(hover:hover){.app .ten-l button:hover .ten-i{transform:scale(1.05)}}
 .ten-d{position:sticky;bottom:32px;align-self:end;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;animation:ten-in .5s var(--ease)}@keyframes ten-in{from{opacity:0;transform:translateY(14px)}}
 .app .ten-d h2{font-size:clamp(28px,3vw,44px);line-height:1.1;text-wrap:balance}.ten-d .lg{max-width:100%;object-fit:contain;object-position:0 100%}.ten-n{display:none}[data-theme=light] .ten-d .lg{display:none}[data-theme=light] .ten-d .ten-n{display:block}
 .ten-d .meta{font-weight:500}.ten-o{text-wrap:pretty;max-width:640px;font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ten-d ul{display:flex;flex-wrap:wrap;gap:12px 28px;list-style:none;margin:0;padding:0}.ten-d li{display:flex;align-items:center;gap:10px;max-width:100%}.ten-d li svg{width:20px;height:20px;flex:none;color:var(--accink)}
-@media(max-width:1100px){.ten-i{display:none}.ten-l .nm{font-size:16px}.app .ten-l button{gap:12px;padding:0 8px}.ten-l b{width:44px;font-size:36px}.ten-p>div{left:30%}}
+@media(max-width:1279px){.ten-i{display:none}}
+@media(max-width:1100px){.ten-l .nm{font-size:16px}.app .ten-l button{gap:12px;padding:0 8px}.ten-l b{width:44px;font-size:36px}.ten-p>div{left:30%}}
 /* ---------- a person: a popup over the page you're on; on phones, a sheet ---------- */
 .whos{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:none;color:var(--ink);overflow:hidden;--m:28px;--n:6}
 .whos>.sh{position:absolute;inset:0;margin:auto;width:min(1080px,100% - 64px);height:min(880px,100% - 64px);border-radius:var(--r4);overflow:hidden;background:var(--win);transition:opacity .2s ease,transform .24s cubic-bezier(.3,.8,.3,1)}.whos .sh-b{padding:0;animation:none;scroll-padding:64px 0 8px}.whos .toast{bottom:44px}
@@ -566,19 +565,18 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .app .topone .nm{font-weight:700;letter-spacing:-.02em}
 /* a cut-off name leaves room under its last line for the tail of a y */
 .app .topone .nm{padding-bottom:.18em;margin-bottom:-.18em}.app .rl-t h2{padding-bottom:.1em;margin-bottom:-.1em}
-.app .ten-d h2{letter-spacing:-.02em}.app :is(.topone b,.ten-l b,.one .li>.no){font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.app :is(.ten-l,.ov-c,.ov-r,.one .li) .nm{font-weight:600;letter-spacing:-.012em}
+.app .ten-d h2{letter-spacing:-.02em}.app :is(.topone b,.ten-l b,.one .li>.no){font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.app :is(.ten-l,.ov-c,.one .li) .nm{font-weight:600;letter-spacing:-.012em}
 /* a long name takes a second line (a No. 1, a third), or every Harry Potter film reads the same. A short window's rows have room for it in smaller type */
-.app :is(.ten-l,.ov-c,.ov-r,.one .cols,.topone) .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:balance}.app .one .topone .nm{-webkit-line-clamp:3}
+.app :is(.ten-l,.ov-c,.one .cols,.topone) .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:balance}.app .one .topone .nm{-webkit-line-clamp:3}
 @media(max-height:840px) and (min-width:761px){.ten-l .nm{font-size:16px;line-height:1.15}.ten-l .sb{font-size:12px;line-height:1.35}}
 /* ---------- Top 10's front page: the UK's No. 1, what's changed, and the first five on every service ---------- */
-.app .page.one>:is(.ov-a,.ov-c){margin-top:32px}.ov-a>h2{margin-bottom:12px}svg.go{flex:none;width:9px;height:14px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.app .ov-r{display:flex;align-items:center;gap:12px;min-height:84px;padding:10px 0;border-bottom:1px solid var(--sep)}.ov-r .ico{flex:none;width:44px;height:44px}.ov-r .ph{flex:none;width:104px;height:62px;border-radius:var(--r2);object-fit:cover;background:var(--ctl);box-shadow:var(--art)}.ov-r .cp{flex:1;min-width:0}.app .ov-r .nm{font-size:17px;line-height:1.25}.app .ov-r .sb{font-size:13px;line-height:17px;margin-top:2px}.app .ov-r .sb{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ov-r i{display:inline-block;width:16px;font-style:normal}
+.app .page.one>.ov-c{margin-top:32px}
 .ov-c h2{margin-bottom:12px}.ov-c>div{display:flex;gap:12px;margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}.ov-c>div::-webkit-scrollbar{display:none}.app .ov-c a{flex:0 0 236px;padding-bottom:12px;border-radius:var(--r4);overflow:hidden;background:var(--grp)}.ov-c img{display:block;width:100%;height:112px;margin-bottom:10px;object-fit:cover;background:var(--ctl)}.ov-c .cp,.ov-v{display:block;padding:0 12px}.app .ov-c .nm{font-size:16px;line-height:1.3}.app .ov-c .sb{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ov-v,.app .ov-v .mv{font-size:13px;font-weight:600}.ov-v{margin-top:2px}
 
 .one>.hd h1{white-space:nowrap}@media(max-width:350px){.app .one>.hd h1{font-size:24px}}
 /* ---------- Home's splash on computers: the picture fills the right up to its top corner, and melts away to the left and the bottom ---------- */
 @media(min-width:761px){.home:not(.deep) .hero .art{left:9%;--mx:linear-gradient(90deg,transparent,rgba(0,0,0,.04) 6%,rgba(0,0,0,.17) 16%,rgba(0,0,0,.42) 28%,rgba(0,0,0,.72) 40%,rgba(0,0,0,.93) 51%,#000 60%);--my:linear-gradient(#000 57%,rgba(0,0,0,.88) 67%,rgba(0,0,0,.58) 78%,rgba(0,0,0,.24) 89%,rgba(0,0,0,.06) 96%,transparent);-webkit-mask-image:var(--mx),var(--my);mask-image:var(--mx),var(--my);-webkit-mask-composite:source-in;mask-composite:intersect}
-.top.over:has(*):before{transition:opacity .25s ease}.app:not(.down) .top.over:has(*):before{opacity:0}.app:not(.down) .over :is(.end .seg,.end .pop){background-color:color-mix(in srgb,var(--win) 80%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}
+.top.over:has(*):before{transition:opacity .25s ease}.app:not(.down) .top.over:has(*):before{opacity:0}.app:not(.down) .over :is(.end .seg,.end .pop){background-color:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}
 .app .side .find{color:var(--ink)}
 /* Back, inside a title, a chart, a genre or a collection: across from the name. The narrow menu has it where the logo was */
 .side>.bk{position:absolute;z-index:1;right:12px;top:16px}@media(max-width:1100px){.app .side>.bk{position:static;width:100%;height:48px;padding:0!important;flex-direction:column;gap:4px;background:none;font-size:11px;font-weight:500}.side>.bk svg{color:var(--accink)}.side>.bk~.brand{display:none}}
@@ -641,7 +639,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 [data-theme=light] .app .hero .btn:not(.pri){background:color-mix(in srgb,#000 9%,#fff);color:#000;-webkit-backdrop-filter:none;backdrop-filter:none}
 .app .home.deep .page{margin-top:0;padding-top:24px}
 /* Trailer is just its icon on a phone, so Watch and Watchlist have room */
-.app .deep .hero .acts [data-a=trailer]{flex:none;width:36px;font-size:0}.app .deep .hero .btn[data-a=trailer] svg{display:block}
+.app .deep .hero .acts [data-a=trailer]{flex:none;gap:0;width:36px;font-size:0}.app .deep .hero .btn[data-a=trailer] svg{display:block}
 .stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.app .home.deep .page>.stack{margin-top:16px}
 .stack .row{margin:8px -16px 0}.stack .li{min-height:52px}.app .stack .note{background:var(--ctl);box-shadow:none;margin-top:8px;font-size:16px}
 .fcs{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px 0;padding:20px 0;border-radius:var(--r4);overflow:hidden;color:var(--ink);background:var(--side)}
@@ -741,7 +739,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 
 /* Family Mode, at the top of Home: at the end of the toolbar, or just under it where there isn't room (fingers get bigger services) */
 .app .lock{flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-radius:var(--r2);font-size:14px;white-space:nowrap;background:var(--ctl)}.lock .dim{margin-left:4px;color:inherit;opacity:.72}.lock .sw{margin-left:4px}
-.app:not(.down) .over .lock{background:color-mix(in srgb,var(--win) 80%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5)}
+.app:not(.down) .over .lock{background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}
 .app .lock{position:absolute;right:16px;top:100%;height:36px;transition:opacity .2s ease,visibility .2s}.moved .lock{opacity:0;visibility:hidden}
 @media(prefers-reduced-transparency:reduce){.app:not(.down) .over .lock{background:color-mix(in srgb,var(--ink) 8%,var(--win));-webkit-backdrop-filter:none;backdrop-filter:none}}
 
@@ -765,9 +763,9 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .set:not(.page){position:relative;display:block;aspect-ratio:16/9;border-radius:var(--r3);overflow:hidden;background:var(--ctl);box-shadow:var(--art);color:#fff}.set:not(.page)>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}.set:not(.page):not(.gh):after{content:"";position:absolute;inset:0;background:linear-gradient(20deg,rgba(0,0,0,.86),rgba(0,0,0,.34) 50%,transparent 80%)}.set:not(.page)>span{position:absolute;z-index:1;left:16px;right:16px;bottom:14px}
 .app .set:not(.page) b,.app .set:not(.page) h1{display:block;margin:0;color:#fff;font:700 19px/1.18 var(--font);letter-spacing:-.018em;text-wrap:balance}.set:not(.page) i{display:block;margin-top:4px;font-style:normal;font-size:12px;color:rgba(255,255,255,.84)}
 @media(hover:hover){a:is(.set,.lnd):hover>img{filter:brightness(1.1)}}a:is(.set,.lnd):active>img{filter:brightness(.85)}
-@media(max-width:899px){.app .sets .set b{font-size:18px}}@media(max-width:760px){.app .sets .row>.set{width:212px}.app .sets .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.app .sets .grid .set b{font-size:16px}.app .sets .grid .set>span{left:10px;right:8px;bottom:9px}.app .set.big h1{font-size:34px}.app .page>:is(.set-h+*,.count-l){margin-top:16px}.app .page>.count-l{font-size:13px}.app .page>.count-l+*{margin-top:12px}}
+@media(max-width:899px){.app .sets .set b{font-size:18px}}@media(max-width:760px){.app .sets .row>.set{width:212px}.app .sets .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.app .sets .grid .set b{font-size:16px}.app .sets .grid .set>span{left:10px;right:8px;bottom:9px}.app .set.big h1{font-size:34px}.app .page>.count-l{margin-top:16px}.app .page>.count-l{font-size:13px}.app .page>.count-l+*{margin-top:12px}}
 /* the words over a picture fade out, line by line, as they reach the clear header */
-.app .hero .tx>[style*="--cut"]{-webkit-mask-image:linear-gradient(transparent var(--cut),#000 calc(var(--cut) + 28px));mask-image:linear-gradient(transparent var(--cut),#000 calc(var(--cut) + 28px))}.app .set-h .btn{width:auto;padding:0 14px 0 10px}
+.app .hero .tx>[style*="--cut"]{-webkit-mask-image:linear-gradient(transparent var(--cut),#000 calc(var(--cut) + 28px));mask-image:linear-gradient(transparent var(--cut),#000 calc(var(--cut) + 28px))}
 /* nine services in the header: a little smaller on a small window, and what doesn't fit scrolls */
 @media(min-width:761px) and (max-width:1560px) and (pointer:fine){.app .svcs{gap:7px}.app .svc{width:34px;height:34px}}
 /* under 900 they don't all fit: they scroll, fading at both ends */
@@ -889,7 +887,8 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 @media print{html,body,.app,.app .pane,.app .body{display:block;height:auto;overflow:visible;background:none}html .app,[data-theme] .app{--win:#fff;--grp:#fff;--ctl:transparent;--ink:#000;--dim:#444;--sep:#ccc;--accink:#0058b0;color-scheme:light}.app :is(.side,.glows,.top,.tabs,.live,.wall,.skip,.foot-note),.small-print aside{display:none}.app .body{padding:0}.app .page:not(.ab){padding:0;max-width:none}.app .legal .you{margin-top:0}.small-print{display:block}.cine,.zero{height:620px;break-inside:avoid}.cdb{break-inside:avoid}.legal :is(summary,.hd){break-after:avoid}.haze.floor{display:none}.slides .cdb .c{transform:none!important}.ab .rg,.ab .n5 li{opacity:1!important}.ab{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
 /* Browsers without color-mix() (Safari before 16.2, Chrome before 111): plain surfaces in place of the glass, so words can always be read */
-@supports not (color:color-mix(in srgb,red,red)){.app,.app .rl{--ring:3px solid var(--acc)}
+@supports not (color:color-mix(in srgb,red,red)){
+.app .notch,[data-theme] .app .notch{background:var(--menu)}.app,.app .rl{--ring:3px solid var(--acc)}
 .app,[data-theme=light] .app{--glass:var(--menu)}.app .side{background:var(--side)}.app .pane>.tabs{--dim:var(--ink);background:var(--win)}html .app .top:has(*):before{background:var(--win)}
 .app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
 .app:not(.down) .over :is(.end .seg,.end .pop),.app .ten .tens>:not([aria-pressed=true]){background-color:var(--menu)}
@@ -898,3 +897,9 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 @supports not selector(:has(a)){.app{--hd:64px;height:100vh}.ten{--rung:clamp(56px,calc((100vh - 276px)/10),96px);min-height:100vh}.ten-p{height:100vh}.ps{position:relative}
 .top:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--win)}.app:not(.down) .top.over:before{opacity:0}
 @media(max-width:760px){.app{--hd:calc(var(--sa) + 112px)}.app:not(.down) .top.over{--ink:#fff;--accink:#fff;--ctl2:rgba(255,255,255,.22);color:#fff}}}
+/* Family Mode and Filter, when on, draw as big as Top 10's (36), with the full 44 to tap */
+@media(max-width:760px){.app .mob :is(.fam,.flt-b.on){background-clip:content-box;padding:4px}.fil .toast{bottom:88px}}   /* and the filters' note stays above Reset and Done */
+/* a phone on its side: Top 10's picture fades in one go, as there's no height for three */
+@media(max-height:560px) and (min-width:761px){.ten-p>div:after{background:linear-gradient(color-mix(in srgb,var(--win) var(--fog),transparent),var(--win) 96%)}}
+/* over a bright picture at Night, the notch's lit button and arrow still show */
+[data-theme=dark] .app .notch{background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 74%,transparent)}.ten>.none{position:relative}.app .notch .pop{max-width:none}[data-theme=dark] .app .notch .seg [aria-pressed=true]:before{background:rgba(255,255,255,.26)}
