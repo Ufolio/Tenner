@@ -5,9 +5,9 @@ name: Hourly charts
 
 on:
   schedule:
-    # GitHub drops many scheduled runs when it's busy, so it's asked three times an hour; a try that finds the live
+    # GitHub drops many scheduled runs when it's busy, so it's asked six times an hour; a try that finds the live
     # chart under 40 minutes old stops straight away
-    - cron: '7,27,47 * * * *'
+    - cron: '7,17,27,37,47,57 * * * *'
     - cron: '35 9,14 * * *'   # the daily check, asked for twice in case GitHub drops one
   workflow_dispatch:
     inputs:
@@ -130,7 +130,7 @@ jobs:
           git commit -qm "Hourly charts: FlixPatrol's count" -- "$f"
           git push --force-with-lease="live-site:$was" origin HEAD:live-site
 
-      # Everything streaming in the UK, for Browse and search: once a day (the script stops at once if it isn't due), after the
+      # Everything streaming in the UK, for Browse and search: twice a day (the script stops at once if it isn't due), after the
       # charts have gone out, so it can never hold them up. The last one stays if it fails
       - name: Fetch the full catalogue
         if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-catalogue.mjs') != ''
