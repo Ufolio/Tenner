@@ -54,6 +54,7 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .pane{background:var(--win);flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 .app:not(.down) .over .pick~.end .seg{background-color:color-mix(in srgb,var(--ink) 10%,color-mix(in srgb,var(--win) 70%,transparent))}
 .pick{flex:1;min-width:0;display:flex;align-items:center;gap:8px}.app .pick .pop{min-width:176px;max-width:none}
+.end:first-child{margin-left:auto}
 .tool{flex:none;height:64px;display:flex;align-items:center;gap:20px;padding:0 var(--m)}
 .body{scrollbar-color:var(--ctl2) transparent}
 .app{--m:32px;--g:16px;--n:6;--hd:0px}.app:has(.tool){--hd:64px}
@@ -408,7 +409,8 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 /* ---------- signing in, from every page ---------- */
 .nav .who{width:20px;height:20px;margin:0 -1px;font-size:11px}.app .nav .sign-in{justify-content:center;background:var(--fill);color:#fff;font-weight:600;margin-bottom:8px}.nav .sign-in svg{color:#fff}.nav .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .app .mob .in-now{width:auto;height:36px;padding:0 12px;margin:0 8px 0 4px;font-size:14px;font-weight:600;background:var(--fill);color:#fff;position:relative}.app .mob .in-now:after{content:"";position:absolute;inset:-4px 0}.app .mob .who{width:30px;height:30px;font-size:14px}
-@media(max-width:360px){.app .mob .brand{font-size:0;gap:0}}
+@media(max-width:360px){.app .mob .brand{font-size:0;gap:0}.mob{gap:0}.mob .fam~[href="#christmas"]{display:none}}
+@media(max-width:430px){.app .mob:has(.flt-b):has(.fam,[href="#christmas"]) .brand{font-size:0;gap:0}}
 @media(min-width:761px) and (max-width:1100px){.nav .who{width:24px;height:24px}.app .side .foot .nm{max-width:64px}}
 .app .sheet .sh-b>h2{margin-bottom:12px}
 /* Rows inside a box never light up when pointed at: only the switch, tick or button in them does */
