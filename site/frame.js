@@ -206,8 +206,13 @@
   };
   const lockedNow = () => { const a = window.tnStore?.account; if (a && !['legal', 'contact'].includes(document.body.dataset.page)) window.tnFrame.held(a.locked(), () => a.call('GET', '/me'), () => a.leave()); };   // (Privacy and Terms can always be read, and Contact always reached)
   addEventListener('tn:locked', lockedNow); addEventListener('pageshow', (e) => { if (e.persisted) lockedNow(); }); lockedNow();
-  // the page scrolls inside .body, so the scrolling keys need it to have the focus: when nothing has, it's given it
-  addEventListener('keydown', (e) => { if (/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) && document.activeElement === document.body && !document.querySelector('dialog[open]')) document.querySelector('.body')?.focus({ preventScroll: true }); }, true);
+  // the page scrolls inside .body, and a popup inside its .sh-b, so the scrolling keys need the focus there: after a click in the menu or the strip, or as a popup opens, it's given it
+  addEventListener('keydown', (e) => {
+    if (!/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const d = [...document.querySelectorAll('dialog[open]')].at(-1), box = (d || document).querySelector(d ? '.sh-b' : '.body'), a = document.activeElement;
+    if (!box || box.contains(a) || a.matches('input,select,textarea') || (e.key === ' ' && a.matches('button'))) return;
+    if (d) box.tabIndex = -1; box.focus({ preventScroll: true });
+  }, true);
   // Tab to something half out of a row that scrolls sideways, and the row brings the rest of it in (the browser only does that for what's wholly out of sight)
   addEventListener('focusin', (e) => { const x = e.target; if (!x.matches('a:focus-visible,button:focus-visible')) return; x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (x.getBoundingClientRect().right > innerWidth) x.scrollIntoView({ block: 'nearest', inline: 'start' }); });   // (start: where the row's own snapping would keep it)
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));

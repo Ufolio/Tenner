@@ -4,7 +4,7 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.97.3', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.98.0', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -21,7 +21,8 @@ self.addEventListener('install', (e) => {
     .catch(() => {}).then(async () => {   // a connection that dropped half way, or a server still on the version before: that version stays, and the browser tries again later
       const c = await caches.open(SHELL); for (const u of ['./', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'search.js', 'tenner.js']) if (!await c.match(u)) throw new Error('not all here');
       if (!(await (await c.match('./')).text()).includes(`?v=${VERSION}"`)) throw new Error('not here yet');
-    }).then(() => Promise.race([freshData(), new Promise((r) => setTimeout(r, 8000))])).then(() => self.skipWaiting()));   // 'reload': past the browser's cache, so this version's own files
+      for (const u of CORE) if (u.endsWith('.html')) { const r = await c.match(u); if (r && !(await r.text()).includes(`?v=${VERSION}"`)) await c.delete(u); }   // a page from a server still on the version before would ask for scripts that aren't here
+    }).then(() => Promise.race([freshData(), new Promise((r) => setTimeout(r, 8000))])).then(carry).then(() => self.skipWaiting()));   // 'reload': past the browser's cache, so this version's own files
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => ![SHELL, IMGS, FONTS, API, KEEP].includes(k)).map((k) => caches.delete(k))))
@@ -31,6 +32,12 @@ self.addEventListener('activate', (e) => {
 async function freshData() {
   const c = await caches.open(SHELL);
   await Promise.allSettled(DATA.map((u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (r.ok) return c.put(new URL(u, self.location.href).href, r); })));
+}
+
+// what didn't arrive in time comes over from the version before, so an update on a weak connection doesn't cost the offline copy
+async function carry() {
+  const c = await caches.open(SHELL);
+  for (const n of await caches.keys()) if (n.startsWith('tenner-shell-') && n !== SHELL) { const was = await caches.open(n); for (const k of await was.keys()) if (k.url.includes('/data/') && !await c.match(k)) await c.put(k, await was.match(k)); }
 }
 
 self.addEventListener('fetch', (e) => {

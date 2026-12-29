@@ -23,6 +23,7 @@
   const answers = (t, q) => { const h = hit(t.title, q), e = !h || (h < 3.5 && h > 2 && t.type === 'movie') ? ending(q) : {}; if (h) return e.n && !e.season && !/\d/.test(sameName(t.title)[sameAs(q).length]) ? 3.3 : h;   // (star trek 2 is Star Trek II: The Wrath of Khan before it's a second season)
     return !e.name || !(e.year ? Math.abs(t.year - e.year) < 2 : t.type === 'tv' && known(t)) || hit(t.title, e.name) < 3.5 ? h : 3.2; };
   // the titles that answer it, best first; the most popular of each kind first
+  const core = (q) => q.replace(/\s+(the\s+)?(tv\s+)?(films?|movies?|shows?|series|programmes?)$/i, '');   // 'christmas films' is a search for Christmas, when nothing's called that
   const sift = (from, q) => {
     const l = [], sort = () => l.sort((a, b) => b[1] - a[1] || (b[0].pop || 0) - (a[0].pop || 0)); for (const t of from) { const h = answers(t, q); if (h) l.push([t, h]); } sort();
     // one that isn't letter for letter leads only if it's better known than all that start with what's typed: half way through Con Air, The Con would
@@ -65,7 +66,7 @@
   // 502: TMDB was too busy for it. That passes in a moment, so it's asked twice more before anyone's told
   const reach = (path, waits = [700, 1500]) => fetch(API + path, { signal: AbortSignal.timeout?.(15e3) }).then((r) => r.ok ? r.json()
     : r.status === 502 && waits.length ? new Promise((y) => { setTimeout(y, waits[0]); }).then(() => reach(path, waits.slice(1))) : Promise.reject(r.status));
-  const find = window.tnFind = { fold, foldName, sameName, hit, sift, merge, series, slips, reach, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
+  const find = window.tnFind = { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
 
   // Kept light: one blur, on the glass alone; the page behind stops moving while it's open; every title (a big file) is only fetched once
   // you type; each letter looks through what the last one found; and posters off the edge wait until they're near
@@ -116,17 +117,19 @@
   const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' || st.prefs.get().no18 ? p.dept : p.known?.[0] || p.dept || '');
   const set = (c) => tile(`set-${c.id}`, `#collection/${c.id}`, art(c.pic, 'w780'), c.name, `${c.n} title${c.n === 1 ? '' : 's'}`);
   function look() {   // [the buttons, the tiles for the one that's on, a note when there are none]
-    const now = fold(q) || q.trim().toLowerCase();
+    let now = fold(q) || q.trim().toLowerCase(), words = q.trim();
     if (!now) {
       const saved = st.saved.due().map((x) => src.get(x.k) || { k: x.k, type: x.type, title: x.title, year: x.year, img: file(x.poster), s: [] });
       const l = [...src.tabs(), ['saved', 'Watchlist', saved]].map(([id, n, x]) => [id, n, x.filter(src.ok)]).filter((x) => x[2].length), on = l.find((x) => x[0] === tab) || l[0];
       return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && !src.tabs().some((x) => x[2].some(Boolean)) };   // (with Family Mode on, there may be plenty and none of it shown)
     }
     src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come, or it now means something else: seve, seven, 7)
-    if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n]; near = sift(was && had === n && !ending(now).name && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); }
+    if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n, words]; near = sift(was && had === n && !ending(now).name && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); }
+    if (!near.length && core(words) !== words) { nearFor[2] = core(words); near = sift(src.titles(), fold(nearFor[2]) || nearFor[2].toLowerCase()); }
+    if (nearFor[2] !== words && core(words) === nearFor[2]) { words = nearFor[2]; now = fold(words) || words.toLowerCase(); }
     let l = near.filter(src.ok), people = [], busy = now.length > 1, failed = false;
     if (busy && settled === q) {
-      const path = `/search?q=${encodeURIComponent(q.trim())}`, r = ask(path), p = ask(`/people?q=${encodeURIComponent(q.trim())}`); busy = r === undefined || p === undefined; failed = r === null;
+      const path = `/search?q=${encodeURIComponent(words)}`, r = ask(path), p = ask(`/people?q=${encodeURIComponent(words)}`); busy = r === undefined || p === undefined; failed = r === null;
       const said = (asked.get(path)?.l || []).filter(src.ok); l = merge(l, said, now); if (!busy) l = [...new Set([...slips(src.titles(), n, now, l).filter(src.ok), ...l])];
       people = (p?.results || []).filter((x) => file(x.photo) && x.pop > 1).slice(0, 12);
     }

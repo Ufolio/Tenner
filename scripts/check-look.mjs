@@ -24,7 +24,7 @@ const look = () => {
   for (const b of document.querySelectorAll('.btn')) { if (!seen(b) || !b.innerText.trim() || getComputedStyle(b).fontSize === '0px') continue; const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), e = b.getBoundingClientRect(); if (t.width && (t.left < e.left - 1 || t.right > e.right + 1)) out.push(`cuts off a button (${b.innerText.trim().slice(0, 30)})`); }   // (its words, not its size: on a phone what can be tapped is bigger than what's drawn)
   const at = (sel) => [...document.querySelectorAll(sel)].filter((e) => seen(e) && e.innerText.trim());
   for (const e of at('#main h1, #main h2, .hero .btn')) { if (e.closest('.row, .vids, [inert]')) continue; const r = e.getBoundingClientRect(), c = getComputedStyle(e).color.match(/[\d.]+/g), n = e.innerText.trim().slice(0, 30); if (r.left < -1 || r.right > innerWidth + 1) out.push(`has something off the edge (${n})`); if (c.length > 3 && +c[3] < .1) out.push(`has words nobody can see (${n})`); }
-  const home = location.pathname === '/' && !location.search, rows = at('#main h2').length, least = home && { '': 5, '#new': 5 }[location.hash];
+  const home = location.pathname === '/' && !location.search, rows = [...document.querySelectorAll('#main h2')].filter((e) => e.textContent.trim()).length, least = home && { '': 5, '#new': 5 }[location.hash];
   if (home && ![...document.querySelectorAll('nav')].some((n) => seen(n) && n.querySelectorAll('a').length > 3)) out.push('has no menu');
   if (least && rows < least) out.push(`has only ${rows} rows`);
   for (const i of document.images) if (i.src.startsWith(location.origin) && i.complete && !i.naturalWidth && seen(i)) out.push(`has a broken picture (${i.src.split('/').pop()})`);

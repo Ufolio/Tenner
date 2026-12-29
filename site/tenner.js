@@ -4,9 +4,9 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.97.3';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.98.0';
   const $ = (q, e = document) => e.querySelector(q);
-  const { fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
+  const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
   const file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp|svg))$/i.exec(u || ''); return m ? '/' + m[1] : ''; };
   const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['free', 'Free to Watch']];
@@ -232,9 +232,10 @@
     s.view = h === 'settings' || pages().some(([k]) => k === h) ? h : 'home';
   }
   let goal = 0, kept = 0, rowsGoal = null; const reslide = (rows) => { for (const k in rows || {}) { const r = $(`.shelf[data-k="${CSS.escape(k)}"] .row`, body); if (r) { slid.add(r); r.scrollLeft = rows[k]; } } }, slid = new Set(), rowsAt = () => Object.fromEntries([...slid].filter((r) => (body.contains(r) || !slid.delete(r)) && r.scrollLeft && r.closest('.shelf[data-k]')).map((r) => [r.closest('.shelf').dataset.k, r.scrollLeft]));   // slid: the rows that have been moved. Asking every row would lay out the ones far off the screen
-  const place = () => { clearTimeout(kept); if (s.view === 'browse') onBrowse = [s.sort, s.min]; try { history.replaceState({ ...history.state, y: goal || body.scrollTop, genre: s.hall ? '' : s.genre, rows: rowsAt(), show: s.show, at: body.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null, max: s.max, pick: [s.sort, s.min], fold: [s.season, s.long, s.full], ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
+  const linksTo = (at) => at ? [...body.querySelectorAll('a[href]')].filter((a) => a.getAttribute('href') === at) : [];   // (a title can be in several rows: `nth` says which was left by)
+  const place = () => { clearTimeout(kept); if (s.view === 'browse') onBrowse = [s.sort, s.min]; try { history.replaceState({ ...history.state, y: goal || body.scrollTop, genre: s.hall ? '' : s.genre, rows: rowsAt(), show: s.show, at: body.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null, nth: linksTo(document.activeElement.getAttribute('href')).indexOf(document.activeElement), max: s.max, pick: [s.sort, s.min], fold: [s.season, s.long, s.full], ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
   // on a new page the keyboard and screen readers start at its top; going back, at the link they left by
-  const land = (at) => { if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected && !body.contains(document.activeElement)) return; ((at && [...body.querySelectorAll('a[href]')].find((a) => a.getAttribute('href') === at)) || body).focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) }); };   // (no keyboard's ring for a finger)
+  const land = (at, nth) => { if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected && !body.contains(document.activeElement)) return; ((l) => l[nth] || l[0] || body)(linksTo(at)).focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) }); };   // (no keyboard's ring for a finger)
   // the order and score picked belong to their page: a collection starts In Order whatever Browse is on, and Back or a reload brings each page's own back
   const regenre = () => { if (!s.hall) s.genre = history.state?.genre || ''; };   // a genre belongs to the page it was picked on: another page starts without one, and Back brings it back
   let onBrowse = ['pop', '0']; const repick = () => { if (/^(browse|collection)$/.test(s.view)) [s.sort, s.min] = history.state?.pick || (s.view === 'browse' ? onBrowse : ['pop', '0']); };
@@ -255,7 +256,7 @@
     const same = route(); if (s.cine) { under = ''; regenre(); } if (s.sheet || s.cine || same) { draw(); return; }
     regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
     unslide(); reslide(history.state?.rows);
-    land(history.state?.at);
+    land(history.state?.at, history.state?.nth);
   });
   narrow.addEventListener('change', () => draw());
   small.addEventListener('change', () => { if (location.hash === '#settings') { under = ''; route(); } draw(); });
@@ -303,7 +304,7 @@
     return [...T.values()].filter((t) => !t.far && ok(t) && !t.soon && t.s.length).sort((a, b) => (rank.get(a.k) ?? 99) - (rank.get(b.k) ?? 99) || b.pop - a.pop);
   }
   // Browse's list: those, then everything else that streams here
-  let allKey = '', allList = [], cutKey = '', cutList = [], nearKey = '', near = [], counted = '';
+  let allKey = '', allList = [], cutKey = '', cutList = [], nearKey = '', nearAs = '', near = [], counted = '';
   function everything() { const id = popId(s.genre) + full; if (id !== allKey) { allKey = id; allList = full < 2 ? popular() : [...popular(), ...far.filter((t) => t.far && ok(t))]; } return allList; }
   const fair = (t) => t.r ? (t.r * (t.v ?? 300) + 6.3 * 300) / ((t.v ?? 300) + 300) : 0;   // a score that needs plenty of people behind it before it can lead Top Rated
   const names = new Intl.Collator('en-GB', { ignorePunctuation: true, numeric: true });
@@ -662,9 +663,9 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   function journey(t, k) {
     const as = iso(made), since = [data.ten?.from?.[`${k}:${t.type}`], k !== 'netflix' && data.ten?.uk].filter((d) => d && d <= as).sort().at(-1) || '', days = dayList().filter((d) => d < as && d >= since), l = [[as, numOf(k, t)]];
     while (days.length && gap(days.at(-1), l[0][0]) <= 2) { const d = days.pop(); l.unshift([d, onDay(d, k, t.type).indexOf(t.k) + 1]); }
-    const on = l.filter((x) => x[1]); return { l, days: on.length, best: Math.min(...on.map((x) => x[1])) };
+    const on = l.filter((x) => x[1]); return { l, cut: l[0][0] === since, days: on.length, best: Math.min(...on.map((x) => x[1])) };
   }
-  const lately = (j) => j.days === j.l.length ? `Every day for ${many(j.days, 'day')}` : `${j.days} of the last ${many(j.l.length, 'day')}`, best10 = (j) => `In the Top 10 ${lately(j).replace('Every', 'every').replace(/^\d/, 'for $&')}, best No. ${j.best}`;
+  const lately = (j) => j.days === j.l.length ? `Every day for ${many(j.days, 'day')}` : `${j.days} of the last ${many(j.l.length, 'day')}`, best10 = (j) => j.cut && j.days === j.l.length ? `Best No. ${j.best}` : `In the Top 10 ${lately(j).replace('Every', 'every').replace(/^\d/, 'for $&')}, best No. ${j.best}`;
   function trail(t, k) {
     if (k === 'mine') return ''; if (!data.ten) return '<div class="trail gh" style="height:119px"></div>';   // its place is kept while the days are on their way, so the words above don't jump
     const j = journey(t, k); if (!j.days || j.l.length < 2) return '';
@@ -760,7 +761,7 @@ ${changes(what)}</div>` : bare(own, w)}
   // the worldwide chart, under the UK's: only what streams here, in TMDB's order
   const wide = (k, w) => k !== 'all' || s.day ? '' : shelf(`Popular ${W[w]}s Worldwide`, nowOf('world', w).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t) && !(s.unseen && seen(x.k))).map((x) => cardOf(x.t, { n: x.n }))).replace('class="shelf', 'class="shelf wld');
   const picking = () => [['all', 'All UK'], ...(mine.length > 1 ? [['mine', 'Yours']] : []), ...S], fold4 = () => `<span class="ico four" aria-hidden="true">${order().slice(0, 4).map((k) => im(ico(k))).join('')}</span>`;   // yours: a folder of the ones you've picked
-  const picks = (k) => `<div class="picks" role="group" aria-label="Streaming service">${picking().map(([v, n]) => `<button type="button" data-k="${v}" ${act('chart', v)} aria-pressed="${v === k}"${v === 'mine' && v === k ? ` aria-expanded="${!!folder}"` : ''} aria-label="${v === 'all' ? 'All UK services' : v === 'mine' ? 'Yours: your services together' : n}">${v === 'mine' ? `${fold4()}<span class="yo">Yours${v === k ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>' : ''}</span>` : v === 'all' && small.matches ? '<span class="ico uk" aria-hidden="true">🇬🇧</span>UK' : `<img class="ico" src="${v === 'all' ? 'icon-192.png' : ico(v)}" alt="">${v === 'free' ? 'Free' : n}`}</button>`).join('')}</div>`;
+  const picks = (k) => { const open = out && k === 'mine'; return `<div class="picks${open ? ' open' : ''}" role="group" aria-label="Streaming service">${open ? '<svg class="gl" aria-hidden="true"><path/></svg>' : ''}${picking().map(([v, n]) => `<button type="button" data-k="${v}" ${act('chart', v)} aria-pressed="${v === k}"${v === 'mine' && v === k ? ` aria-expanded="${open}"` : ''} aria-label="${v === 'all' ? 'All UK services' : v === 'mine' ? 'Yours: your services together' : n}">${v === 'mine' && open ? `<span class="ico shut" aria-hidden="true">${I.prev}</span>` : v === 'mine' ? `${fold4()}<span class="yo">Yours${v === k ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>' : ''}</span>` : v === 'all' && small.matches ? '<span class="ico uk" aria-hidden="true">🇬🇧</span>UK' : `<img class="ico" src="${v === 'all' ? 'icon-192.png' : ico(v)}" alt="">${v === 'free' ? 'Free' : n}`}</button>${v === 'mine' && open ? order().map((x) => `<span class="f" data-k="f-${x}"><button type="button" class="sv" ${act('chart', x)}><img class="ico" src="${ico(x)}" alt=""><span class="fn">${x === 'free' ? 'Free' : esc(NAME[x])}</span></button><button type="button" class="off" ${act('unpick', x)} aria-label="Remove ${esc(NAME[x])}" title="Remove">${I.x}</button></span>`).join('') : ''}`).join('')}</div>`; };
   // Top 10 on a phone: one chart at a time, the UK's first. Its No. 1 as a big picture, two to ten as a list, then what's changed. The day and the rest are in the Filter sheet
   function oneChart() {
     tenDays(); const { k, w, l } = tenOf(), a = l[0]?.t.bd ? l[0] : null, day = s.day === 'week' ? ' This Week' : dayOn(s.day);
@@ -922,14 +923,16 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
     },
     browse() {
       if (!data.browse) return wait('Browse', 'browse');
-      loadFull(); const q = fold(s.q) || s.q.trim().toLowerCase(); let l = everything(), people = [], busy = false, failed = false;
+      loadFull(); let words = s.q.trim(), q = fold(words) || words.toLowerCase(); let l = everything(), people = [], busy = false, failed = false;
       if (q) {
         const id = `${popId(s.genre)}|${full}|${q}`;
         if (id !== nearKey) {   // kept: the same words are drawn again as the search service answers
-          nearKey = id; near = sift(T.values(), q).filter(okAny);
+          nearKey = id; nearAs = words; near = sift(T.values(), q).filter(okAny);
+          if (!near.length && core(words) !== words) { nearAs = core(words); near = sift(T.values(), fold(nearAs) || nearAs.toLowerCase()).filter(okAny); }
         }
+        if (nearAs !== words) { words = nearAs; q = fold(words) || words.toLowerCase(); }
         if (q.length > 1) {   // (the search service is asked once you pause)
-          const r = typing ? undefined : ask(`/search?q=${encodeURIComponent(s.q.trim())}`), p = typing ? null : ask(`/people?q=${encodeURIComponent(s.q.trim())}`); busy = r === undefined; failed = r === null;
+          const r = typing ? undefined : ask(`/search?q=${encodeURIComponent(words)}`), p = typing ? null : ask(`/people?q=${encodeURIComponent(words)}`); busy = r === undefined; failed = r === null;
           const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = merge(near, more, q); if (!busy) l = [...new Set([...slips(T.values(), T.size, q, l).filter(okAny), ...l])];
           people = (p?.results || []).filter((x) => x.photo && x.pop > 1).slice(0, 8);
           l = series(l, [...setOf.values()], (k) => { const t = T.get(k); return okAny(t) ? t : null; }, q);
@@ -938,7 +941,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       }
       if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
       // opened by its link, a search waits up to four seconds for what goes above it (the banner, people and collections), not to be pushed down by them
-      whole ||= !q || (loadedAt && Date.now() - loadedAt > 4e3) || (((settledData && setsAt > 1) || lost.has('collections')) && (q.length < 2 || asked.get(`/people?q=${encodeURIComponent(s.q.trim())}`)?.d !== undefined)); if (!whole) { loadSets(); l = []; clearTimeout(wholeAt); wholeAt = setTimeout(draw, 4100); }
+      whole ||= !q || (loadedAt && Date.now() - loadedAt > 4e3) || (((settledData && setsAt > 1) || lost.has('collections')) && (q.length < 2 || asked.get(`/people?q=${encodeURIComponent(words)}`)?.d !== undefined)); if (!whole) { loadSets(); l = []; clearTimeout(wholeAt); wholeAt = setTimeout(draw, 4100); }
       const cut = l.slice(0, s.max), pic = hallPic();
       const lucky = btn('lucky', 'Pick for Me'), tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
       const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : !whole ? ghosts() : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
@@ -1140,7 +1143,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
 ${cards}
 ${shelf('Collections', (setsWith.get(k) || []).filter((c) => free4() || sizeOf(c)).slice(0, 12).map(setCard), { id: `sets-${k}`, c: 'sets' })}
 ${shelf('More Like This', more.map((v) => cardOf(v, { sub: [W[v.type], v.year].filter(Boolean).join(', ') })), { id: `like-${k}` })}
-${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></div><div class="revs">${x.reviews.map((r) => ({ ...r, by: String(r.by || '').replace(/(?<=\S)@\S+\.\w+$/, '') })).map((r) => `<article class="box"><div class="hd"><h3>${esc(r.by)}</h3>${r.stars ? `<span class="r dim">★ ${esc(r.stars)}</span>` : ''}</div><p>${esc(curl(plainText(String(r.text))))}</p>${url(r.url) ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="${esc(`Read on TMDB: ${r.by}`)}">Read on TMDB</a>` : ''}</article>`).join('')}</div></section>` : ''}</div></main>`;
+${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></div><div class="revs">${x.reviews.map((r) => ({ ...r, by: String(r.by || '').replace(/(\S)@\S+\.\w+$/, '$1') })).map((r) => `<article class="box"><div class="hd"><h3>${esc(r.by)}</h3>${r.stars ? `<span class="r dim">★ ${esc(r.stars)}</span>` : ''}</div><p>${esc(curl(plainText(String(r.text))))}</p>${url(r.url) ? `<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="${esc(`Read on TMDB: ${r.by}`)}">Read on TMDB</a>` : ''}</article>`).join('')}</div></section>` : ''}</div></main>`;
   }
   // a person: a popup over the page you're on, and on phones a sheet you can pull down. Their best-known title's picture melts into it
   const castOf = (cr) => [...(cr?.crew || []).filter((c) => /Director|Creator/.test(c.role)).slice(0, 2), ...(cr?.cast || [])].filter((c, n, l) => l.findIndex((v) => v.id === c.id) === n).slice(0, 16);
@@ -1335,81 +1338,65 @@ ${all}</div>`;
     c.style.cssText = `position:fixed;inset:auto;left:${r.left}px;top:${r.top}px;width:${r.width}px;color:${at.color};transform-origin:${at.transformOrigin};pointer-events:none;animation:none`;
     c.animate([{ opacity: at.opacity }, { opacity: 0, transform: 'scale(.96)' }], { duration: 140, easing: 'ease-out' }).finished.finally(() => c.remove());
   }
-  // Tapping Yours again, once you're on it, opens it as a folder does on an iPhone, dripping out of its button: the button and the folder are one piece of glass, joined by
-  // a neck, and the little icons run down through it to their places. As with the search area (search.js), only an outline is redrawn:
-  // `h` is how far the drop has fallen, `w` how far it's spread and `b` how much its lower edge bows. Each is a spring
-  let folder = null, cutAt = 0;
-  const yoursAt = () => $('.picks [data-k=mine]', body), EDGE = 28;   // EDGE: room round the glass for running past its size
-  function folderOn() {
-    const b = yoursAt(), l = order(); if (!b || folder) return; const p = b.parentNode; p.scrollLeft = b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2;   // (its button stays put while it's open)
-    const n = l.length, el = document.createElement('div'); el.className = 'folder'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Your services'); el.style.setProperty('--n', folderCols(n));
-    el.innerHTML = `<b></b><i></i><svg aria-hidden="true"><path/></svg><span class="yo" aria-hidden="true">${$('.yo', b).innerHTML}</span><div>${l.map((k) => `<span data-k="${k}"><button type="button" class="sv" ${act('chart', k)}><img class="ico" src="${ico(k)}" alt="">${k === 'free' ? 'Free' : esc(NAME[k])}</button><button type="button" class="off" ${act('unpick', k)} aria-label="Remove ${esc(NAME[k])}" title="Remove">${I.x}</button></span>`).join('')}</div>`; app.append(el);
-    // where it is: the button's own lit shape (a phone's is only round the icon), and the folder under it
-    const r = b.getBoundingClientRect(), f = $('.four', b).getBoundingClientRect(), cx = f.left + f.width / 2, t = small.matches ? { l: cx - 28, r: cx + 28, t: r.top + 4, b: r.top + 60, c: 15 } : { l: r.left, r: r.right, t: r.top, b: r.bottom, c: 12 }, box = el.lastChild, w = box.offsetWidth, x = folderX(cx, w), y = Math.max(r.bottom + 6, t.b + 24);
-    const at = (v) => v - t.t; Object.assign(el.style, { left: 0, top: `${t.t}px` }); Object.assign(box.style, { left: `${x}px`, top: `${at(y)}px` });
-    const spring = (k, c, x = 0) => ({ x, v: 0, to: x, k, c }), end = at(y) + box.offsetHeight;
-    Object.assign(el, { _y: body.scrollTop, _: { t, cx, top: at(y), foot: t.b - t.t, h: spring(92, 13.5), w1: spring(115, 14.5), b: spring(240, 13), size: { x: spring(170, 19, x), w: spring(170, 19, w), end: spring(170, 17, end) } } });
-    const tag = $('.yo', el), wr = $('.yo', b).getBoundingClientRect(); Object.assign(tag.style, { left: `${wr.left}px`, top: `${wr.top - t.t}px`, font: getComputedStyle(b).font, letterSpacing: getComputedStyle(b).letterSpacing });
-    el._.tag = [(t.l + t.r) / 2 - 6.5 - wr.left - wr.width / 2, f.top + f.height / 2 - wr.top - wr.height / 2];   // the word and its arrow glide into the place the icons leave, level with the logos beside them
-    folder = el; app.classList.add('opened'); b.setAttribute('aria-expanded', 'true'); if (b.matches(':focus-visible')) $('.sv', el).focus({ preventScroll: true });
-    if (calm()) { el._.h.x = el._.w1.x = 1; folderDraw(el); } else { folderIcons(el, 1); folderPour(el, 1); el.lastChild.style.pointerEvents = 'none'; setTimeout(() => { el.lastChild.style.pointerEvents = ''; }, 400); }   // (a second click on Yours would land on an icon passing over it)
+  // Tapping Yours again, once you're on it, stretches it along the strip like a drop of glass, with your services in it (`out`). They're part of the strip itself, so nothing's covered.
+  // stretch(f) draws whatever f changes, then moves everything there from where it was: `w` is one spring for the glass and the rest of the strip, and each of your services has its own
+  let out = false, pull = null, cutAt = 0;
+  const strips = () => $('.picks', body), box = (x) => x.getBoundingClientRect(), mix = (a, z, k) => a + (z - a) * k;
+  // the glass at rest, as [left, right, top, bottom, corner] on the screen: round all of yours, or the button's own lit shape (a phone's is only round the icon)
+  function edges(p) {
+    const b = $('[data-k=mine]', p), f = [...p.querySelectorAll('.f:not([inert])')].at(-1); if (!b) return null; if (f) { const y = box(p); return [box(b).left, box(f).right + 4, y.top + .5, y.bottom - .5, 26]; }
+    if (!small.matches) { const r = box(b); return [r.left, r.right, r.top, r.bottom, 12]; } const r = box($('.ico', b)); return [r.left - 4, r.right + 4, r.top - 4, r.bottom + 4, 15];
   }
-  const folderCols = (n) => innerHeight < 620 ? Math.min(n, Math.floor((innerWidth - 56) / 76)) : n < 5 && n !== 3 ? 2 : 3, folderX = (cx, w) => Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
-  function folderDraw(el) {
-    const { t, cx, top, foot, h, w1, b, size, tag } = el._, { x: { x }, w: { x: w }, end: { x: end } } = size, go = Math.max(0, h.x), wide = Math.max(0, w1.x), E = EDGE, n = (v) => v.toFixed(1), tw = t.r - t.l, mix = (a, z, k) => a + (z - a) * k;
-    const B = mix(foot, end, go), fall = Math.max(0, B - foot), T = foot + Math.min(top - foot, fall * .45), wn = mix(tw, Math.max(small.matches ? 66 : 54, tw * .62), Math.min(1, fall / 40)) * (1 - .2 * Math.sin(Math.PI * Math.min(1, go))), l = Math.min(cx - wn / 2, mix(cx - tw * .36, x, wide)) + E, r = Math.max(cx + wn / 2, mix(cx + tw * .36, x + w, wide)) + E, c = Math.min(32, (B - T) / 2, (r - l) / 2), g = (r - l) / 2 - c, m = (l + r) / 2, bow = Math.max(-Math.min(18, g * .15), Math.min((r - l) * .1, g * .5, b.x * Math.min(1, fall / 90)));
-    // the neck draws in as the drop falls, thinnest half way, and thickens again as it settles
-    const nl = cx - wn / 2 + E, nr = cx + wn / 2 + E, my = (foot + T) / 2, fl = Math.max(0, Math.min(26, nl - l - c)), fr = Math.max(0, Math.min(26, r - c - nr)), K = .45, q = t.c, tl = t.l + E, tr = t.r + E;
-    const d = `M${n(tl)} ${q}Q${n(tl)} 0 ${n(tl + q)} 0H${n(tr - q)}Q${n(tr)} 0 ${n(tr)} ${q}V${n(foot - q)}C${n(tr)} ${n(foot)} ${n(nr)} ${n(foot - 4)} ${n(nr)} ${n(my)}`
-      + `C${n(nr)} ${n(mix(my, T, .8))} ${n(nr + fr * .35)} ${n(T)} ${n(nr + fr)} ${n(T)}L${n(Math.max(nr + fr, r - c))} ${n(T)}C${n(r - c * K)} ${n(T)} ${n(r)} ${n(T + c * K)} ${n(r)} ${n(T + c)}L${n(r)} ${n(B - c)}`
-      + `C${n(r)} ${n(B - c * K)} ${n(r - c * K)} ${n(B)} ${n(r - c)} ${n(B)}C${n(r - c - g * .55)} ${n(B)} ${n(m + g * .55)} ${n(B + bow)} ${n(m)} ${n(B + bow)}C${n(m - g * .55)} ${n(B + bow)} ${n(l + c + g * .55)} ${n(B)} ${n(l + c)} ${n(B)}C${n(l + c * K)} ${n(B)} ${n(l)} ${n(B - c * K)} ${n(l)} ${n(B - c)}`
-      + `L${n(l)} ${n(T + c)}C${n(l)} ${n(T + c * K)} ${n(l + c * K)} ${n(T)} ${n(Math.min(l + c, nl - fl))} ${n(T)}L${n(nl - fl)} ${n(T)}C${n(nl - fl * .35)} ${n(T)} ${n(nl)} ${n(mix(my, T, .8))} ${n(nl)} ${n(my)}C${n(nl)} ${n(foot - 4)} ${n(tl)} ${n(foot)} ${n(tl)} ${n(foot - q)}Z`;
-    const [shade, glass, rim, yo] = el.children; yo.style.transform = `translate(${tag.map((v) => n(v * go)).join('px,')}px)`; glass.style.clipPath = `path("${d}")`; rim.firstChild.setAttribute('d', d);
-    Object.assign(shade.style, { left: `${l - E}px`, top: `${T}px`, width: `${r - l}px`, height: `${B - T}px`, opacity: Math.min(1, go) });
+  function glassy(p, e, pinch = 0) {
+    const g = $('.gl path', p), z = box(p), n = (v) => v.toFixed(1); if (!g || !e) return; const dx = p.scrollLeft - z.left, l = e[0] + dx, r = Math.max(l + 20, e[1] + dx), t = e[2] - z.top, b = e[3] - z.top, q = Math.min(e[4], (r - l) / 2, (b - t) / 2), k = q * .45, s = r - l - 2 * q, i = Math.min(pinch, s * .12);
+    g.setAttribute('d', `M${n(l + q)} ${n(t)}C${n(l + q + s * .3)} ${n(t + i)} ${n(l + q + s * .55)} ${n(t + i)} ${n(r - q)} ${n(t)}C${n(r - k)} ${n(t)} ${n(r)} ${n(t + k)} ${n(r)} ${n(t + q)}V${n(b - q)}C${n(r)} ${n(b - k)} ${n(r - k)} ${n(b)} ${n(r - q)} ${n(b)}C${n(l + q + s * .55)} ${n(b - i)} ${n(l + q + s * .3)} ${n(b - i)} ${n(l + q)} ${n(b)}C${n(l + k)} ${n(b)} ${n(l)} ${n(b - k)} ${n(l)} ${n(b - q)}V${n(t + q)}C${n(l)} ${n(t + k)} ${n(l + k)} ${n(t)} ${n(l + q)} ${n(t)}Z`);
   }
-  function folderPour(el, on, then) {
-    const { h, w1, b, size } = el._, all = [h, w1, b, ...Object.values(size)]; let last = 0; cancelAnimationFrame(el._.tick); h.to = on; if (!on) { w1.to = 0; Object.assign(h, { k: 150, c: 24.5 }); Object.assign(w1, { k: 200, c: 28 }); }
-    const step = (now) => {
-      if (!el.isConnected) return; const dt = last ? Math.min(.08, Math.max(0, now - last) / 1000) : .016; last = now;
-      for (let left = dt; left > 0; left -= .004) { const s = Math.min(.004, left); if (on && h.x > .3) w1.to = 1; b.to = Math.max(-18, Math.min(30, h.v * 9 + size.end.v * .03)); for (const p of all) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * s; p.x += p.v * s; } }
-      if (!on && h.x < .02) { then?.(); return; }
-      const rest = on && w1.to && [h, w1].every((p) => Math.abs(p.to - p.x) < .001 && Math.abs(p.v) < .02) && Object.values(size).every((p) => Math.abs(p.to - p.x) < .3 && Math.abs(p.v) < 4) && Math.abs(b.x) < .3; if (rest) { h.x = w1.x = 1; b.x = 0; for (const p of Object.values(size)) p.x = p.to; }
-      folderDraw(el); if (!rest) el._.tick = requestAnimationFrame(step);
-    }; folderDraw(el); el._.tick = requestAnimationFrame(step);
+  const seat = () => { const p = out && !pull && strips(); if (p) glassy(p, edges(p)); };
+  const still = () => { if (!pull) return; cancelAnimationFrame(pull.tick); for (const x of pull.all) x.el.style.transform = x.el.style.opacity = ''; pull.p.querySelectorAll('[inert]').forEach((x) => x.remove()); pull.p.classList.remove('run'); pull = null; };
+  function stretch(f) {
+    const p0 = strips(); if (calm() || !p0) { still(); f(); seat(); return; }
+    const from = pull?.e || edges(p0), was = new Map([...p0.children].filter((x) => x.dataset.k && !x.inert).map((x) => [x.dataset.k, x])), mini = [...p0.querySelectorAll('.four img')].map(box), four = $('.four', p0), mid = four && box(four);
+    for (const [k, el] of was) { const i = $('.ico', el), r = i && box(i); was.set(k, { left: box(el).left, icon: r, copy: el.matches('.f') && el.cloneNode(true), w: el.offsetWidth, top: box(el).top, o: +el.style.getPropertyValue('--o') || 1 }); }
+    still(); f(); const p = strips(); if (!p) return; const open = !!$('.f', p), to = edges(p), dx = p.scrollLeft - box(p).left, dy = -box(p).top - (open ? 0 : 6), all = []; if (!to || !from) return;
+    p.classList.add('run'); if (!open && !$('.gl', p)) { p.insertAdjacentHTML('afterbegin', '<svg class="gl" aria-hidden="true" inert><path/></svg>'); }
+    const spring = (n = 0) => open ? { x: 0, v: 0, k: 165, c: 18, wait: n * .024 } : { x: 0, v: 0, k: 230, c: 27, wait: 0 }, w = open ? { x: 0, v: 0, k: 330, c: 25, wait: 0 } : spring();
+    const over = (el, r) => { const a = box(el), i = box($('.ico', el)), s = r.width / i.width; return [r.left - a.left - (i.left - a.left) * s, r.top - a.top - (i.top - a.top) * s, s]; };   // what puts its icon exactly over r
+    let n = 0; for (const el of p.children) {
+      const k = el.dataset.k, o = was.get(k); if (!k) continue; if (!el.matches('.f')) { all.push({ el, a: [(o ? o.left : box(el).left + from[1] - to[1]) - box(el).left, 0, 1, 1], z: [0, 0, 1, 1], s: w }); continue; }
+      const m = n++, r = o?.icon || mini[m] || (mid && { left: mid.left + mid.width / 2 - 7, top: mid.top + mid.height / 2 - 7, width: 14 }); if (r) all.push({ el, a: [...over(el, r), o ? o.o : 0], z: [0, 0, 1, 1], s: spring(o ? 0 : m) });
+    }
+    // what's leaving is a copy: back into the button it came from, or, crossed out, away to nothing where it was
+    const home = [...p.querySelectorAll('.four img')].map(box), hub = $('.four', p) && box($('.four', p)); let m = 0;
+    for (const [k, o] of was) if (o.copy) { const at = m++; if (open && $(`[data-k="${k}"]`, p)) continue; const el = o.copy; el.inert = true; el.removeAttribute('data-k'); el.style.cssText = `position:absolute;left:${o.left + dx}px;top:${o.top + dy + (open ? 0 : 6)}px;width:${o.w}px`; p.append(el);
+      const i = box($('.ico', el)); all.push({ el, a: [...over(el, o.icon), 1], z: open ? [...over(el, { left: i.left + i.width * .3, top: i.top + i.height * .3, width: i.width * .4 }), 0] : [...over(el, home[at] || { left: hub ? hub.left + hub.width / 2 - 7 : to[0] + 20, top: hub ? hub.top + hub.height / 2 - 7 : to[2] + 20, width: 14 }), 0], s: spring(), fade: open || !home[at] }); }
+    const me = pull = { p, all, e: from, tick: 0 }, springs = [...new Set([w, ...all.map((x) => x.s)])]; let last = 0;
+    const step = (t) => {
+      if (pull !== me) return; if (!p.isConnected) { still(); return; } const dt = last ? Math.min(.064, Math.max(0, t - last) / 1000) : .012; last = t;
+      for (let left = dt; left > 0; left -= .004) { const h = Math.min(.004, left); for (const s of springs) { if (s.wait > 0) { s.wait -= h; continue; } s.v += ((1 - s.x) * s.k - s.v * s.c) * h; s.x += s.v * h; } }
+      if (springs.every((s) => s.wait <= 0 && Math.abs(1 - s.x) < .002 && Math.abs(s.v) < .03)) { still(); seat(); return; }
+      show(); me.tick = requestAnimationFrame(step);
+    }, show = () => {
+      const u = Math.max(0, Math.min(1, w.x * (open ? 1.5 : 1))); me.e = [mix(from[0], to[0], w.x), mix(from[1], to[1], w.x), mix(from[2], to[2], u), mix(from[3], to[3], u), mix(from[4], to[4], u)]; glassy(p, me.e, Math.min(13, Math.abs(w.v) * Math.abs(to[1] - to[0] - from[1] + from[0]) / 110));
+      for (const { el, a, z, s, fade } of all) { const [x, y, c, o] = a.map((v, i) => mix(v, z[i], s.x)); el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${c === 1 ? '' : ` scale(${Math.max(.02, c).toFixed(4)})`}`; if (el.matches('.f')) el.style.setProperty('--o', Math.max(0, Math.min(1, el.inert ? o * o : o * 1.6 - .6)).toFixed(2)); if (fade) el.style.opacity = Math.max(0, o).toFixed(2); }
+    }; show(); me.tick = requestAnimationFrame(step);
   }
-  function folderIcons(el, on, was) {
-    const { t, cx, foot, top } = el._, mini = [...yoursAt().querySelectorAll('.four img')].map((i) => i.getBoundingClientRect()), { SPRING } = window.tnFrame, ny = t.t + (foot + top) / 2;
-    el.querySelectorAll('.sv').forEach((b, i) => {   // from its place in the button, down through the neck, to its place in the folder
-      const p = b.firstChild.getBoundingClientRect(), m = mini[i] || { left: cx - 7, top: t.t + foot * .4, width: 14 }, to = (x, y, w) => `translate(${x - p.left}px,${y - p.top}px) scale(${w / p.width})`, ink = getComputedStyle(b).color, a = to(m.left, m.top, m.width), neck = to(cx - 11, ny - 11, 22);
-      if (on) b.animate([{ transform: a, color: 'transparent', opacity: mini[i] ? 1 : 0, easing: 'cubic-bezier(.5,0,.8,.6)' }, { transform: neck, color: 'transparent', opacity: 1, offset: .17, easing: SPRING }, { transform: 'none', color: ink }], { duration: 760, delay: 24 * i, fill: 'backwards' });
-      b.nextSibling.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: on ? 1 : was[i][3] }], on ? { duration: 320, delay: 520 + 28 * i, easing: SPRING, fill: 'backwards' } : { duration: 90, direction: 'reverse', fill: 'forwards' });
-      if (!on) b.animate([{ transform: was[i][0], color: was[i][1], opacity: was[i][2] }, { transform: neck, color: 'transparent', opacity: 1, offset: .6 }, { transform: a, color: 'transparent', opacity: mini[i] ? 1 : 0 }], { duration: 260, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-    });
-  }
+  const centred = () => { const b = $('.picks [aria-pressed=true]', body), p = b?.parentNode; if (p) p.scrollLeft = b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2; };
+  const inSight = () => { const p = strips(), b = $('[data-k=mine]', p), f = [...p.querySelectorAll('.f')].at(-1); if (f) p.scrollLeft = Math.min(b.offsetLeft - 12, Math.max(p.scrollLeft, f.offsetLeft + f.offsetWidth + 12 - p.clientWidth)); else centred(); };
+  const spread = (open) => stretch(() => { out = open; now(); inSight(); });
   function toChart(v) {
-    const at = (k) => picking().findIndex((x) => x[0] === k), way = at(v) < at(tenKey()) ? -1 : 1;
-    pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10${small.matches && v === lead() ? '' : `/${v}`}`); shown = urlOf(); now(); toTop(); }, way); if (folder) folderOff(0, inStrip); else inStrip();   // (the row stays put until the glass is back in its button)
+    const at = (k) => picking().findIndex((x) => x[0] === k), way = at(v) < at(tenKey()) ? -1 : 1, go = () => pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10${small.matches && v === lead() ? '' : `/${v}`}`); shown = urlOf(); now(); toTop(); }, way);
+    if (out) stretch(() => { out = false; go(); centred(); }); else { go(); inStrip(); }
   }
-  // its X: that service leaves your own, the rest close up, and the glass draws in round them
+  // its X: that service leaves your own, and the rest close up
   function unpick(k) {
-    const el = folder, box = el?.lastChild, x = box?.querySelector(`span[data-k="${k}"]`); if (!x || x.inert) return;
-    const near = x.contains(document.activeElement) && (x.nextSibling || x.previousSibling); x.inert = true; cutAt = Date.now(); setMine(mine.filter((v) => v !== k)); pour(() => { s.spot = ''; anew(); now(); }, -1); showing();
-    if (mine.length < 2) { folderOff(1); toChart(lead()); if (near) $('.picks [aria-pressed=true]', body)?.focus({ preventScroll: true }); return; }
-    const all = [...box.children].filter((v) => v !== x), at = new Map(all.map((v) => [v, v.getBoundingClientRect()])); x.remove(); el.style.setProperty('--n', folderCols(all.length)); near?.lastChild?.focus({ preventScroll: true });
-    const { size, cx, top, h, w1 } = el._; size.w.to = box.offsetWidth; size.x.to = folderX(cx, box.offsetWidth); size.end.to = top + box.offsetHeight; box.style.left = `${size.x.to}px`;
-    if (calm()) { for (const p of Object.values(size)) p.x = p.to; folderDraw(el); return; }
-    all.forEach((v) => { const a = at.get(v), b = v.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top; if (dx || dy) v.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 520, easing: window.tnFrame.SPRING }); });
-    h.x = Math.max(h.x, .31); w1.to = 1; folderPour(el, 1);
-  }
-  function folderOff(snap, then) {
-    const el = folder; if (!el) return; const b = yoursAt(), used = el.contains(document.activeElement), gone = () => { el.remove(); if (!folder) app.classList.remove('opened'); then?.(); };
-    folder = null; el.inert = true; b?.setAttribute('aria-expanded', 'false'); if (used) b?.focus({ preventScroll: true });
-    if (snap || calm() || !b) gone(); else { const was = [...el.querySelectorAll('.sv')].map((v) => { const c = getComputedStyle(v), x = getComputedStyle(v.nextSibling); return [c.transform, c.color, c.opacity, x.opacity]; }); el.getAnimations({ subtree: true }).forEach((x) => x.cancel()); folderIcons(el, 0, was); folderPour(el, 0, gone); }
+    if (!mine.includes(k)) return; const x = $(`.picks [data-k="f-${k}"]`, body), used = x?.contains(document.activeElement), next = used && (x.nextElementSibling?.matches('.f') ? x.nextElementSibling : x.previousElementSibling)?.dataset.k; cutAt = Date.now(); const rest = mine.filter((v) => v !== k);
+    if (rest.length < 2) stretch(() => { out = false; setMine(rest); pour(() => { s.svc = lead(); s.spot = ''; history.replaceState(history.state, '', `${base()}#top10${small.matches ? '' : `/${lead()}`}`); shown = urlOf(); anew(); now(); }, -1); centred(); });
+    else stretch(() => { setMine(rest); pour(() => { s.spot = ''; anew(); now(); }, -1); inSight(); });
+    showing(); if (used) ($(`.picks [data-k="${next}"] .off`, body) || $('.picks [aria-pressed=true]', body))?.focus({ preventScroll: true });
   }
   // the second click of a double on an X would land on whatever has slid under it
-  app.addEventListener('click', (e) => { if (e.detail > 1 && Date.now() - cutAt < 400) { e.preventDefault(); e.stopPropagation(); return; } if (folder && !e.target.closest('.folder,.picks,.toast')) { folderOff(); if (body.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } } }, true);   // a tap beside it only puts it away
-  body.addEventListener('scroll', () => { if (folder && Math.abs(body.scrollTop - folder._y) > 8) folderOff(); }, { passive: true }); addEventListener('resize', () => folderOff(1)); body.addEventListener('scroll', (e) => { if (folder && e.target.matches?.('.picks') && Math.abs(yoursAt().getBoundingClientRect().left + yoursAt().offsetWidth / 2 - folder._.cx) > 4) folderOff(1); }, { passive: true, capture: true });
-  addEventListener('keydown', (e) => { if (folder && e.repeat && e.target.closest?.('.folder .off')) e.preventDefault(); if (e.key === 'Escape' && folder && !$('dialog[open]')) { e.stopImmediatePropagation(); e.preventDefault(); folderOff(); } }, true);
+  app.addEventListener('click', (e) => { if (e.detail > 1 && Date.now() - cutAt < 400) { e.preventDefault(); e.stopPropagation(); } }, true); addEventListener('resize', () => { still(); seat(); });
+  addEventListener('keydown', (e) => { if (out && e.repeat && e.target.closest?.('.picks .off')) e.preventDefault(); if (e.key === 'Escape' && out && !$('dialog[open]')) { e.stopImmediatePropagation(); e.preventDefault(); const used = document.activeElement.closest('.picks'); spread(false); if (used) $('.picks [data-k=mine]', body)?.focus({ preventScroll: true }); } }, true);
   let strip = null, stripX = 0;
   function paintAll() {
     window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
@@ -1429,9 +1416,9 @@ ${all}</div>`;
     const tx = !calm() && layOn === s.view && $('.hero .tx:not(.bye)', body), off = tx && getComputedStyle(tx).opacity, main = body.firstElementChild;
     const moved = s.view === 'watchlist' && drawnFor === s.view && !calm() ? flow('.qr,.grid>.card,.due', true) : null;
     paint(body, sound(() => V[s.view](h))); opening = false;
-    if (folder && `${[...folder.lastChild.children].filter((x) => !x.inert).map((x) => x.dataset.k)}` !== `${yoursAt() ? order() : ''}`) folderOff(1);   // Yours has gone from the page, or isn't what the folder shows
+    if (out && !$('.picks .f', body)) { still(); out = false; } seat();   // Yours has gone from the page
     if (body.firstElementChild !== main) body.querySelectorAll('.hero .bg,.hero .tx,.hero .lg,.hero .tx:has(.lg) .on,.page>.shelf').forEach((x) => x.getAnimations().forEach((a) => a.finish()));   // a new page fades in whole: what's on it already doesn't fade again by itself
-    if (f && !f.isConnected) ((f.dataset.a && $(`[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v || '')}"]`, body)) || body).focus({ preventScroll: true });   // what you were on was drawn again
+    if (f && !f.isConnected) ((f.dataset.a && $(`[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v || '')}"]`, body)) || body).focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) });   // what you were on was drawn again
     moved?.();
     if (off && !tx.isConnected && main.isConnected && $('.hero', main)) {   // the splash's old words fade as the new ones come
       tx.classList.add('bye'); fadeOff(tx, $('.hero', main), off);
@@ -1517,7 +1504,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   // Browse's genres on a phone: the chosen one's in sight on a page opened by a link or with Back, and again if the row's order changes as more titles arrive
   const inRow = () => { const p = small.matches && s.view === 'browse' && s.genre && $('.gen', body), b = p && $('[aria-pressed=true]', p), id = b && s.genre + b.offsetLeft; if (!b || p._id === id) return; p._id = id;
     const r = p.getBoundingClientRect(), x = b.getBoundingClientRect(); if (x.left < r.left || x.right > r.right) p.scrollLeft += x.left + x.width / 2 - r.left - r.width / 2; };
-  const inStrip = (jump) => requestAnimationFrame(() => { const b = $('.picks [aria-pressed=true]', body), p = b?.parentNode; if (p) p.scrollTo({ left: b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2, behavior: jump || calm() ? 'auto' : 'smooth' }); });   // the picked service, brought to the middle
+  const inStrip = (jump) => requestAnimationFrame(() => { if (out) return; const b = $('.picks [aria-pressed=true]', body), p = b?.parentNode; if (p) p.scrollTo({ left: b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2, behavior: jump || calm() ? 'auto' : 'smooth' }); });   // the picked service, brought to the middle
   const toTop = () => { body.scrollTop = 0; }, unslide = (not = '') => slid.forEach((r) => { if (body.contains(r) && !(not && r.matches(not))) r.scrollLeft = 0; });
   // Changing the services or a filter leaves you where you were: the row you're looking at stays put while its titles change, and when it goes, the next one down takes its place. A long list goes back to its own first line, never up past it
   const spot = () => { const y = body.scrollTop; if (y < 24) return () => { body.scrollTop = 0; };
@@ -1533,9 +1520,10 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   const keepNote = (t, v) => { if (!st.notes.set(asSaved(t), v.slice(0, 280))) say(fullOf(st.notes)); };
   const setMine = (l) => { const to = l.length === S.length ? [] : S.map((x) => x[0]).filter((k) => l.includes(k)); st.services.set(to); if (`${st.services.get()}` !== `${to}`) say(FULL); };
   // what needs your account waits while you sign in, then happens when you're back
-  const WANT = 'tenner-want', signIn = (want) => { try { sessionStorage.setItem(WANT, JSON.stringify(want)); } catch {} location.href = 'account.html?in'; };
+  const WANT = 'tenner-want', signIn = (want) => { try { sessionStorage.setItem(WANT, JSON.stringify({ ...want, n: Date.now() })); } catch {} location.href = 'account.html?in'; };
   function wanted() {
-    if (!st.account.token()) return; let w = null; try { w = JSON.parse(sessionStorage.getItem(WANT)); } catch {} if (!w) return; sessionStorage.removeItem(WANT);
+    if (!st.account.token()) return; let w = null; try { w = JSON.parse(sessionStorage.getItem(WANT)); } catch {} if (!w) return; sessionStorage.removeItem(WANT); if (w.n && String(w.n) === st.get('tenner-had')) return;   // (done already, where the link in the email opened)
+   
     if (w.take) transfer((x) => x.take(w.take)); else if (w.save?.k && !st.saved.has(w.save.k)) say(keepOf(st.saved.toggle(w.save)));
   }
   let kept1 = '';   // the title just kept or taken off: its plus and tick turn into each other (see patch)
@@ -1566,7 +1554,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     show(v) { pour(() => { s.show = v; s.spot = ''; now(); toTop(); place(); }, v === 'movie' ? 1 : -1); },
     resync: () => st.account.sync(), lock() { const own = document.activeElement?.matches('.fam'); locked = !locked; st.put('tenner-lock', locked ? '1' : null); pics.clear(); anew(); if (own) body.focus({ preventScroll: true }); say(locked ? 'Family Mode is on. Showing U and PG only' : 'Family Mode is off. Showing every rating'); },
     unseen() { s.unseen = !s.unseen; st.put('tenner-top-unseen', s.unseen ? '1' : null); draw(); }, dice, chartCard, pickOut(k) { s.spot = k; now(); }, open10: (k) => go(`?t=${k}`),
-    unpick, chart(v) { if (v !== tenKey()) toChart(v); else if (v !== 'mine' || folder) folderOff(); else folderOn(); },   // one tap on Yours is its chart, and one more opens it
+    unpick, chart(v) { if (v !== tenKey()) toChart(v); else if (v === 'mine') spread(!out); },   // one tap on Yours is its chart, and one more opens it
     filter() { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
     genre(v) { s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { addEventListener('popstate', () => setTimeout(v === 'dice' ? dice : chartCard), { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
@@ -1585,7 +1573,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
       s.season = b?.getAttribute('aria-expanded') === 'true' ? 0 : +n; window.tnFrame.fold(b?.closest('.fold-s'), () => { now(); return $('.eps-l', body); }); },
     seenKeep: (k) => A.seen(k, null, 1),
     seen(k, _, keep) { const t = T.get(k), had = prog[k], y = !seen(k), took = !y && Math.abs((st.obj('tenner-sync').removed?.[k] || 0) - (seenMap[k]?.[1] || 0)) < 2000; if (!st.seen.set(asSaved(t), y ? 1 : 0)) { s.menu = ''; say(fullOf(st.seen)); return; } const stays = savedSet.has(k) && (keep === 1 || P.seenoff === false), off = y && savedSet.has(k) && !stays;
-      if (off || (took && !savedSet.has(k))) st.saved.toggle(asSaved(t)); else if (y && stays) { if (keep === 1) st.saved.keep(k); catchUp(t); }
+      if (off || (took && !savedSet.has(k))) st.saved.toggle(asSaved(t)); else if (y && stays && keep === 1) st.saved.keep(k); if (y) catchUp(t);
       if (!y && had && `${had}` === `${lastOut(t)}`) { st.progress.set(k, before[k] || null); delete before[k]; }   // not watched after all: back to how far you were
       s.menu = ''; say(off ? 'Marked as watched, and off your Watchlist' : y && stays ? 'Marked as watched, and still on your Watchlist' : y ? 'Marked as watched' : took ? 'Back on your Watchlist' : 'Marked as not watched'); toMenu(); },
     star(k) { const y = st.stars.toggle(k); s.menu = ''; say(y === null ? FULL : y ? 'We’ll suggest more like this' : 'Removed'); },
