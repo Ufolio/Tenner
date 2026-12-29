@@ -1,19 +1,20 @@
-/* San Francisco on Apple devices (Apple doesn't let it be served to others, which get Inter), smoothed everywhere */
+/* San Francisco on Apple devices (Apple doesn't let it be served to others, which get Inter) */
 /* ---- The one set of sizes: use these, not new ones ----
-   Type: --t1 a page's title, --t2 a section's, --t3 a card's, all 700 (tighter as they get bigger); 14px words (15 on phones), 13 and 12 small print, 11 labels under icons. Weights: 450 words, 500 names and buttons, 600 the main button, 700 titles.
+   Type: --t1 a page's title, --t2 a section's, --t3 a card's, all 700 (tighter as they get bigger); 14px words (15 on phones), 13 and 12 small print, 11 labels under icons. Weights: --words for words (400 on computers, 450 on touch), 500 names and buttons, 600 the main button, 700 titles.
    Curves: --r1 a small picture in a list, --r2 controls and small pictures in rows, --r3 artwork and menus, --r4 cards and Peek, --r5 a sheet on a phone. A curve inside another is the outer one less the gap between them (a choice in a segmented control: 8 - 2 = 6). App icons are 22.5%.
    Spacing: 2 4 6 8 12 16 20 24 32 40 48 64. A heading sits 12 above what's under it, sections 40 apart (32 on phones); a card is 16 and 20 inside (16 and 16 on phones).
    Controls: 32px tall, 40 on touch tablets, 36 on phones with 44 to tap. Hairlines: 1px of --sep; the ring round a card or picture is .5px
    Colours: --tick a switch or tick that is on, --red, --green and --wrong words and marks that say so, --over (--over2 pointed at) a round button on a picture, --rim the edge of whatever opens over the page, --ring the keyboard's ring, --rainbow for words (no yellow: it can't be read by Day). --ease is how things settle */
 :root{--r1:4px;--r2:8px;--r3:12px;--r4:16px;--r5:22px;--ease:cubic-bezier(.2,.8,.2,1);--tick:#30b352;--over:rgba(40,40,42,.72);--over2:rgba(72,72,76,.8);--rim:0 0 0 .5px rgba(128,128,128,.4);--rainbow:#ff453a,#ff9f0a,#30d158,#2f9bff,#d05cf5}.app,.app .rl{--ring:3px solid color-mix(in srgb,var(--acc) 65%,transparent)}
 :root{--t1:32px;--t2:24px;--t3:17px}@media(max-width:760px){:root{--t1:34px}}
+/* words are drawn the device's own way, which on a Mac is a touch fuller and crisper than `antialiased`: the look the owner chose. So they need no extra weight there; phones keep a little */
+:root{--words:450}@media(hover:hover) and (pointer:fine){:root{--words:400}}
 :root{--font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display',Inter,'Helvetica Neue',sans-serif}
 html,button,input,select,textarea{font-family:var(--font)}
-*,:before,:after{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 html{text-rendering:optimizeLegibility;font-optical-sizing:auto;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 .app{--lift:0 0 0 .5px rgba(255,255,255,.2),0 14px 30px rgba(0,0,0,.6);--win:#000;--side:#2c2c2e;--grp:#141416;--ctl:rgba(255,255,255,.13);--ctl2:rgba(255,255,255,.2);--ink:#f5f5f7;--dim:#a1a1a6;--sep:rgba(255,255,255,.13);--acc:#0a84ff;--fill:#0071e3;--accink:#5eadff;--red:#ff6961;--green:#34c759;--wrong:#ff453a;--seg:#636366;--menu:#1f1f22;--art:0 0 0 .5px rgba(255,255,255,.14),0 4px 12px rgba(0,0,0,.3);
-display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;background:var(--win);color:var(--ink);font:450 14px/1.4 var(--font);color-scheme:dark;position:relative}
+display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent;background:var(--win);color:var(--ink);font:var(--words) 14px/1.4 var(--font);color-scheme:dark;position:relative}
 [data-theme=light] .app{--lift:0 0 0 .5px rgba(0,0,0,.14),0 14px 28px rgba(0,0,0,.24);--win:#fff;--side:#f8f8fa;--grp:#f6f6f7;--ctl:rgba(0,0,0,.06);--ctl2:rgba(0,0,0,.11);--ink:#1d1d1f;--dim:#66666b;--sep:rgba(0,0,0,.1);--acc:#0071e3;--fill:#0071e3;--accink:#0058b0;--red:#c4001d;--green:#1b7a35;--wrong:#d70015;--seg:#fff;--menu:#f8f8fa;--art:0 0 0 .5px rgba(0,0,0,.12),0 4px 12px rgba(0,0,0,.14);color-scheme:light}
 .app button,.app select,.app input,.app textarea{font:inherit;color:inherit;letter-spacing:inherit}
 .app button{background:none;border:0;padding:0;margin:0;text-align:left;cursor:default}
@@ -28,9 +29,9 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .glows{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .45s ease;pointer-events:none}.glows.on{opacity:1}
 .glow{position:absolute;left:-60px;top:-60px;width:84px;height:calc(20% + 24px);transform:scale(5);transform-origin:0 0;background-size:cover;background-position:20% 30%;filter:blur(9px) saturate(1.5)}
 .glow+.glow{animation:fade 1.2s ease}
-@media(min-width:761px){.app{--sw:264px}}
+@media(min-width:761px){.app{--sw:280px}}
 @media(min-width:761px) and (max-width:1100px){.app{--sw:84px}}
-.side{transition:background-color .45s ease,border-color .45s ease;position:relative;z-index:1;width:264px;flex:none;background:var(--side);border-right:1px solid var(--sep);display:flex;flex-direction:column;padding:16px 12px 12px}
+.side{transition:background-color .45s ease,border-color .45s ease;position:relative;z-index:1;width:280px;flex:none;background:var(--side);border-right:1px solid var(--sep);display:flex;flex-direction:column;padding:16px 12px 12px}
 /* a computer's sidebar is frosted glass over the current splash (--wash, set by tnFrame.wash): the owner's chosen design, to the letter. Its rows are 12px round */
 .side{--r2:12px}
 @media(min-width:761px){.glows{right:auto;width:var(--sw)}.glow{display:none}.glows.on:after{content:"";position:absolute;left:-22%;top:-8%;width:144%;height:62%;background:var(--wash) center 18%/cover no-repeat;filter:blur(26px) saturate(1.5);transition:background-image .8s ease}
@@ -843,7 +844,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 @media(max-height:560px),(min-width:761px) and (max-height:720px){.rl-u{display:none}.rl-h{padding:8px max(24px,env(safe-area-inset-right)) 8px max(24px,env(safe-area-inset-left))}.rl-s{--fw:min(56%,100% - 316px,(100dvh - 88px)*16/9);flex-direction:row;gap:24px;padding:0 max(24px,env(safe-area-inset-left)) 16px}.rl-t{flex:1;width:auto;min-width:0;min-height:0;padding:0;flex-direction:column;align-items:flex-start;gap:12px}.rl-t .acts{width:100%}.app .rl-t .acts .btn{flex:1;min-width:0;padding-inline:8px}.app .rl-t h2{font-size:24px}}
 @media(max-width:600px) and (max-height:420px){.rl-s{--fw:min(56%,(100dvh - 88px)*16/9)}.rl-t :is(.on,.meta,.ln){display:none}.app .rl-t h2{font-size:18px;-webkit-line-clamp:1}.rl-t .acts{flex-direction:column}.app .rl-t .acts .btn{flex:none;width:100%}}
 @media(forced-colors:active){.rng{forced-color-adjust:none}}
-@media(min-width:1181px){.deep .hero:not(.bare) .pins{position:absolute;left:592px;width:calc(100vw - 264px - 560px - 2*var(--m) - 32px);bottom:-12px;direction:rtl}.deep .hero:not(.bare) .pin{direction:ltr;position:relative;isolation:isolate}.deep .hero:not(.bare) .pin:before{content:"";position:absolute;z-index:-1;inset:-14px -12px;background:radial-gradient(closest-side,rgba(0,0,0,.66),rgba(0,0,0,.52) 60%,transparent)}}
+@media(min-width:1181px){.deep .hero:not(.bare) .pins{position:absolute;left:592px;width:calc(100vw - var(--sw) - 560px - 2*var(--m) - 32px);bottom:-12px;direction:rtl}.deep .hero:not(.bare) .pin{direction:ltr;position:relative;isolation:isolate}.deep .hero:not(.bare) .pin:before{content:"";position:absolute;z-index:-1;inset:-14px -12px;background:radial-gradient(closest-side,rgba(0,0,0,.66),rgba(0,0,0,.52) 60%,transparent)}}
 /* going to or from a page of its own (About, Contact, Privacy, your account): the sidebar stays exactly where it is and only the page beside it changes. The old one shows until the new one is drawn, so there's never a gap (each page's head turns this on) */
 @media(min-width:761px){.app>.side{view-transition-name:side}::view-transition-group(side),::view-transition-new(side){animation:none}::view-transition-old(side){display:none}::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}}
 :root:has(.app.still)::view-transition-group(*),:root:has(.app.still)::view-transition-old(*),:root:has(.app.still)::view-transition-new(*){animation:none!important}:root:has(.app.still)::view-transition-old(*){display:none}
