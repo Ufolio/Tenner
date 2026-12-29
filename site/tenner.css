@@ -186,6 +186,7 @@ main{animation:arrive .22s ease-out}@keyframes arrive{from{opacity:.45}}.shelf{a
 .tabs{display:flex;flex:none;border-top:1px solid var(--sep);background:var(--win);padding:4px 4px max(8px,env(safe-area-inset-bottom))}
 .app .tabs a{flex:1;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--dim)}
 .app .tabs a[aria-current=page]{color:var(--accink)}
+.app .tabs a{position:relative}.tabs a:before{content:"";position:absolute;z-index:-1;inset:2px max(0px,calc(50% - 30px));border-radius:var(--r3);pointer-events:none}.tabs a[aria-current=page]:before{background:var(--pill)}
 }
 
 /* ---------- what the live site needs beyond the design ---------- */
@@ -321,7 +322,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .mob{transition:opacity .22s ease,visibility .22s}
 .fold .top:not(.slim){transform:translateY(-44px)}.fold .top:not(.slim) .mob{opacity:0;visibility:hidden}
 .app .body{padding-bottom:var(--tb);scroll-padding-bottom:calc(var(--tb) + 8px)}
-.pane>.tabs{--accink:#93caff;--dim:color-mix(in srgb,var(--ink) 74%,transparent);position:absolute;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--win) 70%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}[data-theme=light] .pane>.tabs{--accink:#003f86}
+.pane>.tabs{--pill:rgba(255,255,255,.14);--accink:#a4d2ff;--dim:color-mix(in srgb,var(--ink) 74%,transparent);position:absolute;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--win) 70%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}[data-theme=light] .pane>.tabs{--pill:rgba(0,0,0,.08);--accink:#003f86}
 .app :is(.tabs,.vids,.ov-c) :focus-visible{outline-offset:-3px}.app .tabs a{min-width:0;font-weight:500}.app .tabs a:active svg{transform:scale(.88)}.tabs svg{transition:transform .15s ease}
 .hero{touch-action:pan-y}.app .hero :is(a,button){touch-action:pan-y}.hero .bg.next{animation:none}
 .app .mob .brand,.app .mob .bk,.app .wide-f{line-height:26px}
