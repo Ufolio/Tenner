@@ -69,7 +69,7 @@
     return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
-  window.tnFrame = { back, esc, curl, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
+  window.tnFrame = { back, esc, curl, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, named, still, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -223,7 +223,8 @@
   addEventListener('click', (e) => { if ((e.target.closest?.('[data-find]') || (rail.matches && e.target.closest?.('.look'))) && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); window.tnLook?.(); } }, true);   // (heard first: a tap that redraws the bar can leave a search button where another one was)
   addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if (((k === 'k' && mod) || (k === '/' && !mod && !e.target.closest?.('input,textarea,select'))) && !document.querySelector('dialog[open],.way-in')) { e.preventDefault(); window.tnLook?.(); } });
   // Tab to something half out of a row that scrolls sideways, and the row brings the rest of it in (the browser only does that for what's wholly out of sight)
-  addEventListener('focusin', (e) => { const x = e.target; if (!x.matches('a:focus-visible,button:focus-visible')) return; x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (x.getBoundingClientRect().right > innerWidth) x.scrollIntoView({ block: 'nearest', inline: 'start' }); });   // (start: where the row's own snapping would keep it)
+  let moved = 0; addEventListener('keydown', (e) => { moved = /^(Tab|Arrow)/.test(e.key) ? performance.now() : 0; }, true);   // only when it's a key that moved there, not a popup handing it back
+  addEventListener('focusin', (e) => { const x = e.target; if (performance.now() - moved > 300 || !x.matches('a:focus-visible,button:focus-visible')) return; x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (x.getBoundingClientRect().right > innerWidth) x.scrollIntoView({ block: 'nearest', inline: 'start' }); });   // (start: where the row's own snapping would keep it)
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
   const gone = () => card('Your account has been deleted.', 'Thanks for being part of Tenner.'); addEventListener('tn:gone', gone);   // (tn:gone: it was deleted on another device)

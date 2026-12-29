@@ -360,6 +360,8 @@ const UK_LEAST = 700;   // views a day, about where the top thousand ends
 // ahead of it. One place at most, never past a clear lead, and never in a service's own chart. About and the Terms say so.
 const LEVEL = 0.01;
 export const promoted = (src, day) => [...src.matchAll(/\{ k: '([mt]\d+)', svc: '\w+', from: '([\d-]+)'[^}]*?until: '([\d-]+)'/g)].filter(([, , from, until]) => from <= day && day <= until).map((m) => m[1]);
+// the one opening Home's splash today, if there is one
+export const leading = (src, day) => [...src.matchAll(/\{ k: '([mt]\d+)', svc: '\w+', from: '([\d-]+)', lead: '([\d-]+)'/g)].find(([, , from, to]) => from <= day && day <= to)?.[1];
 export function rankUK(data, cands, pull, hits, picks = []) {
   const nf = data.services.find((s) => s.key === 'netflix'), told = (s, kind) => !!s.flix?.of.includes(kind) || (s === nf && !!nf.official), any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
   for (const kind of ['tv', 'movie']) {
@@ -1454,6 +1456,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       } catch (err) { warn('Links', err.message); }
       for (const { g } of gaps) { const x = g.on && titles.items[g.k], id = x && !x.f && !x.fr && Object.entries(titles.providers).find(([, p]) => p[0] === g.on)?.[0]; if (id) x.fr = [+id]; }   // on a free channel TMDB hasn't listed yet
       await write('titles.json', titles);
+      if (feat) feat.lead = +leading(await readFile(join(OUT, '..', 'tenner.js'), 'utf8').catch(() => ''), new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/London' }))?.slice(1) || undefined;   // so Home sends for the right big picture first
       if (feat) { for (const x of feat.items) { const lg = titles.items[key(x.type, x.id)]?.lg; if (lg) x.lg = lg; else delete x.lg; } await write('featured.json', feat); }   // each one's logo, so Home's splash is whole before the big files arrive
       try {   // awards and weeks at No. 1, for the title pages (the last copy carries on if a source is down)
         const named = {};

@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.16';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.17';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -263,8 +263,10 @@
   const came = history.length > 1 && document.referrer.startsWith(`${location.origin}/list`);   // worked out as the page opens: a new tab has nothing behind it
   const back = () => { if (history.state?.n || came) history.back(); else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : s.view === 'collection' ? '#collections' : ''); };
   const plain = () => { if (!s.hall && !s.filt && location.hash.startsWith('#browse/')) history.replaceState(history.state, '', base() + '#browse'); };   // a phone can change the genre a link came with
+  // a trailer and the chart's picture are a step of their own, so Back closes them and leaves the page as it was
+  let popped = false; const popup = (d) => { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); popped = true; d.addEventListener('close', () => { d.remove(); if (popped) history.back(); }); window.tnFrame.show(d); };
   addEventListener('popstate', () => {
-    $('dialog.film')?.shut();
+    if (popped) { popped = false; $('dialog.film')?.shut(); return; }   // a trailer, or the chart's picture: only that goes
     if (s.filt) { s.filt = false; plain(); place(); draw(); return; }
     if ((s.sheet || s.cine) && location.href === under) { s.sheet = false; s.cine = ''; draw(); return; }   // the page beneath hasn't moved
     const same = route(); if (s.cine) { under = ''; regenre(); } if (s.sheet || s.cine || same) { draw(); return; }
@@ -467,6 +469,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
     const one = mine.length && kinds().flatMap((w) => chart(lead(), w)).find((x) => x.t.bd && x.t.ov)?.t; if (one && one !== top) { const l = [...out.values()].filter((t) => t !== one); l.splice(top ? 1 : 0, 0, one); out.clear(); for (const t of l) out.set(t.k, t); }   // yours start with your No. 1: the first of your charts with a picture and a story to show
     const was = heroes[s.hero]?.k, had = heroes.includes(top) || (!top && (!one || heroes.includes(one))); heroes = [...out.values()].filter((t) => t.bd && (t.ov || t === pin)).slice(0, 8);
     const at = heroes.findIndex((t) => t.k === was); if (!had) s.hero = 0; else if (at >= 0) s.hero = at; else if (heroes.length) s.hero %= heroes.length;
+    if (window.tnFirst && heroes.length) { const n = heroes.findIndex((t) => t.k === window.tnFirst); window.tnFirst = ''; if (!top && n >= 0) s.hero = n; }   // the one index.html has already sent for
     hi = Math.min(s.hero, Math.max(0, heroes.length - 1));
     const h = s.view === 'home' && !homeLost() ? heroes[hi] : null;
     if (!h && s.view !== 'new') layOn = ''; return h;
@@ -536,7 +539,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     return hallsOf = [...by].filter(([, n]) => n > 2).map(([g]) => g);
   }
   const bandAny = () => { const g = s.genre; s.genre = ''; try { return band(); } finally { s.genre = g; } };   // the banner's there whatever the genre
-  function hallPage(t, n, tools, list, g = s.genre, said = { pop: `Popular in ${g}`, top: `Top Rated in ${g}`, new: `Newest in ${g}`, az: `${g}, A to Z` }) {
+  function hallPage(t, n, tools, list, g, said) {
     return `<main class="home hallp" data-k="hall-${t.k}"><section class="hero" aria-label="${esc(g)}"><div class="art" aria-hidden="true">${backdrop(t)}</div><div class="tx"><h1${g.length > 16 ? ' class="long"' : ''}>${esc(g)}</h1><p class="ln" role="status">${n}</p></div></section>
 <div class="page"><section data-k="all"><div class="hd"><h2>${esc(said[s.sort])}</h2><div class="r">${tools}</div></div>${list}</section></div></main>`;
   }
@@ -711,7 +714,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     if ($('.card-out')) { URL.revokeObjectURL(src); return; }   // a double click asks twice
     const d = document.createElement('dialog'); d.className = 'film card-out'; d.setAttribute('aria-label', 'Share this chart');
     d.innerHTML = `<img src="${src}" alt="A picture of the Top 10"><div><button type="button" class="btn" data-x="done">Done</button><a class="btn${able ? '' : ' pri'}" href="${src}" download="tenner-top-10.png">Save Picture</a>${able ? '<button type="button" class="btn pri" data-x="share">Share</button>' : ''}</div>`;
-    const shut = window.tnFrame.soft(d); d.addEventListener('close', () => { d.remove(); URL.revokeObjectURL(src); }); d.addEventListener('click', (e) => { const x = e.target.dataset.x; if (x === 'share') navigator.share({ files: [file] }).catch(() => {}); else if (x) shut(); }); window.tnFrame.show(d);
+    const shut = window.tnFrame.soft(d); d.addEventListener('close', () => URL.revokeObjectURL(src)); d.addEventListener('click', (e) => { const x = e.target.dataset.x; if (x === 'share') navigator.share({ files: [file] }).catch(() => {}); else if (x) shut(); }); popup(d);
   }
   const SVCS = () => S.map(([k]) => k), where = (k) => k === 'all' ? 'In the UK' : k === 'free' ? 'Free to Watch' : `On ${NAME[k]}`;
   // on phones, four things worth knowing, the day's changes first and then what's always true: [heading, title, which chart (not said when they're all from `one`), what to say]
@@ -1464,7 +1467,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   function flip(k) {
     if (tapped[0] === k && Date.now() - tapped[1] < 500) return; tapped = [k, Date.now()];   // (a double tap is one)
     const was = mine, l = was.length ? was : SVCS(), off = l.includes(k); if (off && l.length === 1) { say('Keep at least one service on'); return; }
-    const kept = setMine(off ? l.filter((x) => x !== k) : [...l, k]); anew(); if (kept) say(`${NAME[k]} titles ${off ? 'hidden' : 'added'}`, was);
+    const kept = setMine(off ? l.filter((x) => x !== k) : [...l, k]); if (kept) say(`${NAME[k]} titles ${off ? 'hidden' : 'added'}`, was); anew();
   }
   // what needs your account waits while you sign in, then happens when you're back
   const WANT = 'tenner-want', signIn = (want) => { try { sessionStorage.setItem(WANT, JSON.stringify({ ...want, n: Date.now() })); } catch {} location.href = 'account.html?in'; };
@@ -1505,7 +1508,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     filter() { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
     genre(v) { if (s.genre === v && s.view === 'browse' && !s.filt) return; s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { addEventListener('popstate', () => setTimeout({ dice, chartCard, lucky: A.lucky }[v]), { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
-    allSvc() { if (tapped[0] === 'all' && Date.now() - tapped[1] < 500) return; tapped = ['all', Date.now()]; const was = mine; let to = []; if (was.length) st.put(HAD, JSON.stringify(was)); else try { const l = JSON.parse(st.get(HAD)); to = S.map(([k]) => k).filter((k) => l.includes(k)); } catch {} if (!was.length && !to.length) return; if (setMine(to)) { anew(); say(to.length ? 'Back to your services' : 'Showing every service', was); } },   // (a second tap goes back to the ones you had)
+    allSvc() { if (tapped[0] === 'all' && Date.now() - tapped[1] < 500) return; tapped = ['all', Date.now()]; const was = mine; let to = []; if (was.length) st.put(HAD, JSON.stringify(was)); else try { const l = JSON.parse(st.get(HAD)); to = S.map(([k]) => k).filter((k) => l.includes(k)); } catch {} if (!was.length && !to.length) return; if (setMine(to)) { say(to.length ? 'Back to your services' : 'Showing every service', was); anew(); } },   // (a second tap goes back to the ones you had)
     svc: flip,
     mine: flip, tab(v) { s.tab = v; draw(); $('.sh-b', sheet.el).scrollTop = 0; },
     kind(v) { s.kind = v; st.put('tenner-kind', v || 'both'); refilter(); }, clear() { const was = narrowed(); s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.min = '0'; if (s.view === 'browse' && (s.q || s.hall || !was)) { s.q = ''; s.hall = false; history.replaceState({ ...history.state, typed: 0 }, '', `${base()}#browse`); } refilter(); place(); },
@@ -1558,7 +1561,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   function film(v) {
     if (!/^[\w-]{6,20}$/.test(v)) return; const d = document.createElement('dialog'); d.className = 'film'; d.setAttribute('aria-label', 'Trailer');
     d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v}?autoplay=1&rel=0&playsinline=1" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><button type="button" class="btn">Done</button>`;
-    const shut = window.tnFrame.soft(d); d.addEventListener('close', () => d.remove()); d.addEventListener('click', (e) => { if (e.target.closest('.btn')) shut(); }); window.tnFrame.show(d);
+    const shut = window.tnFrame.soft(d); d.addEventListener('click', (e) => { if (e.target.closest('.btn')) shut(); }); popup(d);
   }
   const slide = (e, d) => { const r = $('.row', e.closest('.shelf')); r.scrollBy({ left: d * r.clientWidth * .8, behavior: calm() ? 'auto' : 'smooth' }); };
   app.addEventListener('click', (e) => {
@@ -1592,20 +1595,20 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   // It's one outline: how wide and how far down it is, and how much its lower edge bows. Each is a spring, so it pours out of the
   // top edge as a drop, spreads, runs a little past its size and settles. Only the outline is redrawn; nothing inside is laid out again
   const spring = (x, k, c) => ({ x, v: 0, to: x, k, c }), glass = { w: spring(0, 190, 21), h: spring(0, 210, 21), b: spring(0, 260, 15) }, LIP = 50;   // LIP: room below for the bow
-  let going = false, tick = 0, last = 0, pulled = null, shutAt = 0;
+  let going = false, tick = 0, last = 0, pulled = null, shutAt = 0, W0 = 0;
   function outline() {
-    const f = small.matches ? 0 : slim.matches ? 24 : 44, W0 = gl.offsetWidth, cx = W0 / 2, h = Math.max(0, glass.h.x), full = W0 - 2 * f, w = Math.max(40, Math.min(glass.w.x, 1.02) * full), r = Math.min(f || 32, h / 2), c = Math.min(small.matches ? 32 : 44, h / 2, w / 2), l = cx - w / 2, e = cx + w / 2, K = .45, b = Math.max(-w * .035, Math.min(w * .075, LIP, glass.b.x * Math.min(1, h / 120))), n = (x) => x.toFixed(1), y = h - c, g = (w / 2 - c) * .55;
+    const f = small.matches ? 0 : slim.matches ? 24 : 44, cx = W0 / 2, h = Math.max(0, glass.h.x), full = W0 - 2 * f, w = Math.max(40, Math.min(glass.w.x, 1.02) * full), r = Math.min(f || 32, h / 2), c = Math.min(small.matches ? 32 : 44, h / 2, w / 2), l = cx - w / 2, e = cx + w / 2, K = .45, b = Math.max(-w * .035, Math.min(w * .075, LIP, glass.b.x * Math.min(1, h / 120))), n = (x) => x.toFixed(1), y = h - c, g = (w / 2 - c) * .55;
     const d = `M${n(l - r)} 0C${n(l - r * K)} 0 ${n(l)} ${n(r * K)} ${n(l)} ${n(r)}L${n(l)} ${n(y)}C${n(l)} ${n(y + c * (1 - K))} ${n(l + c * K)} ${n(h)} ${n(l + c)} ${n(h)}C${n(l + c + g)} ${n(h)} ${n(cx - g)} ${n(h + b)} ${n(cx)} ${n(h + b)}C${n(cx + g)} ${n(h + b)} ${n(e - c - g)} ${n(h)} ${n(e - c)} ${n(h)}C${n(e - c * K)} ${n(h)} ${n(e)} ${n(y + c * (1 - K))} ${n(e)} ${n(y)}L${n(e)} ${n(r)}C${n(e)} ${n(r * K)} ${n(e + r * K)} 0 ${n(e + r)} 0Z`; gl.style.clipPath = `path("${d}")`; rim.setAttribute('d', d);   // (the hairline round it is the same line, so half of it shows)
   }
   function fall(t) {
-    tick = 0; const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; const { w, h, b } = glass;
+    tick = 0; const dt = Math.min(going ? .15 : .05, (t - last) / 1000 || .016); last = t; const { w, h, b } = glass;
     for (let left = dt; left > 0; left -= .004) { const x = Math.min(.004, left); b.to = Math.max(-30, Math.min(46, h.v * .034)); for (const p of [w, h, b]) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * x; p.x += p.v * x; } }
     if (going && h.x < 6) { dropEnd(); return; }
     const rests = Math.abs(h.to - h.x) < .4 && Math.abs(h.v) < 6 && Math.abs(w.to - w.x) < .002 && Math.abs(b.x) < .3 && Math.abs(b.v) < 6; if (rests) { h.x = h.to; w.x = w.to; b.x = h.v = w.v = b.v = 0; }
     outline(); if (!rests) tick = requestAnimationFrame(fall);
   }
   const drip = () => { if (calm()) { if (going) { dropEnd(); return; } glass.h.x = glass.h.to; glass.w.x = glass.w.to; glass.b.x = 0; outline(); } else if (!tick) { last = performance.now(); tick = requestAnimationFrame(fall); } };
-  const dropFit = () => { if (going || dropEl.hidden || pulled) return; glass.h.to = gl.offsetHeight - LIP; glass.w.to = 1; };
+  const dropFit = () => { if (going || dropEl.hidden || pulled) return; W0 = gl.offsetWidth; glass.h.to = gl.offsetHeight - LIP; glass.w.to = 1; };
   function dropOn() {
     const anew = dropEl.hidden; going = false; dropEl.hidden = false; dropEl.classList.remove('bye'); body.inert = topEl.inert = true; glass.h.k = 210; glass.h.c = 21;
     if (anew) { glass.w.x = .34; glass.h.x = glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; } dropFit(); outline(); drip();
