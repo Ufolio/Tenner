@@ -57,7 +57,7 @@
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}Back</button>`;
-  const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
+  const side = (now, inside) => `${inside ? back : ''}${brand}<div class="look" data-k="look" role="search"><label class="find">${I.find}<span class="fw" aria-hidden="true">Search</span><input type="search" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${HINT}<button type="button" class="x" aria-label="Clear search">${I.x}<span>Cancel</span></button></label><div class="hits"></div><p class="sr" role="status"></p></div><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
@@ -215,7 +215,7 @@
   addEventListener('keydown', (e) => {
     if (!/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
     const d = [...document.querySelectorAll('dialog[open]')].at(-1), box = (d || document).querySelector(d ? '.sh-b' : '.body'), a = document.activeElement;
-    if (!box || box.contains(a) || a.matches('input,select,textarea') || (e.key === ' ' && a.matches('button'))) return;
+    if (!box || box.contains(a) || a.matches('input,select,textarea') || a.closest('.look') || (e.key === ' ' && a.matches('button'))) return;
     if (d) box.tabIndex = -1; box.focus({ preventScroll: true });
   }, true);
   // Tab to something half out of a row that scrolls sideways, and the row brings the rest of it in (the browser only does that for what's wholly out of sight)

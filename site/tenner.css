@@ -39,7 +39,7 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .app .brand{display:flex;align-items:center;gap:8px;padding:0 4px;font-size:15px;font-weight:600;height:32px}
 .brand img{width:26px;height:26px;border-radius:22.5%}
 .find{display:flex;align-items:center;gap:6px;height:32px;border-radius:var(--r2);background:var(--ctl);padding:0 8px;margin:16px 0 12px;color:var(--dim)}
-.app .find{background:var(--ctl)}.side button.find{margin:16px 0 12px;padding:0 8px}.side button.find>span{opacity:.7}   /* (the main site's are buttons, which start with none of it) */
+.app .find{background:var(--ctl)}
 .find:focus-within{outline:var(--ring)}
 .app .find input{flex:1;min-width:0;background:none;border:0;outline:0;padding:0;color:var(--ink);-webkit-appearance:none}
 .nav{display:flex;flex-direction:column;gap:1px}
@@ -273,7 +273,7 @@ margin-top:32px}.app :is(.credit,.src) a{position:relative;color:var(--accink)}:
 .dc.c0{cursor:grab}.dc.c0:active{cursor:grabbing}.dc.c1{transform:translateX(26px) rotate(5deg) scale(.95)}.dc.c2{transform:translateX(-26px) rotate(-5deg) scale(.92)}
 .dc i{position:absolute;top:18px;padding:4px 12px;border-radius:var(--r3);font:800 17px/1.3 var(--font);color:#fff}.dc .yes{left:14px;background:#1fae49;transform:rotate(-9deg);opacity:var(--yes,0)}.dc .no{right:14px;background:#e0342a;transform:rotate(9deg);opacity:var(--nope,0)}
 .party{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}.party i{position:absolute;width:9px;height:14px;border-radius:2.5px}
-@media(min-width:761px) and (max-width:1100px){.deck{width:min(290px,32vh,max(140px,(100vh - 500px)*2/3))}.deck+.res{min-height:207px}.band:after{background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(0,0,0,.66) 46%,transparent 86%)}.band .ln{max-width:300px}}   /* (a long name takes two lines) */
+@media(min-width:761px) and (max-width:1100px){.deck{width:min(290px,32vh,max(90px,(100vh - 520px)*2/3))}.deck+.res{min-height:207px}.band:after{background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(0,0,0,.66) 46%,transparent 86%)}.band .ln{max-width:300px}}   /* (a long name takes two lines) */
 @media(max-width:760px){.strip{gap:12px}.deck{margin:4px 0 10px}.res .blurb{-webkit-line-clamp:2}.deck+.res{min-height:159px}.app .deck+.res h2{width:auto;max-width:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
 main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(max-width:760px){main[data-k=ton]>*+*,main[data-k=deck]>*+*{margin-top:12px}.ton{gap:10px}.ton .time{gap:6px}.reel{--w:104px;--s:116px;--p:22px}.deck{width:min(270px,56vw,24vh,(100dvh - var(--hd) - var(--tb) - 320px)*2/3)}.app .res h2{font-size:28px}.ton .acts{flex-wrap:wrap}}
@@ -349,7 +349,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .app .btn.fam{background:var(--fill);color:#fff}   /* Family Mode, on */
 /* Tablets and narrow windows: the sidebar becomes a slim rail, so every service fits */
 @media(min-width:761px) and (max-width:1100px){
-.app{--m:24px}.side{width:84px;padding:16px 7px 12px 8px}.app .side .brand{justify-content:center;font-size:0;gap:0;margin-bottom:16px}.side .brand img{width:36px;height:36px}.side .find{display:none}.app .side button.find{display:flex;flex:none;flex-direction:column;justify-content:center;gap:4px;height:52px;margin:0 0 4px;padding:0;background:none;font-size:11px}.side button.find>span{opacity:1}.app .side .fw{display:block}.side .find .hint{display:none}.side button.find svg{width:18px;height:18px;color:var(--accink)}
+.app{--m:24px}.side{width:84px;padding:16px 7px 12px 8px}.app .side .brand{justify-content:center;font-size:0;gap:0;margin-bottom:16px}.side .brand img{width:36px;height:36px}.app:not(.seeking) .side .find{flex-direction:column;justify-content:center;gap:4px;height:52px;margin:0 0 4px;padding:0;background:none;font-size:11px;font-weight:500}.app:not(.seeking) .side .find :is(.hint,.x){display:none}.app:not(.seeking) .side .fw{display:block}.app:not(.seeking) .side .find>svg{width:18px;height:18px;color:var(--accink)}.app:not(.seeking) .side .find input{position:absolute;inset:0;opacity:0;pointer-events:none}
 .app .side .nav{gap:4px}.app .side .nav :is(a,.out,.fam-m){position:relative;flex-direction:column;justify-content:center;gap:4px;height:52px;padding:0;font-size:11px;font-weight:500}.side .fam-m svg{display:none}.app .side .fam-m .sw{order:-1;margin:0}.app .side .fam-m{letter-spacing:-.02em}.side .nav .ct{position:absolute;margin:0;left:calc(50% + 12px);top:4px;font-size:11px}
 .tool{gap:16px}.app .end .pop{width:128px}
 }
@@ -490,7 +490,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .alone{position:absolute;right:var(--m);top:80px;bottom:136px;aspect-ratio:2/3}.app .deep .bare:has(>.alone){min-height:520px}.app .deep .bare:has(>.alone) .tx{max-width:min(560px,56%)}.home.deep .page{margin-top:-108px}.app .home.deep .page>*+*{margin-top:40px}.app .home.deep .page>.fcs+.bento{margin-top:16px}
 .deep .box .li{min-height:48px}
 /* the facts: a strip of the sidebar's grey across the foot of the picture. Light passes over it once, and the facts come up one by one, like credits */
-.fcs{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:28px 0 26px;border-radius:var(--r4);overflow:hidden;color:var(--ink);background:var(--side)}
+.fcs{position:relative;z-index:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:28px 0 26px;border-radius:var(--r4);overflow:hidden;color:var(--ink);background:var(--side)}
 .fcs:after{content:"";position:absolute;pointer-events:none;z-index:2;inset:-40% auto -40% 0;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05) 30%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.05) 70%,transparent);opacity:0;transform:translateX(-120%) skewX(-18deg);animation:sweep 2.4s .5s cubic-bezier(.4,0,.3,1)}@keyframes sweep{0%{opacity:0;transform:translateX(-120%) skewX(-18deg)}20%,75%{opacity:1}to{opacity:0;transform:translateX(330%) skewX(-18deg)}}
 .app .fc{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:0 12px;text-align:center;color:inherit;animation:credit 1s calc(.15s + var(--i)*.13s) cubic-bezier(.2,.7,.2,1) backwards}@keyframes credit{from{opacity:0;transform:scale(1.07)}}
 .fc+.fc:before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:linear-gradient(transparent,var(--ctl2) 20% 80%,transparent)}
@@ -802,43 +802,31 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 @media(min-width:761px){.app>.side{view-transition-name:side}::view-transition-group(side),::view-transition-new(side){animation:none}::view-transition-old(side){display:none}::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}}
 :root.still::view-transition-group(*),:root.still::view-transition-old(*),:root.still::view-transition-new(*){animation:none!important}:root.still::view-transition-old(*){display:none}
 @media(max-width:760px),(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}::view-transition-old(*){display:none}}
-/* what the search panel's box says: Search for a cast member, series, film */
-.hint{position:absolute;right:8px;pointer-events:none;white-space:nowrap}input:not(:placeholder-shown)~.hint{display:none}.app button.find{width:100%;cursor:default}.find{position:relative}.side .fw{display:none}.side .find .hint{position:static}label.find .hint{right:auto;left:48px}@media(max-width:760px){label.find .hint{left:44px}}.hint span{display:inline-grid}.hint i{grid-area:1/1;font-style:normal;opacity:0;transform:translateY(6px);transition:opacity .4s ease,transform .4s ease}
+/* what the search boxes say: Search for a cast member, series, film */
+.hint{position:absolute;right:8px;pointer-events:none;white-space:nowrap}input:not(:placeholder-shown)~.hint{display:none}.find{position:relative}.side .fw{display:none}.side .find .hint{opacity:.7}label.find .hint{right:auto;left:48px}.side label.find .hint{left:30px}@media(max-width:760px){label.find .hint{left:44px}}.hint span{display:inline-grid}.hint i{grid-area:1/1;font-style:normal;opacity:0;transform:translateY(6px);transition:opacity .4s ease,transform .4s ease}
 :is([data-hint="0"] .hint i:nth-child(1),[data-hint="1"] .hint i:nth-child(2),[data-hint="2"] .hint i:nth-child(3)){opacity:1;transform:none}
-/* Search (search.js): frosted glass that pours down from the top edge. The outline is a clip-path, drawn as it moves; the box itself never changes size on a computer */
-.seek{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:none;color:var(--ink);overflow:hidden;--in:32px}
-.finding .body :is(.wall div,.strip,.snow,.lights i,.gh,.no1 img){animation-play-state:paused}
-.fi{--fw:min(1208px,100% - var(--sw,0px) - 48px);position:absolute;top:0;left:calc(50% + var(--sw,0px)/2);width:var(--fw);margin-left:calc(var(--fw)/-2);padding:0 44px 60px}
-.app .rim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.rim path{fill:none;stroke:var(--sep);stroke-width:2}
-.fi-in{padding:22px 0 28px;transition:opacity .16s ease,transform .24s ease}.bye .fi-in{opacity:0;transform:translateY(-14px)}
-.fi-q{position:relative;display:flex;align-items:center;gap:14px;height:48px;padding:0 var(--in)}.fi-q>svg{width:26px;height:26px;margin-left:-3px;stroke-width:2;color:var(--ink)}
-.app .fi-q input{flex:1;min-width:0;height:48px;border:0;outline:0;padding:0;background:none;font-size:28px;line-height:48px;font-weight:700;letter-spacing:-.02em;caret-color:var(--acc);-webkit-appearance:none;appearance:none}.fi-q input::-webkit-search-cancel-button{display:none}
-.fi-q .hint{left:calc(var(--in) + 37px);font-size:28px;line-height:48px;font-weight:700;letter-spacing:-.02em;color:color-mix(in srgb,var(--ink) 72%,transparent)}
-.app .fi-q button{flex:none;height:44px;color:var(--dim);font-size:14px;font-weight:500;white-space:nowrap}.app .fi-q button:hover{color:var(--ink)}.fi .every,.typed .esc,.fi .esc span+span{display:none}.typed .every{display:block}
-.fi-b{display:flex;align-items:center;gap:16px;padding:14px var(--in) 18px}.fi-b .arr{opacity:1;margin-left:auto}.fi-b .arr[hidden]{display:none}
-.fi-t{position:relative;display:flex;gap:10px;min-width:0;min-height:44px;isolation:isolate}
-.app .fi-t button{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--ctl);font-size:15px;font-weight:600;white-space:nowrap;transition:color .25s ease,transform .2s ease}.app .fi-t button:active{transform:scale(.95)}.fi-t span{display:inline-block;margin-left:10px;font-weight:450;color:var(--dim)}
-.app .fi-t [aria-pressed=true]{background:none;color:var(--win)}.fi-t [aria-pressed=true] span{color:inherit;opacity:.6}.fi-t .lit{position:absolute;z-index:-1;top:0;height:44px;border-radius:22px;background:var(--ink)}
-.fi-r{display:flex;align-items:flex-start;gap:16px;height:294px;padding:6px var(--in) 0;overflow:auto hidden;overscroll-behavior:contain;scrollbar-width:none;scroll-padding:0 var(--in);-webkit-mask:linear-gradient(90deg,transparent,#000 var(--in),#000 calc(100% - 64px),transparent);mask:linear-gradient(90deg,transparent,#000 var(--in),#000 calc(100% - 64px),transparent)}.fi-r::-webkit-scrollbar{display:none}
-.sk{flex:none;width:148px;color:inherit;text-decoration:none;border-radius:var(--r3)}.sk .ps{transition:transform .35s var(--ease)}.sk:active .ps{transform:scale(.96)}@media(hover:hover){.app:not(.still) .sk:hover .ps{transform:translateY(-3px) scale(1.015)}}
-.sk .nm{margin:8px 0 2px}.sk .sb{gap:7px;min-height:22px}.sk .ico{width:22px;height:22px}
-.fi-r.off{align-items:center;justify-content:center}.fi [role=status]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:760px){.seek{--in:16px}.fi{left:0;width:100%;height:var(--room,100%);margin:0;padding:0}.fi-in{display:flex;flex-direction:column;max-height:calc(var(--room,100dvh) - 6px);padding:calc(env(safe-area-inset-top) + 8px) 0 0}.app .fi-q input,.fi-q .hint{font-size:clamp(16px,5.1vw,22px)}.fi-q{gap:10px}.fi-q>svg{width:22px;height:22px}.fi-q .hint{left:calc(var(--in) + 29px)}
-.fi-b{padding:8px 0 14px}.fi-t{gap:8px;padding:0 var(--in);overflow:auto hidden;scrollbar-width:none}.fi-t::-webkit-scrollbar{display:none}.app .fi-t button{padding:0 16px}.fi-t span{margin-left:8px}
-.fi-r{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:16px 12px;height:auto;padding:4px var(--in) 28px;overflow:hidden auto;-webkit-mask:linear-gradient(transparent,#000 8px,#000 calc(100% - 36px),transparent);mask:linear-gradient(transparent,#000 8px,#000 calc(100% - 36px),transparent)}.sk{width:auto}.sk .nm{font-size:14px}.sk .sb{gap:5px}.sk .ico{width:18px;height:18px}.fi-r.off{display:flex;flex:0 1 220px}}
-@media(max-width:350px){.sk .sb{gap:4px;font-size:12px;letter-spacing:-.02em}}
-/* a finger has no Escape or Return to press: Cancel instead, and the posters are swiped */
-@media(max-width:760px),(pointer:coarse){.app .fi .fi-q .esc{display:block;min-width:44px;color:var(--accink);font-size:17px;line-height:24px;text-align:right}.fi .esc span,.app .fi .every{display:none}.fi .esc span+span{display:inline}.app .fi-b .arr{display:none}}
-@media(min-width:761px) and (max-height:480px){.fi-in{padding:8px 0 16px}.fi-b{padding:6px var(--in) 8px}.fi-r{height:234px}.sk{width:108px}}
+/* the menu's search: what it finds is listed under its box, in place of the pages. Slim, the menu opens out for it; on a phone it comes over the page */
+.look{display:flex;flex-direction:column}.hits,.look .x{display:none}.look .x span{display:none}
+.app .look .x{flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin-right:-4px;color:var(--dim)}.look .x svg{width:14px;height:14px}.look input:not(:placeholder-shown)~.x{display:flex}.look input::-webkit-search-cancel-button{display:none}
+.seeking .side{overflow:hidden}.seeking .look{flex:1 1 0;min-height:0}.seeking .side .nav:not(.foot){display:none}.seeking .side .foot{margin-top:8px}
+.seeking .hits{display:block;flex:1;min-height:0;margin:0 -12px;padding:0 12px 24px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;animation:fade .2s ease;-webkit-mask:linear-gradient(#000 calc(100% - 24px),transparent);mask:linear-gradient(#000 calc(100% - 24px),transparent)}.hits::-webkit-scrollbar{display:none}
+.app .ht{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:var(--r2);animation:fade .25s ease}.app .ht:focus-visible{outline-offset:-3px}.ht:active{background:var(--ctl)}@media(hover:hover){.ht[href]:hover{background:var(--ctl)}}
+.app .ht .ps{flex:none;width:38px;height:57px;aspect-ratio:auto;border-radius:6px}.app .ht.who .ps{width:44px;height:44px;margin:0 -3px;border-radius:50%}.ht .tx{min-width:0;flex:1}.app .ht .nm{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.25}.app .ht .sb{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;color:color-mix(in srgb,var(--ink) 74%,transparent)}.ht .sb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ht .ico{width:16px;height:16px;flex:none}
+.hits h2{margin:4px 8px 6px;font-size:15px}.app .hits .every{width:100%;margin-top:10px}.hits .none{padding:24px 8px}
+@media(max-width:1100px){.app.seeking .side{display:flex;position:absolute;inset:0 auto 0 0;z-index:20;width:300px;padding:16px 12px 0;background:color-mix(in srgb,var(--side) 78%,transparent);-webkit-backdrop-filter:blur(42px) saturate(1.6);backdrop-filter:blur(42px) saturate(1.6);animation:slip .32s var(--ease)}.app.seeking .side>:not(.look){display:none}.app.seeking .side .find{margin:0 0 12px}.seeking .look .x{display:flex}.app.seeking .pane{margin-left:var(--sw,0)}}
+@media(max-width:760px){.app.seeking .side{width:100%;padding:calc(var(--sa) + 0px) 16px 0;border:0}.app.seeking .side .find{height:44px;padding:0 4px 0 12px}.look .find input{font-size:17px}.app .look .x{width:auto;height:44px;margin:0;padding:0 8px;color:var(--accink);font-size:16px}.look .x svg{display:none}.look .x span{display:inline}.side label.find .hint{left:34px}.app .ht{gap:14px;padding:7px 8px}.app .ht .ps{width:46px;height:69px}.app .ht .nm{font-size:16px}.app .ht .sb{font-size:14px}.ht .ico{width:18px;height:18px}.seeking .hits{padding-bottom:max(24px,env(safe-area-inset-bottom))}}
+@keyframes slip{from{transform:translateX(-24px);opacity:0}}
+@media(min-width:1101px){.app .wide-f{display:none}}
+@media(prefers-reduced-transparency:reduce){.app.seeking .side{background:var(--side);-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* Everything that opens over the page is the same frosted glass as the strip along the top (the owner's rule): sheets, popups, notices, menus and Peek.
    A dialog dims the page behind it; --un undoes that under the glass, so it's as bright as the strip */
 .app{--glass:color-mix(in srgb,var(--win) 48%,transparent);--dimmed:rgba(0,0,0,.45);--lift:1.82;--glasslink:#a9d2ff}
-.app :is(.ask,.sheet,.whos>.sh,.fi,.menu,.toast,.tip,.peek){--un:1;background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un));backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un))}
+.app :is(.ask,.sheet,.whos>.sh,.menu,.toast,.tip,.peek){--un:1;background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un));backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un))}
 .app .menu,.app .menu button{color:var(--ink)}
-.app :is(.ask,.sheet,.whos>.sh,.fi){--un:var(--lift)}.app :is(.ask,.sheet,.whos,.seek)::backdrop{background:var(--dimmed)}
-.app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--accink:var(--glasslink);--dim:color-mix(in srgb,var(--ink) 74%,transparent);--grp:color-mix(in srgb,var(--ink) 7%,transparent)}
+.app :is(.ask,.sheet,.whos>.sh){--un:var(--lift)}.app :is(.ask,.sheet,.whos)::backdrop{background:var(--dimmed)}
+.app :is(.ask,.sheet,.whos,.menu,.toast,.tip,.peek){--accink:var(--glasslink);--dim:color-mix(in srgb,var(--ink) 74%,transparent);--grp:color-mix(in srgb,var(--ink) 7%,transparent)}
 .app :is(.ask,.sheet,.whos>.sh){box-shadow:var(--rim),0 32px 96px rgba(0,0,0,.45)}
-@media(prefers-reduced-transparency:reduce){.app :is(.ask,.sheet,.whos>.sh,.fi,.menu,.toast,.tip,.peek,.notch){background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(prefers-reduced-transparency:reduce){.app :is(.ask,.sheet,.whos>.sh,.menu,.toast,.tip,.peek,.notch){background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}
 /* and so are the buttons that sit on a picture */
 .app .hero .btn:not(.pri),.app .deep .hero:not(.bare) .ends .btn,.app .whos .sh-t .btn,.app .band>.btn{background:#2c2c2e;-webkit-backdrop-filter:none;backdrop-filter:none}.app .hero .btn:not(.pri):hover,.app .deep .hero:not(.bare) .ends .btn:hover,.app .whos .sh-t .btn:hover{background:#48484a}
 .app .ten .tens>:not([aria-pressed=true]){background-color:color-mix(in srgb,var(--ink) 8%,var(--win));-webkit-backdrop-filter:none;backdrop-filter:none}.film::backdrop{background:#000}}
@@ -848,7 +836,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 @supports not (color:color-mix(in srgb,red,red)){
 .app .notch{background:var(--menu)}.app,.app .rl{--ring:3px solid var(--acc)}
 .app{--glass:var(--menu)}.app .side{background:var(--side)}.app .pane>.tabs{--dim:var(--ink);background:var(--win)}html .app .top:has(*):before{background:var(--win)}
-.app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
+.app :is(.ask,.sheet,.whos,.menu,.toast,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
 .app:not(.down) .over :is(.end .seg,.end .pop),.app .ten .tens>:not([aria-pressed=true]){background-color:var(--menu)}
 .ten-p>div{opacity:.24}}
 /* and without :has() (Chrome before 105, Firefox before 121) */
@@ -860,7 +848,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 /* a phone on its side: Top 10's picture fades in one go, as there's no height for three */
 @media(max-height:560px) and (min-width:761px){.ten-p>div:after{background:linear-gradient(color-mix(in srgb,var(--win) var(--fog),transparent),var(--win) 96%)}}
 /* over a bright picture, the notch's lit button and arrow still show */
-.ten>.none{position:relative}.app .notch .pop{max-width:none}.app .news button{text-shadow:0 1px 4px rgba(0,0,0,.6)}.app .notch .seg [aria-pressed=true]:before{background:rgba(255,255,255,.26)}
+.ten>.none{position:relative}.app .notch .pop{max-width:none}.app .news button{background:rgba(0,0,0,.42)}.app .notch .seg [aria-pressed=true]:before{background:rgba(255,255,255,.26)}
 /* signed out, Settings' two cards finish level */
 .cards:not(:has(.box+.box)){align-items:stretch}
 /* ---- Browse's stage: a genre's picture stays put behind the page and dims as the posters come up over it. The genres are a pane of the one frosted glass, down the side on a wide screen and a row to swipe elsewhere */
@@ -883,3 +871,6 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .app select.pop{height:44px;margin-block:-4px;border-block:4px solid transparent;background-clip:padding-box;border-radius:8px/12px}}   /* (36 tall, 44 to tap) */
 @media(max-width:350px){.app .sheet .you>.btn{width:100%;margin-top:8px}.res .sb{font-size:13px;letter-spacing:-.02em}}
 @media(prefers-reduced-transparency:reduce){.app .stage .gs{background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}.app .gs button:not([aria-pressed=true]),.app .st-t :is(.seg,.pop,.btn){background-color:#3a3a3c}}
+@media(min-width:1101px) and (max-height:660px){.deck{width:max(100px,(100vh - 455px)*2/3)}}
+@media(min-width:761px){.roomy .ten-h{min-height:calc(var(--hd) + 68px);box-sizing:border-box}}
+@media(min-width:761px) and (max-height:820px){.app .mail textarea{min-height:clamp(96px,100vh - 576px,232px)}}

@@ -7,7 +7,7 @@
   const ASK = { Question: 'What would you like to know?', Idea: 'What would make Tenner better?', Problem: 'What went wrong? The title or page, and whether you’re on a phone or a computer, helps us find it.', Account: 'What do you need help with? Never send us your password.' };
   let about = 'Question'; box.placeholder = ASK[about];
   form.querySelector('.seg').addEventListener('click', (e) => { const t = e.target.closest('button'); if (!t) return; about = t.textContent; for (const x of t.parentNode.children) x.setAttribute('aria-pressed', x === t); box.placeholder = ASK[about]; });
-  $('#cName').value = window.tnStore.account.user()?.name || '';
+  $('#cName').value = window.tnStore.account.user()?.name || ''; $('#cMail').value = window.tnStore.account.user()?.email || '';
   // a line that needs something says so, until it's put right
   const wrong = (el, t) => { el.setAttribute('aria-invalid', 'true'); say.textContent = t; el.focus(); };
   form.addEventListener('input', (e) => { if (e.target.getAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); say.textContent = calm; } const n = 750 - box.value.length; left.textContent = n < 150 ? `${n} left` : ''; });

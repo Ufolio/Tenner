@@ -1,8 +1,8 @@
-// Search: a frosted panel that pours down from the top of any page. It opens from every search box and button (data-find),
-// with / or Command K. The main site gives it its own titles (tnFind.source, in tenner.js); the pages of their own read the
-// same hourly files here. Its glass is one shape, drawn from a few springs: see pour()
+// Search. On a computer you type in the menu's own box and what's found is listed under it, in the menu. On Browse it goes on the
+// page instead (tnFind.source.page, in tenner.js). The slim menu opens out for it, and a phone's slides over the page (data-find). / and
+// Command K go to the box. The main site gives it its own titles (tnFind.source); the pages of their own read the same hourly files here
 (() => {
-  const st = window.tnStore, { API } = st, { esc, curl, I, still } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', app = document.querySelector('.app');
+  const st = window.tnStore, { API } = st, { esc, curl } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', app = document.querySelector('.app');
   const ODD = { æ: 'ae', Æ: 'ae', ø: 'o', Ø: 'o', ı: 'i' }, plainly = (s) => /^[ -~]*$/.test(s) ? s : s.replace(/[¼-¾⅐-⅞]/g, ' $&').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[æÆøØı]/g, (c) => ODD[c]);   // (most names have no accents to take off. Alien³ is alien3)
   const fold = (s) => plainly(String(s || '')).toLowerCase().replace(/&/g, ' and ').replace(/['’‘]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const folded = new Map(), foldName = (s) => { let f = folded.get(s); if (f === undefined) folded.set(s, f = fold(s)); return f; };   // every title's name is compared as you type
@@ -66,28 +66,26 @@
   // 502: TMDB was too busy for it. That passes in a moment, so it's asked twice more before anyone's told
   const reach = (path, waits = [700, 1500]) => fetch(API + path, { signal: AbortSignal.timeout?.(15e3) }).then((r) => r.ok ? r.json()
     : r.status === 502 && waits.length ? new Promise((y) => { setTimeout(y, waits[0]); }).then(() => reach(path, waits.slice(1))) : Promise.reject(r.status));
-  const find = window.tnFind = { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
+  const find = window.tnFind = { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach, source: null, open, says, get on() { return on; }, fresh: () => { if (on && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
 
-  // Kept light: one blur, on the glass alone; the page behind stops moving while it's open; every title (a big file) is only fetched once
-  // you type; each letter looks through what the last one found; and posters off the edge wait until they're near
+  // Kept light: every title (a big file) is only fetched once you type; each letter looks through what the last one found; and posters out of sight wait
 
   // ---------- titles for the pages of their own ----------
   function files() {
     const T = new Map(), get = (n) => fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }).then((r) => r.ok ? r.json() : null).catch(() => null), day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), today = day.format(new Date()), l = (x) => Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [];
     const put = (k, x) => { const t = T.get(k); if (!t) T.set(k, { k, type: k[0] === 'm' ? 'movie' : 'tv', s: [], ...x }); else for (const f in x) if (x[f] && !(Array.isArray(x[f]) ? t[f]?.length : t[f])) t[f] = x[f]; return T.get(k); };
     const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: curl(String(x.title || '')), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
-    let sets = [], hot = [], fresh = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid;
+    let sets = [], hot = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid;
     const rules = () => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } };   // (read again now and then, not for every title)
     const self = {
       size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets, ready: () => ready, busy: () => began === 2 && !full,   // busy: every title is still on its way
       ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && ['18', 'R18', '', undefined].includes(t.c)) && (!lock || t.c === 'U' || t.c === 'PG'); },
       take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: curl(String(x.title || '')), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
-      tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
+      hot: () => hot,
       start() {
         if (began) return; began = 1;
         const top = get('trending').then((d) => { const o = d?.overall || {}; for (const s of l(d?.services)) for (const w of ['tv', 'movie']) for (const x of l(s[w])) if (x.id) { const t = card({ ...x, type: w }); if (!t.s.includes(s.key)) t.s = [...t.s, s.key]; } hot = [...Array(10).keys()].flatMap((i) => [['tv', l(o.tv)[i]], ['movie', l(o.movie)[i]]]).filter(([, x]) => x?.id).map(([type, x]) => card({ ...x, type })); find.fresh(); });
-        const out = get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
-        Promise.all([top, out]).then(async () => { rules(); if (lock || no18) for (const [k, x] of Object.entries((await get('titles'))?.items || {})) if (T.has(k)) T.get(k).c ||= x?.c; }).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
+        top.then(async () => { rules(); if (lock || no18) for (const [k, x] of Object.entries((await get('titles'))?.items || {})) if (T.has(k)) T.get(k).c ||= x?.c; }).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (that list comes without ratings)
         get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, in: g.id, of: c.of, k: c.k, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? c.k.filter((k) => self.ok(T.get(k))).length : lock || no18 ? 0 : c.k.length; } }))); find.fresh(); });
       },
       again() { if (!full) { began = 0; ready = false; self.start(); } },
@@ -110,19 +108,15 @@
   }
 
   // ---------- what's in it ----------
-  let el, pane, box, row, rim, src, tab = '', q = '', settled = '', typing = 0, told = '', telling = 0, due = 0, drawn = '', nearFor = ['', 0], near = [], size = 0, came = null;
-  const MOST = 24, art = (p, w = 'w342') => p ? `<img src="${IMG}${w}${esc(p)}" alt="" decoding="async" loading="lazy">` : '';
-  const tile = (key, to, pic, name, sub, ico = '') => [key, `<a class="sk" href="./${esc(to)}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic || `<b>${esc(name)}</b>`}</span><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span></span></a>`];
-  const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0]; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : ''); };
-  const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' || st.prefs.get().no18 ? p.dept : p.known?.[0] || p.dept || '');
-  const set = (c) => tile(`set-${c.id}`, `#collection/${c.id}`, art(c.pic, 'w780'), c.name, `${c.n} title${c.n === 1 ? '' : 's'}`);
-  function look() {   // [the buttons, the tiles for the one that's on, a note when there are none]
+  let src, on = false, q = '', settled = '', typing = 0, told = '', telling = 0, due = 0, drawn = '', nearFor = ['', 0], near = [], at = '';
+  const side = app.querySelector('.side'), $ = (x) => side.querySelector(x), slim = matchMedia('(max-width:1100px)'), MOST = 20;   // slim: no room for a list in the menu as it stands
+  const line = (key, to, pic, name, sub, c = '', ico = '') => [key, `<a class="ht${c}" href="./${esc(to)}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic ? `<img src="${IMG}${pic}" alt="" decoding="async" loading="lazy">` : ''}</span><span class="tx"><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span></span></span></a>`];
+  const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0]; return line(t.k, `?t=${t.k}`, t.img && `w154${esc(t.img)}`, t.title, [W[t.type], t.year].filter(Boolean).join(', '), '', k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : ''); };
+  const face = (p) => line(`p${p.id}`, `?p=${p.id}`, `w185${esc(file(p.photo))}`, p.name, st.get('tenner-lock') === '1' || st.prefs.get().no18 ? p.dept : p.known?.[0] || p.dept || '', ' who');
+  const set = (c) => line(`set-${c.id}`, `#collection/${c.id}`, c.pic && `w300${esc(c.pic)}`, c.name, `Collection, ${c.n} title${c.n === 1 ? '' : 's'}`);
+  function look() {
     let now = fold(q) || q.trim().toLowerCase(), words = q.trim();
-    if (!now) {
-      const saved = st.saved.due().map((x) => src.get(x.k) || { k: x.k, type: x.type, title: x.title, year: x.year, img: file(x.poster), s: [] });
-      const l = [...src.tabs(), ['saved', 'Watchlist', saved]].map(([id, n, x]) => [id, n, x.filter(src.ok)]).filter((x) => x[2].length), on = l.find((x) => x[0] === tab) || l[0];
-      return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && !src.tabs().some((x) => x[2].some(Boolean)) };   // (with Family Mode on, there may be plenty and none of it shown)
-    }
+    if (!now) { const l = src.hot().filter(src.ok); return { rows: l.map(title), head: 'Trending', wait: !l.length && !src.ready() }; }   // (the slim menu and a phone's, before you type)
     src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come, or it now means something else: seve, seven, 7)
     if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n, words]; near = sift(was && had === n && !ending(now).name && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); }
     if (!near.length && core(words) !== words) { nearFor[2] = core(words); near = sift(src.titles(), fold(nearFor[2]) || nearFor[2].toLowerCase()); }
@@ -131,109 +125,62 @@
     if (busy && settled === q) {
       const path = `/search?q=${encodeURIComponent(words)}`, r = ask(path), p = ask(`/people?q=${encodeURIComponent(words)}`); busy = r === undefined || p === undefined; failed = r === null;
       const said = (asked.get(path)?.l || []).filter(src.ok); l = merge(l, said, now); if (!busy) l = [...new Set([...slips(src.titles(), n, now, l).filter(src.ok), ...l])];
-      people = (p?.results || []).filter((x) => file(x.photo) && x.pop > 1).slice(0, 12);
+      people = (p?.results || []).filter((x) => file(x.photo) && x.pop > 1).slice(0, 3);
     }
-    if (now.length > 1) l = series(l, src.sets(), (k) => { const t = src.get(k); return src.ok(t) ? t : null; }, now); const sets = now.length > 1 ? src.sets().filter((c) => hit(c.name, now) > 1 && c.n).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
-    const lead = l.slice(0, star(people[0], l, now) ? 0 : 6), top = l.some((t) => known(t) && hit(t.title, now) >= 3.5) ? [] : sets.filter((c) => c.in !== 'series' && hit(c.name, now) >= 3.5).slice(0, 1), by = { all: () => [...(lead.length ? top : []).map(set), ...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).filter((c) => !lead.length || !top.includes(c)).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
-    const tabs = [['all', 'All', l.length + people.length + sets.length], ['tv', 'Shows', tv.length], ['movie', 'Films', films.length], ['people', 'People', people.length], ['sets', 'Collections', sets.length]].filter((x) => x[2]), on = tabs.some((x) => x[0] === tab) ? tab : 'all';
-    return { tabs, on, tiles: tabs.length ? by[on]() : [], wait: (busy || src.busy()) && !tabs.length, failed };
+    if (now.length > 1) l = series(l, src.sets(), (k) => { const t = src.get(k); return src.ok(t) ? t : null; }, now); const sets = now.length > 1 ? src.sets().filter((c) => hit(c.name, now) > 1 && c.n) : [];
+    const lead = l.slice(0, star(people[0], l, now) ? 0 : 5), top = l.some((t) => known(t) && hit(t.title, now) >= 3.5) ? [] : sets.filter((c) => c.in !== 'series' && hit(c.name, now) >= 3.5).slice(0, 1);
+    const rows = [...(lead.length ? top : []).map(set), ...lead.map(title), ...people.map(face), ...sets.slice(0, 2).filter((c) => !lead.length || !top.includes(c)).map(set), ...l.slice(lead.length, MOST).map(title)];
+    return { rows, n: l.length + people.length + sets.length, wait: (busy || src.busy()) && !rows.length, failed };
   }
-
-  // ---------- drawing it ----------
-  const { SPRING } = window.tnFrame;
-  const slide = (x, dx, dy, o = {}) => x.animate([{ transform: `translate(${dx}px,${dy}px)`, ...o }, { transform: 'none', opacity: 1 }], { duration: 560, easing: SPRING });
   function show() {
-    const d = look(), h = d.tabs.map((t) => t.join()).join('|') + d.on, now = d.tiles.map((t) => t[1]).join('') || (d.wait ? 'wait' : `none${d.failed}`), calm = still();
-    if (row._h !== h) {   // the lit button's white pill flows to the one you pick
-      row._h = h; const was = row.querySelector('[aria-pressed=true]'), a = was && [was.dataset.t, was.offsetLeft, was.offsetWidth], at = document.activeElement?.closest?.('.fi-t button')?.dataset.t;
-      row.innerHTML = `<i class="lit" aria-hidden="true"></i>${d.tabs.map(([id, n, c]) => `<button type="button" data-t="${id}" aria-pressed="${id === d.on}">${n}<span>${c.toLocaleString('en-GB')}</span></button>`).join('')}`;
-      const b = row.querySelector('[aria-pressed=true]'), lit = row.firstChild; if (at) row.querySelector(`[data-t="${at}"]`)?.focus({ preventScroll: true });
-      if (b) { Object.assign(lit.style, { left: `${b.offsetLeft}px`, width: `${b.offsetWidth}px` });
-        if (a && !calm && (a[1] !== b.offsetLeft || a[2] !== b.offsetWidth)) {   // it reaches for its new place before it lets go of the old one
-          const l = Math.min(a[1], b.offsetLeft), r = Math.max(a[1] + a[2], b.offsetLeft + b.offsetWidth); lit.animate([{ left: `${a[1]}px`, width: `${a[2]}px`, easing: 'cubic-bezier(.3,0,.4,1)' }, { left: `${l}px`, width: `${r - l}px`, offset: .38, easing: SPRING }, { left: lit.style.left, width: lit.style.width }], { duration: a[0] === b.dataset.t ? 0 : 520 });
-        }
-        if (a?.[0] !== b.dataset.t && row.scrollWidth > row.clientWidth) row.scrollTo({ left: b.offsetLeft - 60, behavior: calm ? 'auto' : 'smooth' }); }
-    }
-    if (drawn !== now) {
-      drawn = now; const old = new Map([...box.children].filter((x) => x.dataset.k).map((x) => [x.dataset.k, x])), at = calm ? null : new Map([...old].map(([k, x]) => [k, [x.offsetLeft - box.scrollLeft, x.offsetTop - box.scrollTop]])), used = document.activeElement?.dataset?.k, kept = d.tiles.some(([k]) => old.has(k));
-      if (d.tiles.length) {
-        const put = d.tiles.map(([k, html]) => { let x = old.get(k); if (x?._h !== html) { const t = document.createElement('template'); t.innerHTML = html; x = t.content.firstChild; x._h = html; x.dataset.k = k; } return x; });
-        box.className = 'fi-r'; box.replaceChildren(...put); if (!kept || box._q !== q + d.on) box.scrollTo(0, 0); box._q = q + d.on; if (used) box.querySelector(`[data-k="${CSS.escape(used)}"]`)?.focus({ preventScroll: true });
+    const box = $('.hits'); if (!box) return; const d = look(), now = d.rows.map((r) => r[1]).join('') || (d.wait ? 'wait' : `none${d.failed}`), words = !q.trim() ? '' : d.wait ? 'Searching…' : d.failed && !d.rows.length ? 'Search couldn’t load' : `${d.n || 'No'} result${d.n === 1 ? '' : 's'}`;
+    if (drawn !== now || !box.firstChild) {
+      drawn = now; const old = new Map([...box.children].filter((x) => x.dataset.k).map((x) => [x.dataset.k, x])), used = document.activeElement?.dataset?.k, make = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstChild; };
+      if (d.rows.length) {
+        const put = d.rows.map(([k, html]) => { let x = old.get(k); if (x?._h !== html) { x = make(html); x._h = html; x.dataset.k = k; } return x; });
+        box.replaceChildren(...(d.head ? [make(`<h2>${d.head}</h2>`)] : []), ...put, ...(d.head ? [] : [make('<button type="button" class="btn every">See All Results</button>')])); if (box._q !== q) box.scrollTop = 0; box._q = q; if (used && !box.contains(document.activeElement)) box.querySelector(`[data-k="${CSS.escape(used)}"]`)?.focus({ preventScroll: true });
         box.querySelectorAll('img:not([data-ok])').forEach((i) => { if (i.complete && i.naturalWidth) i.dataset.ok = ''; });
-        if (at) { let n = 0; for (const x of put.slice(0, 15)) { const a = at.get(x.dataset.k); if (a && x.isConnected && old.get(x.dataset.k) === x) { const dx = a[0] - x.offsetLeft + box.scrollLeft, dy = a[1] - x.offsetTop + box.scrollTop; if (dx || dy) slide(x, dx, dy); } else if (!a) x.animate([{ transform: 'translateY(18px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: Math.min(n++, 9) * 28 + (opening ? 130 : 0), easing: SPRING, fill: 'backwards' }); } }
-      } else if (d.wait) { box.className = 'fi-r'; box.innerHTML = '<span class="sk" aria-hidden="true"><span class="ps gh"></span></span>'.repeat(small.matches ? 6 : 8); }
-      else { box.className = 'fi-r off'; box.innerHTML = `<div class="none"><h2>${d.failed ? 'Search Couldn’t Load' : 'No Matches'}</h2><p class="dim">${d.failed ? 'Check your connection, then try again.' : st.get('tenner-lock') === '1' ? 'Family Mode only shows titles rated U or PG.' : 'Check the spelling, or try fewer words.'}</p>${d.failed ? '<button type="button" class="btn">Try Again</button>' : ''}</div>`; }
-      if (!opening && !calm && old.size) glass.b.v += 150;   // the glass feels it land
+      } else if (d.wait) box.innerHTML = '<span class="ht" aria-hidden="true"><span class="ps gh"></span></span>'.repeat(5);
+      else box.innerHTML = `<div class="none"><h2>${d.failed ? 'Search Couldn’t Load' : 'No Matches'}</h2><p class="dim">${d.failed ? 'Check your connection, then try again.' : st.get('tenner-lock') === '1' ? 'Family Mode only shows titles rated U or PG.' : 'Check the spelling, or try fewer words.'}</p>${d.failed ? '<button type="button" class="btn again">Try Again</button>' : ''}</div>`;
     }
-    const n = d.tabs[0]?.[2] || 0, words = !q.trim() ? '' : d.wait ? 'Searching…' : d.failed && !n ? 'Search couldn’t load' : `${n || 'No'} result${n === 1 ? '' : 's'}`, tell = q + words; if (tell !== told) { told = tell; clearTimeout(telling); telling = setTimeout(() => { pane.querySelector('[role=status]').textContent = words; }, 700); }   // (said once you pause, not at every letter)
-    pane.classList.toggle('typed', !!q.trim() && !!n); arrows(); fit();
-  }
-  const arrows = () => { const [a, b] = pane.querySelectorAll('.arr button'); if (!a) return; const more = box.scrollWidth - box.clientWidth; a.parentElement.hidden = more < 8; a.disabled = box.scrollLeft < 4; b.disabled = box.scrollLeft > more - 4; };
-
-  // ---------- the glass ----------
-  // It's one outline: how wide and how far down it is, and how much its lower edge bows. Each is a spring, so it pours out of the
-  // top edge as a drop, spreads, runs a little past its size and settles. Only the outline is redrawn; nothing inside is laid out again
-  const spring = (x, k, c) => ({ x, v: 0, to: x, k, c }), glass = { w: spring(0, 190, 21), h: spring(0, 210, 21), b: spring(0, 260, 15) }; let opening = false, going = false, went = false, closing = 0, tick = 0, last = 0;
-  function outline() {
-    const f = small.matches ? 0 : 44, W0 = pane.offsetWidth, cx = W0 / 2, h = Math.max(0, glass.h.x), full = W0 - 2 * f, w = Math.max(40, Math.min(glass.w.x, 1.02) * full), r = Math.min(44, h / 2), c = Math.min(small.matches ? 32 : 44, h / 2, w / 2), l = cx - w / 2, e = cx + w / 2, K = .45, b = Math.max(-w * .035, Math.min(w * .075, glass.b.x * Math.min(1, h / 120))), n = (x) => x.toFixed(1), y = h - c, g = (w / 2 - c) * .55;
-    const d = `M${n(l - r)} 0C${n(l - r * K)} 0 ${n(l)} ${n(r * K)} ${n(l)} ${n(r)}L${n(l)} ${n(y)}C${n(l)} ${n(y + c * (1 - K))} ${n(l + c * K)} ${n(h)} ${n(l + c)} ${n(h)}C${n(l + c + g)} ${n(h)} ${n(cx - g)} ${n(h + b)} ${n(cx)} ${n(h + b)}C${n(cx + g)} ${n(h + b)} ${n(e - c - g)} ${n(h)} ${n(e - c)} ${n(h)}C${n(e - c * K)} ${n(h)} ${n(e)} ${n(y + c * (1 - K))} ${n(e)} ${n(y)}L${n(e)} ${n(r)}C${n(e)} ${n(r * K)} ${n(e + r * K)} 0 ${n(e + r)} 0Z`; pane.style.clipPath = `path("${d}")`; rim.setAttribute('d', d);   // (the hairline round it is the same line, so half of it shows)
-  }
-  function pour(t) {
-    tick = 0; const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; const { w, h, b } = glass;
-    for (let left = dt; left > 0; left -= .004) { const s = Math.min(.004, left); b.to = Math.max(-30, Math.min(46, h.v * .034)); for (const p of [w, h, b]) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * s; p.x += p.v * s; } }
-    if (going && h.x < 6) { end(); return; }
-    const rest = Math.abs(h.to - h.x) < .4 && Math.abs(h.v) < 6 && Math.abs(w.to - w.x) < .002 && Math.abs(b.x) < .3 && Math.abs(b.v) < 6; if (rest) { h.x = h.to; w.x = w.to; b.x = h.v = w.v = b.v = 0; opening = false; }
-    outline(); if (!rest) tick = requestAnimationFrame(pour);
-  }
-  const flow = () => { if (!tick) { last = performance.now(); tick = requestAnimationFrame(pour); } };
-  function fit() {   // as tall as what's in it. On a phone, never under the keyboard
-    if (going) return; if (small.matches) { const v = window.visualViewport, room = Math.round((v ? v.height * v.scale : innerHeight) - 20); if (room !== size) { size = room; pane.style.setProperty('--room', `${room}px`); } }
-    glass.h.to = pane.firstElementChild.offsetHeight; glass.w.to = 1; if (still()) { glass.h.x = glass.h.to; glass.w.x = 1; glass.b.x = 0; opening = false; outline(); } else flow();
+    const tell = q + words; if (tell !== told) { told = tell; clearTimeout(telling); telling = setTimeout(() => { const s = $('.look [role=status]'); if (s) s.textContent = words; }, 700); }   // (said once you pause, not at every letter)
   }
 
   // ---------- opening and closing ----------
-  // On a phone it's a step of its own, so Back closes it and leaves you on the page. The step remembers what you'd looked for (find), so coming back to it, or a reload, brings it back
-  let held = ''; const hold = () => { if (small.matches && !history.state?.find) history.pushState({ ...history.state, n: (history.state?.n || 0) + 1, find: {} }, ''); held = history.state?.find ? location.href : ''; };
-  const from = (f) => ({ q: '', tab: '', x: 0, y: 0, ...f, n: history.state.n, at: location.href }), back = () => { const f = history.state?.find; if (f && !el?.open) { came = from(f); again(); } };
-  const mark = () => { if (held) history.replaceState({ ...history.state, find: { q, tab, y: box.scrollTop, x: box.scrollLeft } }, ''); }, keep = () => { came = { n: history.state?.n || 0, at: location.href, q, tab, y: box.scrollTop, x: box.scrollLeft }; mark(); held = ''; };
-  addEventListener('popstate', (e) => { const f = history.state?.find, at = held; held = ''; if (f) { came = from(f); if (!el) setTimeout(back); } else if (at === location.href) { e.stopImmediatePropagation(); find.shut(); } });   // (first to hear of it: the page under it hasn't changed)
-  addEventListener('pageshow', () => setTimeout(back));
-  function make() {
-    el = document.createElement('dialog'); el.className = 'seek'; el.setAttribute('aria-label', 'Search');
-    el.innerHTML = `<div class="fi"><div class="fi-in"><div class="fi-q">${I.find}<input type="search" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="80">${window.tnFrame.hint}<button type="button" class="every">Return for all results</button><button type="button" class="esc"><span>Esc to close</span><span>Cancel</span></button></div><div class="fi-b"><div class="fi-t" role="group" aria-label="Show"></div><div class="arr"><button type="button" class="btn sq" aria-label="Scroll back">${I.prev}</button><button type="button" class="btn sq" aria-label="Scroll forward">${I.next}</button></div></div><div class="fi-r"></div><p role="status"></p></div><svg class="rim" aria-hidden="true"><path/></svg></div>`;
-    app.append(el); pane = el.firstChild; box = pane.querySelector('.fi-r'); row = pane.querySelector('.fi-t'); rim = pane.querySelector('.rim path'); const inp = pane.querySelector('input'), all = () => { if (q.trim()) { const k = row.querySelector('[aria-pressed=true]')?.dataset.t; went = true; if (held) keep(); src.all([...q.trim()].slice(0, 80).join(''), k); done(); } };
-    inp.addEventListener('input', () => { q = inp.value; clearTimeout(typing); typing = setTimeout(() => { settled = q; mark(); show(); }, 220); show(); });
-    inp.addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) return;   // still choosing characters (Safari only says so with 229)
-      if (e.key === 'Enter') { e.preventDefault(); all(); } else if (e.key === 'ArrowDown') { e.preventDefault(); box.querySelector('a')?.focus(); } });
-    box.addEventListener('keydown', (e) => { const a = e.target.closest('.sk'), by = small.matches ? 3 : 1, l = [...box.querySelectorAll('a')], i = l.indexOf(a), to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: small.matches ? i + by : i, ArrowUp: small.matches ? i - by : -1 }[e.key]; if (i < 0 || to === undefined) return; e.preventDefault(); if (to < 0) inp.focus(); else l[to]?.focus(); });
-    box.addEventListener('click', (e) => { if (e.target.closest('.none .btn')) { asked.clear(); src.again(); inp.focus(); show(); } });
-    row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; mark(); show(); } });
-    pane.querySelector('.esc').addEventListener('click', (e) => { e.preventDefault(); leave(); }); pane.querySelector('.every').addEventListener('click', (e) => { e.preventDefault(); all(); });
-    pane.querySelectorAll('.arr button').forEach((b, i) => b.addEventListener('click', () => box.scrollBy({ left: (i ? 1 : -1) * box.clientWidth * .8, behavior: still() ? 'auto' : 'smooth' })));
-    box.addEventListener('scroll', arrows, { passive: true }); box.addEventListener('touchmove', () => inp.blur(), { passive: true });   // the keyboard makes room as you scroll
-    box.addEventListener('wheel', (e) => { if (small.matches || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || box.scrollWidth <= box.clientWidth) return; e.preventDefault(); box.scrollLeft += e.deltaY; }, { passive: false });
-    box.addEventListener('load', (e) => { e.target.dataset.ok = ''; }, true); box.addEventListener('error', (e) => { const i = e.target, p = i.closest?.('.ps'); if (p) p.innerHTML = `<b>${esc(p.nextElementSibling?.textContent || '')}</b>`; }, true);
-    let out = false; el.addEventListener('pointerdown', (e) => { out = e.target === el; }); el.addEventListener('click', (e) => { if (e.target === el && out) leave(); else if (e.target.closest('.sk[href]') && !(e.metaKey || e.ctrlKey || e.shiftKey)) { went = true; keep(); setTimeout(done); } });
-    el.addEventListener('cancel', (e) => { e.preventDefault(); leave(); }); el.addEventListener('close', () => { if (!el.open) end(); });   // (closed by something else, such as the card for a locked account)
-    addEventListener('resize', () => { if (el.open) show(); }); small.addEventListener('change', () => { if (el.open) { row._h = ''; show(); } });   // (a phone's buttons sit elsewhere)
-    window.visualViewport?.addEventListener('resize', () => { if (el.open) fit(); }); addEventListener('popstate', () => { find.shut(); if (came && came.at === location.href && came.n === (history.state?.n || 0)) again(); }); addEventListener('pageshow', (e) => { if (e.persisted && el.open) end(); });
+  // On a phone it's a step of its own, so Back closes it. The step remembers what you'd looked for (find), so Back from something it found, or a reload, brings it back
+  const pane = app.querySelector('.pane'), inp = () => $('.look input'), blocked = () => !!document.querySelector('dialog[open]') || app.classList.contains('way-in');
+  const mark = () => { if (history.state?.find) history.replaceState({ ...history.state, find: { q, y: $('.hits').scrollTop } }, ''); };
+  function list(yes) { if (yes) { src ||= find.source || files(); src.start(); } on = yes; app.classList.toggle('seeking', yes); pane.inert = yes && small.matches; if (yes) show(); }
+  function open() {
+    if (blocked()) return; if (slim.matches && find.source?.box()) return;   // (Browse has a box of its own for these)
+    if (small.matches && !on && !history.state?.find) history.pushState({ ...history.state, n: (history.state?.n || 0) + 1, find: {} }, ''); at = location.href;
+    if (slim.matches || (q.trim() && !find.source?.page(null))) list(true); inp().focus({ preventScroll: true }); inp().select();
   }
-  function open(words = '') {
-    if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; if (!el) make(); src ||= find.source || files(); src.start();
-    const inp = pane.querySelector('input'); if (el.open && !going) { inp.focus(); inp.select(); return; }
-    clearTimeout(closing); going = went = false; el.classList.remove('bye'); q = settled = inp.value = words; tab = ''; if (!el.open) { drawn = ''; row._h = ''; box.replaceChildren(); glass.w.x = .34; glass.h.x = 0; glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; opening = true; el.showModal(); if (!still()) pane.firstChild.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 70, easing: 'ease-out', fill: 'backwards' }); }
-    document.documentElement.classList.add('finding'); glass.h.k = 210; glass.h.c = 21; outline(); inp.focus({ preventScroll: true }); if (words) inp.select(); hold(); show();
-  }
-  function again() {   // Back from something you opened here: what you'd looked for is still found, once any popup over the page has gone
-    const c = came, d = document.querySelector('dialog[open]:not(.seek)'); came = null; if (d) { d.addEventListener('close', () => setTimeout(() => { if (location.href === c.at) { came = c; again(); } }), { once: true }); return; }
-    open(c.q); if (!el.open) return; tab = c.tab; show(); box.scrollTo(c.x, c.y); if (small.matches) pane.querySelector('input').blur();   // (a phone's keyboard stays away)
-  }
-  const done = () => { if (location.href === came?.at) { came = null; if (find.source) went = !history.state?.find; } leave(); };   // (it found the page you're already on: there's nothing to go Back from)
-  function leave() {   // back up into the edge it came from
-    if (!el.open || going) return; if (!went && history.state?.find) history.back(); if (still()) { end(); return; } going = true; window.tnFrame.bye(el, pane.firstChild); glass.h.to = -40; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; flow(); closing = setTimeout(end, 600);   // (and closed by then, even on a slow device)
-  }
-  function end() { clearTimeout(closing); cancelAnimationFrame(tick); tick = 0; el.close(); if (went) { went = false; if (!document.querySelector('dialog[open]')) app.querySelector('.body')?.focus({ preventScroll: true }); } document.documentElement.classList.remove('finding'); going = false; opening = false; el.classList.remove('bye'); clearTimeout(typing); }
+  function again(f) { q = settled = inp().value = f.q || ''; at = location.href; list(true); $('.hits').scrollTop = f.y || 0; }   // (a phone's keyboard stays away)
+  function wipe() { clearTimeout(typing); q = settled = inp().value = ''; if (find.source?.page('')) return; if (!slim.matches) list(false); else if (on) show(); }
+  function leave() { if (slim.matches && inp()) { q = settled = inp().value = ''; inp().blur(); } if (on && small.matches && history.state?.find) history.back(); else list(false); }
+  function says(w) { const i = inp(); if (!i || (w === null && said === null)) return; said = w; if (i.value !== (w || '')) { q = settled = i.value = w || ''; if (on && !slim.matches) list(false); } }   // the words Browse is showing. Anywhere else (null) it's only emptied as you leave Browse
+  let said = null;
+  const all = () => { if (!q.trim()) return; mark(); src ||= find.source || files(); list(false); src.all([...q.trim()].slice(0, 80).join('')); };
 
-  addEventListener('click', (e) => { const b = e.target.closest?.('[data-find]'); if (b && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); open(b.dataset.find); } }, true);   // (heard first: a tap that redraws the bar can leave a search button where another one was)
-  addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if ((k === 'k' && mod) || (k === '/' && !mod && (going || !e.target.closest?.('input,textarea,select')))) { if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; e.preventDefault(); open(); } });
+  side.addEventListener('input', (e) => { if (e.target !== inp()) return; q = e.target.value; if (find.source?.page(q)) return; clearTimeout(typing); if (!slim.matches && !q.trim()) { list(false); return; } typing = setTimeout(() => { settled = q; mark(); if (on) show(); }, 220); list(true); });
+  side.addEventListener('focusin', (e) => { if (e.target !== inp() || on || slim.matches) return; if (q.trim() && !find.source?.page(null)) list(true); setTimeout(() => inp().select()); });
+  side.addEventListener('click', (e) => {
+    if (slim.matches && !on && e.target.closest('.find')) { e.preventDefault(); open(); return; }
+    const x = e.target.closest('.look button'); if (e.target.closest('.ht[href]')) { if (e.metaKey || e.ctrlKey || e.shiftKey) return; mark(); if (document.activeElement === inp()) inp().blur(); setTimeout(() => list(false)); return; } if (!x) return; e.preventDefault();
+    if (x.matches('.every')) all(); else if (x.matches('.again')) { asked.clear(); src.again(); inp().focus(); show(); } else if (slim.matches) leave(); else { wipe(); inp().focus(); }
+  });
+  side.addEventListener('keydown', (e) => {
+    if (!e.target.closest('.look') || e.isComposing || e.keyCode === 229) return; const l = [...side.querySelectorAll('.ht[href]')], i = l.indexOf(e.target), to = { ArrowDown: i + 1, ArrowUp: i - 1 }[e.key];   // still choosing characters (Safari only says so with 229)
+    if (e.key === 'Escape') { if (slim.matches ? !on : !q) return; e.preventDefault(); e.stopPropagation(); if (slim.matches) leave(); else { wipe(); inp().focus(); } }
+    else if (e.key === 'Enter' && e.target === inp()) { e.preventDefault(); if (!on && slim.matches) open(); else if (!find.source?.page(q)) all(); }
+    else if (on && to !== undefined && l.length) { e.preventDefault(); if (to < 0) inp().focus(); else l[to]?.focus(); }
+  });
+  side.addEventListener('load', (e) => { e.target.dataset.ok = ''; }, true); side.addEventListener('touchmove', (e) => { if (e.target.closest('.hits')) inp().blur(); }, { passive: true });   // the keyboard makes room as you scroll
+  addEventListener('pointerdown', (e) => { if (on && !small.matches && !e.target.closest('.side,dialog')) { if (slim.matches) leave(); else list(false); } });   // the menu comes back; the words stay in the box
+  addEventListener('popstate', (e) => { const f = history.state?.find; if (f && small.matches) setTimeout(() => again(f)); else if (on) { if (at === location.href && small.matches) e.stopImmediatePropagation(); list(false); } });   // (first to hear of it: the page under it hasn't changed)
+  addEventListener('pageshow', () => setTimeout(() => { if (history.state?.find && small.matches) again(history.state.find); else if (!on && !said && inp()?.value) inp().value = q; })); slim.addEventListener('change', () => { if (on) leave(); }); small.addEventListener('change', () => { if (on) list(false); });
+
+  addEventListener('click', (e) => { if (e.target.closest?.('[data-find]') && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); open(); } }, true);   // (heard first: a tap that redraws the bar can leave a search button where another one was)
+  addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if ((k === 'k' && mod) || (k === '/' && !mod && !e.target.closest?.('input,textarea,select'))) { if (blocked()) return; e.preventDefault(); open(); } });
 })();

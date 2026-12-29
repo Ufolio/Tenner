@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.14';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.15';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -223,7 +223,7 @@
     if (s.sheet) { if (s.view === 'settings') s.view = 'home'; s.menu = ''; return; }
     s.menu = ''; s.season = s.held = null; s.long = false; s.full = ''; s.id = null; s.max = STEP;
     if (/^[mt]\d{1,9}$/.test(t || '')) { s.view = 'title'; s.id = t; return; }
-    s.q = ''; if (s.hall) { s.genre = ''; s.hall = false; }   // a genre opened from Browse stays there
+    s.q = ''; s.look = false; if (s.hall) { s.genre = ''; s.hall = false; }   // a genre opened from Browse stays there
     if (h.startsWith('browse/')) { s.view = 'browse'; s.genre = Object.keys(HALLS).find((g) => slug(g) === h.slice(7)) || ''; s.hall = true; return; }
     if (h.startsWith('collection/')) { s.view = 'collection'; s.set = h.slice(11); return; }
     if (h === 'collections') { s.view = h; return; }
@@ -534,8 +534,8 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     }
     return hallsOf;
   }
-  // on it unless something's being searched for, in the box on the results page
-  const onStage = () => s.view === 'browse' && !!data.browse && !s.q.trim() && !document.activeElement?.matches('[data-i=q]');
+  // on it unless something's being searched for
+  const onStage = () => s.view === 'browse' && !!data.browse && !s.q.trim() && !s.look;   // look: a phone or tablet's box is out, with nothing in it yet
   // what's behind it: the genre's own most watched title, or for all of them the most watched that isn't in the banner or behind a genre
   const stageOf = (g = s.genre) => !settledData ? null : (g && wall().find((w) => w.name === g)?.t) || popular().find((t) => t.bd && t.k !== PIN.k && !wall().some((w) => w.t === t)) || null;
   function stage(n, tools, list) {
@@ -1236,6 +1236,7 @@ ${all}</div>`;
   const kOf = (n) => n.nodeType === 1 ? n.dataset.k || '' : '';
   function patch(a, b) {
     if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
+    if (a.matches('.look')) return;   // the menu's search box and what's under it are search.js's
     if (a.matches('.svs.out') && b.matches('.many')) b.classList.add('out');   // logos you've brought out stay out
     for (const { name } of [...a.attributes]) if (name !== 'data-ok' && !b.hasAttribute(name)) a.removeAttribute(name);
     for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) { if (name === 'src' && a.nodeName === 'IMG') a.removeAttribute('data-ok'); a.setAttribute(name, value); if (name === 'd' && kept1 && a.closest('[data-a=save]')?.dataset.v === kept1) turned(a); }
@@ -1303,7 +1304,7 @@ ${all}</div>`;
   let queued = 0, drawnFor = '';
   const draw = () => { if (!queued) { queued = 1; const run = () => { if (queued) { queued = 0; paintAll(); } }; if (document.hidden) setTimeout(run); else { requestAnimationFrame(run); } } };
   const now = () => { queued = 0; paintAll(); };
-  // from one of a phone's charts to the next, moving as the search area does: titles in both charts glide to
+  // from one of a phone's charts to the next, titles in both charts glide to
   // their new places, the rest rise in one after another, and the new No. 1 comes across over the old one. way: 1 for a chart further right, -1 left
   function pour(f, way) {
     const rows = () => [...body.querySelectorAll('.one .cols .li')]; if (calm() || !small.matches) { f(); return; }
@@ -1332,7 +1333,7 @@ ${all}</div>`;
   }
   let strip = null, stripX = 0, notchIn = null; const notchFits = new ResizeObserver(([e]) => e.target.isConnected && app.style.setProperty('--notch', `${Math.ceil(e.contentRect.width)}px`));   // (its width can only flow from one number to another)
   function paintAll() {
-    window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
+    window.tnFind.fresh(); window.tnFind.says(s.view === 'browse' && !s.sheet ? s.q : null); if (lift) return;   // a row's being moved: settle() draws once it's down
     if (!s.menu) menuOff(); remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10' && !!s.svc && (s.svc !== 'all' || !!history.state?.n),   /* one chart, with Back */ deep = s.view === 'title', tab = ((v) => v.startsWith('collection') ? 'browse' : v)(deep ? history.state?.tab || 'home' : s.view);
     app.classList.toggle('still', calm()); document.documentElement.classList.toggle('still', calm());
     if (small.matches) {   // what shows through a phone's bars
@@ -1444,7 +1445,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     // every row by its name. -all is a row on New opened out by See All, and '' the page's own list: both long
     const rows = () => new Map([...body.querySelectorAll('.page>.shelf:not([data-k=bye]),.page>[data-k$="-all"],.page :is(.grid,.box):not(.shelf *,[data-k$="-all"] *)')].map((e) => [e.matches('.shelf,[data-k$="-all"]') ? name(e) : '', e]).reverse());
     const all = [...rows()].reverse(), i = all.findIndex(([, e]) => at(e) + e.offsetHeight > from + 120);
-    const top = all[i] ? at(all[i][1]) : 1 / 0, was = top > (all[i]?.[0] ? body.clientHeight : from + 120) ? [] : [...all.slice(i), ...all.slice(0, i).reverse()].map(([n]) => n);   // the row you're on, then the ones after and before it: if it goes, the first of those still there takes its place
+    const top = all[i] ? at(all[i][1]) : 1 / 0, was = top > (all[i]?.[0] ? body.clientHeight : body.clientHeight / 2) ? [] : [...all.slice(i), ...all.slice(0, i).reverse()].map(([n]) => n);   // the row you're on, then the ones after and before it: if it goes, the first of those still there takes its place
     return () => { const now = rows(), n = was.find((x) => now.has(x)), e = now.get(n); body.scrollTop = e ? body.scrollTop + at(e) - (e.matches('.shelf') ? top : Math.max(top, from + 16)) : y; lastY = body.scrollTop; }; };
   const refilter = () => { const stay = spot(); soften(() => { s.hero = 0; heroes = []; s.max = STEP; arm(); opening = body.scrollTop < 24; now(); stay(); unslide('.gs'); }, body.scrollTop < 300); };
   const anew = () => { if (/^(top10|title|settings)$/.test(s.view)) draw(); else refilter(); };   // Family Mode and Settings can be used on any page: these three aren't lists to keep a place in
@@ -1562,16 +1563,19 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   });
   app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'svc') { toChart(v); return; } if (k === 'quiet') st.prefs.set('quiet', v); else { s[k] = v; if (k === 'genre') { refilter(); return; } s.max = STEP; if (k === 'sort' || k === 'min') { place(); soften(now); if (small.matches) toTop(); return; } } draw(); });
   let typing = 0, hush = 0, noting = 0, timing = 0;
+  // a search on Browse: what it finds goes on the page as you type
+  function seek(v) {
+    if (!s.q) { s.genre = ''; s.hall = false; body.scrollTop = 0; }   // it looks through everything
+    history.replaceState({ ...history.state, max: 0, y: 0, genre: '' }, '', base() + (v.trim() ? `#q=${encodeURIComponent(cut80(v))}` : '#browse'));
+    s.q = v; s.max = STEP; clearTimeout(typing); typing = setTimeout(() => { typing = 0; draw(); }, 260); clearTimeout(hush); hush = setTimeout(() => { hush = 0; draw(); }, 700); draw();
+  }
+  body.addEventListener('focusout', (e) => { if (e.target.dataset?.i === 'q' && !s.q.trim()) setTimeout(() => { if (s.look && !document.activeElement?.matches('[data-i=q]')) { s.look = false; draw(); } }, 200); });
   app.addEventListener('input', (e) => {
     const k = e.target.dataset?.i, v = e.target.value;
     if (k === 'time') {   // the slider and its time keep up with your finger; the reel and the titles follow when it rests
       const t = mins(s.time = +v); e.target.setAttribute('aria-valuetext', t); e.target.style.setProperty('--v', `${(s.time - 20) / 1.8}%`); $('.time .big b', body).textContent = t; clearTimeout(timing); timing = setTimeout(draw, 110);
     }
-    if (k === 'q') {   // Browse's own box: what it finds goes on the page under it
-      if (small.matches && !s.q) s.genre = '';   // a search looks through everything
-      history.replaceState({ ...history.state, max: 0, y: 0 }, '', base() + (v ? `#q=${encodeURIComponent(cut80(v))}` : '#browse'));
-      s.q = v; s.max = STEP; clearTimeout(typing); typing = setTimeout(() => { typing = 0; draw(); }, 260); clearTimeout(hush); hush = setTimeout(() => { hush = 0; draw(); }, 700); draw();
-    }
+    if (k === 'q') { s.look = true; seek(v); }   // the box on Browse itself, on phones and tablets
     if (k === 'note') { const t = T.get(e.target.dataset.v); clearTimeout(noting); noting = setTimeout(() => { noting = 0; if (t && st.account.token()) keepNote(t, v.trim()); }, 500); }
   });
   body.addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest?.('.gs button'), t = b && stageOf(b.dataset.v); if (t) seePic(t); }, { passive: true });   // a genre you point at: its picture's fetched, so it's there the moment you pick it
@@ -1700,13 +1704,15 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   setInterval(() => { if (xmas === XMAS()) return; xmas = !xmas; if (s.view === 'christmas' && !xmas) { history.replaceState(history.state, '', base()); route(); toTop(); } draw(); }, 1e4);
   setInterval(() => { if ((s.view === 'christmas' || s.view === 'new') && !document.hidden) draw(); }, 2e4);   // the countdowns
   addEventListener('pageshow', (e) => { if (e.persisted) draw(); });   // back here from a page of its own
-  // what the search panel (search.js) looks through: every title here, whatever services and filters are on
+  // what the search (search.js) looks through: every title here, whatever services and filters are on
   window.tnFind.source = {
     size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), ok: allowed, start() { loadSets(); }, again: () => A.reload(), more: loadFull, ready: () => settledData, busy: () => full === 1,
     take: (d) => { got('/search', d); return d.results.map((x) => T.get(x?.k)).filter(Boolean); },
     sets: () => [...setOf.values()].map((c) => ({ id: c.id, in: c.in, of: c.of, k: c.k, name: c.name, get pic() { return setPic(c); }, get n() { return full > 1 ? c.k.filter((k) => T.get(k)?.s.length && allowed(T.get(k))).length : locked || P.no18 ? 0 : c.k.length; } })),   // (one with nothing you'd be shown stays off)
-    tabs: () => [['hot', 'Trending', [...Array(10).keys()].flatMap((i) => ['tv', 'movie'].map((w) => T.get(ch.all?.[w]?.[i]?.k)))], ['new', 'New This Week', fresh.filter((x) => x.date <= today()).sort((a, b) => a.date < b.date ? 1 : -1).map((x) => T.get(x.k))], ['gone', 'Leaving Soon', leaving.map((x) => T.get(x.k))]],
-    all(q, kind) { s.kind = W[kind] ? kind : ''; s.genre = ''; s.hall = false; go(`#q=${encodeURIComponent(cut80(q))}`); },
+    hot: () => [...Array(10).keys()].flatMap((i) => ['tv', 'movie'].map((w) => T.get(ch.all?.[w]?.[i]?.k))),
+    page(q) { if (s.view !== 'browse' || s.sheet || s.cine || small.matches) return false; if (q !== null && q !== s.q) seek(q); return true; },   // on Browse, what's typed in the menu fills the page
+    box() { if (s.view !== 'browse' || s.sheet || s.cine) return false; if (onStage()) { s.look = true; now(); body.scrollTop = 0; } $('[data-i=q]', body)?.focus(); return true; },
+    all(q) { s.genre = ''; s.hall = false; go(`#q=${encodeURIComponent(cut80(q))}`); },
   };
   route(); regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; rowsGoal = history.state?.rows; now(); arm();
   shared(); loadAll();
