@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.28';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.29';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -462,7 +462,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
     if (window.tnFirst && heroes.length) { const n = heroes.findIndex((t) => t.k === window.tnFirst); window.tnFirst = ''; if (!top && n >= 0) s.hero = n; }   // the one index.html has already sent for
     hi = Math.min(s.hero, Math.max(0, heroes.length - 1));
     const h = s.view === 'home' && !homeLost() ? heroes[hi] : null;
-    if (!h && s.view !== 'new') layOn = ''; return h;
+    if (!h && !/^(new|browse)$/.test(s.view)) layOn = ''; return h;
   }
   // Home's and New's splash: its pictures, the newest on top, each from when it's here (at). One still fading in stays under the next, so turning again mid-fade never jumps
   function layers(k) {
@@ -492,8 +492,15 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
 
   // the title in the spotlight, on Tonight and Browse. Its X puts it away on this device until there's another
   const bandId = (t) => `${t.k} ${PIN.from}`;
+  const promo = () => { const t = leads(); return t?.bd && s.noBand !== t.k && st.get('tenner-band-off') !== bandId(t) ? t : null; };
+  // behind the top of Browse: the picture Home's showing, blended the same way (or its next, when the banner's already of that title). A genre's own on a phone
+  function lit() {
+    if (s.view !== 'browse' || hallPic()) return null; const g = small.matches && s.genre && !s.q && data.browse && wall().find((w) => w.name === s.genre)?.t, p = promo();
+    return g?.bd ? g : (heroes[hi] === p ? heroes.find((t) => t !== p) : heroes[hi]) || null;
+  }
+  const behind = (t = lit()) => t ? `<div class="hero behind" data-k="behind" aria-hidden="true"><div class="art">${layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}</div></div>` : '';
   function band() {
-    const t = leads(); if (!t?.bd || s.noBand === t.k || st.get('tenner-band-off') === bandId(t)) return ''; const on = placed(t)[1], w = watch(t, on);
+    const t = promo(); if (!t) return ''; const on = placed(t)[1], w = watch(t, on);
     return `<section class="band${s.q ? ' slim' : ''}" data-k="band" aria-label="${esc(t.title)}">${im(bigPic(t))}<div class="tx"><p class="on">${badge(t, on)}${esc(claim(t))}</p><h2><a href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${esc(t.title)}</a></h2><p class="ln">${esc(PIN.ov)}</p><div class="acts">${watchBtn(w)}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div>${btn('noBand', I.x, { c: 'sq', al: `Remove the ${t.title} banner` })}</section>`;
   }
 
@@ -697,7 +704,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   const tenName = (k, w) => `Top 10 ${k === 'free' ? 'Free ' : ''}${W[w]}s${k === 'all' ? ' in the UK' : k === 'free' ? '' : ` on ${NAME[k]}`}`, onAt = (k) => k === 'all' ? 'in the UK' : k === 'free' ? 'for the free channels' : `on ${NAME[k]}`;
   const which = () => pop('svc', tenKey(), [['all', 'All Services'], ...S], 'Whose chart'), showSeg = () => seg('show', s.show || s.kind || 'tv', [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films');   // the way from one chart to another
   // on computers, Top 10 has a notch in place of the strip along the top: always there, in the middle, with the page moving behind it
-  const notch = () => `<div class="tool"><div class="notch" data-k="notch"><div>${which()}${showSeg()}${roomy.matches ? tools() : ''}</div></div></div>`;
+  const notch = () => `<div class="tool"><span class="tt" aria-hidden="true"></span><div class="notch" data-k="notch"><div>${which()}${showSeg()}${roomy.matches ? tools() : ''}</div></div></div>`;
   const offToo = (k) => k === 'all' && mine.length ? 'Counts every service, including ones you’ve switched off. ' : '';
   const tools = () => `<div class="tens">${days()}<button type="button" class="btn" ${act('unseen')} aria-pressed="${!!s.unseen}">${EYE}Hide Watched</button>${btn('dice', `${MIX}Pick for Me`)}${btn('chartCard', I.share, { c: 'sq', al: 'Share This Chart' })}</div>`;
   // FlixPatrol's Top 10s are shown with their permission, credited with a link wherever they appear
@@ -958,9 +965,9 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => hit(c.name, q) > 1 && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
       // on phones the choices are in Filter, and the genres are a row of pictures to tap
       const head = `<main class="page" data-k="br"><div class="hd"><h1>${small.matches && s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>${band()}${find}`;   // (the promo goes above the search box: the owner's choice)
-      if (small.matches) return `${head}${q ? '' : genreRow()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l">${count}</p>${got}</main>`;
+      if (small.matches) return `${head}${q ? '' : genreRow()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l">${count}</p>${got}${behind()}</main>`;
       // the wall, then everything; a search puts what it finds in their place
-      return `${head}${q ? folk + named : s.genre ? '' : setRow() + halls()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${tools}</div></div>${got}</section></main>`;
+      return `${head}${q ? folk + named : s.genre ? '' : setRow() + halls()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${tools}</div></div>${got}</section>${behind()}</main>`;
     },
     watchlist() {
       if (!st.account.token()) return `<main class="page" data-k="wl">${wallOf(chartWall())}<div class="hd"><h1>Watchlist</h1></div>${none('Start Your Watchlist', 'Save shows and films to watch later. It’s free, and only you can see it unless you share it.', '<a class="btn pri" href="account.html?in&amp;to=watchlist">Sign In</a>')}</main>`;
@@ -1351,30 +1358,56 @@ ${all}</div>`;
     if (v === 'all' && history.state?.top) { history.back(); return; }   // back where it started, not another copy of it
     const l = ['all', ...SVCS()], way = l.indexOf(v) < l.indexOf(tenKey()) ? -1 : 1; pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10/${v}`); shown = urlOf(); now(); toTop(); }, way);
   }
-  // Browse's title glides up into the strip as you scroll, shrinking as it goes, and back down to its place. The word you see is
-  // the strip's own (.tt), put in its place at every scroll (Safari's scroll timelines lose their place as a page grows, and left it
-  // hanging out of the strip); the page's heading keeps its place beneath it, unseen
-  let tucked = '', tuckOf = null, tuckAt = null;
+  // A page's headline glides up into the strip as you scroll, shrinking as it goes, and back down to its place. The words you see are
+  // the strip's own (.tt), put in their place at every scroll (Safari's scroll timelines lose their place as a page grows, and left them
+  // hanging out of the strip); the page's heading keeps its place beneath them, unseen. Home and New open on a title and have the services there instead
+  const glider = () => /^(browse|tonight|watchlist|collections?)$/.test(s.view) || (s.view === 'top10' && !small.matches);   // (on a phone Top 10's bar folds down to its buttons)
+  let tucked = '', tuckOf = null, tuckAt = null, heads = null;
+  // then each heading down the page (Popular, Coming Soon…) takes its place as it reaches the strip, pushing the one before up and out. Never beside the service logos: those have the strip to themselves
+  function headsUp() {
+    const two = [...topEl.querySelectorAll('.tt.se')].filter((x) => x.offsetParent), list = two.length ? [...body.querySelectorAll('.page .hd h2')].filter((h) => h.offsetParent) : []; heads = null; if (!list.length) return;
+    const mob = small.matches && $('.mob', topEl), bk = mob && $('.bk span', mob), brand = mob && !bk && $('.brand', mob), z = topEl.getBoundingClientRect().top, mid = z + (mob ? mob.offsetHeight - 26 : 32);
+    const end = mob ? [...mob.querySelectorAll('.btn:not(.bk)')].find((b) => b.offsetWidth)?.offsetLeft ?? mob.offsetWidth : $('.end', topEl).offsetLeft, left = bk ? bk.getBoundingClientRect().left - mob.getBoundingClientRect().left : mob ? 16 : parseFloat(getComputedStyle(body).getPropertyValue('--m')) || 32;
+    heads = { two, list, mid, left, room: end - left - (mob ? 8 : 20), name: brand || bk };
+  }
+  function headsAt() {   // how far the page's own name has been pushed out, 0 to 1
+    if (!heads) return 0; const { two, list, mid, left, room, name } = heads, H = 32, at = list.map((h) => { const q = h.getBoundingClientRect(); return (q.top + q.bottom) / 2 - mid; });   // (all the measuring first)
+    let n = -1; at.forEach((y, i) => { if (y < H) n = i; }); const p = n < 0 ? 0 : Math.min(1, 1 - at[n] / H), still = calm();
+    [[n, p, 1 - p], [n - 1, 1 - p, -p]].forEach(([i, o, y]) => {   // each heading keeps the same one of the two all the way through
+      const e = two[Math.abs((i + 2) % 2)], h = list[i]; if (!h) { e.style.opacity = 0; return; } const said = h.textContent;
+      if (e.textContent !== said || !e.style.fontSize) { e.textContent = said; Object.assign(e.style, { left: `${left}px`, maxWidth: '', fontSize: small.matches ? '21px' : '24px' }); const w = e.offsetWidth, k = Math.max(small.matches ? 13 / 21 : .625, Math.min(1, room / w)); e.style.scale = k; if (w * k > room + 1) e.style.maxWidth = `${room / k}px`; }
+      e.style.opacity = o; e.style.translate = still ? '' : `0 ${y * H}px`;
+    });
+    if (name && (n >= 0 || !tuckAt)) name.style.opacity = n > 0 ? 0 : 1 - p;
+    return n > 0 ? 1 : p;
+  }
   function tuck() {
-    const h = s.view === 'browse' ? $('h1', body) : null, w = h && [...topEl.querySelectorAll('.tt')].find((x) => x.offsetParent), id = w ? [innerWidth, w.textContent, h.textContent, calm()].join() : '';
-    if (id === tucked && w === tuckOf?.w && h === tuckOf?.h && (!w || w.style.fontSize)) return;   // (a redraw can wash its size off)
-    tuckAt = null; tucked = id; tuckOf = w ? { w, h } : null; const two = w && (h.offsetHeight > parseFloat(getComputedStyle(h).fontSize) * 1.8 || h.textContent !== w.textContent), plain1 = calm() || two; app.classList.toggle('glides', !!w && !plain1); if (!w) return;   // (a long name goes under as it is, and a small one comes up)
-    const f = getComputedStyle(h), size = parseFloat(f.fontSize); w.style.fontSize = f.fontSize; w.style.fontFamily = f.fontFamily; w.style.fontWeight = f.fontWeight; w.style.letterSpacing = f.letterSpacing;
+    headsUp();
+    const h = glider() ? $('h1', body) : null, w = h && [...topEl.querySelectorAll('.tt:not(.se)')].find((x) => x.offsetParent), words = h?.textContent, ten = s.view === 'top10', id = w ? [innerWidth, words, calm(), h.offsetTop, h.offsetParent?.offsetTop, ten && app.style.getPropertyValue('--notch')].join() : '';
+    if (id === tucked && w === tuckOf?.w && h === tuckOf?.h && (!w || (w.style.fontSize && w.textContent === words))) { tuckAt ? tuckAt() : headsAt(); return; }   // (a redraw can wash its size and its words off)
+    tuckAt = null; tucked = id; tuckOf = w ? { w, h } : null; const f = w && getComputedStyle(h), size = w && parseFloat(f.fontSize), plain1 = w && (calm() || h.offsetHeight > size * 1.8); app.classList.toggle('glides', !!w && !plain1); if (!w) { headsAt(); return; }   // (a long name goes under as it is, and a small one comes up)
+    const cut = ten ? words.indexOf(' ', 4) : -1; w.innerHTML = cut > 0 ? `<b>${esc(words.slice(0, cut))}</b><i>${esc(words.slice(cut))}</i>` : esc(words); w.classList.toggle('capt', ten);   // Top 10: only those words go up, beside the notch, on glass of their own
+    Object.assign(w.style, { fontSize: f.fontSize, fontFamily: f.fontFamily, fontWeight: f.fontWeight, letterSpacing: f.letterSpacing, left: '', maxWidth: '' });
     const at = (e) => { let x = 0, y = 0; for (; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; }, a = at(h), z = at(topEl), x = a[0] - z[0], y = a[1] - z[1];   // (where it belongs, whatever's still fading in)
-    const dy = y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2, far = Math.max(24, dy), next = small.matches ? [...topEl.querySelectorAll('.mob .btn')].find((b) => b.offsetWidth) : $('.end', topEl);
-    w.style.left = ''; let room = next.offsetLeft - w.offsetLeft - 8; const tight = small.matches && size * room / w.offsetWidth < 17; if (tight) { w.style.left = '16px'; room = next.offsetLeft - 24; }   // no room beside the logo: in its place
-    const k = Math.max(13, Math.min(small.matches ? 21 : 24, size, size * room / w.offsetWidth)) / size;
-    const dx = x - w.offsetLeft, name = small.matches && $('.mob .brand', topEl), part = (y, from, to) => Math.max(0, Math.min(1, (y - from) / (to - from)));   // (how far through a stretch of the scroll, 0 to 1)
+    const mob = small.matches && $('.mob', topEl), bk = mob && $('.bk', mob), word = bk && $('span', bk), tail = $('i', w), wide = tail ? $('b', w).offsetWidth : w.offsetWidth;
+    const end = mob ? [...mob.querySelectorAll('.btn:not(.bk)')].find((b) => b.offsetWidth)?.offsetLeft ?? mob.offsetWidth : ten ? (topEl.offsetWidth - parseFloat(app.style.getPropertyValue('--notch') || 0) - 48) / 2 - 12 : $('.end', topEl).offsetLeft;
+    if (word) w.style.left = `${word.getBoundingClientRect().left - mob.getBoundingClientRect().left}px`;   // a collection's name takes the word Back's place, beside its arrow
+    let room = end - w.offsetLeft - 8; const tight = mob && !bk && size * room / wide < 17; if (tight) { w.style.left = '16px'; room = end - 24; }   // no room beside the logo: in its place
+    const k = Math.max(13, Math.min(mob ? 21 : 24, size, size * room / wide)) / size, far = Math.max(24, y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2), dx = x - w.offsetLeft, dy = y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2;
+    if (!tail && wide * k > room + 1) w.style.maxWidth = `${room / k}px`;   // the longest ones end in …
+    const name = word || (mob && $('.brand', mob)), part = (y, from, to) => Math.max(0, Math.min(1, (y - from) / (to - from)));   // (how far through a stretch of the scroll, 0 to 1)
     tuckAt = () => {
       const y = body.scrollTop, left = 1 - part(y, 0, far), up = part(y, far - 30, far), gone = part(y, far * .35, far * .8);
       if (plain1) { w.style.opacity = up; w.style.scale = k; w.style.translate = calm() ? '' : `0 ${16 * (1 - up)}px`; }
       else { w.style.opacity = ''; w.style.scale = 1 + (k - 1) * part(y, Math.max(0, far - 140), far); w.style.translate = `${dx * left}px ${dy * left}px`; }
-      if (name) name.style = !gone ? '' : tight ? `opacity:${1 - gone}` : `color:color-mix(in srgb,var(--ink) ${100 - gone * 100}%,transparent)`;
+      if (tail) { tail.style.opacity = plain1 ? 0 : 1 - gone; w.style.setProperty('--in', up); }
+      if (name) name.style = !gone ? '' : tight || word ? `opacity:${1 - gone}` : `color:color-mix(in srgb,var(--ink) ${100 - gone * 100}%,transparent)`;
+      const off = headsAt(); if (off) { w.style.opacity = (plain1 ? up : 1) * (1 - off); if (!calm()) w.style.translate = `${dx * left}px ${dy * left - 32 * off}px`; }
     };
     tuckAt();
   }
-  addEventListener('resize', () => { if (tuckOf) tuck(); }); document.fonts?.ready.then(() => { tucked = ''; tuck(); });
-  let strip = null, stripX = 0, notchIn = null; const notchFits = new ResizeObserver(([e]) => e.target.isConnected && app.style.setProperty('--notch', `${Math.ceil(e.contentRect.width)}px`));   // (its width can only flow from one number to another)
+  addEventListener('resize', () => { if (tuckOf || heads) tuck(); }); document.fonts?.ready.then(() => { tucked = ''; tuck(); });
+  let strip = null, stripX = 0, notchIn = null; const notchFits = new ResizeObserver(([e]) => { if (e.target.isConnected) { app.style.setProperty('--notch', `${Math.ceil(e.contentRect.width)}px`); tuck(); } });   // (its width can only flow from one number to another)
   function paintAll() {
     window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
     if (!s.menu) menuOff(); remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10' && !!s.svc && (s.svc !== 'all' || !!history.state?.n),   /* one chart, with Back */ deep = s.view === 'title', tab = ((v) => v.startsWith('collection') ? 'browse' : v)(deep ? history.state?.tab || 'home' : s.view);
@@ -1382,13 +1415,13 @@ ${all}</div>`;
     if (small.matches) {   // what shows through a phone's bars
       const lit = home ? layers(h.k) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map(({ k, id }) => `<div class="glow" data-k="${id}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     }
-    else { const on = app.style.getPropertyValue('--wash'); const p = home ? h : !on && heroes[hi]; if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!app.style.getPropertyValue('--wash')); }
+    else { const on = app.style.getPropertyValue('--wash'); const p = home ? h : lit() || (!on && heroes[hi]); if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!app.style.getPropertyValue('--wash')); }
     paint(side, sideOf(tab, deep || one || s.view === 'collection' || (s.view === 'browse' && s.genre && !s.q.trim())));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && asked.get(`/title/${s.id}`)?.d === undefined) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
-    topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && !!data.trending && !(locked && settledData && !data.titles)) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
+    topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && !!data.trending && !(locked && settledData && !data.titles)) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'browse' && !!data.browse) || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
     const bar = !(s.view === 'settings' || deep), slim = !/^(home|new|top10)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar);   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
     app.classList.toggle('decked', s.view === 'tonight' && s.mode === 'deck');
-    const titled = s.view === 'browse' ? `<span class="tt" aria-hidden="true">${s.genre && !s.q.trim() && (small.matches ? s.genre.length < 10 : hallPic()) ? esc(s.genre) : 'Browse'}</span>` : '';
+    const ttl = '<span class="tt" aria-hidden="true"></span>', titled = `${glider() ? ttl : ''}${glider() && s.view !== 'top10' ? ttl.replace('tt', 'tt se').repeat(2) : ''}`;
     paint(topEl, `<div class="mob">${deep || one || s.view === 'collection' ? backOf : ''}${brandOf}${titled}${deep ? (it?.title ? endsOf(s.id) : '') : `${/^(home|new|top10|settings)$/.test(s.view) ? '' : famOn() + filtBtn()}${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${!bar ? '' : !small.matches && s.view === 'top10' ? notch() : `<div class="tool">${s.view === 'top10' ? `${which()}${showSeg()}${famOn()}${filtBtn()}` : !LOGOS() ? `${titled}<div class="end">${kindSeg()}</div>` : `<div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Your streaming services. Switch off the ones you don’t have"><button type="button" class="svc word" data-k="all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services">All</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} data-k="${k}" aria-pressed="${!mine.length || mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div>`}${LOGOS() ? `<div class="end">${kindSeg()}</div>${HOME() ? '' : famOn()}${filtBtn()}` : ''}${HOME() && small.matches ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
     const inside = $('.notch>div', topEl); if (inside && inside !== notchIn) { notchIn = inside; notchFits.disconnect(); notchFits.observe(notchIn); }
     const l = $('.svcs', topEl); if (l && l !== strip) { strip = l; if (stripX) l.scrollLeft = stripX; }   // back from a page without the services: they're where you left them
@@ -1705,11 +1738,11 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   // the header is clear over a big picture, whose words fade line by line as they reach it (--cut), and shaded only over what's below them
   function clear(y = body.scrollTop) {
     const tx = topEl.classList.contains('over') && $('.hero .tx', body), cut = tx ? y + topEl.offsetHeight - (small.matches && app.classList.contains('fold') ? 44 : 0) - tx.offsetTop : 0;
-    app.classList.toggle('down', tx ? cut > tx.offsetHeight : y > 24);
+    app.classList.toggle('down', tx ? cut > tx.offsetHeight : y > ($('.behind', body) ? $('.page>.hd', body).offsetTop - topEl.offsetHeight - 8 : 24));
     if (tx) for (const [el, at] of [...tx.children].map((c) => [c, Math.min(Math.round(cut - c.offsetTop), c.offsetHeight)])) if (at > -28 && y > 24) el.style.setProperty('--cut', `${at}px`); else if (el.style.length) el.style.removeProperty('--cut');
   }
   for (const n of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(n, () => { goal = 0; rowsGoal = null; }, { capture: true, passive: true });
-  body.addEventListener('scroll', () => { clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); tuckAt?.(); const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('moved', y > 24); clear(y); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
+  body.addEventListener('scroll', () => { clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); tuckAt ? tuckAt() : headsAt(); const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('moved', y > 24); clear(y); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
   body.addEventListener('scroll', (e) => { if (e.target !== body && e.target.matches('.row')) slid.add(e.target); }, { capture: true, passive: true });
   topEl.addEventListener('wheel', (e) => { if (!small.matches && !e.ctrlKey && !e.shiftKey) body.scrollTop += e.deltaY; }, { passive: true });   // the page moves with the pointer over the bar too
   topEl.addEventListener('scroll', (e) => { if (e.target === strip && strip.isConnected) stripX = strip.scrollLeft; }, { capture: true, passive: true });

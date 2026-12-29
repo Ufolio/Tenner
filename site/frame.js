@@ -53,7 +53,7 @@
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
-  const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}Back</button>`;
+  const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}<span>Back</span></button>`;
   const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   // the phone's bar is icons alone: an outline each, solid (the second drawing) for the page you're on. The name's still there for VoiceOver
   const TI = {
