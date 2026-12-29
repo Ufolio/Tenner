@@ -47,7 +47,7 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .app .nav :is(a,.out,.fam-m){display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:var(--r2);width:100%}
 .app a{color:inherit;text-decoration:none;cursor:default}
 .nav svg{color:var(--accink)}
-.app .nav :is(a,.fam-m){position:relative}.fam-m .sw{margin-right:-2px}@media(hover:hover){.app .nav .fam-m:hover{background:var(--ctl)}}
+.app .nav :is(a,.fam-m){position:relative}.fam-m .sw{margin-right:-2px}.app .fam-t{padding:8px 12px;white-space:nowrap;pointer-events:none}@media(hover:hover){.app .nav .fam-m:hover{background:var(--ctl)}}
 .nav .ct{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}.side .nav .ct{color:inherit;opacity:.8}
 .foot{margin-top:auto}
 /* toolbar */
@@ -367,7 +367,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* Tablets and narrow windows: the sidebar becomes a slim rail, so every service fits */
 @media(min-width:761px) and (max-width:1100px){
 .app{--m:24px}.side{width:84px;padding:16px 7px 12px 8px}.app .side .brand{justify-content:center;font-size:0;gap:0;margin-bottom:16px}.side .brand img{width:36px;height:36px}.side .find{display:none}.app .side button.find{display:flex;flex:none;flex-direction:column;justify-content:center;gap:4px;height:52px;margin:0 0 4px;padding:0;background:none;font-size:11px}.side button.find>span{opacity:1}.app .side .fw{display:block}.side .find .hint{display:none}.side button.find svg{width:18px;height:18px;color:var(--accink)}
-.app .side .nav{gap:4px}.app .side .nav :is(a,.out,.fam-m){position:relative;flex-direction:column;justify-content:center;gap:4px;height:52px;padding:0;font-size:11px;font-weight:500}.app .side .fam-m{line-height:1.1}.side .fam-m :is(.sw,.fw2){display:none}.app .side .fam-m[aria-checked=true]{background:var(--fill);color:#fff}.side .fam-m[aria-checked=true] svg{color:#fff}.side .nav .ct{position:absolute;margin:0;left:calc(50% + 12px);top:4px;font-size:11px}
+.app .side .nav{gap:4px}.app .side .nav :is(a,.out,.fam-m){position:relative;flex-direction:column;justify-content:center;gap:4px;height:52px;padding:0;font-size:11px;font-weight:500}.side .fam-m svg{display:none}.app .side .fam-m .sw{order:-1;margin:0}.app .side .fam-m{letter-spacing:-.02em}.side .nav .ct{position:absolute;margin:0;left:calc(50% + 12px);top:4px;font-size:11px}
 .tool{gap:16px}.app .end .pop{width:128px}
 }
 /* Fingers need bigger targets than a mouse */
