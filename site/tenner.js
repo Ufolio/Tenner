@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.95.2';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.96.0';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -806,10 +806,10 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
     const sc = new Map(); for (const [c] of S) for (const w of ['tv', 'movie']) (ch[c]?.[w] || []).forEach((x, i) => sc.set(x.k, (sc.get(x.k) || 0) + 10 - i + (x.mv === 'new' ? 5 : Math.max(0, +x.mv || 0) * 3)));
     return pl.filter((t) => !had.has(t.k)).sort((a, b) => (sc.get(b.k) || 0) - (sc.get(a.k) || 0) || b.pop - a.pop).slice(0, 18);
   }
-  // two rows by genre: yours once Tenner knows enough, or else one genre for everyone that changes each day. Nothing you've saved, watched, started or skipped, and nothing twice
+  // two rows by genre: yours once Tenner knows enough, or else one genre for everyone that changes each day. Nothing you've loved, saved, watched, started or skipped, and nothing twice
   function byGenre(pl, had) {
     if (s.genre) return [];
-    const like = tastes(pl), top = like[0]?.[1] || 1, no = st.swipes.live(), left = pl.filter((t) => !had.has(t.k) && !savedSet.has(t.k) && !seen(t.k) && !prog[t.k] && !no[t.k] && t.r >= 6.5);
+    const like = tastes(pl), top = like[0]?.[1] || 1, no = st.swipes.live(), stars = st.stars.map(), left = pl.filter((t) => !had.has(t.k) && !savedSet.has(t.k) && !stars[t.k]?.[0] && !seen(t.k) && !prog[t.k] && !no[t.k] && t.r >= 6.5);
     const sc = (t) => t.r * Math.log(10 + t.pop) * (1 + like.reduce((n, [g, v]) => n + (mainly(t, g) ? v / top : 0), 0)), of = (g) => left.filter((t) => mainly(t, g) && !had.has(t.k)), enough = (g) => of(g).length >= 8, out = [];
     const put = (g, name) => { const l = of(g).sort((a, b) => sc(b) - sc(a)).slice(0, 14); l.forEach((t) => had.add(t.k)); out.push(shelf(name, l.map((t) => cardOf(t, { sub: [W[t.type], t.year].filter(Boolean).join(', ') })), { all: '#browse/' + slug(g) })); };
     const [a, b] = like.map(([g]) => g).filter(enough); if (a) put(a, `${CALL[a][0]} We Think You’ll Love`);
@@ -817,11 +817,11 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
     return a ? out : ['', ...out];
   }
   function forYou(pl) {
-    const like = new Map(), add = (k, n) => (T.get(k)?.g || []).slice(0, 2).forEach((g) => like.set(g, (like.get(g) || 0) + n));
-    savedSet.forEach((k) => add(k, 1)); Object.entries(st.stars.map()).forEach(([k, v]) => v?.[0] && add(k, 3)); Object.keys(seenMap).forEach((k) => seen(k) && add(k, 1));
+    const like = new Map(), add = (k, n) => (T.get(k)?.g || []).slice(0, 2).forEach((g) => like.set(g, (like.get(g) || 0) + n)), stars = st.stars.map();
+    savedSet.forEach((k) => add(k, 1)); Object.entries(stars).forEach(([k, v]) => v?.[0] && add(k, 3)); Object.keys(seenMap).forEach((k) => seen(k) && add(k, 1));
     if (!like.size) return [];
     const sc = (t) => t.g.slice(0, 2).reduce((n, g) => n + (like.get(g) || 0), 0) * (t.r || 5);
-    return pl.filter((t) => !savedSet.has(t.k) && !seen(t.k) && sc(t)).slice(0, 300).sort((a, b) => sc(b) - sc(a)).slice(0, 14);
+    return pl.filter((t) => !savedSet.has(t.k) && !stars[t.k]?.[0] && !seen(t.k) && sc(t)).slice(0, 300).sort((a, b) => sc(b) - sc(a)).slice(0, 14);
   }
   // Home is drawn often and these rows take some working out, so they're kept until the charts, the filters or something of yours changes
   let pickKey = '', pickRows = [], pickHad = [];
