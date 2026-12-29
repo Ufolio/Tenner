@@ -236,7 +236,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   main.addEventListener('change', async (e) => { if (e.target.id !== 'acName') return; const name = e.target.value.trim(); if (!name) { e.target.value = me?.user.name || ''; return; } try { await change('PATCH', '/me', { name }, 'Saved'); } catch (x) { if (me && e.target.value.trim() === name) e.target.value = me.user.name || ''; fail(x); } });
   main.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') tip(!!e.target.closest('.sync')); }); main.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') tip(false); });
   main.addEventListener('focusin', (e) => { if (e.target.matches('.sync button:focus-visible')) tip(true); }); main.addEventListener('focusout', (e) => { if (e.target.matches('.sync button')) tip(false); }); main.addEventListener('scroll', () => tip(false), { passive: true });
-  addEventListener('click', (e) => { if (!e.target.closest?.('.sync')) tip(false); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') tip(false); });
+  addEventListener('click', (e) => { if (!e.target.closest?.('.sync')) tip(false); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') tip(false); }); addEventListener('resize', () => tip(false));
   addEventListener('tn:locked', () => { if (!me && A.token() && !A.locked() && shown === 'me') load(); });
   for (const n of ['tn:out', 'tn:gone']) addEventListener(n, () => draw());   // (deleted on another device: the card says so, so the page needn't say you're signed out)
   addEventListener('tn:account', () => {

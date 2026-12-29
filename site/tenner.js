@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.13';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.14';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -203,7 +203,7 @@
   // how Tonight was set, for this visit: signing in is a page of its own, and coming back from it would start again at Just Me
   const TON = 'tenner-tonight'; try { const [m, n, w] = JSON.parse(sessionStorage.getItem(TON)); if (m === 'deck') s.mode = m; if (n >= 20 && n <= 200) s.time = +n; if (/^(two|fam)$/.test(w)) s.who = w; } catch {}
 
-  const HOME = () => s.view === 'home', kindSeg = () => `${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}`;
+  const HOME = () => s.view === 'home', kindSeg = () => `${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${onStage() ? '' : pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}`;   // (Browse has its genres on the page)
   const filtBtn = () => btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' });
   const roomy = matchMedia('(min-width:1220px),(min-width:980px) and (max-width:1100px)');   // the top row has space for everything: otherwise the day, Hide Watched and the rest are on the line under it
   const small = matchMedia('(max-width: 760px)');   // a phone: Settings is a sheet over the page you're on
@@ -521,47 +521,30 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
 <div class="page">${opens('out-now', 'New This Week', byDay(arrived().filter((x) => x.k !== p.k), false), landed)}${opens('coming-up', 'Coming Soon', byDay(coming().filter((x) => x.k !== p.k), true), dated)}${rest}</div></main>`;
   }
 
-  // ---------- Browse on computers: a wall of genres, each with a page of its own ----------
+  // ---------- Browse: a stage, with a genre's picture behind its list of genres and its titles ----------
   let hallsFor = '', hallsOf = [];
-  function wall() {   // every genre with something in it: the most first, each with its most watched title's picture
+  function wall() {   // every genre with something in it, always in the same order, each with its most watched title's picture
     const id = popId('') + settledData + full; if (id === hallsFor) return hallsOf;
     const g = s.genre; let l; if (g) { s.genre = ''; l = ranked(); if (full > 1) l.push(...far.filter((t) => t.far && ok(t))); s.genre = g; } else l = everything(); hallsFor = id;
     const by = new Map(Object.keys(HALLS).map((g) => [g, []])); for (const t of l) for (const g of hallsIn(t.g)) by.get(g).push(t);
-    hallsOf = [...by].map(([name, in_]) => ({ name, n: in_.length, in_ })).filter((x) => x.n > 2).sort((a, b) => b.n - a.n);
-    const used = new Set(), free = (t) => t.bd && !used.has(t.k);
-    if (settledData) for (const x of hallsOf.slice().reverse()) {   // the smallest choose first; a title really about it before one that only touches on it
+    hallsOf = [...by].map(([name, in_]) => ({ name, n: in_.length, in_ })).filter((x) => x.n > 2);
+    const used = new Set(), free = (t) => t.bd && t.k !== PIN.k && !used.has(t.k);   // (never the banner's own picture)
+    if (settledData) for (const x of hallsOf.slice().reverse()) {   // the last ones, which are the smallest, choose first; a title really about it before one that only touches on it
       x.t = x.in_.find((t) => free(t) && hallIn.get(t.g[0])?.includes(x.name)) || x.in_.find(free) || x.in_.find((t) => t.bd); if (x.t) used.add(x.t.k);
     }
     return hallsOf;
   }
-  function spans(n) {   // four across, however many there are, with no gaps
-    if (n < 4) return [['w4 h2'], ['w2 h2', 'w2 h2'], ['w2 h2', 'w2', 'w2']][n - 1] || [];
-    const out = ['w2 h2', 'w2', '', '']; let left = n - 4, i = 0;
-    if (left % 3 === 1) { if (left > 1) { out.push('', '', '', ''); left -= 4; } else { out.push('w4'); left = 0; } }
-    for (; left > 2; left -= 3) out.push(...(i++ % 2 ? ['', '', 'w2'] : ['w2', '', '']));
-    if (left) out.push('w2', 'w2'); return out;
+  // on it unless something's being searched for, in the box on the results page
+  const onStage = () => s.view === 'browse' && !!data.browse && !s.q.trim() && !document.activeElement?.matches('[data-i=q]');
+  // what's behind it: the genre's own most watched title, or for all of them the most watched that isn't in the banner or behind a genre
+  const stageOf = (g = s.genre) => !settledData ? null : (g && wall().find((w) => w.name === g)?.t) || popular().find((t) => t.bd && t.k !== PIN.k && !wall().some((w) => w.t === t)) || null;
+  function stage(n, tools, list) {
+    const l = wall(), t = stageOf(), one = (v, name) => `<button type="button" data-k="g-${slug(v) || 'all'}" ${act('genre', v)} aria-pressed="${s.genre === v}">${name}</button>`;
+    return `<main class="home stage" data-k="stg"><section class="hero" aria-hidden="true"><div class="art">${t ? layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('') : ''}</div></section>
+<div class="page"><div class="st-h"><h1>${esc(s.genre) || 'Browse'}</h1><p role="status">${n || '\u00a0'}</p>${small.matches ? btn('lucky', 'Pick for Me') : ''}</div>
+${l.length ? `<div class="gs" role="group" aria-label="Genre">${one('', 'All')}${l.map((x) => one(x.name, esc(x.name))).join('')}</div>` : ''}
+<div class="st-b">${small.matches ? '' : `<div class="st-t">${seg('sort', s.sort, SORTS(), 'Sort by')}<div class="r">${tools}</div></div>`}${list}</div></div></main>`;
   }
-  function halls() {
-    const l = wall(), c = spans(l.length);
-    return l.length ? `<div class="halls" data-k="halls">${l.map((x, i) => { const to = `#browse/${slug(x.name)}`, pic = x.t ? `${IMG}${c[i] ? 'w1280' : 'w780'}${x.t.bd}` : ''; return `<a class="hall ${c[i]}" data-k="${slug(x.name)}" href="${to}" ${act('go', to)}>${x.t ? `<span class="hall-g" style="background-image:url(${pic})"></span>` : ''}<span class="hall-b">${x.t ? im(pic) : ''}<span class="hall-l"></span><span class="hall-t"><b>${esc(x.name)}</b><i>${many(x.n, 'title')}</i></span></span></a>`; }).join('')}</div>` : '';
-  }
-  // a genre leans towards the pointer, with light on it where the pointer is. x and y: where on it, -1 to 1; o: how far it's lifted
-  const leans = new Map(); let leanAt = 0;
-  const leanSet = () => { for (const [el, v] of leans) for (const k of ['x', 'y', 'o']) el.style.setProperty(`--${k}`, v[k].toFixed(4)); };
-  function lean(el, x = 0, y = 0) {   // el: the one it's over, if any. The rest settle back
-    for (const [e, v] of leans) if (e !== el) v.to = [0, 0, 0];
-    if (el) { if (!leans.has(el)) leans.set(el, { x: 0, y: 0, o: 0 }); leans.get(el).to = [x, y, 1]; }
-    if (leans.size && !leanAt) { leanAt = performance.now(); requestAnimationFrame(leanOn); }
-  }
-  function leanOn(t) {
-    const f = 1 - Math.exp(-Math.min(50, Math.max(1, t - leanAt)) / 95); let going = false; leanAt = t;
-    for (const [el, v] of leans) {
-      let far = 0; ['x', 'y', 'o'].forEach((k, i) => { const d = v.to[i] - v[k]; far = Math.max(far, Math.abs(d)); v[k] += d * f; });
-      if (far > .002) going = true; else if (!v.to[2] || !el.isConnected) { leans.delete(el); el.removeAttribute('style'); }
-    }
-    leanSet(); if (going) requestAnimationFrame(leanOn); else leanAt = 0;
-  }
-  const hallPic = () => { if (small.matches || s.view !== 'browse' || s.q || !s.genre || !data.browse) return null; const x = wall().find((w) => w.name === s.genre); return x?.t || popular().find((t) => t.bd) || null; };
   function hallPage(t, n, tools, list, g = s.genre, said = { pop: `Popular in ${g}`, top: `Top Rated in ${g}`, new: `Newest in ${g}`, az: `${g}, A to Z` }) {
     return `<main class="home hallp" data-k="hall-${t.k}"><section class="hero" aria-label="${esc(g)}"><div class="art" aria-hidden="true">${backdrop(t)}</div><div class="tx"><h1${g.length > 16 ? ' class="long"' : ''}>${esc(g)}</h1><p class="ln" role="status">${n}</p></div></section>
 <div class="page"><section data-k="all"><div class="hd"><h2>${esc(said[s.sort])}</h2><div class="r">${tools}</div></div>${list}</section></div></main>`;
@@ -846,7 +829,6 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   const chartWall = () => [...new Set([ch.all, ...Object.values(ch)].flatMap((c) => [...(c?.tv || []), ...(c?.movie || [])]).map((x) => T.get(x.k)))].filter(allowed).slice(0, 20).map((x) => x.img);   // the posters that drift behind Settings, and a locked Watchlist: the UK's charts, then every service's (Family Mode leaves few of the UK's)
   const SCORES = [['0', 'Any Score'], ['6', '6 and Up'], ['7', '7 and Up'], ['8', '8 and Up']], SORTS = () => [['pop', s.view === 'collection' ? firstOf(setOf.get(s.set)) : s.q ? 'Best Match' : 'Popular'], ['top', 'Top Rated'], ['new', 'Newest'], ['az', 'A to Z']];
   // Browse on phones: the same genres in one row
-  const genreRow = () => { const l = wall(); return l.length ? `<div class="row gen" role="group" aria-label="Genre">${l.map((x) => `<button type="button" data-k="g-${slug(x.name)}" ${act('genre', x.name)} aria-pressed="${s.genre === x.name}">${x.t ? im(`${IMG}w300${x.t.bd}`) : ''}<span>${esc(x.name)}</span></button>`).join('')}</div>` : ''; };
   // Home's still on its way (a splash to come, so the bar above is clear), or it couldn't be fetched. Family Mode's ratings come with the second lot of data
   const homeLost = () => !data.trending && !data.browse && lost.has('trending') && lost.has('browse'), homeWaits = () => !homeLost() && ((!data.trending && !data.browse) || (locked && !settledData && !popular().length));
   const V = {
@@ -949,18 +931,17 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
       // opened by its link, a search waits up to four seconds for what goes above it (the banner, people and collections), not to be pushed down by them
       whole ||= !q || (loadedAt && Date.now() - loadedAt > 4e3) || (((settledData && setsAt > 1) || lost.has('collections')) && (q.length < 2 || asked.get(`/people?q=${encodeURIComponent(words)}`)?.d !== undefined)); if (!whole) { loadSets(); l = []; clearTimeout(wholeAt); wholeAt = setTimeout(draw, 4100); }
-      const cut = l.slice(0, s.max), pic = hallPic();
-      const lucky = btn('lucky', 'Pick for Me'), tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
-      const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [!small.matches && W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : !whole ? ghosts() : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
+      const cut = l.slice(0, s.max);
+      const lucky = btn('lucky', 'Pick for Me'), sorts = pop('sort', s.sort, SORTS(), 'Sort by'), score = pop('min', s.min, SCORES, 'Score'), look = seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as');
+      const on = onStage(), mid = on ? band() + (s.genre ? '' : setRow()) : '';   // the banner and the collections sit among the posters, a row or two down
+      const got = cut.length ? (s.as === 'list' ? `${mid}<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t, i) => (i === 6 ? mid : '') + cardOf(t, { sub: q ? [!small.matches && W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}${cut.length < 7 ? mid : ''}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : !whole ? ghosts() : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
       const n = busy && !l.length ? 'Searching…' : (!whole || failed || filling()) && !l.length ? '' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
-      if (pic) return hallPage(pic, n, lucky + tools, got);
+      if (on) return stage(n, score + look + lucky, cut.length ? got : got + mid);
       if (!q || (!hush && !busy)) counted = n; const count = `<span aria-hidden="true">${n}</span><span class="sr" role="status">${counted}</span>`;   // (screen readers hear it once you pause, not at every letter)
       const find = `<label class="find wide-f">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">${window.tnFrame.hint}</label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
       const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => hit(c.name, q) > 1 && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
-      // on phones the choices are in Filter, and the genres are a row of pictures to tap
-      if (small.matches) return `<main class="page" data-k="br"><div class="hd"><h1>${s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>${find}${q ? '' : genreRow()}${band()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l">${count}</p>${got}</main>`;
-      // the wall, then everything; a search puts what it finds in their place
-      return `<main class="page" data-k="br"><div class="hd wrap"><div><h1>Browse</h1></div>${find}<div class="r flt">${lucky}</div></div>${band()}${q ? folk + named : s.genre ? '' : setRow() + halls()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${tools}</div></div>${got}</section></main>`;
+      if (small.matches) return `<main class="page" data-k="br"><div class="hd"><h1>Browse</h1><div class="r">${lucky}</div></div>${find}${band()}${folk}${named}<p class="dim count-l">${count}</p>${got}</main>`;
+      return `<main class="page" data-k="br"><div class="hd wrap"><div><h1>Browse</h1></div>${find}<div class="r flt">${lucky}</div></div>${band()}${folk}${named}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${score}${sorts}${look}</div></div>${got}</section></main>`;
     },
     watchlist() {
       if (!st.account.token()) return `<main class="page" data-k="wl">${wallOf(chartWall())}<div class="hd"><h1>Watchlist</h1></div>${none('Start Your Watchlist', 'Save shows and films to watch later. It’s free, and only you can see it unless you share it.', '<a class="btn pri" href="account.html?in&amp;to=watchlist">Sign In</a>')}</main>`;
@@ -1358,12 +1339,12 @@ ${all}</div>`;
       const lit = home ? layers(h.k) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map(({ k, id }) => `<div class="glow" data-k="${id}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     }
     else { const on = app.style.getPropertyValue('--wash'); const p = home ? h : !on && heroes[hi]; if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!app.style.getPropertyValue('--wash')); }
-    paint(side, sideOf(tab, deep || one || s.view === 'collection' || (s.view === 'browse' && s.genre && !s.q.trim())));
+    paint(side, sideOf(tab, deep || one || s.view === 'collection' || (s.view === 'browse' && s.hall && !!s.genre)));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && asked.get(`/title/${s.id}`)?.d === undefined) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
-    topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && !!data.trending && !(locked && settledData && !data.titles)) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
+    topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && !!data.trending && !(locked && settledData && !data.titles)) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || onStage() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
     const bar = !(s.view === 'settings' || deep), slim = !/^(home|top10)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar);   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
     app.classList.toggle('decked', s.view === 'tonight' && s.mode === 'deck');
-    paint(topEl, `<div class="mob">${deep || one || s.view === 'collection' ? backOf : ''}${brandOf}${deep ? (it?.title ? endsOf(s.id) : '') : `${s.view === 'top10' ? '' : famOn()}${/^(home|top10|settings)$/.test(s.view) ? '' : filtBtn()}${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}${s.view === 'browse' ? '' : `<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button>`}<a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${!bar ? '' : !small.matches && !HOME() ? notch() : `<div class="tool">${s.view === 'top10' ? `${which()}${showSeg()}${famOn()}${filtBtn()}` : !HOME() ? '' : `<div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Your streaming services. Switch off the ones you don’t have"><button type="button" class="svc word" data-k="all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services">All</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} data-k="${k}" aria-pressed="${!mine.length || mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div>`}${HOME() ? `<div class="end">${kindSeg()}</div>` : ''}${HOME() ? filtBtn() : ''}</div>`}`);
+    paint(topEl, `<div class="mob">${deep || one || s.view === 'collection' ? backOf : ''}${brandOf}${deep ? (it?.title ? endsOf(s.id) : '') : `${famOn()}${/^(home|top10|settings)$/.test(s.view) || (s.view === 'watchlist' && !st.account.token()) ? '' : filtBtn()}${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}${s.view === 'browse' && !onStage() ? '' : `<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button>`}<a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${!bar ? '' : !small.matches && !HOME() ? notch() : `<div class="tool">${s.view === 'top10' ? `${which()}${showSeg()}${filtBtn()}` : !HOME() ? '' : `<div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Your streaming services. Switch off the ones you don’t have"><button type="button" class="svc word" data-k="all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services">All</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} data-k="${k}" aria-pressed="${!mine.length || mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div>`}${HOME() ? `<div class="end">${kindSeg()}</div>` : ''}${HOME() ? filtBtn() : ''}</div>`}`);
     const inside = $('.notch>div', topEl); if (inside && inside !== notchIn) { notchIn = inside; notchFits.disconnect(); notchFits.observe(notchIn); }
     const l = $('.svcs', topEl); if (l && l !== strip) { strip = l; if (stripX) l.scrollLeft = stripX; }   // back from a page without the services: they're where you left them
     const f = body.contains(document.activeElement) && document.activeElement !== body && document.activeElement;
@@ -1383,7 +1364,6 @@ ${all}</div>`;
     const name = t || (/^(title|collection)$/.test(s.view) && $('.none h2', body)?.textContent);   // (a link to something that's gone says so)
     document.title = name ? `${name} · Tenner` : 'Tenner: The UK’s Top 10 Shows and Films';
     if (!rest) watchEnd(); inRow();
-    if (leans.size) leanSet();   // drawing clears it
     if (lastY > 24 || app.classList.contains('down')) clear();
     const on = s.sheet ? 'settings' : s.view; if (on === 'settings' && drawnFor !== on) heed();
     drawnFor = on;
@@ -1453,8 +1433,8 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   const toMenu = () => { if (s.view !== 'title') return; now(); $('[data-a=menu]', body)?.focus({ preventScroll: true }); };   // the choice you made has gone with its menu
   const toastIt = () => { if (!s.toast) live.classList.remove('kept'); paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}${s.undo ? `<button type="button" class="und" ${act('undo')}>Undo</button>` : ''}</div>` : ''); };   // (going again, it's drawn by itself: the page under it may be scrolling)
   const say = (m, undo = null) => { clearTimeout(tt); s.toast = m; s.undo = undo; s.bye = false; draw(); tt = setTimeout(() => { s.bye = true; toastIt(); tt = setTimeout(() => { s.toast = ''; s.undo = null; s.bye = false; toastIt(); }, 240); }, undo ? 8000 : 2600); };
-  // Browse's genres on a phone: the chosen one's in sight on a page opened by a link or with Back, and again if the row's order changes as more titles arrive
-  const inRow = () => { const p = small.matches && s.view === 'browse' && s.genre && $('.gen', body), b = p && $('[aria-pressed=true]', p), id = b && s.genre + b.offsetLeft; if (!b || p._id === id) return; p._id = id;
+  // Browse's genres in a row: the chosen one's in sight on a page opened by a link or with Back, and again if the row's order changes as more titles arrive
+  const inRow = () => { const p = s.view === 'browse' && s.genre && $('.gs', body), b = p && $('[aria-pressed=true]', p), id = b && s.genre + b.offsetLeft; if (!b || p._id === id) return; p._id = id;
     const r = p.getBoundingClientRect(), x = b.getBoundingClientRect(); if (x.left < r.left || x.right > r.right) p.scrollLeft += x.left + x.width / 2 - r.left - r.width / 2; };
 
   const toTop = () => { body.scrollTop = 0; }, unslide = (not = '') => slid.forEach((r) => { if (body.contains(r) && !(not && r.matches(not))) r.scrollLeft = 0; });
@@ -1466,7 +1446,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     const all = [...rows()].reverse(), i = all.findIndex(([, e]) => at(e) + e.offsetHeight > from + 120);
     const top = all[i] ? at(all[i][1]) : 1 / 0, was = top > (all[i]?.[0] ? body.clientHeight : from + 120) ? [] : [...all.slice(i), ...all.slice(0, i).reverse()].map(([n]) => n);   // the row you're on, then the ones after and before it: if it goes, the first of those still there takes its place
     return () => { const now = rows(), n = was.find((x) => now.has(x)), e = now.get(n); body.scrollTop = e ? body.scrollTop + at(e) - (e.matches('.shelf') ? top : Math.max(top, from + 16)) : y; lastY = body.scrollTop; }; };
-  const refilter = () => { const stay = spot(); soften(() => { s.hero = 0; heroes = []; s.max = STEP; arm(); opening = body.scrollTop < 24; now(); stay(); unslide('.gen'); }, body.scrollTop < 300); };
+  const refilter = () => { const stay = spot(); soften(() => { s.hero = 0; heroes = []; s.max = STEP; arm(); opening = body.scrollTop < 24; now(); stay(); unslide('.gs'); }, body.scrollTop < 300); };
   const anew = () => { if (/^(top10|title|settings)$/.test(s.view)) draw(); else refilter(); };   // Family Mode and Settings can be used on any page: these three aren't lists to keep a place in
   const share = async (o) => { if (navigator.share) { try { await navigator.share(o); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(o.url || o.text); say('Link copied'); } catch { say('Couldn’t copy the link'); } };
   const keepNote = (t, v) => { if (!st.notes.set(asSaved(t), v.slice(0, 280))) say(fullOf(st.notes)); };
@@ -1515,16 +1495,16 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     unseen() { s.unseen = !s.unseen; st.put('tenner-top-unseen', s.unseen ? '1' : null); draw(); }, dice, chartCard, pickOut(k) { s.spot = k; now(); }, open10: (k) => go(`?t=${k}`),
     undo() { const l = s.undo; if (!l) return; setMine(l); anew(); say('Put back'); },
     filter() { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
-    genre(v) { s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { addEventListener('popstate', () => setTimeout(v === 'dice' ? dice : chartCard), { once: true }); back(); },   // once the sheet has gone
+    genre(v) { if (s.genre === v && s.view === 'browse' && !s.filt) return; s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { addEventListener('popstate', () => setTimeout(v === 'dice' ? dice : chartCard), { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
     allSvc() { if (tapped[0] === 'all' && Date.now() - tapped[1] < 500) return; tapped = ['all', Date.now()]; const was = mine; let to = []; if (was.length) st.put(HAD, JSON.stringify(was)); else try { const l = JSON.parse(st.get(HAD)); to = S.map(([k]) => k).filter((k) => l.includes(k)); } catch {} if (!was.length && !to.length) return; if (setMine(to)) { anew(); say(to.length ? 'Back to your services' : 'Showing every service', was); } },   // (a second tap goes back to the ones you had)
     svc: flip,
     mine: flip, tab(v) { s.tab = v; draw(); $('.sh-b', sheet.el).scrollTop = 0; },
     kind(v) { s.kind = v; st.put('tenner-kind', v || 'both'); refilter(); }, clear() { const was = narrowed(); s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.min = '0'; if (s.hall || !was) go('#browse'); refilter(); place(); },
-    noBand(v, el) { const t = leads(), key = el.matches(':focus-visible'); if (!t) return; s.noBand = t.k; st.put('tenner-band-off', t.k); const then = !calm() && flow('.page>[data-k]', true); now(); if (then) then(); if (key) $('.page :is(a,button,input)', body)?.focus(); },
+    noBand(v, el) { const t = leads(), key = el.matches(':focus-visible'); if (!t) return; s.noBand = t.k; st.put('tenner-band-off', t.k); const then = !calm() && flow('.page>[data-k],.stage .grid>*', true); now(); if (then) then(); if (key) $('.page :is(a,button,input)', body)?.focus(); },
     whole(v) { s.whole = s.whole.includes(v) ? s.whole.replace(v, '') : s.whole + v; now(); $(`[data-a=whole][data-v="${v}"]`, body)?.focus({ preventScroll: true }); },
     dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
-    save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
+    save, sort(v) { s.sort = v; s.max = STEP; place(); soften(now); }, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
     lucky() { const l = everything().filter((t) => !seen(t.k) && (t.v ?? 300) >= 100 && (t.r || 0) >= Math.max(6, +s.min)), t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); else say('Nothing to pick from. Try fewer filters'); },
@@ -1580,7 +1560,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
   });
-  app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'svc') { toChart(v); return; } if (k === 'quiet') st.prefs.set('quiet', v); else { s[k] = v; if (k === 'genre') { if (s.view === 'browse' && !s.q && !small.matches) go(v ? `#browse/${slug(v)}` : '#browse'); else refilter(); return; } s.max = STEP; if (k === 'sort' || k === 'min') { place(); soften(now); if (small.matches) toTop(); return; } } draw(); });
+  app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'svc') { toChart(v); return; } if (k === 'quiet') st.prefs.set('quiet', v); else { s[k] = v; if (k === 'genre') { refilter(); return; } s.max = STEP; if (k === 'sort' || k === 'min') { place(); soften(now); if (small.matches) toTop(); return; } } draw(); });
   let typing = 0, hush = 0, noting = 0, timing = 0;
   app.addEventListener('input', (e) => {
     const k = e.target.dataset?.i, v = e.target.value;
@@ -1594,12 +1574,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     }
     if (k === 'note') { const t = T.get(e.target.dataset.v); clearTimeout(noting); noting = setTimeout(() => { noting = 0; if (t && st.account.token()) keepNote(t, v.trim()); }, 500); }
   });
-  for (const ev of ['pointerover', 'pointermove', 'pointerleave']) body.addEventListener(ev, (e) => {
-    const el = ev !== 'pointerleave' && e.pointerType === 'mouse' && !app.classList.contains('still') && e.target.closest?.('.hall'); if (!el && !leans.size) return;
-    const b = el && el.getBoundingClientRect(); lean(el || null, b && (e.clientX - b.left) / b.width * 2 - 1, b && (e.clientY - b.top) / b.height * 2 - 1);
-  }, { passive: true });
-  body.addEventListener('focusin', (e) => { if (e.target.matches('.hall:focus-visible') && !app.classList.contains('still')) lean(e.target); });
-  body.addEventListener('focusout', (e) => { if (e.target.matches('.hall')) lean(null); });
+  body.addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest?.('.gs button'), t = b && stageOf(b.dataset.v); if (t) seePic(t); }, { passive: true });   // a genre you point at: its picture's fetched, so it's there the moment you pick it
   body.addEventListener('focusout', (e) => { if (s.menu && e.relatedTarget && e.target.closest('.rel') && !e.relatedTarget.closest('.rel')) { s.menu = ''; draw(); } });   // Tab past the end of the menu puts it away: it covers what's under it
   app.addEventListener('focusout', (e) => { if (e.target.dataset?.i === 'note') { if (!noting) { setTimeout(() => { body._h = ''; draw(); }); return; } clearTimeout(noting); noting = 0; const t = T.get(e.target.dataset.v), v = e.target.value.trim().slice(0, 280); if (t && st.account.token() && v !== (st.notes.get(t.k)?.[0] || '')) keepNote(t, v); } });
   addEventListener('pagehide', () => { if (noting) document.activeElement?.blur(); });   // the last words of a note, typed as you leave
