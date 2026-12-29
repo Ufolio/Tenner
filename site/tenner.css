@@ -151,7 +151,7 @@ main{animation:arrive .22s ease-out}@keyframes arrive{from{opacity:.45}}.shelf{a
 .app ::placeholder{color:var(--dim);opacity:1}
 .rel{position:relative}
 .menu{transform-origin:0 0;animation:pop .16s var(--ease);position:absolute;top:36px;left:0;z-index:9;background:var(--menu);border-radius:var(--r3);padding:4px;min-width:210px;box-shadow:var(--rim),0 12px 36px rgba(0,0,0,.35)}
-.app .menu button{display:flex;gap:8px;align-items:center;height:28px;width:100%;padding:0 8px;border-radius:var(--r2)}
+.app .menu button{white-space:nowrap;display:flex;gap:8px;align-items:center;height:28px;width:100%;padding:0 8px;border-radius:var(--r2)}
 .app .menu button:hover,.app .menu button:focus-visible{background:var(--fill);color:#fff;outline:0}
 .app .veil{position:fixed;inset:0;z-index:8;width:100%;height:100%;outline:0!important}
 /* tonight */

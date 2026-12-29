@@ -12,7 +12,8 @@
 //                                 stretched from the password (PBKDF2, 310,000 rounds); only a salted hash of it is kept
 //   POST /me/password { email, key } (add or change), DELETE /me/password
 //   POST /auth/logout
-//   POST /me/handoff            → { token, to }: a session of its own for Tenner TV
+//   POST /me/prove                { key }, { id, credential } or { google } (the current password, a passkey or Google again) → { ok }; {} asks
+//                                 whether it's needed, { later: true } → { from } (see "making sure it's you"). What needs it answers 403 with `prove`
 //   GET  /me                      → { user, data, passkeys, sessions }
 //   PATCH /me                     { name?, hue? }
 //   PUT  /me/data                 { data } → { data } (merged with what's stored, and the result for this device)
@@ -23,6 +24,7 @@
 //   GET  /share/:id               a shared Watchlist: { name, picture, hue, list }
 // A session is a random token kept on the device (no cookies); only a hash of it is stored here.
 // An account staff have locked, suspended or banned can't be used: see staff.js (gate, held, lockedIn, barred).
+import { mailButton, mailPage } from '../../scripts/mail.mjs';
 import { gate, held, heldIds, lockedIn, barred, isStaff, tidy } from './staff.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -35,6 +37,10 @@ const now = () => Date.now();
 const SESSION_IDLE = 180 * 864e5;
 // links in Tenner's emails always point at the real site, whatever address the request came from
 const SITE = 'https://tenner.stream';
+// what a browser sends is read through these two: if it can't be read, that's a 400, and never a mistake of ours (500)
+class Bad extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
+const given = async (f) => { try { return await f(); } catch (e) { throw e instanceof Bad || (e.constructor === Error && e.message !== 'CBOR') ? e : new Bad('That didn’t arrive as it should. Try again'); } };
+const str = (v, n = 4000) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : '');
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 // the site's own name for passkeys: tenner.stream (also for www.), or whichever allowed address it's opened on
@@ -91,13 +97,10 @@ function derToRaw(der) {
   let i = 2; const part = () => { i++; let len = der[i++]; let v = der.slice(i, i + len); i += len; while (v.length > 32 && v[0] === 0) v = v.slice(1); const out = new Uint8Array(32); out.set(v, 32 - v.length); return out; };
   const r = part(), s = part(); const out = new Uint8Array(64); out.set(r); out.set(s, 32); return out;
 }
+const keyOf = (alg, jwk) => crypto.subtle.importKey('jwk', jwk, alg === -7 ? { name: 'ECDSA', namedCurve: 'P-256' } : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
 async function verifySig(alg, jwk, data, sig) {
-  if (alg === -7) {
-    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, derToRaw(sig), data);
-  }
-  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-  return crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, data);
+  const key = await keyOf(alg, jwk);
+  return alg === -7 ? crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, derToRaw(sig), data) : crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, data);
 }
 async function checkClient(cdjB64, type, challenge, origin) {
   const cd = JSON.parse(dec.decode(unb64u(cdjB64)));
@@ -108,28 +111,29 @@ async function checkClient(cdjB64, type, challenge, origin) {
 }
 
 // ---------- sessions ----------
+const bearer = (req) => (req.headers.get('authorization') || '').replace(/^Bearer ?/, '');
 async function sessionUser(req, env) {
-  const t = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+  const t = bearer(req);
   if (!t || t.length < 20) return null;
   const h = await hashToken(t);
-  const row = await env.DB.prepare('SELECT s.user_id, s.seen, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').bind(h).first();
+  const row = await env.DB.prepare('SELECT s.user_id, s.seen, s.created AS since, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').bind(h).first();
   if (!row || await held(env, row.user_id)) return null;
   if (now() - row.seen > SESSION_IDLE) { await dropAlerts(env, row.user_id, '', h); await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return null; }   // unused for six months: signed out
   if (now() - row.seen > 864e5) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE token = ?').bind(now(), h).run();
   return { ...row, token: h };
 }
-async function newSession(env, userId, req, name = '') {
+async function newSession(env, userId, req) {
   await gate(env, userId);   // every way in comes through here
   const t = rand(32), ua = req.headers.get('user-agent') || '';
-  const label = name || (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Browser');
+  const label = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Browser';
   // (asked again as it's written: the account may have been deleted, suspended or banned a moment ago)
   if (!(await env.DB.prepare("INSERT INTO sessions (token, user_id, label, created, seen) SELECT ?1, id, ?2, ?3, ?3 FROM users WHERE id = ?4 AND NOT EXISTS (SELECT 1 FROM holds WHERE user_id = ?4 AND kind != 'lock' AND (until IS NULL OR until > ?3))").bind(await hashToken(t), label, now(), userId).run()).meta.changes) { await gate(env, userId); throw new Error('That account has been deleted'); }
   return t;
 }
-// a colour for a new account's initials: blues, purples, pinks and greens
-const START_HUES = [200, 220, 250, 285, 310, 350, 15, 160, 190];
+// a colour for a new account's initials: one of the seven the account page offers (HUES in account.js)
+const START_HUES = [210, 265, 330, 5, 30, 145, 175];
 const startHue = () => START_HUES[Math.floor(Math.random() * START_HUES.length)];
-const publicUser = (u) => ({ name: u.name, picture: u.picture || null, hue: u.hue, google: !!u.google_sub, email: u.email || null, share_id: u.share_id || null, created: u.created });
+const publicUser = (u) => { if (!u) throw new Bad('That account has been deleted', 404); return { name: u.name, picture: u.picture || null, hue: u.hue, google: !!u.google_sub, email: u.email || null, share_id: u.share_id || null, created: u.created }; };
 
 // ---------- merging what a device has with what the account has ----------
 // watchlist: [{ k, type, title, year, poster, at }], removed: { k: when }, progress: { k: [s, e] | null }, pat: { k: when },
@@ -168,7 +172,7 @@ export function merge(a = {}, b = {}) {
   }
   if (da !== db) settings.digest = !!(da > db ? a : b).settings?.digest;
   return { v: 1, watchlist, removed, progress, pat, stars, swipes, services: (!a.sat && !a.services?.length ? b.services : newer('services', 'sat')) || [], sat: Math.max(a.sat || 0, b.sat || 0), settings, pt, pfat: Math.max(a.pfat || 0, b.pfat || 0), dat: Math.max(da, db),
-    tv: mergeTv(a.tv, b.tv), seen: mergeMarks(a.seen, b.seen, 3000), hidden: mergeMarks(a.hidden, b.hidden, 1000), notes: mergeMarks(a.notes, b.notes, 1000) };
+    seen: mergeMarks(a.seen, b.seen, 3000), hidden: mergeMarks(a.hidden, b.hidden, 1000), notes: mergeMarks(a.notes, b.notes, 1000) };
 }
 // what you've watched, what you're not interested in and your notes: { k: [on or note, when, title, year, poster] },
 // the newest change wins title by title; removals are forgotten after 120 days
@@ -178,33 +182,9 @@ function mergeMarks(a = {}, b = {}, max = 1000) {
   for (const k of Object.keys(out)) if (!out[k][0] && out[k][1] < cut) delete out[k];
   return Object.fromEntries(Object.entries(out).sort((x, y) => y[1][1] - x[1][1]).slice(0, max));
 }
-// Tenner TV's own things (tv.tenner.stream): pinned channels (the newest list wins, by pat) and programme reminders
-// (kept by id, a removal remembered in gone so other devices hear of it; finished programmes drop off). tenner.stream
-// doesn't send these, so its syncs leave them as they are.
-function mergeTv(a = {}, b = {}) {
-  a ||= {}; b ||= {};
-  const gone = { ...(a.gone || {}) }, t = now();
-  for (const [k, w] of Object.entries(b.gone || {})) if (!(gone[k] >= w)) gone[k] = w;
-  for (const k of Object.keys(gone)) if (gone[k] < t - 30 * 864e5) delete gone[k];
-  const byId = new Map();
-  for (const x of [...(a.rem || []), ...(b.rem || [])]) if (x?.id && (!byId.has(x.id) || (x.add || 0) > (byId.get(x.id).add || 0))) byId.set(x.id, x);
-  const rem = [...byId.values()].filter((x) => !(gone[x.id] >= (x.add || 0)) && x.end > t - 36e5).sort((x, y) => x.at - y.at).slice(0, 200);
-  const pb = (b.pat || 0) > (a.pat || 0);
-  return { pins: (pb ? b.pins : a.pins ?? b.pins) || [], pat: Math.max(a.pat || 0, b.pat || 0), rem, gone };
-}
 // a device whose clock is wrong can't date a change in the future: nothing later could ever undo it
 const at = (t) => Math.max(0, Math.min(+t || 0, now()));
 const newest = (when) => (x, y) => when(y) - when(x);
-function cleanTv(v) {
-  if (!v || typeof v !== 'object') return undefined;
-  const str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : '');
-  return {
-    pins: (Array.isArray(v.pins) ? v.pins : []).filter((n) => typeof n === 'string' && n.length <= 40).slice(0, 60), pat: at(v.pat),
-    rem: (Array.isArray(v.rem) ? v.rem : []).filter((x) => /^[a-z0-9.]{1,24}$/.test(x?.id) && +x.at && +x.end).slice(0, 200)
-      .map((x) => ({ id: x.id, t: str(x.t, 160), ch: str(x.ch, 40), ep: str(x.ep, 160) || undefined, at: +x.at, end: +x.end, add: at(x.add) })),
-    gone: Object.fromEntries(Object.entries(v.gone && typeof v.gone === 'object' ? v.gone : {}).filter(([k, w]) => /^[a-z0-9.]{1,24}$/.test(k) && +w).sort(newest((x) => +x[1])).slice(0, 400).map(([k, w]) => [k, at(w)])),
-  };
-}
 function cleanMarks(o, note, max = 1200) {
   const str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : '');
   return Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})
@@ -216,10 +196,11 @@ function cleanMarks(o, note, max = 1200) {
 function clean(d) {
   const str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : null);
   const back = new Map((Array.isArray(d?.watchlist) ? d.watchlist : []).map((x) => [x?.k, +x?.at || 0]));   // put back after it was removed
+  // (altv: Tenner TV's alerts, which has gone; pages opened before that still send it)
   // (again: when Start Again was pressed. Just before now at the latest, so skips made since, dated now, still count)
   return {
     watchlist: (Array.isArray(d?.watchlist) ? d.watchlist : []).filter((x) => /^[mt]\d{1,9}$/.test(x?.k)).sort(newest((x) => +x.at || 0)).slice(0, 600)
-      .map((x) => ({ k: x.k, type: x.type === 'movie' ? 'movie' : 'tv', title: str(x.title, 200) || '', year: str(String(x.year ?? ''), 4) || null, poster: /^https:\/\/image\.tmdb\.org\//.test(x.poster || '') ? x.poster.slice(0, 200) : null, at: at(x.at) })),
+      .map((x) => ({ k: String(x.k), type: x.type === 'movie' ? 'movie' : 'tv', title: str(x.title, 200) || '', year: str(String(x.year ?? ''), 4) || null, poster: /^https:\/\/image\.tmdb\.org\//.test(x.poster || '') ? x.poster.slice(0, 200) : null, at: at(x.at) })),
     removed: Object.fromEntries(Object.entries(d?.removed || {}).filter(([k, t]) => /^[mt]\d{1,9}$/.test(k) && +t && !(back.get(k) > +t)).sort(newest((x) => +x[1])).slice(0, 1000).map(([k, t]) => [k, at(t)])),
     progress: Object.fromEntries(Object.entries(d?.progress || {}).filter(([k]) => /^t\d{1,9}$/.test(k)).sort(newest((x) => +d.pat?.[x[0]] || 0)).slice(0, 1500).map(([k, v]) => [k, Array.isArray(v) ? v.slice(0, 2).map((n) => n | 0) : null])),
     pat: Object.fromEntries(Object.entries(d?.pat || {}).filter(([k, t]) => /^t\d{1,9}$/.test(k) && +t).sort(newest((x) => +x[1])).slice(0, 1500).map(([k, t]) => [k, at(t)])),
@@ -228,9 +209,8 @@ function clean(d) {
     swipes: Object.fromEntries(Object.entries(d?.swipes && typeof d.swipes === 'object' ? d.swipes : {})
       .filter(([k, v]) => /^[mt]\d{1,9}$/.test(k) && Array.isArray(v) && +v[1]).sort(newest((x) => +x[1][1])).slice(0, 2000).map(([k, v]) => [k, [v[0] ? 1 : 0, at(v[1])]])),
     services: (Array.isArray(d?.services) ? d.services : []).filter((k) => /^[a-z+]{2,20}$/.test(k)).slice(0, 20), sat: at(d?.sat),
-    settings: Object.fromEntries(Object.entries(d?.settings && typeof d.settings === 'object' ? d.settings : {}).filter(([k, v]) => /^[a-z0-9]{1,20}$/i.test(k) && ['string', 'boolean', 'number'].includes(typeof v)).slice(0, 40).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 200) : k === 'again' ? Math.min(+v, now() - 1) : v])), pfat: at(d?.pfat), dat: at(d?.dat),
-    pt: Object.fromEntries(Object.entries(d?.pt && typeof d.pt === 'object' ? d.pt : {}).filter(([k, t]) => /^[a-z0-9]{1,20}$/i.test(k) && +t).slice(0, 40).map(([k, t]) => [k, at(t)])),
-    tv: cleanTv(d?.tv),
+    settings: Object.fromEntries(Object.entries(d?.settings && typeof d.settings === 'object' ? d.settings : {}).filter(([k, v]) => /^[a-z0-9]{1,20}$/i.test(k) && k !== 'altv' && ['string', 'boolean', 'number'].includes(typeof v)).slice(0, 40).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, 200) : k === 'again' ? Math.min(+v, now() - 1) : v])), pfat: at(d?.pfat), dat: at(d?.dat),
+    pt: Object.fromEntries(Object.entries(d?.pt && typeof d.pt === 'object' ? d.pt : {}).filter(([k, t]) => /^[a-z0-9]{1,20}$/i.test(k) && k !== 'altv' && +t).slice(0, 40).map(([k, t]) => [k, at(t)])),
     seen: cleanMarks(d?.seen, false, 3200), hidden: cleanMarks(d?.hidden), notes: cleanMarks(d?.notes, true),
   };
 }
@@ -240,11 +220,11 @@ function clean(d) {
 async function jwks(url) {
   const cache = caches.default, key = new Request(`https://tenner-cache/jwks/${encodeURIComponent(url)}`);
   let r = await cache.match(key);
-  if (!r) { r = await fetch(url, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error('Google sign-in couldn’t be checked. Try again'); r = new Response(await r.text(), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } }); await cache.put(key, r.clone()); }
+  if (!r) { r = await fetch(url, { signal: AbortSignal.timeout(10000) }).catch(() => null); if (!r?.ok) throw new Bad('Google sign-in couldn’t be checked. Try again', 502); r = new Response(await r.text(), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } }); await cache.put(key, r.clone()); }
   return (await r.json()).keys || [];
 }
 async function verifyIdToken(token, { keys, iss, aud, who }) {
-  const [h, p, s] = String(token).split('.');
+  const [h, p, s] = str(token).split('.');
   if (!s) throw new Error(`Not a ${who} sign-in`);
   const head = JSON.parse(dec.decode(unb64u(h))), claims = JSON.parse(dec.decode(unb64u(p)));
   const jwk = (await jwks(keys)).find((k) => k.kid === head.kid);
@@ -255,7 +235,7 @@ async function verifyIdToken(token, { keys, iss, aud, who }) {
   if (claims.exp * 1000 < now()) throw new Error(`${who} sign-in has expired. Try again`);
   return claims;
 }
-const verifyGoogle = (token, env) => verifyIdToken(token, { keys: 'https://www.googleapis.com/oauth2/v3/certs', iss: ['accounts.google.com', 'https://accounts.google.com'], aud: env.GOOGLE_CLIENT_ID, who: 'Google' });
+const verifyGoogle = (token, env) => given(() => verifyIdToken(token, { keys: 'https://www.googleapis.com/oauth2/v3/certs', iss: ['accounts.google.com', 'https://accounts.google.com'], aud: env.GOOGLE_CLIENT_ID, who: 'Google' }));
 
 // ---------- limits: how many times one connection, or one email address, can try something ----------
 // Counted in one step, so asking many times at once doesn't slip past. A connection's address is only ever kept
@@ -271,8 +251,8 @@ export async function over(env, id, max, ms) {
 }
 // changes to the alerts store: it takes 1,000 a day, so some are always left for the hourly jobs
 export const alertsFull = async (env, who) => await over(env, `kw:${who}`, 150, DAY) || await over(env, 'kw', 600, DAY);
-// whose connection it is: one address, or for IPv6 the block a home or phone is given
 const clearTries = async (env, id) => env.DB.prepare('DELETE FROM tries WHERE id = ?').bind(b64u(await sha(`tries|${new Date().toISOString().slice(0, 10)}|${id}`)).slice(0, 22)).run();
+// whose connection it is: one address, or for IPv6 the block a home or phone is given
 export const caller = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? block(ip, 4) : ip; };
 function block(ip, n) { const [a, b] = ip.split('::').map((x) => (x ? x.split(':') : [])); return (b ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b] : a).slice(0, n).join(':'); }
 // an IPv6 network can hold thousands of those blocks, so whole networks are counted too, more loosely
@@ -315,6 +295,16 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
   const ok = (o, status = 200) => json(o, status, cors);
   const fail = (msg, status = 400) => json({ error: msg }, status, cors);
   const rpId = rpFor(origin), rpHash = await sha(rpId);
+  // a sign-in was sent, but it's ended, or it's to a locked account. That's never the same as being signed out
+  const ended = async () => {
+    const t = bearer(req), h = t.length >= 20 ? await hashToken(t) : '';
+    if (h && await lockedIn(env, h)) {   // still signed in, but signing out is all a locked account can do
+      if (p !== '/auth/logout' || m !== 'POST') return json({ error: 'Your account is locked', locked: true }, 423, cors);
+      await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return ok({ ok: true });
+    }
+    if (h && await goneTable(env).then(() => env.DB.prepare('SELECT 1 FROM gone WHERE token = ?').bind(h).first()).catch(() => null)) return json({ error: 'That account has been deleted', deleted: true }, 401, cors);
+    return fail('Signed out', 401);
+  };
   try {
     // a shared Watchlist: anyone with the link
     let mm = p.match(/^\/share\/([\w-]{8,24})$/);
@@ -328,8 +318,10 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     // ---- passkeys: a new account, or another passkey for yours
     if (p === '/auth/passkey/start' && m === 'POST') {
       const me = await sessionUser(req, env);
+      if (!me && bearer(req)) return await ended();
+      const ask = me && await unproved(env, me); if (ask) return json(ask, 403, cors);
       const userId = me?.id || rand(16), id = (me ? 'add-' : '') + rand(16), challenge = rand(32);
-      const name = me ? me.name : String(body.name || '').trim().slice(0, 40);
+      const name = me ? me.name : str(body.name).trim().slice(0, 40);
       if (!me && !name) return fail('Add your name first');
       if (await over(env, `pk:${caller(req)}`, 40, DAY) || await over(env, `pn:${network(req)}`, 120, DAY)) return fail(SLOW, 429);
       await env.DB.prepare('INSERT INTO challenges (id, challenge, user_id, name, expires) VALUES (?, ?, ?, ?, ?)').bind(id, challenge, userId, name, now() + 5 * 60e3).run();
@@ -340,11 +332,15 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if (p === '/auth/passkey/finish' && m === 'POST') {
       const ch = await takeChallenge(env, body.id); const c = body.credential?.response; if (!c) return fail('Something went wrong');
-      await checkClient(c.clientDataJSON, 'webauthn.create', ch.challenge, origin);
-      const att = cbor(unb64u(c.attestationObject)).value, ad = parseAuthData(att.get('authData'));
-      if (!same([...ad.rpIdHash], [...rpHash]) || !ad.up || !ad.credId) throw new Error('That passkey isn’t for Tenner');
-      const { alg, jwk } = coseToJwk(ad.cose), credId = b64u(ad.credId);
+      const { ad, alg, jwk } = await given(async () => {
+        await checkClient(c.clientDataJSON, 'webauthn.create', ch.challenge, origin);
+        const x = parseAuthData(cbor(unb64u(c.attestationObject)).value.get('authData'));
+        if (!same([...x.rpIdHash], [...rpHash]) || !x.up || !x.credId?.length) throw new Error('That passkey isn’t for Tenner');
+        const k = coseToJwk(x.cose); await keyOf(k.alg, k.jwk); return { ad: x, ...k };   // (one that couldn't be checked later is never kept)
+      }), credId = b64u(ad.credId);
+      if (await env.DB.prepare('SELECT 1 FROM passkeys WHERE id = ?').bind(credId).first()) throw new Error('That passkey is already linked to a Tenner account');
       const me = await sessionUser(req, env);
+      if (!me && bearer(req)) return await ended();
       if (!me && ch.id.startsWith('add-')) throw new Error('You’ve been signed out. Sign in, then add your passkey again');   // (never a new account under an old one's number)
       if (me && me.id !== ch.user_id) throw new Error('Something went wrong');
       const ua = req.headers.get('user-agent') || '', label = /iPhone|iPad|Mac/.test(ua) ? 'iCloud Keychain' : /Android/.test(ua) ? 'Google Password Manager' : /Windows/.test(ua) ? 'Windows Hello' : 'Passkey';
@@ -362,16 +358,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       return ok({ id, options: { challenge, rpId, timeout: 120000, userVerification: 'preferred', allowCredentials: [] } });
     }
     if (p === '/auth/login/finish' && m === 'POST') {
-      const ch = await takeChallenge(env, body.id), cred = body.credential, c = cred?.response; if (!c) return fail('Something went wrong');
-      const pk = await env.DB.prepare('SELECT * FROM passkeys WHERE id = ?').bind(cred.id).first();
-      if (!pk) return fail('That passkey isn’t linked to a Tenner account any more', 404);
-      const cdHash = await checkClient(c.clientDataJSON, 'webauthn.get', ch.challenge, origin);
-      const adBytes = unb64u(c.authenticatorData), ad = parseAuthData(adBytes);
-      if (!same([...ad.rpIdHash], [...rpHash]) || !ad.up) throw new Error('That passkey isn’t for Tenner');
-      const data = new Uint8Array(adBytes.length + 32); data.set(adBytes); data.set(cdHash, adBytes.length);
-      if (!await verifySig(pk.alg, JSON.parse(pk.jwk), data, unb64u(c.signature))) throw new Error('That passkey didn’t check out');
-      if (ad.counter && pk.counter && ad.counter <= pk.counter) throw new Error('That passkey looks copied');
-      await env.DB.prepare('UPDATE passkeys SET counter = ?, used = ? WHERE id = ?').bind(ad.counter, now(), pk.id).run();
+      const pk = await passkeyUsed(env, body, origin, rpHash);
       const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(pk.user_id).first();
       return ok({ token: await newSession(env, pk.user_id, req), user: publicUser(u) });
     }
@@ -379,10 +366,12 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     // ---- Google
     if (p === '/auth/google' && m === 'POST') {
       if (!env.GOOGLE_CLIENT_ID) return fail('Google sign-in isn’t set up yet', 503);
-      const g = await verifyGoogle(body.credential, env), me = await sessionUser(req, env), mail = String(g.email_verified) === 'true' && g.email || null;   // (only an address Google has checked is theirs)
+      const me = await sessionUser(req, env); if (!me && bearer(req)) return await ended();
+      const g = await verifyGoogle(body.credential, env), mail = String(g.email_verified) === 'true' && g.email || null;   // (only an address Google has checked is theirs)
       const owner = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?').bind(g.sub).first();
       if (owner) await gate(env, owner.id, me && 'That Google account belongs to a Tenner account that’s locked'); else await barred(env, { email: g.email, google: g.sub }, me?.id);
       if (me) {   // linking Google to the account you're signed in to
+        const ask = owner?.id !== me.id && await unproved(env, me); if (ask) return json(ask, 403, cors);
         if (owner && owner.id !== me.id) {
           if (!body.replace) {   // say whose it is, so the page can ask before that account is replaced
             const d = await env.DB.prepare('SELECT data FROM userdata WHERE user_id = ?').bind(owner.id).first().catch(() => null);
@@ -407,7 +396,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     // ---- email and password
     mm = p.match(/^\/auth\/password\/(signup|login|forgot|reset|verify|resend)$/);
     if (mm && m === 'POST') {
-      const email = normEmail(body.email), key = String(body.key || '');
+      const email = normEmail(body.email), key = str(body.key);
       // emails cost money and patience: a few a day for one connection, and for one address one a minute and three an hour
       const mayMail = async () => !!env.RESEND_API_KEY && !await tooMuchMail(env, req);
       if (mm[1] === 'forgot') {
@@ -422,13 +411,13 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       // The link in the welcome email shows the address is theirs. It doesn't show the account is: anyone can type your
       // address into theirs. So it also takes the password, or the device that asked (signed in, or holding its ticket)
       if (mm[1] === 'verify') {
-        const v = await env.DB.prepare('SELECT * FROM verifies WHERE token = ?').bind(await hashToken(String(body.token || ''))).first();
+        const v = await env.DB.prepare('SELECT * FROM verifies WHERE token = ?').bind(await hashToken(str(body.token))).first();
         if (!v || v.expires < now()) return fail('That link has expired. Sign in to have a new one sent');
         const pw = await env.DB.prepare('SELECT * FROM passwords WHERE user_id = ?').bind(v.user_id).first(), wait = await waiting(env, v.user_id), next = wait?.email === v.email ? wait : pw?.email === v.email ? pw : null;
         if (!next) return fail('That link has expired. Sign in to have a new one sent');
         await gate(env, v.user_id, 'This account is locked, so its email can’t be confirmed yet');   // (before anything changes)
         const here = await sessionUser(req, env);
-        let mine = here?.id === v.user_id || (!!body.ticket && !!await env.DB.prepare('SELECT 1 FROM challenges WHERE id = ? AND user_id = ? AND expires > ?').bind(`t:${await hashToken(String(body.ticket))}`, v.user_id, now()).first());
+        let mine = here?.id === v.user_id || (!!body.ticket && !!await env.DB.prepare('SELECT 1 FROM challenges WHERE id = ? AND user_id = ? AND expires > ?').bind(`t:${await hashToken(str(body.ticket))}`, v.user_id, now()).first());
         if (!mine) {
           if (!validKey(key)) return json({ error: 'Enter your password to confirm this email', needKey: v.email }, 403, cors);
           if (await tooMany(env, req, v.email)) return fail(SLOW, 429);
@@ -450,12 +439,12 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         return ok({ ok: true });
       }
       if (mm[1] === 'reset') {
-        const r = await env.DB.prepare('SELECT r.user_id, r.expires, p.email FROM resets r JOIN passwords p ON p.user_id = r.user_id WHERE r.token = ?').bind(await hashToken(String(body.token || ''))).first();
+        const r = await env.DB.prepare('SELECT r.user_id, r.expires, p.email FROM resets r JOIN passwords p ON p.user_id = r.user_id WHERE r.token = ?').bind(await hashToken(str(body.token))).first();
         if (!r || r.expires < now()) return fail('That reset link has expired. Ask for a new one');
         if (!validKey(key)) return fail('Something went wrong');
         await gate(env, r.user_id);   // (before anything changes)
         await barred(env, { email: r.email }, r.user_id);
-        if (!(await env.DB.prepare('DELETE FROM resets WHERE token = ?').bind(await hashToken(String(body.token))).run()).meta.changes) return fail('That reset link has expired. Ask for a new one');   // (one use, even twice at once)
+        if (!(await env.DB.prepare('DELETE FROM resets WHERE token = ?').bind(await hashToken(str(body.token))).run()).meta.changes) return fail('That reset link has expired. Ask for a new one');   // (one use, even twice at once)
         let uid = r.user_id;
         // An address that was never confirmed may have been typed into someone else's account. Proving it's yours gives
         // you an account of your own, never theirs
@@ -482,7 +471,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (!email) return fail('Enter your email address');
       if (!validKey(key)) return fail('Something went wrong');
       if (mm[1] === 'signup') {
-        const name = String(body.name || '').trim().slice(0, 40);
+        const name = str(body.name).trim().slice(0, 40);
         if (!name) return fail('Add your name first');
         if (await over(env, `su:${caller(req)}`, 12, DAY) || await over(env, `sn:${network(req)}`, 40, DAY)) return fail(SLOW, 429);
         await barred(env, { email });
@@ -505,15 +494,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
 
     // ---- everything else needs you signed in
     const me = await sessionUser(req, env);
-    if (!me) {
-      const t = (req.headers.get('authorization') || '').replace(/^Bearer /, ''), h = t.length >= 20 ? await hashToken(t) : '';
-      if (h && await lockedIn(env, h)) {   // still signed in, but signing out is all a locked account can do
-        if (p !== '/auth/logout' || m !== 'POST') return json({ error: 'Your account is locked', locked: true }, 423, cors);
-        await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return ok({ ok: true });
-      }
-      if (t.length >= 20 && await goneTable(env).then(async () => env.DB.prepare('SELECT 1 FROM gone WHERE token = ?').bind(await hashToken(t)).first()).catch(() => null)) return json({ error: 'That account has been deleted', deleted: true }, 401, cors);
-      return fail('Signed out', 401);
-    }
+    if (!me) return await ended();
     if (p === '/auth/logout' && m === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(me.token).run(); await dropAlerts(env, me.id, '', me.token); return ok({ ok: true }); }
     if (p === '/me' && m === 'GET') {
       const [d, pks, ss] = await Promise.all([
@@ -554,7 +535,8 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if (p === '/me/data' && m === 'PUT') {
       if (await over(env, `pd:${me.id}`, 900, 36e5)) return fail(SLOW, 429);
-      const theirs = clean(body.data); let merged, done = false;
+      if (!body.data || typeof body.data !== 'object') return fail('That didn’t arrive as it should. Try again');
+      const theirs = await given(() => clean(body.data)); let merged, done = false;
       for (let i = 0; i < 8 && !done; i++) {   // two devices saving at once: the second sees what the first wrote
         const row = await env.DB.prepare('SELECT data, updated FROM userdata WHERE user_id = ?').bind(me.id).first();
         merged = merge(row ? clean(JSON.parse(row.data)) : {}, theirs);
@@ -568,34 +550,29 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       ctx.waitUntil(syncAlerts(env, me.id, merged.watchlist.map((x) => x.k), alertPrefs(merged.settings)));   // alerts on all your devices watch the same list
       return ok({ data: merged, user: publicUser(me), ...(await isStaff(env, me.id) ? { staff: true } : {}) });
     }
-    // Tenner TV (another site, so its own storage): tenner.stream, signed in, asks for a session of its own to hand over
-    // in the address it sends you to (tv.tenner.stream only). It shows in your devices as Tenner TV, signed out separately
-    if (p === '/me/handoff' && m === 'POST') {
-      if (await over(env, `ho:${me.id}`, 30, DAY)) return fail(SLOW, 429);
-      const t = await newSession(env, me.id, req, 'Tenner TV');
-      await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1 AND label = 'Tenner TV' AND token NOT IN (SELECT token FROM sessions WHERE user_id = ?1 AND label = 'Tenner TV' ORDER BY seen DESC, rowid DESC LIMIT 8)").bind(me.id).run();
-      return ok({ token: t, to: `https://tv.tenner.stream/#signin=${t}` });
-    }
     if (p === '/me/share' && m === 'POST') {
       const sid = body.on ? (me.share_id || rand(9)) : null;
       await env.DB.prepare('UPDATE users SET share_id = ? WHERE id = ?').bind(sid, me.id).run();
       return ok({ share_id: sid });
     }
-    if ((mm = p.match(/^\/me\/passkeys\/([\w-]{8,400})$/)) && m === 'DELETE') {
+    if ((mm = p.match(/^\/me\/passkeys\/([\w-]{1,1400})$/)) && m === 'DELETE') {
+      const ask = await unproved(env, me); if (ask) return json(ask, 403, cors);
       const others = await ways(env, me, 'passkeys');   // (checked as it's removed, so two at once can't take the last)
       const gone = await env.DB.prepare('DELETE FROM passkeys WHERE id = ?1 AND user_id = ?2 AND ((?3 > 0 AND (EXISTS (SELECT 1 FROM users WHERE id = ?2 AND google_sub IS NOT NULL) OR EXISTS (SELECT 1 FROM passwords WHERE user_id = ?2))) OR (SELECT COUNT(*) FROM passkeys WHERE user_id = ?2) > 1)').bind(mm[1], me.id, others).run();
       if (!gone.meta.changes && await env.DB.prepare('SELECT 1 FROM passkeys WHERE id = ? AND user_id = ?').bind(mm[1], me.id).first()) return fail('This is your only way to sign in. Add another passkey, link Google or confirm a password first');
       return ok({ ok: true });
     }
     if (p === '/me/google' && m === 'DELETE') {
+      const ask = await unproved(env, me); if (ask) return json(ask, 403, cors);
       if (await ways(env, me, 'google') < 1) return fail('Google is your only way to sign in. Add a passkey or a password first');
       await env.DB.prepare(`UPDATE users SET google_sub = NULL, email = NULL, picture = CASE WHEN instr(picture, 'googleusercontent.com') > 0 THEN NULL ELSE picture END WHERE id = ?1 AND (EXISTS (SELECT 1 FROM passkeys WHERE user_id = ?1) OR EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1))`).bind(me.id).run();
       return ok({ ok: true });
     }
     if (p === '/me/password' && m === 'POST') {
-      const email = normEmail(body.email), key = String(body.key || '');
+      const email = normEmail(body.email), key = str(body.key);
       if (!email) return fail('Enter your email address');
       if (!validKey(key)) return fail('Something went wrong');
+      const ask = await unproved(env, me); if (ask) return json(ask, 403, cors);
       if (await over(env, `pc:${me.id}`, 20, DAY)) return fail(SLOW, 429);
       const taken = await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ?').bind(email).first();
       if (taken && taken.user_id !== me.id && (!env.RESEND_API_KEY || await isVerified(env, email, taken.user_id))) return fail('That email is already used by another Tenner account', 409);
@@ -621,6 +598,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       return ok({ ok: true });
     }
     if (p === '/me/password' && m === 'DELETE') {
+      const ask = await unproved(env, me); if (ask) return json(ask, 403, cors);
       if (await ways(env, me, 'password') < 1) return fail('Your password is your only way to sign in. Add another way first');
       const had = (await env.DB.prepare('SELECT p.email FROM passwords p JOIN verified v ON v.email = p.email AND v.user_id = p.user_id WHERE p.user_id = ?').bind(me.id).first())?.email;
       await env.DB.batch(['DELETE FROM passwords WHERE user_id = ?1 AND (EXISTS (SELECT 1 FROM passkeys WHERE user_id = ?1) OR EXISTS (SELECT 1 FROM users WHERE id = ?1 AND google_sub IS NOT NULL))', 'DELETE FROM verified WHERE user_id = ?1 AND NOT EXISTS (SELECT 1 FROM passwords WHERE user_id = ?1)', 'DELETE FROM resets WHERE user_id = ?1'].map((q) => env.DB.prepare(q).bind(me.id)).concat(forgetPending(env, me.id)));
@@ -637,16 +615,78 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       await dropAlerts(env, me.id, me.token);
       return ok({ ok: true });
     }
+    // it's you again: nothing sent asks whether it needs to be
+    if (p === '/me/prove' && m === 'POST') {
+      const key = str(body.key); let sure = false;
+      if (await over(env, `pv:${me.id}`, 60, 36e5)) return fail(SLOW, 429);
+      if (key) {
+        const pw = await env.DB.prepare('SELECT p.* FROM passwords p JOIN verified v ON v.email = p.email AND v.user_id = p.user_id WHERE p.user_id = ?').bind(me.id).first();
+        if (!pw) return fail('This account doesn’t have a password');
+        if (await tooMany(env, req, pw.email)) return fail('Too many tries. Wait a few minutes, or reset your password', 429);
+        if (await pwHash(pw.salt, key) !== pw.hash) return fail('That password doesn’t match');   // (never a 401: this device is still signed in)
+        await clearTries(env, `li:${pw.email}|${caller(req)}`); sure = true;
+      } else if (body.google) {
+        const g = await verifyGoogle(body.google, env);
+        if (g.sub !== me.google_sub) return fail('That isn’t the Google account linked to this one');
+        if (!(g.iat * 1000 > now() - FRESH)) return fail('Google sign-in has expired. Try again');
+        sure = true;
+      } else if (body.credential) {
+        if ((await passkeyUsed(env, body, origin, rpHash)).user_id !== me.id) return fail('That passkey is for another Tenner account');
+        sure = true;
+      }
+      if (sure) await env.DB.prepare('UPDATE sessions SET created = ? WHERE token = ?').bind(now(), me.token).run();
+      const ask = !sure && await unproved(env, me); if (!ask) return ok({ ok: true });
+      if (body.later !== true || ask.prove.password) return json(ask, 403, cors);
+      if (!ask.prove.from) {
+        await env.DB.prepare('INSERT OR REPLACE INTO challenges (id, challenge, user_id, expires) VALUES (?, ?, ?, ?)').bind(`wait:${me.token}`, '', me.id, now() + LATER + OPEN).run();
+        if (me.google_sub && me.email) await tell(env, ctx, me.id, me.email, 'sign-in', laterMail());
+      }
+      return ok({ from: ask.prove.from || now() + LATER });
+    }
     if (p === '/me' && m === 'DELETE') {
+      const ask = await unproved(env, me); if (ask) return json(ask, 403, cors);
       await eraseUser(env, ctx, me.id);
       return ok({ ok: true });
     }
     return fail('Not found', 404);
   } catch (err) {
+    if (err instanceof Bad) return fail(err.message, err.status);
+    if (/UNIQUE constraint/.test(err.message || '')) return fail('Busy. Try again in a moment', 409);   // the same thing twice at once: the other one got there first
     // our own messages are for reading; anything the database or the code says isn't
     if (/^(D1_|SQLITE|CBOR)|JSON|undefined|null|not a function|Invalid|base64|atob/i.test(err.message || '') || err instanceof TypeError || err instanceof SyntaxError || err instanceof RangeError) { console.log(p, err.message); return fail('Something went wrong. Try again', 500); }
     return fail(err.message || 'Something went wrong');
   }
+}
+// ---------- making sure it's you ----------
+// Changing how an account is signed in to, or deleting it, takes a sign-in on that device in the last ten minutes, or the
+// same again there without signing out (POST /me/prove): the password, a passkey or Google. A device's `created` is when that last was.
+// Nobody's shut out by it: a forgotten password is reset by email, an account with no working way in isn't asked, and one without a
+// password, whose passkey or Google may be lost, can ask to go without it on that device: three days on, for a week (`from`)
+const FRESH = 10 * 60e3, LATER = 3 * DAY, OPEN = 7 * DAY;
+async function unproved(env, me) {   // null, or what to answer: which ways it could be, and for pages from before this, what to do
+  if (now() - me.since < FRESH) return null;
+  const pw = await env.DB.prepare('SELECT p.email FROM passwords p JOIN verified v ON v.email = p.email AND v.user_id = p.user_id WHERE p.user_id = ?').bind(me.id).first(),
+    pk = await env.DB.prepare('SELECT 1 FROM passkeys WHERE user_id = ?').bind(me.id).first(), google = !!me.google_sub;
+  if (!pw && !pk && !google) return null;
+  const wait = !pw && await env.DB.prepare('SELECT expires FROM challenges WHERE id = ? AND expires > ?').bind(`wait:${me.token}`, now()).first(), from = wait ? wait.expires - OPEN : null;
+  if (from && from <= now()) return null;
+  return { error: `First, check it’s you: sign out, sign in again with ${pw ? 'your password' : pk ? 'your passkey' : 'Google'}, then try again within 10 minutes`, prove: { password: pw?.email || null, passkey: !!pk, google, from } };
+}
+// a passkey, just used: its row, once everything about it checks out
+async function passkeyUsed(env, body, origin, rpHash) {
+  const ch = await takeChallenge(env, body.id), cred = body.credential, c = cred?.response; if (!c) throw new Bad('Something went wrong');
+  const pk = await env.DB.prepare('SELECT * FROM passkeys WHERE id = ?').bind(str(cred.id)).first();
+  if (!pk) throw new Bad('That passkey isn’t linked to a Tenner account any more', 404);
+  const ad = await given(async () => {
+    const cdHash = await checkClient(c.clientDataJSON, 'webauthn.get', ch.challenge, origin), adBytes = unb64u(c.authenticatorData), x = parseAuthData(adBytes);
+    if (!same([...x.rpIdHash], [...rpHash]) || !x.up) throw new Error('That passkey isn’t for Tenner');
+    const data = new Uint8Array(adBytes.length + 32); data.set(adBytes); data.set(cdHash, adBytes.length);
+    if (!await verifySig(pk.alg, JSON.parse(pk.jwk), data, unb64u(c.signature))) throw new Error('That passkey didn’t check out');
+    return x;
+  });
+  if (ad.counter && pk.counter && ad.counter <= pk.counter) throw new Error('That passkey looks copied');
+  await env.DB.prepare('UPDATE passkeys SET counter = ?, used = ? WHERE id = ?').bind(ad.counter, now(), pk.id).run();
+  return pk;
 }
 // ---------- profile photos, and closing an account ----------
 const PHOTO_MAX = 15e4;   // bytes
@@ -678,7 +718,7 @@ const goneTable = once('CREATE TABLE IF NOT EXISTS gone (token TEXT PRIMARY KEY,
 const photosTable = once('CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL)');
 // a real JPEG, PNG or WebP by its first bytes, whatever it says it is
 function photoCheck(v) {
-  const m = String(v || '').match(/^(?:data:image\/(?:jpeg|png|webp);base64,)?([A-Za-z0-9+/]+={0,2})$/);
+  const m = str(v, 3e5).match(/^(?:data:image\/(?:jpeg|png|webp);base64,)?([A-Za-z0-9+/]+={0,2})$/);
   if (!m || m[1].length > Math.ceil(PHOTO_MAX / 3) * 4) return null;
   let b;
   try {
@@ -728,9 +768,9 @@ async function waiting(env, id) {
 async function ticket(env, id) {
   const t = rand(32); await env.DB.prepare('INSERT INTO challenges (id, challenge, user_id, expires) VALUES (?, ?, ?, ?)').bind(`t:${await hashToken(t)}`, '', id, now() + DAY).run(); return t;
 }
-// the address is proved: it, with this password, is this account's. Any half-made account someone began with it goes
 // an email and password waiting to be confirmed, and the links for them: they go when devices are signed out, as one of those may have asked
 const forgetPending = (env, id) => ['DELETE FROM challenges WHERE user_id = ?', 'DELETE FROM verifies WHERE user_id = ?'].map((q) => env.DB.prepare(q).bind(id));
+// the address is proved: it, with this password, is this account's. Any half-made account someone began with it goes
 async function claim(env, ctx, id, email, salt, hash) {
   await barred(env, { email }, id);
   const other = await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ? AND user_id != ?').bind(email, id).first();
@@ -744,7 +784,7 @@ async function claim(env, ctx, id, email, salt, hash) {
     env.DB.prepare('DELETE FROM verifies WHERE user_id = ?').bind(id), env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(id), env.DB.prepare('DELETE FROM challenges WHERE user_id = ?').bind(id)]);
 }
 // ---------- passwords: the browser stretches the password (slow on purpose); here it's salted and hashed once more ----------
-const normEmail = (e) => { const x = String(e || '').trim().toLowerCase(); return x.length <= 200 && /^[^\s@<>",;:()\\[\]]+@[^\s@<>",;:()\\[\]]+\.[^\s@<>",;:()\\[\].]{2,}$/.test(x) ? x : null; };
+const normEmail = (e) => { const x = str(e).trim().toLowerCase(); return x.length <= 200 && /^[^\s@<>",;:()\\[\]]+@[^\s@<>",;:()\\[\]]+\.[^\s@<>",;:()\\[\].]{2,}$/.test(x) ? x : null; };
 const validKey = (k) => /^[\w-]{43}$/.test(k);   // 32 bytes, base64url
 const pwHash = async (salt, key) => b64u(await sha(`${salt}|${key}`));
 // email through Resend (RESEND_API_KEY, a Worker secret), from Tenner's own address
@@ -760,18 +800,15 @@ export const othersFull = (env) => over(env, 'mail-o', 70, DAY);
 export const post = async (env, to, subject, m) => !(!m.reset && await othersFull(env)) && !await over(env, 'mail', 95, DAY) && await sendMail(env, to, subject, m) === true;
 // emails asked for from one connection, and from one network
 const tooMuchMail = async (env, req) => await over(env, `ml:${caller(req)}`, 12, DAY) || await over(env, `mn:${network(req)}`, 30, DAY);
-// Send Feedback on Tenner TV: what was typed, and the page it was typed on, emailed to us. Nothing about who sent it, and nothing's kept.
-// The Contact page's form comes here too, and goes to support once they've confirmed their address, with Reply going to whoever wrote it.
+// The Contact page's form: it goes to support once they've confirmed their address, with Reply going to whoever wrote it.
 // Five a day from one connection, and twenty-five in all, so there's always post left for people's accounts
 export async function feedback(req, env, json, cors) {
   const b = await capped(req, 8000), text = typeof b?.text === 'string' ? b.text.trim().slice(0, 1000) : '';
   if (!text) return json({ error: 'Write something first' }, 400, cors);
   if (await over(env, `fb|${caller(req)}`, 5, DAY) || await over(env, `fn|${network(req)}`, 10, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
   if (await over(env, 'fb', 25, DAY)) return json({ error: 'Try again tomorrow' }, 503, cors);
-  const page = typeof b.page === 'string' && /^\/[\w-]{0,30}$/.test(b.page) ? b.page : '/';
-  const c = page === '/contact', w = c && b.contact && typeof b.contact === 'object' ? b.contact : {}, line = (v, n) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').trim().slice(0, n) : '';
+  const w = b.contact && typeof b.contact === 'object' ? b.contact : {}, line = (v, n) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').trim().slice(0, n) : '';
   const name = line(w.name, 50), at = line(w.email, 200), reply = normEmail(at), body = (typeof w.text === 'string' && w.text.trim().slice(0, 1000)) || text;
-  if (!c) return await mailUs(env, 'tv@tenner.stream', 'Tenner TV feedback', body, `Sent from tv.tenner.stream${page}`) ? json({ ok: true }, 200, cors) : json({ error: 'That didn’t send. Try again later' }, 502, cors);
   if (!reply) return json({ error: 'Check your email address' }, 400, cors);
   // signed in, with the address their account has already confirmed: it goes straight away. Otherwise it waits, for a day,
   // until the link in an email to that address is tapped, so nobody can write to us as somebody else
@@ -785,16 +822,15 @@ export async function feedback(req, env, json, cors) {
   await env.DB.prepare('DELETE FROM notes WHERE token = ?').bind(h).run(); return json({ error: 'That didn’t send. Try again later' }, 502, cors);
 }
 const notesTable = once('CREATE TABLE IF NOT EXISTS notes (token TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, text TEXT NOT NULL, expires INTEGER NOT NULL)');
-const mailUs = (env, to, subject, body, from, reply) => { const e = (s) => s.replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
-  return post(env, to, subject, { reply, text: `${body}\n\n${from}`, html: `<p style="font:16px/1.5 -apple-system,sans-serif;white-space:pre-wrap">${e(body)}</p><p style="font:13px -apple-system,sans-serif;color:#6e6e73">${e(from)}</p>` }).catch(() => false); };
-const mailNote = (env, n) => mailUs(env, 'support@tenner.stream', `Tenner contact form${n.name ? `: ${n.name}` : ''}`, n.text, `Sent from tenner.stream/contact by ${[n.name, n.email].filter(Boolean).join(', ')} (email confirmed)`, n.email);
+const mailNote = (env, n) => { const e = (s) => s.replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]), from = `Sent from tenner.stream/contact by ${[n.name, n.email].filter(Boolean).join(', ')} (email confirmed)`;
+  return post(env, 'support@tenner.stream', `Tenner contact form${n.name ? `: ${n.name}` : ''}`, { reply: n.email, text: `${n.text}\n\n${from}`, html: `<p style="font:16px/1.5 -apple-system,sans-serif;white-space:pre-wrap">${e(n.text)}</p><p style="font:13px -apple-system,sans-serif;color:#6e6e73">${e(from)}</p>` }).catch(() => false); };
 function noteMail(link) {
-  const lede = 'Someone (hopefully you) used the contact form on Tenner with this email address. Tap below to confirm it’s yours, we shall use this email address to reply to you.', fine = 'The link works for a day. If it wasn’t you, ignore this email: we won’t get the message, and it’ll be deleted.';
-  return { text: `${lede.replace('Tap below', 'Open the link below')}\n\n${link}\n\n${fine}\n\nTenner · tenner.stream`, html: mailShell('Confirm your message', lede, link, 'Send my message', fine) };
+  const lede = 'Someone (hopefully you) used the contact form on Tenner with this email address. Tap below to confirm it’s yours and send your message. We’ll reply to this address.', fine = 'The link works for a day. If it wasn’t you, ignore this email: we won’t get the message, and it’ll be deleted.';
+  return { text: `${lede.replace('Tap below', 'Open the link below')}\n\n${link}\n\n${fine}\n\nTenner · tenner.stream`, html: mailShell('Confirm Your Message', lede, link, 'Send My Message', fine) };
 }
 // the link was tapped: the message comes to us and isn't kept. If it can't be sent just then it goes back, for another try
 export async function noteSent(req, env, json, cors) {
-  const t = String((await capped(req, 2000))?.token || '');
+  const t = str((await capped(req, 2000))?.token);
   if (await over(env, `nc:${caller(req)}`, 40, DAY)) return json({ error: 'That’s a lot of tries. Try again tomorrow' }, 429, cors);
   await notesTable(env);
   const n = /^[\w-]{20,64}$/.test(t) ? await env.DB.prepare('DELETE FROM notes WHERE token = ? AND expires > ? RETURNING *').bind(await hashToken(t), now()).first() : null;
@@ -815,43 +851,43 @@ async function sendVerify(env, userId, email) {
   return sent;
 }
 function verifyMail(link) {
-  const text = `Welcome to Tenner.\n\nConfirm this is your email address to finish making your account: ${link}\n\nThe link works for a day. If you didn't sign up, ignore this email and nothing happens.\n\nTenner · tenner.stream`;
-  const html = mailShell('Confirm your email', 'Welcome to Tenner. Tap below to confirm this is your email address and finish making your account. Your Watchlist and settings will be kept in step on every device you sign in on.', link, 'Confirm my email', 'The link works for a day. If you didn’t sign up, ignore this email and nothing happens.');
+  const text = `Welcome to Tenner.\n\nConfirm this is your email address to finish making your account: ${link}\n\nThe link works for a day. If you didn’t sign up, ignore this email and nothing happens.\n\nTenner · tenner.stream`;
+  const html = mailShell('Confirm Your Email', 'Welcome to Tenner. Tap below to confirm this is your email address and finish making your account. Your Watchlist and settings will be kept in step on every device you sign in on.', link, 'Confirm My Email', 'The link works for a day. If you didn’t sign up, ignore this email and nothing happens.');
   return { html, text };
 }
-const mailShell = (title, lede, link, cta, fine) => `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;color:#1c1c1e">
-    <img src="https://tenner.stream/apple-touch-icon.png" width="56" height="56" alt="Tenner" style="border-radius:13px">
-    <h1 style="font-size:24px;margin:24px 0 8px">${title}</h1>
-    <p style="font-size:16px;line-height:1.5;color:#3a3a3c">${lede}</p>
-    <p style="margin:28px 0"><a href="${link}" style="display:inline-block;padding:14px 22px;border-radius:12px;background:#0a84ff;color:#fff;text-decoration:none;font-size:16px;font-weight:500">${cta}</a></p>
-    <p style="font-size:14px;line-height:1.5;color:#6e6e73">${fine}</p>
-    <p style="font-size:13px;color:#8e8e93;margin-top:32px">Tenner · <a href="https://tenner.stream" style="color:#8e8e93">tenner.stream</a></p></div>`;
+const mailShell = (title, lede, link, cta, fine) => mailPage(title, lede, `${mailButton(link, cta)}<p class="d" style="font-size:14px;line-height:1.5;color:#66666b;margin:0">${fine}</p>`);
 function resetMail(link) {
-  const text = `Someone (hopefully you) asked to reset the password for your Tenner account.\n\nChoose a new password: ${link}\n\nThe link works for an hour. If you didn't ask, ignore this email and nothing changes.\n\nTenner · tenner.stream`;
-  return { reset: true, text, html: mailShell('Reset your password', 'Someone (hopefully you) asked to reset the password for your Tenner account.', link, 'Choose a new password', 'The link works for an hour. If you didn’t ask, ignore this email and nothing changes.') };
+  const text = `Someone (hopefully you) asked to reset the password for your Tenner account.\n\nChoose a new password: ${link}\n\nThe link works for an hour. If you didn’t ask, ignore this email and nothing changes.\n\nTenner · tenner.stream`;
+  return { reset: true, text, html: mailShell('Reset Your Password', 'Someone (hopefully you) asked to reset the password for your Tenner account.', link, 'Choose a New Password', 'The link works for an hour. If you didn’t ask, ignore this email and nothing changes.') };
 }
 // to the address an account had, when its email or password is changed: if it wasn't them, they need to know
-const tell = async (env, ctx, id, to, what) => { if (env.RESEND_API_KEY && !await over(env, `nt:${id}|${what}`, 2, DAY)) ctx.waitUntil(post(env, to, `Your Tenner ${what} was changed`, { ...changedMail(what), reset: true }).catch(() => {})); };
+const tell = async (env, ctx, id, to, what, mail) => { if (env.RESEND_API_KEY && !await over(env, `nt:${id}|${what}`, 2, DAY)) ctx.waitUntil(post(env, to, mail?.subject || `Your Tenner ${what} was changed`, { ...(mail || changedMail(what)), reset: true }).catch(() => {})); };
 function changedMail(what) {
-  const text = `The ${what} for your Tenner account was just changed.\n\nIf that was you, there's nothing to do. If it wasn't, write to support@tenner.stream straight away.\n\nTenner · tenner.stream`;
-  return { text, html: mailShell(`Your ${what} was changed`, `The ${what} for your Tenner account was just changed. If that was you, there’s nothing to do.`, 'mailto:support@tenner.stream', 'It wasn’t me', 'If it wasn’t you, tell us straight away and we’ll help you get your account back.') };
+  const text = `The ${what} for your Tenner account was just changed.\n\nIf that was you, there’s nothing to do. If it wasn’t, write to support@tenner.stream straight away.\n\nTenner · tenner.stream`;
+  return { text, html: mailShell(`Your ${what === 'password' ? 'Password' : 'Email Address'} Was Changed`, `The ${what} for your Tenner account was just changed. If that was you, there’s nothing to do.`, 'mailto:support@tenner.stream', 'It Wasn’t Me', 'If it wasn’t you, tell us straight away and we’ll help you get your account back.') };
+}
+// somebody without their passkey or Google has asked to go without it (making sure it's you, above)
+function laterMail() {
+  const lede = 'Someone signed in to your Tenner account asked to change it without your passkey or Google sign-in. In three days, their device will be able to.', yes = 'If that was you, there’s nothing to do.', no = 'If it wasn’t, open your account, press Sign Out All under Signed In On, and it won’t happen.';
+  return { subject: 'Was this you? A change to your Tenner account', text: `${lede}\n\n${yes} ${no}\n\nYour account: ${SITE}/account.html\n\nTenner · tenner.stream`, html: mailShell('Was This You?', `${lede} ${yes}`, `${SITE}/account.html`, 'Open My Account', no) };
 }
 async function takeChallenge(env, id) {
+  if (/:/.test(str(id))) throw new Error('That took too long. Try again');   // (pw:, t: and wait: are kept there too, and aren't passkeys')
   // consume the challenge in one step, so the same one can never be accepted twice
-  const ch = await env.DB.prepare('DELETE FROM challenges WHERE id = ? RETURNING *').bind(String(id || '')).first();
+  const ch = await env.DB.prepare('DELETE FROM challenges WHERE id = ? RETURNING *').bind(str(id)).first();
   await env.DB.prepare('DELETE FROM challenges WHERE expires < ?').bind(now()).run();   // and sweep the expired ones
   if (!ch || ch.expires < now()) throw new Error('That took too long. Try again');
   return ch;
 }
-// the alerts on every device signed in to this account follow the account's Watchlist
 // which alerts you want and when to stay quiet (Settings, signed in): { off: ['a' arrivals, 'e' episodes, 'l' leaving,
-// 'v' on Freeview, 'p' cheaper], quiet: [from hour, to hour] or null }
+// 'p' cheaper], quiet: [from hour, to hour] or null }
 export function alertPrefs(st = {}) {
   st ||= {};
-  const off = [['alarr', 'a'], ['alep', 'e'], ['alleave', 'l'], ['altv', 'v'], ['alprice', 'p']].filter(([k]) => st[k] === false).map(([, c]) => c);
+  const off = [['alarr', 'a'], ['alep', 'e'], ['alleave', 'l'], ['alprice', 'p']].filter(([k]) => st[k] === false).map(([, c]) => c);
   const q = String(st.quiet || '').match(/^(\d{1,2})-(\d{1,2})$/);
   return { off, quiet: q && +q[1] < 24 && +q[2] < 24 ? [+q[1], +q[2]] : null };
 }
+// the alerts on every device signed in to this account follow the account's Watchlist
 async function syncAlerts(env, userId, watch, al) {
   if (!env.PUSH) return;
   const subs = (await env.DB.prepare('SELECT sub_key FROM pushsubs WHERE user_id = ?').bind(userId).all()).results;
@@ -885,4 +921,4 @@ export async function linkAlerts(req, env, subKey) {
   return { watch: (data.watchlist || []).map((x) => x.k), al: alertPrefs(data.settings) };
 }
 // used by the staff page (staff.js)
-export { b64u, rand, sha, hashToken, sessionUser, dropAlerts, eraseUser, forgetPending, isVerified, resetMail };
+export { b64u, str, rand, sha, hashToken, sessionUser, dropAlerts, eraseUser, forgetPending, isVerified, resetMail };

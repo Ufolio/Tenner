@@ -190,7 +190,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     for (const x of films) m += T[x.k]?.rt || 110;
     l.forEach((x) => like(x.k, 3)); Object.entries(stars.map()).forEach(([k, v]) => v?.[0] && like(k, 2)); saved.all().forEach((x) => like(x.k, 1));
     const top = (o) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 3);
-    if (now !== sum || !me) return; stats = tally({ films: films.length, eps, hours: Math.round(m / 60), saved: saved.all().filter((x) => window.tnStore.prefs.get().seenoff === false || !had.has(x.k)).length, genres: top(genres), on: top(on) }, (k) => `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span class="cp">${NAME[k]}</span>`);
+    if (now !== sum || !me) return; stats = tally({ films: films.length, eps, hours: Math.round(m / 60), saved: saved.due().length, genres: top(genres), on: top(on) }, (k) => `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span class="cp">${NAME[k]}</span>`);
     if (me) inside();
   }
   // on a new device the account's own things arrive after the page has drawn, so it's counted again when they do

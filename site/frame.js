@@ -27,7 +27,7 @@
 
   const NAV = [['home', 'Home'], ['top10', 'Top 10'], ['new', 'New'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
-  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => { const st = window.tnStore, m = st?.prefs.get().seenoff === false ? {} : st?.seen.map() || {}; return st?.saved.all().filter((x) => !m[x.k]?.[0]).length || 0; };
+  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => window.tnStore?.saved.due().length || 0;
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
   const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${I[k]}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${I[k] || I.gear}${n}${c}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" srcset="icon-96.png 2x, icon-192.png 3x" alt="">Tenner</a>';

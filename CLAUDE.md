@@ -169,7 +169,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Trailer Reel** (`site/reel.js`, fetched the first time it's opened; `#trailers`, `#trailers/soon`): the browser's own snap scrolling, with ONE YouTube player seated over the current picture. Never cover the player, rebuild it or move it while it glides. The colours behind change once a glide has settled (changing them on the way made it stutter). With Reduce Motion or Data Saver it waits to be pressed. Its classes start `.rl`: `.cine` is About's cinema.
 - **What's allowed on New** (`really()` in `scripts/fetch-data.mjs`): the release list invents dates, so nothing goes on New unless TMDB's episode dates agree: the season has started, or its first episode has a day (that day is used), and it isn't an old one listed again. `check-live.mjs` checks it. Never loosen this: the owner was embarrassed by Dune: Prophecy's second season showing as out.
 - **New** (`bigNew()`, `.prem`): the biggest title arriving in the next week fills the top like Home's splash, with a countdown to its day in the UK; then New This Week (wide
-  pictures), Coming Soon (posters with the date on them), Leaving Soon and cinemas. See All opens a row out in place. It picks everything by itself from `new.json`; with nothing to come it shows the newest.
+  pictures), Coming Soon (posters with the date on them, two months ahead, the owner's choice: `AHEAD` in `fetch-data.mjs`; by week and then by month on phones), Leaving Soon and cinemas. See All opens a row out in place. It picks everything by itself from `new.json`; with nothing to come it shows the newest.
 - **Top 10 on phones** (`oneChart()` in `tenner.js`, `#top10` and `#top10/netflix`; the owner's choice, as easier to understand) opens on a real top ten: a row of icons (the UK first), Shows or Films, the No. 1 as a
   big picture, two to ten as a list, then What's Changed (`moves(w, k)`) and the worldwide chart. One chart at a time, never several. It opens on your own chart when you've picked services (`tenKey()`), then the icons choose; the genre picked on Home doesn't change it.
   The day, Hide Watched, Pick for Me and Share are in the Filter sheet (Chart Options). Going from chart to chart moves as the search area does (`pour()` in `tenner.js`, `tnFind.SPRING`): the ring stretches over, titles in both glide, the rest rise in.
@@ -196,6 +196,9 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **The Watchlist on computers** (`queue()` in `tenner.js`) is the owner's choice, "The Queue": hours to watch in Playfair with a bar split by service, Up Next as a numbered list you drag by its handle
   (or move with the arrow keys), then Coming Soon with dates (titles not out yet, and shows you've caught up with that have a next episode). Phones keep their posters, in the same order. The order is saved by `saved.move()` in `store.js`: accounts keep the
   list newest first and trust the newer copy of a title, so it only ever moves `at` up. Never lower it, or the old order comes back from the account. Peek opens from a row's picture, so it never covers Watch.
+- **Watched, and still on the Watchlist:** a title's menu has Mark as Watched and, when it's on the Watchlist, Watched, Keep on Watchlist; adding a watched title to the Watchlist leaves it watched too. Nothing extra is stored:
+  a watched title stays when its `at` is newer than its watched mark (`saved.due()` in `store.js`, which everything that lists or counts the Watchlist uses). A show kept is watched to the last episode out (`catchUp()`, `lastOut()`), so its next
+  season brings it back to Up Next by itself. Till then it's under Coming Soon if its day is known, or else Watched and Kept, last (`rests()`).
 - **Achievements** (`wins()`, from `data/honours.json`), pinned on the title's picture as gold laurel badges (`pins()`, `.pin`; the owner's choice: never a box of their own). A tap says the rest: awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
   Tenner's history. Only what's on record: a title with none has no card. Made by the hourly job (`buildHonours` in `fetch-data.mjs`),
   which keeps the last copy when a source is down.
@@ -270,8 +273,12 @@ before the update is called done. A new data file or automatic job gets a line i
   `/auth/password/verify` answers 403 with `needKey` when the link isn't enough by itself. Changing the password signs other
   devices out. `PUT /me/data` never loses a change made on another device at the same moment (409 "Busy" if it can't get in).
   It makes its own small tables (`tries`, `pushses`, `gone`, `photos`, `digests`) when it first needs them.
+- **Confirm It's You:** changing how an account is signed in to (password, email, passkeys, Google) or deleting it needs a sign-in on that device
+  in the last ten minutes. `unproved()` in `worker/src/auth.js` decides and answers 403 with `prove`; `call()` in `store.js` then asks (`account.prove`, in `account.js`:
+  the password, a passkey or Google again) and carries on. Never a 401, which means signed out. Anything new that changes how someone signs in goes through it.
+  Someone without a password who's lost their passkey or Google can ask to go without on that device, three days on: keep a way through for everybody.
 - **Tenner TV is closed** (the owner's decision, 28 December 2026: all the effort goes into Tenner). tv.tenner.stream stays up as a notice saying it'll be back (`site/tv.html`, at every address there, by `site-worker/index.js`), which also clears what the guide kept on people's devices. Its code, with how to bring it back, is on the branch `tenner-tv-archive`.
-  Its parts in the accounts Worker are taken out in `worker/`, and the charts alarm goes to support@tenner.stream. Once the owner has installed that update, `site/data/tv/onair.json` can go too: it's empty, and only there because the Worker before it holds the morning alerts back until noon without it. Not before.
+  Its parts in the accounts Worker are gone too, and the charts alarm goes to support@tenner.stream.
 - **The Staff Portal** (`staff.html`, `staff.js`, `staff.css`; `worker/src/staff.js`): looking after accounts. One account can use it, by being
   signed in: the only row the `staff` table can hold, put in by hand in Cloudflare's D1 console and never written by any code. The server checks it on
   every request; `staff: true` with that account's data only shows its Staff Portal button in Settings (`tenner-staff`). Never put whose it is in the code.

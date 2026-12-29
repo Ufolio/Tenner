@@ -753,7 +753,7 @@ export async function buildHonours(items, named, life, prev) {
 // One TMDB request per title (details plus watch providers, videos, images and UK certification), so Tenner can show where to
 // watch without sending people elsewhere. Charted titles refresh every hour; the rest of the Browse catalogue at most
 // once a day, a slice per run, reusing the live copy in between. Providers are stored once in a shared table.
-const TITLE_V = 1;
+const TITLE_V = 1, AHEAD = 62;   // AHEAD: how many days Coming Soon looks ahead (the owner's choice: two months)
 // The day something on New really starts, or '' if it shouldn't be there. Watchmode sometimes gives a day to a season nobody
 // has dated (Dune: Prophecy's second, "out" on Christmas Day), or lists an old one again, so TMDB's own episode dates have to agree
 export function really(it, x, here) {   // here: the service has it already. it.us: the date as Watchmode gave it, which is America's
@@ -761,7 +761,7 @@ export function really(it, x, here) {   // here: the service has it already. it.
   delete it.un;
   const from = it.us ||= it.date, film = it.type === 'movie' && it.service === 'hbomax' && x.g?.includes('Documentary') ? 1 : 0,   // (an HBO documentary: an evening in New York, so the next day here, even when HBO only bought it)
     date = it.service === 'appletv' ? from : plus(from, x.dl || film);
-  const gap = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5, soon = (d) => (gap(d, new Date().toISOString().slice(0, 10)) > 31 ? '' : d);
+  const gap = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5, soon = (d) => (gap(d, new Date().toISOString().slice(0, 10)) > AHEAD ? '' : d);
   if (x.us) return '';   // only America's date is known
   // something Netflix bought, out elsewhere for a while: it buys country by country, so America's day says nothing about ours until it's listed here
   const bought = it.service === 'netflix' && !it.original && !here;
@@ -807,6 +807,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
       nx: uk.nx, dl: uk.dl, us: uk.us,   // dl: how many days after America's date it gets here (uk-day.mjs). us: only America's date is known
       sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
       sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,   // which seasons those are, when some are empty
+      lo: type === 'tv' && d.last_episode_to_air ? ((l, e) => { const i = l.findIndex((s) => s.season_number === e.season_number); return i < 0 ? undefined : [i + 1, e.episode_number]; })((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0), d.last_episode_to_air) : undefined,   // the last episode out, its season by its place in sz: a season only announced has a number of episodes too
       en: type === 'tv' && /Ended|Canceled/.test(d.status || '') ? 1 : undefined,
       at: Date.now(), rt: runtime || undefined, se: type === 'tv' ? d.number_of_seasons || undefined : undefined, c: ageOf(d, type) || undefined,
       g: (d.genres || []).map((g) => g.name).slice(0, 3), tl: d.tagline || undefined,
@@ -837,7 +838,7 @@ export async function buildNew() {
   // Reuse the copy already live on the site if it's less than 20 hours old.
   const prev = await liveCopy('new.json');
   const gone = prev?.leaving?.length && prev.leaving.every((x) => x.date < new Date().toISOString().slice(0, 10));   // everything that was leaving has left
-  if (realNew(prev) && prev.leaving && !gone && hoursOld(prev) < 20) {   // (an older copy without Coming soon or Leaving soon is fetched afresh)
+  if (realNew(prev) && prev.leaving && prev.ahead === AHEAD && !gone && hoursOld(prev) < 20) {   // (one that doesn't look as far ahead is fetched afresh)
     console.log('Reusing live new.json from', prev.generatedAt);
     return prev;
   }
@@ -851,11 +852,11 @@ export async function buildNew() {
 
   const day = (d) => Number(d.toISOString().slice(0, 10).replace(/-/g, ''));
   const now = new Date();
-  // two asks of up to 250 each: the last week, and what's coming over the next month (the list's Coming soon)
+  // three asks of up to 250 each: the last week, and what's coming, a month at a time (the list's Coming Soon)
   const ask = (a, b) => getJSON(`https://api.watchmode.com/v1/releases/?start_date=${day(a)}&end_date=${day(b)}&limit=250`, { 'X-API-Key': key });
-  const [past, next] = await Promise.all([ask(new Date(now - 7 * 864e5), now), ask(new Date(+now + 864e5), new Date(+now + 31 * 864e5)).catch((err) => { warn('New', `next month's releases didn't come (${err.message}); trying again next hour`); throw err; })]);
+  const [past, ...next] = await Promise.all([ask(new Date(now - 7 * 864e5), now), ...[0, 31].map((n) => ask(new Date(+now + (n + 1) * 864e5), new Date(+now + (n + 31) * 864e5)).catch((err) => { warn('New', `what's coming didn't come (${err.message}); trying again next hour`); throw err; }))]);
   const seenRel = new Set();
-  const releases = [...(past.releases || []), ...(next.releases || [])].filter((r) => { const k = `${r.id}:${r.source_id}:${r.season_number}`; if (seenRel.has(k)) return false; seenRel.add(k); return true; });
+  const releases = [...(past.releases || []), ...next.flatMap((x) => x.releases || [])].filter((r) => { const k = `${r.id}:${r.source_id}:${r.season_number}`; if (seenRel.has(k)) return false; seenRel.add(k); return true; });
 
   const items = releases
     .map((r) => ({ r, s: serviceFor(r.source_name || '') }))
@@ -876,7 +877,7 @@ export async function buildNew() {
   if (!items.length) throw new Error('Watchmode listed nothing new');   // never a real answer, so the last list carries on
   if (realNew(prev) && hoursOld(prev) < 72 && items.length < prev.items.length / 3) throw new Error(`only ${items.length} titles, where there were ${prev.items.length}`);
   leavingAt = prev?.leavingAt || new Date().toISOString(); const leaving = await buildLeaving(key, prev?.leaving);
-  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', items, leaving, leavingAt };
+  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', ahead: AHEAD, items, leaving, leavingAt };
 }
 
 // Leaving soon: Watchmode's calendar of titles about to leave a service (the free plan shows the next ten). The dates

@@ -1,11 +1,11 @@
 // Watchlist alerts: a notification when something on your Watchlist arrives on a service, or gets a new season; and each
-// morning, when a show on it has a new episode out that day, a title on it is about to leave its service, is on Freeview
-// later that day, or has got cheaper to rent or buy.
+// morning, when a show on it has a new episode out that day, a title on it is about to leave its service, or has got
+// cheaper to rent or buy.
 // No accounts: each phone or computer that turns alerts on hands over its push address (from the browser) and the
 // titles on its Watchlist, kept in Workers KV (PUSH) under a hash of that address. Every hour the Worker reads the
 // site's New list; when it has changed, each subscriber with a match gets one notification, sent with the Web Push
-// standard (VAPID-signed, end-to-end encrypted, RFC 8291). The signing key is a Worker secret (VAPID_JWK) made by the
-// deploy workflow; the public half is worked out from it and handed to the site at /push/key.
+// standard (VAPID-signed, end-to-end encrypted, RFC 8291). The signing key is a Worker secret (VAPID_JWK); the public
+// half is worked out from it and handed to the site at /push/key.
 //   GET  /push/key          { key }: the public key the browser subscribes with
 //   POST /push/subscribe    { sub, watch: ['t123', 'm456', …] }: turn alerts on, or update the Watchlist
 //   POST /push/unsubscribe  { endpoint }
@@ -16,6 +16,7 @@ import { linkAlerts, unlinkAlerts, stillLinked, over, alertsFull, caller, networ
 
 // the site's data, by its domain: Cloudflare won't let one Worker fetch another's workers.dev address in the same account
 export const DATA = 'https://tenner.stream';
+export const LABEL = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', free: 'Free to Watch' };   // the services, for alerts and the Sunday email
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -141,7 +142,7 @@ async function priceDrops(env, day) {
   await env.PUSH.put('meta:prices', JSON.stringify(now));
   await env.PUSH.put('meta:drops', JSON.stringify({ day, drops }));
 }
-// a film's name (for matching it in the TV listings), looked up once a week and shared through the edge cache
+// a film's name (for the cheaper-to-rent alerts), looked up once a week and shared through the edge cache
 async function filmName(env, id) {
   if (book.f[id]) return book.f[id];
   const key = new Request(`https://tenner-cache/film/${id}`), hit = await caches.default.match(key);
@@ -153,12 +154,6 @@ async function filmName(env, id) {
   await caches.default.put(key, new Response(t, { headers: { 'cache-control': 'public, max-age=604800' } }));
   return t;
 }
-// names folded the way Tenner TV's On TV this week list folds them (scripts/fetch-tv.mjs)
-const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
-const ukTime = (t) => {
-  const [h, m] = new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).split(':').map(Number);
-  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
-};
 export async function nextEpisode(env, id) {
   const { day } = ukNow(); if (book.day === day && book.n[id]) return book.n[id];
   const key = new Request(`https://tenner-cache/next3/${day}/${id}`), hit = await caches.default.match(key);
@@ -173,52 +168,37 @@ export async function nextEpisode(env, id) {
   await caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'cache-control': 'public, max-age=43200' } }));
   return out;
 }
-const ukDayOf = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const dayName = (iso, today) => {
   const gap = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
   return gap <= 0 ? 'today' : gap === 1 ? 'tomorrow' : `on ${new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}`;
 };
 async function morningBatch(env, ids, fresh, hour, long) {
   const { day } = ukNow(), last = new Date(Date.parse(day) + 3 * 864e5).toISOString().slice(0, 10);
-  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
   const leaving = (fresh.leaving || []).filter((x) => x.id && x.date >= day && x.date <= last);
-  // On Freeview today (Tenner TV's list, rebuilt every hour), and what's got cheaper (pushMorning)
-  const air = await fetch('https://tenner.stream/data/tv/onair.json', { cf: { cacheTtl: 900 }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const drops = await env.PUSH.get('meta:drops', 'json').then((d) => (d?.day === day ? d.drops : [])).catch(() => []);
-  const money = (n) => `£${n.toFixed(2)}`; const noAir = !air && hour < 12; let missed = false;
+  const money = (n) => `£${n.toFixed(2)}`; let missed = false;
   for (const id of ids) {
-    let bad = noAir;   // something of theirs couldn't be looked up, so they're not finished with
+    let bad = false;   // something of theirs couldn't be looked up, so they're not finished with
     const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []); let hits = [];
-    if (long && [...want].filter((k) => !book[k[0] === 't' ? 'n' : 'f'][k.slice(1)]).length > 25) { long.push(id); continue; }
+    if (long && [...want].filter((k) => k[0] === 't' && !book.n[k.slice(1)]).length > 25) { long.push(id); continue; }
     for (const x of leaving) {
       const k = `${x.type === 'movie' ? 'm' : 't'}${x.id}`, tag = `l${k}:${x.date}`;
       if (want.has(k) && !seen.has(tag)) hits.push({ tag, k, short: `${x.title} (leaving ${dayName(x.date, day)})`,
-        title: `${x.title} leaves ${label[x.service] || 'its service'} ${dayName(x.date, day)}`, body: 'From your Watchlist. There’s still time to watch it.' });
+        title: `${x.title} leaves ${LABEL[x.service] || 'its service'} ${dayName(x.date, day)}`, body: 'From your Watchlist. There’s still time to watch it.' });
     }
-    const names = {};
     for (const k of [...want].filter((k) => k[0] === 't')) {
       const e = await nextEpisode(env, k.slice(1)).catch(() => null);
-      if (!e) bad = true; if (e?.title) names[k] = e.title;
+      if (!e) bad = true;
       if (!e?.nx || e.nx[0] !== day) continue;
       const tag = `e${k}:${e.nx[1]}:${e.nx[2]}`;
       if (!seen.has(tag)) hits.push({ tag, k, ep: 1, short: `${e.title} S${e.nx[1]} E${e.nx[2]}${e.fin ? ' (the finale)' : ''}`,
         title: e.us ? `New episode of ${e.title} in the US` : e.fin ? `The series finale of ${e.title} is out today` : `New episode of ${e.title} today`, body: e.us ? `Season ${e.nx[1]}, episode ${e.nx[2]}${e.fin ? ', the very last one,' : ''} has just been shown there. It may take longer to reach the UK.` : e.fin ? `Season ${e.nx[1]}, episode ${e.nx[2]}: the very last one.` : `Season ${e.nx[1]}, episode ${e.nx[2]} is out today.` });
     }
-    if (air?.titles) {
-      for (const k of [...want].filter((k) => k[0] === 'm')) if (!(names[k] = await filmName(env, k.slice(1)).catch(() => ''))) bad = true;
-      const later = Date.now();
-      for (const [k, name] of Object.entries(names)) {
-        const x = (Object.hasOwn(air.titles, fold(name)) ? air.titles[fold(name)] : []).find((s) => s[2] === (k[0] === 'm' ? 1 : 0) && (!s[4] || s[4] === k) && s[1] > later && ukDayOf(s[1]) === day);
-        const tag = `v${k}:${day}`;
-        if (x && !seen.has(tag)) hits.push({ tag, k, short: `${name} (${x[0]}, ${ukTime(x[1])})`,
-          title: `${name} is on ${x[0]} at ${ukTime(x[1])}`, body: 'From your Watchlist, on Freeview today.' });
-      }
-    }
     for (const x of drops) {
       const tag = `p${x.k}:${x.kind}:${x.price}`;
       if (!want.has(x.k) || seen.has(tag)) continue;
-      const name = names[x.k] || (x.k[0] === 'm' ? await filmName(env, x.k.slice(1)).catch(() => '') : '');
+      const name = await filmName(env, x.k.slice(1)).catch(() => ''); if (!name) bad = true;
       if (name.trim()) hits.push({ tag, k: x.k, short: `${name} (${money(x.price)} to ${x.kind})`,
         title: `${name} is cheaper to ${x.kind}`, body: `${money(x.price)} on ${x.on}, down from ${money(x.was)}.` });
     }
@@ -236,7 +216,6 @@ async function morningBatch(env, ids, fresh, hour, long) {
 }
 async function sendBatch(env, ids, fresh) {
   const today = new Date().toISOString().slice(0, 10), since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
-  const label = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', tubi: 'Tubi', free: 'Free to watch' };
   const arrived = (fresh.items || []).filter((x) => x.id && !x.un && x.date <= today && x.date >= since);
   for (const id of ids) {
     const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s || !wants(s, 'a')) continue;
@@ -247,8 +226,8 @@ async function sendBatch(env, ids, fresh) {
     if (quietNow(s.al?.quiet)) { if (fresh.generatedAt) await env.PUSH.put('meta:held', fresh.generatedAt, { expirationTtl: 2 * 86400 }).catch(() => {}); continue; }   // quiet hours: told once they're over
     const what = (x) => `${x.title}${x.season ? ` season ${x.season}` : ''}`;
     const msg = hits.length === 1
-      ? { title: `${what(hits[0])} is on ${label[hits[0].service] || 'streaming'}`, body: hits[0].season > 1 ? 'A new season from your Watchlist has landed.' : 'From your Watchlist, ready to watch now.', url: `/?t=${hits[0].type === 'movie' ? 'm' : 't'}${hits[0].id}` }
-      : { title: `${hits.length} from your Watchlist are on now`, body: hits.slice(0, 4).map((x) => `${what(x)} (${label[x.service] || 'streaming'})`).join(', '), url: '/#watchlist' };
+      ? { title: `${what(hits[0])} is on ${LABEL[hits[0].service] || 'streaming'}`, body: hits[0].season > 1 ? 'A new season from your Watchlist has landed.' : 'From your Watchlist, ready to watch now.', url: `/?t=${hits[0].type === 'movie' ? 'm' : 't'}${hits[0].id}` }
+      : { title: `${hits.length} from your Watchlist are on now`, body: hits.slice(0, 4).map((x) => `${what(x)} (${LABEL[x.service] || 'streaming'})`).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-watchlist' }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id).catch(() => {}); continue; }   // that browser turned alerts off
     if (res?.ok) await told(env, id, hits.map(tag)).catch(() => {});

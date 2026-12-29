@@ -16,6 +16,8 @@
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
 import { ukNext, usual } from '../../scripts/uk-day.mjs';
+import { ageOf, wideOf } from '../../scripts/title.mjs';
+import { mailPage } from '../../scripts/mail.mjs';
 import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
 import { feedback, noteSent, authRoute, photoGet, caller, over, sweep, post } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
@@ -49,7 +51,7 @@ async function chartsMoving(env) {
   const day = new Date().toISOString().slice(0, 10); if (await env.PUSH.get('meta:stuck') === day || (env.DB && await over(env, 'alarm', 3, 864e5))) return;
   const [head, text] = made ? ['Tenner’s charts have stopped', `Tenner’s charts are ${old} hours old. They should be made every hour by “Hourly charts”: https://github.com/Ufolio/Tenner/actions`]
     : ['Tenner’s charts can’t be read', `The accounts service has tried ${missed} times, an hour apart, and can’t read the charts from tenner.stream. Open Tenner to see whether it’s working.`];
-  if (await post(env, 'tv@tenner.stream', head, { text, html: `<p style="font:16px/1.5 -apple-system,sans-serif">${text}</p>`, reset: true })) await env.PUSH.put('meta:stuck', day);
+  if (await post(env, 'support@tenner.stream', head, { text, html: mailPage(head, text, ''), reset: true })) await env.PUSH.put('meta:stuck', day);
 }
 // The weekly health email: the hourly job writes it (scripts/health.mjs) and this, which holds the email key, sends each week's once
 async function healthMail(env) {
@@ -84,7 +86,7 @@ async function answer(req, env, ctx) {
   if (/^\/(auth|me|share)(\/|$)/.test(url.pathname)) return authRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);
   if (url.pathname.startsWith('/staff/')) return staffRoute(req, env, ctx, url, json, { ...cors, 'cache-control': 'no-store' }, origin);   // the staff page (staff.js)
   if (url.pathname === '/contact/confirm' && req.method === 'POST') return noteSent(req, env, json, cors);   // the link in the Contact form's email (auth.js)
-  if (url.pathname === '/feedback' && req.method === 'POST') return feedback(req, env, json, cors);   // Tenner TV's Send Feedback (auth.js)
+  if (url.pathname === '/feedback' && req.method === 'POST') return feedback(req, env, json, cors);   // the Contact page's form (auth.js)
   if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
   if (url.pathname === '/status') return json(await status(env), 200, cors);
   if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);
@@ -126,7 +128,7 @@ async function answer(req, env, ctx) {
   const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v9' : 'v8'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
   let hit = await cache.match(key);
   if (!hit) {
-    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+    const r = await fromTmdb(env, path, params);
     if (!r.ok) return json({ error: `TMDB ${r.status}` }, r.status === 404 ? 404 : 502, cors);
     const raw = await r.json(); let body = shape(raw);
     if (fix) body = await fix(body).catch(() => body);
@@ -139,7 +141,15 @@ async function answer(req, env, ctx) {
   return out;
 }
 
-const tmdb = (env, path, params) => fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+// TMDB turns some away when it's busy (429), and takes the same question a moment later: it's asked up to twice more
+async function fromTmdb(env, path, params) {
+  for (let i = 0; ; i++) {
+    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+    if (r.status !== 429 || i === 2) return r;
+    await r.body?.cancel(); await new Promise((done) => setTimeout(done, 400 + 600 * i));
+  }
+}
+const tmdb = (env, path, params) => fromTmdb(env, path, params).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const json = (o, status, headers) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', ...headers } });
 
 function searchShape(d) {
@@ -164,9 +174,6 @@ function findShape(d) {
 function titleShape(d, type, k) {
   const providers = {}, gb = d['watch/providers']?.results?.[REGION] || {};
   const ids = (list) => (list || []).sort((a, b) => a.display_priority - b.display_priority).map((p) => { providers[p.provider_id] = [p.provider_name, p.logo_path || '']; return p.provider_id; });
-  const cert = type === 'movie'
-    ? (d.release_dates?.results || []).find((r) => r.iso_3166_1 === REGION)?.release_dates?.map((x) => x.certification).find(Boolean)
-    : (d.content_ratings?.results || []).find((r) => r.iso_3166_1 === REGION)?.rating;
   const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type));
   const trailer = (vids.find((v) => v.type === 'Trailer' && v.official) || vids.find((v) => v.type === 'Trailer') || vids[0])?.key;
   const runtime = type === 'movie' ? d.runtime : usual(d);
@@ -176,7 +183,7 @@ function titleShape(d, type, k) {
     sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
     sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,
     en: type === 'tv' && /Ended|Canceled/.test(d.status || '') ? 1 : undefined,
-    at: Date.now(), rt: runtime || undefined, se: type === 'tv' ? d.number_of_seasons || undefined : undefined, c: cert || undefined,
+    at: Date.now(), rt: runtime || undefined, se: type === 'tv' ? d.number_of_seasons || undefined : undefined, c: ageOf(d, type) || undefined,
     g: (d.genres || []).map((g) => g.name).slice(0, 3), tl: d.tagline || undefined,
     f: ids(gb.flatrate), fr: ids([...(gb.free || []), ...(gb.ads || [])]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logoOf(d),
   }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
@@ -184,7 +191,7 @@ function titleShape(d, type, k) {
     logo: `${IMG}/w154`, providers, items: { [k]: item },
     info: { k, type, title: d.title || d.name, year: (d.release_date || d.first_air_date || '').slice(0, 4) || null,
       rating: d.vote_count >= 20 ? Math.round(d.vote_average * 10) / 10 : null, overview: d.overview || '',
-      poster: d.poster_path ? `${IMG}/w342${d.poster_path}` : null, backdrop: d.backdrop_path ? `${IMG}/w1280${d.backdrop_path}` : null },
+      poster: d.poster_path ? `${IMG}/w342${d.poster_path}` : null, backdrop: wideOf(d) ? `${IMG}/w1280${wideOf(d)}` : null },
   };
 }
 
@@ -213,7 +220,7 @@ function moreShape(d, type) {
   const reviews = (d.reviews?.results || []).filter((r) => (r.content || '').trim().length > 60)
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 4).map((r) => ({
       by: r.author_details?.name || r.author || r.author_details?.username || 'TMDB member', stars: r.author_details?.rating ?? null,
-      text: r.content.replace(/\r/g, '').replace(/[*_#>`]+/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 600),
+      text: r.content.replace(/\r/g, '').replace(/<\/?[a-z][^<>]*>/gi, '').replace(/^#+\s*/gm, '').replace(/[*_>`]+/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 600),
       at: (r.created_at || '').slice(0, 10), url: /^https:\/\/www\.themoviedb\.org\//.test(r.url || '') ? r.url : null }));
   const names = (l, n = 3) => (l || []).map((x) => x.name || x.english_name).filter(Boolean).slice(0, n);
   const lang = (d.spoken_languages || []).find((l) => l.iso_639_1 === d.original_language)?.english_name || null;
@@ -322,13 +329,13 @@ function personShape(p) {
 function creditsShape(d, type) {
   const cast = (d.cast || []).slice(0, 16).map((c) => ({ id: c.id, name: c.name, photo: pic(c.profile_path),
     role: type === 'tv' ? (c.roles || []).map((r) => r.character).filter(Boolean)[0] || '' : c.character || '' }));
-  const KEY = /^(Director|Creator|Screenplay|Writer|Novel|Executive Producer|Producer|Original Music Composer)$/;
-  const seen = new Set(), crew = [];
+  const order = ['Creator', 'Director', 'Screenplay', 'Writer', 'Novel', 'Original Music Composer', 'Executive Producer', 'Producer'], WROTE = /Screenplay|Writer|Novel/;
+  const crew = new Map();   // a film lists someone once for each job: all of them count, or whoever wrote and directed it is only its writer
   for (const c of d.crew || []) {
-    const jobs = type === 'tv' ? (c.jobs || []).map((j) => j.job) : [c.job];
-    const job = jobs.find((j) => KEY.test(j)); if (!job || seen.has(c.id)) continue;
-    seen.add(c.id); crew.push({ id: c.id, name: c.name, photo: pic(c.profile_path), role: job });
+    const job = (type === 'tv' ? (c.jobs || []).map((j) => j.job) : [c.job]).find((j) => order.includes(j)), had = crew.get(c.id);
+    if (job && !had) crew.set(c.id, { id: c.id, name: c.name, photo: pic(c.profile_path), jobs: [job] }); else if (job && type !== 'tv') had.jobs.push(job);
   }
-  const order = ['Creator', 'Director', 'Screenplay', 'Writer', 'Novel', 'Original Music Composer', 'Executive Producer', 'Producer'];
-  return { cast, crew: crew.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role)).slice(0, 6) };
+  const at = (p) => order.indexOf(p.jobs[0]);
+  for (const p of crew.values()) p.jobs = p.jobs.sort((a, b) => order.indexOf(a) - order.indexOf(b)).filter((j, i, l) => !i || (!/Producer/.test(j) && l.findIndex((v) => v === j || (WROTE.test(v) && WROTE.test(j))) === i));   // producing goes without saying beside anything else, and one word for writing is enough
+  return { cast, crew: [...crew.values()].sort((a, b) => at(a) - at(b)).slice(0, 6).map(({ jobs, ...p }) => ({ ...p, role: jobs.join(', ') })) };
 }

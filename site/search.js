@@ -118,7 +118,7 @@
   function look() {   // [the buttons, the tiles for the one that's on, a note when there are none]
     const now = fold(q) || q.trim().toLowerCase();
     if (!now) {
-      const seen = st.seen.map(), off = st.prefs.get().seenoff !== false, saved = st.saved.all().filter((x) => !off || !seen[x.k]?.[0]).map((x) => src.get(x.k) || { k: x.k, type: x.type, title: x.title, year: x.year, img: file(x.poster), s: [] });
+      const saved = st.saved.due().map((x) => src.get(x.k) || { k: x.k, type: x.type, title: x.title, year: x.year, img: file(x.poster), s: [] });
       const l = [...src.tabs(), ['saved', 'Watchlist', saved]].map(([id, n, x]) => [id, n, x.filter(src.ok)]).filter((x) => x[2].length), on = l.find((x) => x[0] === tab) || l[0];
       return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && !src.tabs().some((x) => x[2].some(Boolean)) };   // (with Family Mode on, there may be plenty and none of it shown)
     }

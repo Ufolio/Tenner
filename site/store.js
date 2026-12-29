@@ -32,8 +32,11 @@
     toggle(t) {
       const l = saved.all(), on = l.some((x) => x.k === t.k);
       if (!on && l.length >= saved.MAX) return null;
-      return saved.set(on ? l.filter((x) => x.k !== t.k) : [{ k: t.k, type: t.type, title: t.title, year: t.year || null, poster: t.poster || null, at: stamp(sync.get().removed[t.k]) }, ...l]) ? !on : null;
+      return saved.set(on ? l.filter((x) => x.k !== t.k) : [{ k: t.k, type: t.type, title: t.title, year: t.year || null, poster: t.poster || null, at: stamp(Math.max(sync.get().removed[t.k] || 0, seen.map()[t.k]?.[1] || 0)) }, ...l]) ? !on : null;
     },
+    // what's still there to watch. A watched title leaves (seenoff), unless it was put on, or kept, after it was watched: waiting for its next season
+    due() { const m = prefs.get().seenoff === false ? {} : seen.map(); return saved.all().filter((x) => !m[x.k]?.[0] || (x.at || 0) >= m[x.k][1]); },
+    keep(k) { saved.set(saved.all().map((x) => x.k === k ? { ...x, at: stamp(Math.max(x.at || 0, seen.map()[k]?.[1] || 0)) } : x)); },
     // puts a title straight after another, or first. Accounts keep the list newest first and trust the newer copy of a title, so times only ever go up
     move(k, after) {
       const l = saved.all(), x = l.find((y) => y.k === k), r = l.filter((y) => y !== x); if (!x) return;
