@@ -83,13 +83,13 @@
   const what = (x) => { const l = x?.closest?.('a[href],[data-a]'); return l ? [l.getAttribute('href'), l.dataset.a, l.dataset.v].join('|') : ''; };
   addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') { tap = null; return; } if (!e.isPrimary) { if (tap) tap.no = true; return; }
-    const now = Date.now(); tap = { x: e.clientX, y: e.clientY, on: e.target, what: what(e.target), no: rolled.some(([el, t]) => now - t < 100 && el.contains(e.target)) || (!!opened && now - opened.t < 300 && opened.from !== location.href) };
+    const now = Date.now(); tap = { x: e.clientX, y: e.clientY, on: e.target, what: what(e.target), no: rolled.some(([el, t]) => now - t < 100 && el.contains(e.target)) || (!!opened && now - opened.t < 400 && (opened.from !== location.href || (opened.what !== what(e.target) && Math.hypot(e.clientX - opened.x, e.clientY - opened.y) < 30))) };   // (the second of a double tap, on what the first one brought under the finger)
   }, { capture: true, passive: true });
   addEventListener('pointermove', (e) => { if (tap && e.isPrimary && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap.no = true; }, { capture: true, passive: true });
   addEventListener('scroll', (e) => { const now = Date.now(); rolled = [...rolled.filter(([el, t]) => el !== e.target && now - t < 100), [e.target, now]]; }, { capture: true, passive: true });
   addEventListener('click', (e) => {
     const g = tap; tap = null; if (!g || !e.isTrusted || !e.detail) return;   // a mouse, a key, or our own code
-    if (g.no || g.what !== what(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } else opened = { t: Date.now(), from: location.href };
+    if (g.no || g.what !== what(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } else opened = { t: Date.now(), from: location.href, x: g.x, y: g.y, what: g.what };
   }, true);
   // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });

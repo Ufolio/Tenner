@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.97.0';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.97.1';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -74,6 +74,7 @@
         return out.slice(0, 10); };
       for (const s of each(trending.services, (x) => x)) ch[s.key] = { tv: row(s.tv, 'tv', s.key), movie: row(s.movie, 'movie', s.key) };
       for (const [w, l] of Object.entries(trending.ranks || {})) ranks[w] = new Map((Array.isArray(l) ? l : []).map((id, i) => [w[0] + id, i]));
+      for (const g of trending.gaps || []) if (g.on && T.has(g.k)) T.get(g.k).ch = g.on;   // the free channel it's on, while TMDB hasn't said
       ch.all = { tv: row(trending.overall?.tv, 'tv'), movie: row(trending.overall?.movie, 'movie') }; ch.world = { tv: row(trending.world?.tv, 'tv'), movie: row(trending.world?.movie, 'movie') };
     }
     if (featured) feat = each(featured.items, (x) => { const t = chartItem(x); if (t) { (x.on || []).forEach((s) => on(t, s)); if (x.lg) put(t.k, { lg: file(x.lg) }); } return t?.k; });
@@ -154,7 +155,7 @@
   const pickOf = (id, had) => { const no = st.swipes.live(), l = few(each((chosen[id] || []).filter((k) => typeof k === 'string' && !had.has(k)), (k) => T.get(k)).filter((t) => ok(t) && !t.soon && !savedSet.has(t.k) && !seen(t.k) && !st.stars.has(t.k) && !no[t.k]).slice(0, 18)); l.forEach((t) => had.add(t.k)); return l; };   // had: what the page has shown, so nothing's in two rows
   // Browse's collections (data/collections.json, made once a day): film series, award winners, studios, directors, themes. Only names,
   // pictures and which titles: the titles themselves come with the full catalogue
-  let groups = [], setsAt = 0; const setOf = new Map(), setsWith = new Map();   // setsAt: 1 on its way, 2 here. setsWith: a title -> the ones it's in
+  let groups = [], setsAt = 0, whole = !/^#q=/.test(location.hash); const setOf = new Map(), setsWith = new Map();   // setsAt: 1 on its way, 2 here. setsWith: a title -> the ones it's in
   async function loadSets() {
     if (setsAt) return; setsAt = 1; await load('collections', data); const pic = (b) => file(`/${b}${String(b).includes('.') ? '' : '.jpg'}`);
     groups = each(data.collections?.groups, (g) => ({ id: slug(String(g.id)), name: clean(g.name), items: each(g.items, (c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k) && { id: c.id, name: clean(c.name), bd: pic(c.b), fam: c.f && pic(c.f), k: c.k.filter((k) => typeof k === 'string'), of: +c.of || 0, in: g.id }) })).filter((g) => g.items.length); delete data.collections;
@@ -337,7 +338,7 @@
     return url(window.tnLinks?.link(name, t.title.replace(/[‘’]/g, "'"), t.info?.ln, { netflix: t.at?.netflix || '', watch: known || `https://www.themoviedb.org/${t.type}/${t.k.slice(1)}/watch?locale=GB` }));
   }
   // the free UK services a title's on. TMDB files BBC iPlayer under subscriptions as often as not, so they're known by name
-  const freeOn = (t) => [...new Set([...(t.info?.fr || []), ...(t.info?.f || [])])].map((id) => prov[id]).filter((p) => p && FREE.has(p[0]));
+  const freeOn = (t) => [...new Set([...(t.info?.fr || []), ...(t.info?.f || [])])].map((id) => prov[id]).concat(!t.info?.fr?.length && !t.info?.f?.length && t.ch ? [Object.values(prov).find((p) => p[0] === t.ch) || [t.ch, '']] : []).filter((p) => p && FREE.has(p[0]));
   function watch(t, on) {   // on: the service whose chart it's in
     const k = nowAt(t).includes(on) ? on : best(t); if (!k || t.soon) return null;
     if (k !== 'free') return { label: `Watch on ${NAME[k]}`, face: `${im(ico(k), 'ico')}Watch`, href: link(t, NAME[k]) };
@@ -502,7 +503,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   function bigNew(rest) {
     const p = premiere(), t = p.t, soon = p.date > today(), w = !soon && watch(t), name = nameOf(t);
     const left = Math.max(0, Date.parse(p.date + 'T00:00Z') - UKNOW()), n = untilOf(left);
-    return `<main class="home prem" data-k="new"><section class="hero" aria-label="${soon ? 'Next big arrival' : 'Newest arrival'}"><div class="art" aria-hidden="true">${layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}</div>
+    return `<main class="home prem" data-k="new"><section class="hero" aria-label="${soon ? 'Next big arrival' : 'Newest arrival'}"><div class="art" aria-hidden="true">${layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}<div class="shade"></div></div>
 <div class="tx" data-k="nx-${t.k}"><p class="on">${badge(t, p.on)}${esc(soon ? `${p.season > 1 ? `Season ${p.season}, ` : ''}${p.date.endsWith('-12-25') ? 'Christmas Day' : when(p.date)} ${onIt(p.on)}` : `${p.season > 1 ? `Season ${p.season}, new` : 'New'} ${p.on === 'free' ? 'and ' : ''}${onIt(p.on)}`)}</p><h1 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h1><p class="ln">${esc(t.ov || (t.k === PIN.k ? PIN.ov : ''))}</p>
 ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, u.toLowerCase())).join(', ')} to go">${n.map(([v, u]) => `<span><b>${v}</b>${u}${v === 1 ? '' : 's'}</span>`).join('')}</div>` : ''}
 <div class="acts">${watchBtn(w) || btn('save', saveFace(t), { c: savedSet.has(t.k) ? '' : 'pri', v: t.k, al: keepFor(t) })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div></section>
@@ -644,21 +645,21 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // data/ten.json holds every chart for the last 30 days. It's only asked for here, and a new copy comes with new charts
   let tenAt = 0;
   function tenDays() { if (tenAt === made || !made) return; tenAt = made; fetch('data/ten.json', { signal: AbortSignal.timeout?.(6e4) }).then((r) => r.ok ? r.json() : null).then((d) => { if (!d?.days) throw 0; data.ten = d; Object.entries(d.x || {}).forEach(([k, [title, year, img]]) => { if (/^[mt]\d+$/.test(k) && !T.has(k)) put(k, { title: clean(title), year, img: file(img) }); }); draw(); }).catch(() => { data.ten ||= {}; draw(); setTimeout(() => { tenAt = 0; draw(); }, 3e4); }); }
-  const dayList = () => Object.keys(data.ten?.days || {}).sort(), onDay = (d, k, w) => [...new Set(data.ten?.days?.[d]?.[`${k}:${w}`] || [])], gap = (a, b) => (Date.parse(b) - Date.parse(a)) / DAY;
+  const dayList = () => Object.keys(data.ten?.days || {}).sort(), onDay = (d, k, w) => (data.ten?.days?.[d]?.[`${k}:${w}`] || []).map((x, i, l) => l.indexOf(x) === i ? x : ''),   /* (a title named twice leaves its second place empty) */ gap = (a, b) => (Date.parse(b) - Date.parse(a)) / DAY;
   const dayBefore = (d, k, w) => { const b = dayList().filter((x) => x < d).pop(), over = (o) => o && b < o && d >= o; return b && gap(b, d) <= 2 && !(k !== 'netflix' && over(data.ten.uk)) && !over(data.ten.from?.[`${k}:${w}`]) ? b : ''; };   // (not across a change in how the charts are ordered, or where one comes from)
   const nowOf = (k, w) => k === 'mine' ? blend(w) : ch[k]?.[w] || [];
   function rawOf(k, w) {
     if (!s.day) return nowOf(k, w);
     if (s.day === 'week') {   // the week's chart: 10 points for a day at No. 1, down to 1 for No. 10. The newest day first, so it settles a tie
-      const pts = new Map(); dayList().filter((d) => gap(d, today()) < 7).reverse().forEach((d) => (d === today() ? nowOf(k, w).map((x) => [x.k, x.n]) : onDay(d, k, w).map((x, i) => [x, i + 1])).forEach(([x, n]) => pts.set(x, (pts.get(x) || 0) + 11 - n)));
+      const pts = new Map(); dayList().filter((d) => gap(d, today()) < 7).reverse().forEach((d) => (d === today() ? nowOf(k, w).map((x) => [x.k, x.n]) : onDay(d, k, w).map((x, i) => [x, i + 1]).filter(([x]) => x)).forEach(([x, n]) => pts.set(x, (pts.get(x) || 0) + 11 - n)));
       return [...pts].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([x], i) => ({ k: x, n: i + 1 }));
     }
-    const was = onDay(dayBefore(s.day, k, w), k, w); return onDay(s.day, k, w).map((x, i) => ({ k: x, n: i + 1, mv: !was.length ? 0 : was.includes(x) ? was.indexOf(x) - i : 'new' }));
+    const was = onDay(dayBefore(s.day, k, w), k, w); return onDay(s.day, k, w).map((x, i) => ({ k: x, n: i + 1, mv: !was.length ? 0 : was.includes(x) ? was.indexOf(x) - i : 'new' })).filter((x) => x.k);
   }
   const listOf = (k, w) => rawOf(k, w).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t) && !(s.unseen && seen(x.k)));
-  // a title's days on one chart, back to the last break in the records
+  // a title's days on one chart, back to the last break in the records, or to when the chart began coming from where it does now
   function journey(t, k) {
-    const as = iso(made), days = dayList().filter((d) => d < as), l = [[as, numOf(k, t)]];
+    const as = iso(made), since = [data.ten?.from?.[`${k}:${t.type}`], k !== 'netflix' && data.ten?.uk].filter((d) => d && d <= as).sort().at(-1) || '', days = dayList().filter((d) => d < as && d >= since), l = [[as, numOf(k, t)]];
     while (days.length && gap(days.at(-1), l[0][0]) <= 2) { const d = days.pop(); l.unshift([d, onDay(d, k, t.type).indexOf(t.k) + 1]); }
     const on = l.filter((x) => x[1]); return { l, days: on.length, best: Math.min(...on.map((x) => x[1])) };
   }
@@ -758,7 +759,7 @@ ${changes(what)}</div>` : bare(own, w)}
   // the worldwide chart, under the UK's: only what streams here, in TMDB's order
   const wide = (k, w) => k !== 'all' || s.day ? '' : shelf(`Popular ${W[w]}s Worldwide`, nowOf('world', w).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t) && !(s.unseen && seen(x.k))).map((x) => cardOf(x.t, { n: x.n }))).replace('class="shelf', 'class="shelf wld');
   const picking = () => [['all', 'All UK'], ...(mine.length > 1 ? [['mine', 'Yours']] : []), ...S], fold4 = () => `<span class="ico four" aria-hidden="true">${order().slice(0, 4).map((k) => im(ico(k))).join('')}</span>`;   // yours: a folder of the ones you've picked
-  const picks = (k) => `<div class="picks" role="group" aria-label="Streaming service">${picking().map(([v, n]) => `<button type="button" data-k="${v}" ${act('chart', v)} aria-pressed="${v === k}" aria-label="${v === 'all' ? 'All UK services' : v === 'mine' ? 'Yours: your services together' : n}">${v === 'mine' ? `${fold4()}Yours` : v === 'all' && small.matches ? '<span class="ico uk" aria-hidden="true">🇬🇧</span>UK' : `<img class="ico" src="${v === 'all' ? 'icon-192.png' : ico(v)}" alt="">${v === 'free' ? 'Free' : n}`}</button>`).join('')}</div>`;
+  const picks = (k) => `<div class="picks" role="group" aria-label="Streaming service">${picking().map(([v, n]) => `<button type="button" data-k="${v}" ${act('chart', v)} aria-pressed="${v === k}"${v === 'mine' && v === k ? ` aria-expanded="${!!folder}"` : ''} aria-label="${v === 'all' ? 'All UK services' : v === 'mine' ? 'Yours: your services together' : n}">${v === 'mine' ? `${fold4()}<span class="yo">Yours${v === k ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>' : ''}</span>` : v === 'all' && small.matches ? '<span class="ico uk" aria-hidden="true">🇬🇧</span>UK' : `<img class="ico" src="${v === 'all' ? 'icon-192.png' : ico(v)}" alt="">${v === 'free' ? 'Free' : n}`}</button>`).join('')}</div>`;
   // Top 10 on a phone: one chart at a time, the UK's first. Its No. 1 as a big picture, two to ten as a list, then what's changed. The day and the rest are in the Filter sheet
   function oneChart() {
     tenDays(); const { k, w, l } = tenOf(), a = l[0]?.t.bd ? l[0] : null, day = s.day === 'week' ? ' This Week' : dayOn(s.day);
@@ -782,7 +783,7 @@ ${picks(k)}
     const facts = t ? [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean) : [];
     return `<main class="ten" data-k="ten"><div class="ten-p" aria-hidden="true"><div>${t ? [tenWas, tenIs].filter((v, i, a) => v && a.indexOf(v) === i).map((v) => backdrop(T.get(v))).join('') : ''}</div></div>
 <div class="ten-h"><h1 class="ten-s">${tenName(k, w)}</h1><button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>${picks(k)}${seg('show', w, [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}</div><div class="ten-b">${news(k, w)}${tools()}</div>
-${t ? `<div class="ten-g"><section class="ten-l" aria-label="${tenName(k, w)}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${marks(v, 'also', k)}${move(mv)}</button>`).join('')}<p class="dim src">${stamp()}${byFlix(k, w)}</p></section>
+${t ? `<div class="ten-g"><section class="ten-l"${k === 'all' || k === 'mine' ? '' : ' data-one'} aria-label="${tenName(k, w)}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${marks(v, 'also', k)}${move(mv)}</button>`).join('')}<p class="dim src">${stamp()}${byFlix(k, w)}</p></section>
 <section class="ten-d" data-k="d-${t.k}" aria-label="${esc(t.title)}"><h2 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h2><div class="meta">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}${t.c ? `<span class="age">${esc(t.c)}</span>` : ''}</div>
 ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="gh" style="height:63px"></div>' : ''}<ul>${won.map(([i, a, b]) => `<li>${i}<span class="cp"><span class="nm">${esc(a)}</span><span class="sb"><span>${esc(b)}</span></span></span></li>`).join('')}</ul>${s.day ? '' : trail(t, k)}
 <div class="acts">${watchBtn(go)}${btn('save', `${savedSet.has(t.k) ? I.tick : I.plus}Watchlist`, { v: t.k, al: savedSet.has(t.k) ? 'In Watchlist' : 'Add to Watchlist' })}<a class="btn" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)} aria-label="More Info: ${esc(t.title)}">More Info</a></div></section></div>` : bare(k, w)}${wide(k, w)}</main>`;
@@ -935,10 +936,11 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
         const g = [...hallIn.keys(), ...Object.values(genres)].some((x) => foldName(x) === q) ? everything().filter((t) => t.g.some((x) => foldName(x) === q)) : []; if (g.length) l = [...new Set([...l, ...g])];
       }
       if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
+      whole ||= !q || (settledData && setsAt > 1) || lost.has('collections'); if (!whole) { loadSets(); l = []; }   // opened by its link, a search waits for the banner and the collections above it, not to be pushed down by them
       const cut = l.slice(0, s.max), pic = hallPic();
       const lucky = btn('lucky', 'Pick for Me'), tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
-      const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
-      const n = busy && !l.length ? 'Searching…' : (failed || filling()) && !l.length ? '' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
+      const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : !whole ? ghosts() : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
+      const n = busy && !l.length ? 'Searching…' : (!whole || failed || filling()) && !l.length ? '' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
       if (pic) return hallPage(pic, n, lucky + tools, got);
       if (!q || (!hush && !busy)) counted = n; const count = `<span aria-hidden="true">${n}</span><span class="sr" role="status">${counted}</span>`;   // (screen readers hear it once you pause, not at every letter)
       const find = `<label class="find wide-f">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">${window.tnFrame.hint}</label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
@@ -987,16 +989,17 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
     title() {
       const k = s.id, d = ask(`/title/${k}`), x = ask(`/more/${k}`), cr = ask(`/credits/${k}`), t = T.get(k); loadSets();
       const top = `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>`;
-      if (d === undefined && !t?.title) return deskWait(`t-${k}`);
+      if (t?.title ? !t.bd && !settledData && !d : d === undefined) return deskWait(`t-${k}`);   // (its picture comes with the rest: without it the page would be drawn twice)
       if (!t?.title) return `<main class="page" data-k="t-${k}">${top}${lostLink(`/title/${k}`, 'Title')}</main>`;
       if (!fits(t)) return !t.c && (d === undefined || !settledData) ? deskWait(`t-${k}`) : !t.c && !t.info ? `<main class="page" data-k="t-${k}">${top}${lostLink(`/title/${k}`, 'Title')}</main>` : `<main class="page" data-k="t-${k}">${top}${none('Hidden by Family Mode', t.c ? `It’s rated ${esc(t.c)}, and Family Mode only shows titles rated U or PG.` : 'It has no UK age rating, and Family Mode only shows titles rated U or PG.', btn('lock', 'Turn Off'), 1)}</main>`;
       const i = t.info || {}, w = watch(t), names = (ids) => { const had = new Set(); return (ids || []).map((id) => prov[id]).filter(Boolean).filter(([n]) => !had.has(brand(n)) && had.add(brand(n))); };
-      const wh = ([n, logo], how, on) => { const b = brand(n), sv = S.find((v) => v[1] === b), h = link(t, n); return `<div class="li${on ? ' here' : ''}" data-k="${esc(b + how)}">${sv ? im(ico(sv[0]), 'ico') : file(logo) ? im(`${IMG}w92${file(logo)}`, 'ico') : ''}<span class="cp">${on ? `<b>${esc(b)}</b>` : esc(b)}<span class="dim nt">${on ? `<b>${how}</b>` : how}</span></span>${h ? `<a class="btn${on ? ' pri' : ''}" href="${esc(h)}" target="_blank" rel="noopener" aria-label="Open ${esc(b)}">Open</a>` : ''}</div>`; };
+      const wh = ([n, logo], how, on, bare) => { const b = brand(n), sv = S.find((v) => v[1] === b), h = !bare && link(t, n);   // bare: free, but nobody's said which channel
+         return `<div class="li${on ? ' here' : ''}" data-k="${esc(b + how)}">${sv ? im(ico(sv[0]), 'ico') : file(logo) ? im(`${IMG}w92${file(logo)}`, 'ico') : ''}<span class="cp">${on ? `<b>${esc(b)}</b>` : esc(b)}<span class="dim nt">${on ? `<b>${how}</b>` : how}</span></span>${h ? `<a class="btn${on ? ' pri' : ''}" href="${esc(h)}" target="_blank" rel="noopener" aria-label="Open ${esc(b)}">Open</a>` : ''}</div>`; };
       const cost = (n, type) => { const b = { 'Prime Video Store': 'Amazon', 'Prime Video': 'Amazon', 'Apple TV': 'AppleTV' }[brand(n)] || brand(n); return Math.min(...(prices[k]?.o || []).filter((p) => p[0] === b && p[1] === type).map((p) => p[2])); };
       const free = [...new Map(freeOn(t).map((p) => [p[0], p])).values()], known = (l, [n]) => l.some(([m]) => brand(m) === brand(n)), lit = mine.includes('free') && !t.soon;   // lit: Free to Watch is switched on, so the free ones come first and stand out
       const f = names(i.f).filter((p) => !known(free, p)), fr = names(i.fr).filter((p) => !known(f, p) && !known(free, p)), pay = names([...(i.re || []), ...(i.bu || [])]);
       const payL = pay.map((p) => { const r = cost(p[0], 'rent'), b = cost(p[0], 'buy'); return { p, v: Math.min(r, b), how: [Number.isFinite(r) ? `Rent from £${r.toFixed(2)}` : '', Number.isFinite(b) ? `${Number.isFinite(r) ? 'buy' : 'Buy'} from £${b.toFixed(2)}` : ''].filter(Boolean).join(', ') || 'Rent or buy' }; }).sort((a, b) => a.v - b.v || 0), either = (p, how) => { const at = payL.findIndex((x) => brand(x.p[0]) === brand(p[0])); return at < 0 ? how : `${how}, or ${payL.splice(at, 1)[0].how.replace(/^./, (c) => c.toLowerCase())}`; };   // either: a service that has it both ways is one line
-      const plain = !f.length && !fr.length && !free.length ? t.s.filter((v) => v !== 'free').map((v) => wh([NAME[v], ''], either([NAME[v]], t.soon ? `From ${low(t.soon)}` : 'Subscription'))) : [];
+      const plain = !f.length && !fr.length && !free.length ? t.s.map((v) => wh([NAME[v], ''], either([NAME[v]], t.soon ? `From ${low(t.soon)}` : v === 'free' ? 'Free' : 'Subscription'), false, v === 'free')) : [];
       const own = free.map((p) => wh(p, either(p, t.soon ? `Free, from ${low(t.soon)}` : 'Free'), lit));
       const wat = [...(lit ? own : []), ...plain, ...f.map((p) => wh(p, either(p, t.soon ? `From ${low(t.soon)}` : 'Subscription'))), ...(lit ? [] : own), ...fr.map((p) => wh(p, either(p, /free/i.test(p[0]) || !S.some((v) => v[1] === brand(p[0])) ? 'Free' : 'Subscription'))), ...payL.slice(0, 5).map((p) => wh(p.p, p.how))].join('');
       const chs = ['all', ...S.map((v) => v[0])].map((c) => { const n = numOf(c, t); return !n ? '' : `<div class="li">${c === 'all' ? '<img class="ico" src="icon-96.png" alt="">' : im(ico(c), 'ico')}<span class="cp">${c === 'all' ? 'All UK services' : NAME[c]}</span><span class="rt">No. ${n}</span></div>`; }).join('');
@@ -1114,7 +1117,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
       t.r && P.ratings !== false && { name: 'Rating', big: t.r.toFixed(1), stars: t.r },
       t.type === 'tv' ? t.sz?.length && { name: t.sz.length === 1 ? 'Season' : 'Seasons', big: t.sz.length, say: ((n) => t.soon && n === 1 ? 'The first' : many(n, 'episode'))(t.sz.reduce((a, b) => a + b, 0)) } : t.rt && { name: 'Length', big: hm(t.rt), say: !w?.href ? (t.rt < 60 ? 'Under an hour' : `${t.rt} minutes`) : `Now until ${new Date(Math.ceil(Date.now() / 3e5) * 3e5 + t.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` },
       t.type === 'tv' && t.rt && { name: 'Length', big: hm(t.rt), say: 'An episode' }, t.c && { name: 'Age', big: t.c, say: 'UK rating' },
-      ways.length > 1 && { name: 'Where to Watch', big: ways.length, svcs: ways }, t.year && { name: ahead ? 'Year' : t.type === 'tv' ? 'First Shown' : 'Released', big: t.year, say: ahead ? (t.year > +today().slice(0, 4) ? 'New next year' : 'New this year') : ((n) => n < 1 ? 'This year' : n < 2 ? 'Last year' : n + ' years ago')(today().slice(0, 4) - t.year) }].filter(Boolean).slice(0, 6);
+      ways.length > 1 && { name: 'Where to Watch', big: (wat.match(/class="li/g) || []).length, svcs: ways }, t.year && { name: ahead ? 'Year' : t.type === 'tv' ? 'First Shown' : 'Released', big: t.year, say: ahead ? (t.year > +today().slice(0, 4) ? 'New next year' : 'New this year') : ((n) => n < 1 ? 'This year' : n < 2 ? 'Last year' : n + ' years ago')(today().slice(0, 4) - t.year) }].filter(Boolean).slice(0, 6);
     // the rest of what TMDB knows about it, asked for afresh each time a page opens
     const inf = x?.info || {}, by = (re) => [...new Set((cr?.crew || []).filter((c) => re.test(c.role)).map((c) => c.name))].slice(0, 2).join(', ');
     const going = t.info?.nx || [inf.last, ...(x?.seasons || []).map((v) => v.date)].some((d) => Date.now() - Date.parse(d) < 3 * 365 * DAY);   // TMDB can leave a show open for decades: it's only said of one that's been on in the last three years
@@ -1150,7 +1153,7 @@ ${x?.reviews?.length ? `<section data-k="rev"><div class="hd"><h2>Reviews</h2></
     const born = d.born ? dateOf(d.born) : '';
     const every = new Map(); for (const v of [...l(d.known), ...l(d.acting), ...l(d.crew)]) if (!every.has(v.t.k) && fits(v.t)) every.set(v.t.k, v);
     const job = { Acting: 'Actor', Directing: 'Director', Writing: 'Writer', Production: 'Producer', Camera: 'Cinematographer', Editing: 'Editor', Art: 'Art and Design', 'Costume & Make-Up': 'Costume and Make-Up', Sound: (d.crew || []).filter((x) => /Compos|^Music\b|Songs/.test(x.role)).length * 2 > (d.crew || []).length ? 'Composer' : 'Sound' }[d.dept] || d.dept, end = d.died ? new Date(d.died + 'T12:00Z') : new Date(), b = d.born ? new Date(d.born + 'T12:00Z') : null;
-    const age = b ? end.getUTCFullYear() - b.getUTCFullYear() - (end.toISOString().slice(5, 10) < d.born.slice(5, 10) ? 1 : 0) : 0;
+    const old = b ? end.getUTCFullYear() - b.getUTCFullYear() - (end.toISOString().slice(5, 10) < d.born.slice(5, 10) ? 1 : 0) : 0, age = d.died || old < 111 ? old : 0;   // (nobody that old is still alive: their last day just isn't known)
     const info = [['Known for', job], ['Born', born], ['Died', d.died && `${dateOf(d.died)}${age ? `, aged ${age}` : ''}`], ['From', d.place]].filter((v) => v[1]);
     const acts = new Map((d.acting || []).map((x) => [x.k, x.role])), shown = ({ t, x }) => t.year && +t.year <= +today().slice(0, 4) && !t.soon && !bit(x),
        self = (x) => /^(Self|Himself|Herself)\b/.test(x.role || ''), as = (t, x) => !x.role ? String(t.year || '') : acts.get(t.k) === x.role && !self(x) ? `Plays ${x.role}` : x.role;
@@ -1330,33 +1333,78 @@ ${all}</div>`;
     c.style.cssText = `position:fixed;inset:auto;left:${r.left}px;top:${r.top}px;width:${r.width}px;color:${at.color};transform-origin:${at.transformOrigin};pointer-events:none;animation:none`;
     c.animate([{ opacity: at.opacity }, { opacity: 0, transform: 'scale(.96)' }], { duration: 140, easing: 'ease-out' }).finished.finally(() => c.remove());
   }
-  // Yours opens as a folder does on an iPhone: its glass pours out of the button, and the little icons fly from the button to their
-  // places. It lies on the page, which stays as it is. Its glass is a box of its own, so nothing else is laid out again as it moves
+  // Tapping Yours again, once you're on it, opens it as a folder does on an iPhone, dripping out of its button: the button and the folder are one piece of glass, joined by
+  // a neck, and the little icons run down through it to their places. As with the search area (search.js), only an outline is redrawn:
+  // `h` is how far the drop has fallen, `w` how far it's spread and `b` how much its lower edge bows. Each is a spring
   let folder = null;
-  const yoursAt = () => $('.picks [data-k=mine]', body);
+  const yoursAt = () => $('.picks [data-k=mine]', body), EDGE = 28;   // EDGE: room round the glass for running past its size
   function folderOn() {
-    const b = yoursAt(), l = order(); if (!b || folder) return;
-    const n = l.length, cols = n < 5 && n !== 3 ? 2 : 3, el = document.createElement('div'); el.className = 'folder'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Your services'); el.style.setProperty('--n', cols);
-    el.innerHTML = `<i></i><div>${l.map((k) => `<button type="button" data-k="${k}" ${act('chart', k)}><img class="ico" src="${ico(k)}" alt="">${k === 'free' ? 'Free' : esc(NAME[k])}</button>`).join('')}</div>`; app.append(el); folder = el;
-    const f = $('.four', b).getBoundingClientRect(), r = b.getBoundingClientRect(), w = el.offsetWidth, left = Math.max(12, Math.min(innerWidth - w - 12, f.left + f.width / 2 - w / 2)); el.style.left = `${left}px`; el.style.top = `${Math.min(r.bottom + 4, Math.max(12, innerHeight - el.offsetHeight - (small.matches ? 96 : 12)))}px`;
-    app.classList.add('opened'); b.setAttribute('aria-expanded', 'true'); el._y = body.scrollTop; if (!calm()) folderMoves(1);
+    const b = yoursAt(), l = order(); if (!b || folder) return; const p = b.parentNode; p.scrollLeft = b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2;   // (its button stays put while it's open)
+    const n = l.length, el = document.createElement('div'); el.className = 'folder'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Your services'); el.style.setProperty('--n', folderCols(n));
+    el.innerHTML = `<b></b><i></i><svg aria-hidden="true"><path/></svg><span class="yo" aria-hidden="true">${$('.yo', b).innerHTML}</span><div>${l.map((k) => `<span data-k="${k}"><button type="button" class="sv" ${act('chart', k)}><img class="ico" src="${ico(k)}" alt="">${k === 'free' ? 'Free' : esc(NAME[k])}</button><button type="button" class="off" ${act('unpick', k)} aria-label="Remove ${esc(NAME[k])}" title="Remove">${I.x}</button></span>`).join('')}</div>`; app.append(el);
+    // where it is: the button's own lit shape (a phone's is only round the icon), and the folder under it
+    const r = b.getBoundingClientRect(), f = $('.four', b).getBoundingClientRect(), cx = f.left + f.width / 2, t = small.matches ? { l: cx - 28, r: cx + 28, t: r.top + 4, b: r.top + 60, c: 15 } : { l: r.left, r: r.right, t: r.top, b: r.bottom, c: 12 }, box = el.lastChild, w = box.offsetWidth, x = folderX(cx, w), y = Math.max(r.bottom + 6, t.b + 24);
+    const at = (v) => v - t.t; Object.assign(el.style, { left: 0, top: `${t.t}px` }); Object.assign(box.style, { left: `${x}px`, top: `${at(y)}px` });
+    const spring = (k, c, x = 0) => ({ x, v: 0, to: x, k, c }), end = at(y) + box.offsetHeight;
+    Object.assign(el, { _y: body.scrollTop, _: { t, cx, top: at(y), foot: t.b - t.t, h: spring(92, 13.5), w1: spring(115, 14.5), b: spring(240, 13), size: { x: spring(170, 19, x), w: spring(170, 19, w), end: spring(170, 17, end) } } });
+    const tag = $('.yo', el), wr = $('.yo', b).getBoundingClientRect(); Object.assign(tag.style, { left: `${wr.left}px`, top: `${wr.top - t.t}px`, font: getComputedStyle(b).font, letterSpacing: getComputedStyle(b).letterSpacing });
+    folder = el; app.classList.add('opened'); b.setAttribute('aria-expanded', 'true');
+    if (calm()) { el._.h.x = el._.w1.x = 1; folderDraw(el); } else { folderIcons(el, 1); folderPour(el, 1); }
   }
-  function folderMoves(on) {
-    const el = folder, f = $('.four', yoursAt() || el)?.getBoundingClientRect(); if (!f) return null; const { SPRING } = window.tnFrame, a = el.getBoundingClientRect(), glass = el.firstChild, x = f.left - a.left, y = f.top - a.top, go = (e, l, o) => e.animate(on ? l : l.slice().reverse(), { fill: 'both', ...o });
-    // a drop: it runs down and out while its top still holds on to the button, then lets go, a little past its size and back
-    const px = (n) => `${n}px`, soft = 'cubic-bezier(.4,0,.2,1)', side = (k, from, dur, delay, off) => go(glass, [{ [k]: px(from) }, { [k]: 0 }], on ? { duration: dur, delay, easing: SPRING } : { duration: off, easing: soft });
-    const all = [side('bottom', a.height - y - f.height, 600, 0, 280), side('left', x, 560, 30, 250), side('right', a.width - x - f.width, 560, 30, 250), side('top', y, 480, 130, 200), go(glass, [{ borderRadius: '11px' }, { borderRadius: getComputedStyle(glass).borderRadius }], { duration: on ? 260 : 280, easing: soft })];
-    const mini = [...yoursAt().querySelectorAll('.four img')].map((i) => i.getBoundingClientRect());
-    el.querySelectorAll('button').forEach((b, i) => { const p = b.firstChild.getBoundingClientRect(), m = mini[i] || { left: f.left + f.width / 2 - 4, top: f.top + f.height / 2 - 4, width: 8 }, s = m.width / p.width;
-      all.push(go(b, [{ transform: `translate(${m.left - p.left}px,${m.top - p.top}px) scale(${s})`, color: 'transparent', opacity: mini[i] ? 1 : 0 }, { transform: 'none', color: getComputedStyle(b).color, opacity: 1 }], on ? { duration: 560, delay: 30 + 14 * i, easing: SPRING } : { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)' })); });
-    return Promise.all(all.map((x) => x.finished)).then(() => { if (on) all.forEach((x) => x.cancel()); }).catch(() => {});
+  const folderCols = (n) => innerHeight < 620 ? Math.min(n, 6) : n < 5 && n !== 3 ? 2 : 3, folderX = (cx, w) => Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
+  function folderDraw(el) {
+    const { t, cx, top, foot, h, w1, b, size } = el._, { x: { x }, w: { x: w }, end: { x: end } } = size, go = Math.max(0, h.x), wide = Math.max(0, w1.x), E = EDGE, n = (v) => v.toFixed(1), tw = t.r - t.l, mix = (a, z, k) => a + (z - a) * k;
+    const B = mix(foot, end, go), fall = Math.max(0, B - foot), T = foot + Math.min(top - foot, fall * .45), l = mix(cx - tw * .36, x, wide) + E, r = mix(cx + tw * .36, x + w, wide) + E, c = Math.min(32, (B - T) / 2, (r - l) / 2), g = (r - l) / 2 - c, m = (l + r) / 2, bow = Math.max(-18, Math.min((r - l) * .1, b.x * Math.min(1, fall / 90)));
+    // the neck draws in as the drop falls, thinnest half way, and thickens again as it settles
+    const wn = mix(tw, Math.max(small.matches ? 66 : 54, tw * .62), Math.min(1, fall / 40)) * (1 - .2 * Math.sin(Math.PI * Math.min(1, go))), nl = cx - wn / 2 + E, nr = cx + wn / 2 + E, my = (foot + T) / 2, fl = Math.max(0, Math.min(26, nl - l - c)), fr = Math.max(0, Math.min(26, r - c - nr)), K = .45, q = t.c, tl = t.l + E, tr = t.r + E;
+    const d = `M${n(tl)} ${q}Q${n(tl)} 0 ${n(tl + q)} 0H${n(tr - q)}Q${n(tr)} 0 ${n(tr)} ${q}V${n(foot - q)}C${n(tr)} ${n(foot)} ${n(nr)} ${n(foot - 4)} ${n(nr)} ${n(my)}`
+      + `C${n(nr)} ${n(mix(my, T, .8))} ${n(nr + fr * .35)} ${n(T)} ${n(nr + fr)} ${n(T)}L${n(Math.max(nr + fr, r - c))} ${n(T)}C${n(r - c * K)} ${n(T)} ${n(r)} ${n(T + c * K)} ${n(r)} ${n(T + c)}L${n(r)} ${n(B - c)}`
+      + `C${n(r)} ${n(B - c * K)} ${n(r - c * K)} ${n(B)} ${n(r - c)} ${n(B)}C${n(r - c - g * .55)} ${n(B)} ${n(m + g * .55)} ${n(B + bow)} ${n(m)} ${n(B + bow)}C${n(m - g * .55)} ${n(B + bow)} ${n(l + c + g * .55)} ${n(B)} ${n(l + c)} ${n(B)}C${n(l + c * K)} ${n(B)} ${n(l)} ${n(B - c * K)} ${n(l)} ${n(B - c)}`
+      + `L${n(l)} ${n(T + c)}C${n(l)} ${n(T + c * K)} ${n(l + c * K)} ${n(T)} ${n(Math.min(l + c, nl - fl))} ${n(T)}L${n(nl - fl)} ${n(T)}C${n(nl - fl * .35)} ${n(T)} ${n(nl)} ${n(mix(my, T, .8))} ${n(nl)} ${n(my)}C${n(nl)} ${n(foot - 4)} ${n(tl)} ${n(foot)} ${n(tl)} ${n(foot - q)}Z`;
+    const [shade, glass, rim] = el.children; glass.style.clipPath = `path("${d}")`; rim.firstChild.setAttribute('d', d);
+    Object.assign(shade.style, { left: `${l - E}px`, top: `${T}px`, width: `${r - l}px`, height: `${B - T}px`, opacity: Math.min(1, go) });
+  }
+  function folderPour(el, on, then) {
+    const { h, w1, b, size } = el._, all = [h, w1, b, ...Object.values(size)]; let last = 0; cancelAnimationFrame(el._.tick); h.to = on; if (!on) { w1.to = 0; Object.assign(h, { k: 260, c: 30 }); Object.assign(w1, { k: 420, c: 38 }); }
+    const step = (now) => {
+      if (!el.isConnected) return; const dt = Math.min(.08, (now - last) / 1000 || .016); last = now;
+      for (let left = dt; left > 0; left -= .004) { const s = Math.min(.004, left); if (on && h.x > .3) w1.to = 1; b.to = Math.max(-18, Math.min(30, h.v * 9 + size.end.v * .03)); for (const p of all) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * s; p.x += p.v * s; } }
+      if (!on && h.x < .02) { then?.(); return; }
+      const rest = on && w1.to && [h, w1].every((p) => Math.abs(p.to - p.x) < .001 && Math.abs(p.v) < .02) && Object.values(size).every((p) => Math.abs(p.to - p.x) < .3 && Math.abs(p.v) < 4) && Math.abs(b.x) < .3; if (rest) { h.x = w1.x = 1; b.x = 0; for (const p of Object.values(size)) p.x = p.to; }
+      folderDraw(el); if (!rest) el._.tick = requestAnimationFrame(step);
+    }; folderDraw(el); el._.tick = requestAnimationFrame(step);
+  }
+  function folderIcons(el, on) {
+    const { t, cx, foot, top } = el._, mini = [...yoursAt().querySelectorAll('.four img')].map((i) => i.getBoundingClientRect()), { SPRING } = window.tnFrame, ny = t.t + (foot + top) / 2;
+    el.querySelectorAll('.sv').forEach((b, i) => {   // from its place in the button, down through the neck, to its place in the folder
+      const p = b.firstChild.getBoundingClientRect(), m = mini[i] || { left: cx - 7, top: t.t + foot * .4, width: 14 }, to = (x, y, w) => `translate(${x - p.left}px,${y - p.top}px) scale(${w / p.width})`, ink = getComputedStyle(b).color, a = to(m.left, m.top, m.width), neck = to(cx - 11, ny - 11, 22);
+      if (on) b.animate([{ transform: a, color: 'transparent', opacity: mini[i] ? 1 : 0, easing: 'cubic-bezier(.5,0,.8,.6)' }, { transform: neck, color: 'transparent', opacity: 1, offset: .17, easing: SPRING }, { transform: 'none', color: ink }], { duration: 760, delay: 24 * i, fill: 'backwards' });
+      b.nextSibling.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], on ? { duration: 320, delay: 520 + 28 * i, easing: SPRING, fill: 'backwards' } : { duration: 90, direction: 'reverse', fill: 'forwards' });
+      if (!on) b.animate([{ transform: 'none', color: ink }, { transform: neck, color: 'transparent', opacity: 1, offset: .6 }, { transform: a, color: 'transparent', opacity: mini[i] ? 1 : 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+    });
+  }
+  function toChart(v) {
+    const at = (k) => picking().findIndex((x) => x[0] === k), way = at(v) < at(tenKey()) ? -1 : 1;
+    pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10${small.matches && v === lead() ? '' : `/${v}`}`); shown = urlOf(); now(); toTop(); }, way); inStrip(); folderOff();
+  }
+  // its X: that service leaves your own, the rest close up, and the glass draws in round them
+  function unpick(k) {
+    const el = folder, box = el?.lastChild, x = box?.querySelector(`span[data-k="${k}"]`); if (!x || x.inert) return;
+    const near = x.contains(document.activeElement) && (x.nextSibling || x.previousSibling); setMine(mine.filter((v) => v !== k)); pour(() => { s.spot = ''; anew(); now(); }, -1); showing();
+    if (mine.length < 2) { folderOff(1); toChart(lead()); return; }
+    const all = [...box.children].filter((v) => v !== x), at = new Map(all.map((v) => [v, v.getBoundingClientRect()])); x.remove(); el.style.setProperty('--n', folderCols(all.length)); near?.lastChild?.focus({ preventScroll: true });
+    const { size, cx, top, h, w1 } = el._; size.w.to = box.offsetWidth; size.x.to = folderX(cx, box.offsetWidth); size.end.to = top + box.offsetHeight; box.style.left = `${size.x.to}px`;
+    if (calm()) { for (const p of Object.values(size)) p.x = p.to; folderDraw(el); return; }
+    all.forEach((v) => { const a = at.get(v), b = v.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top; if (dx || dy) v.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 520, easing: window.tnFrame.SPRING }); });
+    h.x = Math.max(h.x, .31); w1.to = 1; folderPour(el, 1);
   }
   function folderOff(snap) {
     const el = folder; if (!el) return; const b = yoursAt(), used = el.contains(document.activeElement), gone = () => { el.remove(); if (!folder) app.classList.remove('opened'); };
-    el.inert = true; b?.removeAttribute('aria-expanded'); if (used) b?.focus({ preventScroll: true }); const m = !snap && !calm() && b && (el.getAnimations({ subtree: true }).forEach((x) => x.cancel()), folderMoves(0)); folder = null; if (m) m.then(gone); else gone();
+    folder = null; el.inert = true; b?.setAttribute('aria-expanded', 'false'); if (used) b?.focus({ preventScroll: true });
+    if (snap || calm() || !b) gone(); else { el.getAnimations({ subtree: true }).forEach((x) => x.cancel()); folderIcons(el, 0); folderPour(el, 0, gone); }
   }
-  app.addEventListener('click', (e) => { if (folder && !e.target.closest('.folder,.picks')) { folderOff(); if (body.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } } }, true);   // a tap beside it only puts it away
-  body.addEventListener('scroll', () => { if (folder && Math.abs(body.scrollTop - folder._y) > 8) folderOff(); }, { passive: true }); addEventListener('resize', () => folderOff(1));
+  app.addEventListener('click', (e) => { if (folder && !e.target.closest('.folder,.picks,.toast')) { folderOff(); if (body.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } } }, true);   // a tap beside it only puts it away
+  body.addEventListener('scroll', () => { if (folder && Math.abs(body.scrollTop - folder._y) > 8) folderOff(); }, { passive: true }); addEventListener('resize', () => folderOff(1)); body.addEventListener('scroll', (e) => { if (folder && e.target.matches?.('.picks') && Math.abs(yoursAt().getBoundingClientRect().left + yoursAt().offsetWidth / 2 - folder._.cx) > 4) folderOff(1); }, { passive: true, capture: true });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && folder) { e.stopImmediatePropagation(); e.preventDefault(); folderOff(); } }, true);
   let strip = null, stripX = 0;
   function paintAll() {
@@ -1369,7 +1417,7 @@ ${all}</div>`;
     }
     else { const on = app.style.getPropertyValue('--wash'); const p = home ? h : !on && heroes[hi]; if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!app.style.getPropertyValue('--wash')); }
     paint(side, sideOf(tab));
-    const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
+    const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && !asked.get(`/title/${s.id}`)?.d) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
     topEl.classList.toggle('slim', deep || one);
     paint(topEl, `<div class="mob">${deep ? `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>` : ''}${brandOf}${deep ? (it?.title ? endsOf(s.id) : '') : `${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${s.view === 'settings' || one || deep ? '' : `<div class="tool"><div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Streaming services. Choose one or more"><button type="button" class="svc all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services" title="All services">${I.all}</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} aria-pressed="${mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div><div class="end">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}</div>${s.view === 'home' ? '' : famOn()}${btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' })}${s.view === 'home' ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
@@ -1514,7 +1562,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     show(v) { pour(() => { s.show = v; s.spot = ''; now(); toTop(); place(); }, v === 'movie' ? 1 : -1); },
     resync: () => st.account.sync(), lock() { const own = document.activeElement?.matches('.fam'); locked = !locked; st.put('tenner-lock', locked ? '1' : null); pics.clear(); anew(); if (own) body.focus({ preventScroll: true }); say(locked ? 'Family Mode is on. Showing U and PG only' : 'Family Mode is off. Showing every rating'); },
     unseen() { s.unseen = !s.unseen; st.put('tenner-top-unseen', s.unseen ? '1' : null); draw(); }, dice, chartCard, pickOut(k) { s.spot = k; now(); }, open10: (k) => go(`?t=${k}`),
-    chart(v) { if (v === 'mine' ? folder : folder && s.svc === v) return folderOff(); if (v === 'mine' && tenKey() === v) return folderOn(); const at = (k) => picking().findIndex((x) => x[0] === k), way = at(v) < at(tenKey()) ? -1 : 1; pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10${small.matches && v === lead() ? '' : `/${v}`}`); shown = urlOf(); now(); toTop(); }, way); inStrip(); if (v === 'mine') folderOn(); else folderOff(); },
+    unpick, chart(v) { if (v !== tenKey()) toChart(v); else if (v !== 'mine' || folder) folderOff(); else folderOn(); },   // one tap on Yours is its chart, and one more opens it
     filter() { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
     genre(v) { s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { addEventListener('popstate', () => setTimeout(v === 'dice' ? dice : chartCard), { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },

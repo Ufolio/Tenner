@@ -214,6 +214,8 @@ async function buildTrending() {
 // One as popular as the top five with no proof is noted (`unplaced`), and check-live.mjs says so.
 const GAP_LN = { netflix: 'nf', disney: 'dp', prime: 'pv', hbomax: 'hb', appletv: 'ap' };
 const madeFor = (n, uk) => /^(hbo|hbo max|max)$/i.test(n) ? 'hbomax' : /^apple tv\+?$/i.test(n) ? 'appletv' : uk && /^(bbc (one|two|three|four|iplayer)|itv[1-4x]?|channel [45]|e4|5)$/i.test(n) ? 'free' : serviceFor(n)?.key;
+// the free channel's own name, as TMDB has it among the places to watch
+const channelOf = (d) => (d.networks || []).map((n) => /^bbc/i.test(n.name) ? 'BBC iPlayer' : /^itv/i.test(n.name) ? 'ITVX' : /^(channel 4|e4)$/i.test(n.name) ? 'Channel 4' : /^(channel )?5$/i.test(n.name) ? '5' : '').find(Boolean);
 const inHouse = (n) => serviceFor(String(n || '').replace(/ (amazon|apple tv) channel$/i, ''))?.key || null;
 export function placeOf(d, type, listed) {   // a title's service here, or '' when TMDB has it placed already, or null when nobody can say
   const gb = d['watch/providers']?.results?.[REGION] || {}, on = ['flatrate', 'free', 'ads'].flatMap((w) => gb[w] || []);
@@ -255,7 +257,7 @@ export async function findGaps(data, uk = {}, flix = {}) {
     since ||= had?.since || last;
     const s = placeOf(d, type, listed.get(k) || (had?.since >= from ? had.s : null)); if (s !== null) placed.add(k);   // (a guess stands for the 45 days, and then needs proof again)
     if (s === null && d.original_language === 'en' && type === 'tv' && (d.popularity >= floor.tv || uk[k] > 2e4)) unplaced.push({ k, n: d.name || d.title, at: wasLost.get(k)?.at || now, seen: now });
-    return s ? { g: { k, s, since }, type, d: { ...d, genre_ids: (d.genres || []).map((x) => x.id) } } : null;
+    return s ? { g: { k, s, since, ...(s === 'free' && channelOf(d) ? { on: channelOf(d) } : {}) }, type, d: { ...d, genre_ids: (d.genres || []).map((x) => x.id) } } : null;
   }));
   // one that drops out of the top five for an hour or two keeps its clock
   for (const [k, x] of wasLost) if (!placed.has(k) && !unplaced.some((y) => y.k === k) && Date.now() - Date.parse(x.seen) < 2 * 864e5) unplaced.push(x);
@@ -322,20 +324,23 @@ export function pullOf(uk, now = Date.now()) {
 // TMDB can't name is left alone.
 export async function useFlix(data, flix, cands) {
   const known = new Map(); for (const l of [...data.services, ...Object.values(cands)]) for (const type of ['tv', 'movie']) for (const it of l?.[type] || []) if (typeof it.id === 'number') known.set(`${type[0]}${it.id}`, plain(it));
-  const want = new Map(); for (const c of Object.values(flix)) for (const type of ['tv', 'movie']) for (const [id, title] of c[type]) want.set(`${type}${id || title}`, { type, id, title });
+  const was = new Map(); for (const l of (await liveCopy('trending.json'))?.services || []) for (const type of ['tv', 'movie']) for (const it of l[type] || []) if (typeof it.id === 'number') { const { mv, top, ...x } = it; was.set(`${type[0]}${it.id}`, plain(x)); }
+  const want = new Map(); for (const c of Object.values(flix)) for (const type of ['tv', 'movie']) for (const [id, title] of c[type]) want.set(`${type}${id}|${title}`, { type, id, title });
   await pool([...want.values()].map((w) => async () => {
-    const { type, id, title } = w; if (id && known.has(`${type[0]}${id}`)) { w.it = known.get(`${type[0]}${id}`); return; }
-    let d = id ? await tmdb(`/${type}/${id}`, { language: 'en-GB' }).catch(() => null) : null;
+    const { type, id, title } = w, k = `${type[0]}${id}`, words = (v) => norm(v || '').split(' ').filter((x) => x.length > 2), alike = (x) => same(x?.title || x?.name, title) || words(title).some((v) => words(`${x?.title || x?.name} ${x?.original_title || x?.original_name || ''}`).includes(v)) || !words(title).length;
+    if (id && known.has(k) && alike(known.get(k))) { w.it = known.get(k); return; }
+    let d = id ? await tmdb(`/${type}/${id}`, { language: 'en-GB' }).catch(() => null) : null, odd = d && !alike(d) ? d : null; if (odd) d = null;   // a number that's another title's: by name, then
     // now and then the number is IMDb's rather than TMDB's (Neagley, Off Campus), or belongs to nothing: look it up as that, then by name
-    if (!d && id > 1e6) { const f = await tmdb(`/find/tt${String(id).padStart(7, '0')}`, { external_source: 'imdb_id', language: 'en-GB' }).catch(() => null); d = f?.[`${type}_results`]?.[0]; }
-    d ||= await matchTmdb(title, type).catch(() => null); if (d && !d.adult) w.it = toItem(d, type);
+    if (!d && id) { const f = await tmdb(`/find/tt${String(id).padStart(7, '0')}`, { external_source: 'imdb_id', language: 'en-GB' }).catch(() => null); d = f?.[`${type}_results`]?.[0]; }
+    d ||= await matchTmdb(title, type).catch(() => null); d ||= odd; if (d && !d.adult) w.it = toItem(d, type); else if (id && was.has(k)) w.it = was.get(k);   // (no answer this hour: as it was last time)
   }));
   for (const s of data.services) {
     const c = flix[s.key], used = []; if (!c) continue;
     for (const type of ['tv', 'movie']) {
-      const l = c[type].map(([id, title]) => want.get(`${type}${id || title}`).it || { id: `fp-${norm(title)}`, type, title, year: null, overview: '', rating: null, popularity: 0, poster: null, backdrop: null });
-      const lost = l.filter((x) => typeof x.id !== 'number'); if (l.length < 5 || lost.length > 2) { if (l.length) warn('FlixPatrol', `${s.key} ${type}: TMDB doesn’t know ${lost.map((x) => x.title).join(', ')}`); continue; }
-      const own = s.official ? s[type] : [], once = l.filter((x, i) => l.findIndex((y) => y.id === x.id) === i);   // (they can list a title twice: Endgame at 6 and 10)
+      const l = c[type].map(([id, title]) => want.get(`${type}${id}|${title}`).it || { id: `fp-${norm(title)}`, type, title, year: null, overview: '', rating: null, popularity: 0, poster: null, backdrop: null });
+      const lost = l.filter((x) => typeof x.id !== 'number'), once = l.filter((x, i) => l.findIndex((y) => y.id === x.id) === i);   // (they can list a title twice: Endgame at 6 and 10)
+      if (once.length < 5 || lost.length > 2) { if (l.length) warn('FlixPatrol', `${s.key} ${type}: TMDB doesn’t know ${lost.map((x) => x.title).join(', ')}`); continue; }
+      const own = s.official ? s[type] : [];
       s[type] = once.map((x) => { const o = own.find((y) => y.id === x.id); return { ...x, ...(o ? Object.fromEntries(['season', 'weeks', 'url'].filter((f) => o[f]).map((f) => [f, o[f]])) : {}) }; });
       if (s.kept) { delete s.kept[type]; if (!Object.keys(s.kept).length) delete s.kept; } used.push(type);
     }
@@ -1442,6 +1447,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           + (asked ? ` (${answered} of ${asked} lookups answered)` : '');
         console.log(process.env.GITHUB_ACTIONS ? `::notice title=Links::${msg}` : `Links: ${msg}`);
       } catch (err) { warn('Links', err.message); }
+      for (const { g } of gaps) { const x = g.on && titles.items[g.k], id = x && !x.f && !x.fr && Object.entries(titles.providers).find(([, p]) => p[0] === g.on)?.[0]; if (id) x.fr = [+id]; }   // on a free channel TMDB hasn't listed yet
       await write('titles.json', titles);
       if (feat) { for (const x of feat.items) { const lg = titles.items[key(x.type, x.id)]?.lg; if (lg) x.lg = lg; else delete x.lg; } await write('featured.json', feat); }   // each one's logo, so Home's splash is whole before the big files arrive
       try {   // awards and weeks at No. 1, for the title pages (the last copy carries on if a source is down)
