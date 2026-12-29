@@ -9,7 +9,7 @@
 //   POST /staff/account/:id/:action     reset, signout, lock, suspend, lift, ban, delete
 //   POST /staff/unban                   { email }: lifts a ban whose account has been deleted
 // The rest of this file is what the accounts service asks before it lets anyone in: gate(), held(), lockedIn() and barred().
-import { b64u, rand, sha, hashToken, sessionUser, over, dropAlerts, eraseUser, forgetPending, isVerified, post, resetMail, capped } from './auth.js';
+import { b64u, str, rand, sha, hashToken, sessionUser, over, dropAlerts, eraseUser, forgetPending, isVerified, post, resetMail, capped } from './auth.js';
 
 const SITE = 'https://tenner.stream', HELP = 'support@tenner.stream', DAY = 864e5, KEEP = 365;   // days the log is kept
 const now = () => Date.now();
@@ -133,7 +133,7 @@ async function account(env, who, id) {
 // ---------- what staff can do ----------
 const WHY = new Set(['lock', 'suspend', 'ban', 'delete']);
 async function act(env, ctx, who, id, action, body) {
-  const u = await account(env, who, id), reason = String(body.reason || '').trim().slice(0, 300), t = now();
+  const u = await account(env, who, id), reason = str(body.reason).trim().slice(0, 300), t = now();
   if (u.you) throw new Say('You can’t do this to your own account here', 403);
   if (WHY.has(action) && !reason) throw new Say('Add a reason first');
   if (await over(env, `sa:${who.id}`, 120, 36e5)) throw new Say('That’s a lot of changes. Wait a while, then try again', 429);
@@ -170,7 +170,7 @@ async function act(env, ctx, who, id, action, body) {
       for (const b of await Promise.all([r.pmail && banId('email', r.pmail), r.g && r.gmail && banId('email', r.gmail), r.g && banId('google', r.g)].filter(Boolean))) if (own.has(b)) kept.push([b, r.id]);
     await env.DB.batch([db('DELETE FROM holds WHERE user_id = ?', id), db('DELETE FROM bans WHERE user_id = ?', id), ...kept.map(([b, who2]) => db('INSERT OR IGNORE INTO bans (id, user_id, at) VALUES (?, ?, ?)', b, who2, t)), log(u.kind)]);
   } else if (action === 'delete') {
-    if (String(body.confirm || '').trim().toLowerCase() !== 'delete') throw new Say('Type the word delete to confirm');
+    if (str(body.confirm).trim().toLowerCase() !== 'delete') throw new Say('Type the word delete to confirm');
     await log().run();   // written down first, so it can't go without a record
     await eraseUser(env, ctx, id);   // (its hold goes with it; a ban stays: the same email still can't sign up)
     return { gone: true };
@@ -192,12 +192,12 @@ export async function staffRoute(req, env, ctx, url, json, cors, origin) {
       return send({ people: (await all(env.DB.prepare(`${ROW} WHERE h.kind = ?2 AND ${LIVE} ORDER BY h.at DESC LIMIT 200`).bind(now(), kind))).map(person), counts: await counts(env) });
     }
     if (p === '/log' && m === 'GET') {
-      const before = +url.searchParams.get('before') || Number.MAX_SAFE_INTEGER, views = url.searchParams.get('kind') === 'view';
+      const before = Math.min(+url.searchParams.get('before') || Infinity, Number.MAX_SAFE_INTEGER), views = url.searchParams.get('kind') === 'view';
       const l = await all(env.DB.prepare(`${LOG} WHERE l.id < ? AND l.action ${views ? '=' : '!='} 'view' ORDER BY l.id DESC LIMIT 51`).bind(before));
       return send({ log: l.slice(0, 50).map(line), more: l.length > 50, counts: await counts(env) });
     }
     if (p === '/unban' && m === 'POST') {
-      const row = await env.DB.prepare('SELECT user_id FROM bans WHERE id = ?').bind(await banId('email', String(body.email || ''))).first(); if (!row) throw new Say('That email isn’t banned', 404);
+      const row = await env.DB.prepare('SELECT user_id FROM bans WHERE id = ?').bind(await banId('email', str(body.email))).first(); if (!row) throw new Say('That email isn’t banned', 404);
       if (await env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(row.user_id).first()) throw new Say('Open the account to lift its ban');
       await env.DB.batch([env.DB.prepare('DELETE FROM bans WHERE user_id = ?').bind(row.user_id), logged(env, who, 'lift', { id: row.user_id, name: 'A deleted account' }, '', 'ban')]);
       return send({ ok: true });

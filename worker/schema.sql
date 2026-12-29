@@ -1,4 +1,4 @@
--- Tenner accounts (Cloudflare D1). Applied by the deploy workflow on every deploy: each statement only creates what's missing.
+-- Tenner accounts (Cloudflare D1). Each statement only creates what's missing.
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,              -- random, never shown
   name TEXT NOT NULL DEFAULT '',
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,           -- a hash of the token; the token itself lives only on the device
   user_id TEXT NOT NULL,
   label TEXT NOT NULL DEFAULT '',
-  created INTEGER NOT NULL,
+  created INTEGER NOT NULL,         -- when it was signed in on, or last asked to confirm it's you
   seen INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);

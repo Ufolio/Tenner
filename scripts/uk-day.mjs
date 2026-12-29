@@ -17,8 +17,8 @@ export function usual(d) {
 export function ukLate(d) {   // d: TMDB's page for a show. dl: days to add, us: nobody's said when the UK gets it
   const nets = (d.networks || []).map((x) => x.name || ''), has = (r) => nets.some((n) => r.test(n)), real = (d.genres || []).some((g) => /Documentary|Reality|Talk|News/.test(g.name));
   if (NEXTDAY.has(d.id)) return { dl: 1 };
-  if (has(/showtime/i)) return { dl: new Date(`${d.next_episode_to_air?.air_date || d.last_episode_to_air?.air_date || '2026-01-01'}T12:00Z`).getUTCDay() === 0 ? -2 : 0 };
-  if (has(/apple/i)) return { dl: [2, 4].includes(new Date(`${d.next_episode_to_air?.air_date || d.last_episode_to_air?.air_date || '2026-01-01'}T12:00Z`).getUTCDay()) ? 1 : 0 };
+  if (has(/showtime/i)) return { dl: new Date(`${d.next_episode_to_air?.air_date || d.last_episode_to_air?.air_date || d.first_air_date}T12:00Z`).getUTCDay() === 0 ? -2 : 0 };
+  if (has(/apple/i)) return { dl: [2, 4].includes(new Date(`${d.next_episode_to_air?.air_date || d.last_episode_to_air?.air_date || d.first_air_date}T12:00Z`).getUTCDay()) ? 1 : 0 };
   if (has(/^(cbs|nbc|the cw)$/i) || ((d.origin_country || []).includes('US') && has(/^(abc|fox)$/i))) return { dl: 1, us: 1 };   // (even when it's filed under somebody else's channel too)
   if (has(/^hbo$/i) || has(/^adult swim$/i) || (has(/^(hbo )?max$/i) && !real)) return { dl: 1 };
   if (nets.length && (d.origin_country || []).includes('US') && !has(STREAMS)) return { dl: 1, us: 1 };

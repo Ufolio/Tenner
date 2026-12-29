@@ -118,7 +118,7 @@ jobs:
       # FlixPatrol allows so many calls a month, and the script keeps count in this file. If anything above failed, the count is
       # still saved (only that, on top of what's live), or a day of failures would forget it and spend the month's calls
       - name: Keep count of FlixPatrol's calls
-        if: failure() && steps.gate.outputs.go == 'yes'
+        if: (failure() || cancelled()) && steps.gate.outputs.go == 'yes'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh auth setup-git
