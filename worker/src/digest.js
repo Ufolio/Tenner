@@ -6,7 +6,7 @@
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
 import { DIGESTS, othersFull, over, sendMail } from './auth.js';
 import { mailButton, mailHead, mailLine, mailPage } from '../../scripts/mail.mjs';
-import { DATA, LABEL, nextEpisode, openBook, saveBook, ukNow } from './push.js';
+import { DATA, LABEL, leaves, nextEpisode, onIt, openBook, saveBook, ukNow } from './push.js';
 import { heldIds } from './staff.js';
 
 const SITE = 'https://tenner.stream', API = 'https://tenner-api.danseacroft.workers.dev';
@@ -84,20 +84,21 @@ async function build(env, u, d, fresh, week, day) {
   }
   eps.sort((a, b) => a.at.localeCompare(b.at));
   const arrived = (fresh?.items || []).filter((x) => x.id && !x.un && want.has(key(x)) && x.date >= since && x.date < day)
-    .map((x) => ({ k: key(x), line: `${x.title}${x.season > 1 ? ` season ${x.season}` : ''}, now on ${LABEL[x.service] || 'streaming'}` }));
+    .map((x) => ({ k: key(x), line: `${x.title}${x.season > 1 ? ` season ${x.season}` : ''}, now ${onIt(x.service)}` }));
   const leaving = (fresh?.leaving || []).filter((x) => x.id && want.has(key(x)) && x.date >= day && x.date < end)
-    .map((x) => ({ k: key(x), line: `${x.title} leaves ${LABEL[x.service] || 'its service'} ${when(x.date).replace(/^[A-Z]/, 'on $&')}` }));
+    .map((x) => ({ k: key(x), line: `${leaves(x)} ${when(x.date).replace(/^[A-Z]/, 'on $&')}` }));
   const mine = (d.services || []).length ? d.services : Object.keys(LABEL);
   const c = (week?.climbers || []).find((x) => week.items?.[x.k] && mine.includes(x.c.split(':')[0]));
-  const climb = c ? [{ k: c.k, line: `${week.items[c.k].title}, up ${c.by} to No. ${c.to} on ${LABEL[c.c.split(':')[0]] || 'the charts'}` }] : [];
-  const parts = [['New Episodes This Week', eps.slice(0, 8)], ['Arrived From Your Watchlist', arrived.slice(0, 6)], ['Leaving Soon', leaving.slice(0, 6)], ['Biggest Climber', climb]].filter(([, l]) => l.length);
+  const climb = c ? [{ k: c.k, line: `${week.items[c.k].title}, up ${c.by} to No. ${c.to} ${c.c.startsWith('free:') ? 'in the free Top 10' : onIt(c.c.split(':')[0], 'the charts')}` }] : [];
+  const cut = (l, n) => l.length > n ? [...l.slice(0, n), { line: `And ${l.length - n} more from your Watchlist` }] : l;   // the subject counts them all
+  const parts = [['New Episodes This Week', cut(eps, 8)], ['Arrived From Your Watchlist', cut(arrived, 6)], ['Leaving Soon', cut(leaving, 6)], ['Biggest Climber', climb]].filter(([, l]) => l.length);
   if (!eps.length && !arrived.length && !leaving.length) return missed ? undefined : null;   // nothing of theirs this week: no email
   if (missed && ukNow().hour < 20) return undefined;   // an episode couldn't be looked up: the next hour tries again
   const off = `${API}/digest/off?u=${encodeURIComponent(u.id)}&s=${await sign(env, u.id)}`;
   const hi = u.name ? `Morning, ${u.name.split(' ')[0]}.` : 'Morning.';
   const subject = eps.length ? `This week: ${eps.length} new episode${eps.length > 1 ? 's' : ''} from your Watchlist` : leaving.length ? `${leaving.length} from your Watchlist leaving soon` : 'Your week on Tenner';
   const text = `${hi} Here’s your week on Tenner.\n\n${parts.map(([h, l]) => `${h}\n${l.map((x) => `- ${x.line}`).join('\n')}`).join('\n\n')}\n\nOpen Tenner: ${SITE}/#watchlist\n\nYou’re getting this because you switched on the Sunday email. Unsubscribe: ${off}\n\nTenner · tenner.stream`;
-  const html = mailPage('Your Week on Tenner', esc(hi), `${parts.map(([h, l]) => `${mailHead(esc(h))}${l.map((x) => `<a href="${SITE}/?t=${esc(x.k)}" style="display:block;${mailLine};color:inherit;text-decoration:none">${esc(x.line)}</a>`).join('')}`).join('')}
+  const html = mailPage('Your Week on Tenner', esc(hi), `${parts.map(([h, l]) => `${mailHead(esc(h))}${l.map((x) => `<a href="${SITE}/${x.k ? `?t=${esc(x.k)}` : '#watchlist'}" style="display:block;${mailLine};color:inherit;text-decoration:none">${esc(x.line)}</a>`).join('')}`).join('')}
     ${mailButton(`${SITE}/#watchlist`, 'Open Your Watchlist')}`, `You’re getting this because you switched on the Sunday email in Tenner’s Settings. <a href="${esc(off)}" class="d" style="color:#66666b">Unsubscribe</a>`);
   return { subject, text, html, headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } };
 }

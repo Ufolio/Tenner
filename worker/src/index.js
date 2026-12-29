@@ -68,10 +68,12 @@ async function status(env) {
 }
 const sites = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 // 900 requests a minute for one connection, more than bringing in a long list needs. Counted in memory, so it costs nothing
+// (Searches ask others up to seven things each, so those have a limit of their own: about four a second)
 const calls = new Map(); let since = 0;
 function busy(req) {
   const t = Date.now(), ip = caller(req); if (t - since > 6e4 || calls.size > 5e4) { calls.clear(); since = t; }
-  const n = (calls.get(ip) || 0) + 1; calls.set(ip, n); return !!ip && n > 900;
+  const up = (k, most) => { const n = (calls.get(k) || 0) + 1; calls.set(k, n); return n > most; };
+  return !!ip && (up(ip, 900) || (/^\/(search|people)$/.test(new URL(req.url).pathname) && up(`s:${ip}`, 240)));
 }
 async function answer(req, env, ctx) {
   const url = new URL(req.url), origin = req.headers.get('origin') || '';

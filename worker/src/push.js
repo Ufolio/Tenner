@@ -17,6 +17,9 @@ import { linkAlerts, unlinkAlerts, stillLinked, over, alertsFull, caller, networ
 // the site's data, by its domain: Cloudflare won't let one Worker fetch another's workers.dev address in the same account
 export const DATA = 'https://tenner.stream';
 export const LABEL = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', free: 'Free to Watch' };   // the services, for alerts and the Sunday email
+// nobody says 'on Free to Watch', and it's often a season that goes, not the whole show
+export const onIt = (s, or = 'streaming') => s === 'free' ? 'free to watch' : `on ${LABEL[s] || or}`;
+export const leaves = (x) => `${x.title}${x.season ? ` season ${x.season}` : ''} leaves ${x.service === 'free' ? 'its free service' : LABEL[x.service] || 'its service'}`;
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -48,7 +51,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
     if (typeof ep !== 'string' || ep.length > 1000 || !/^https:\/\//.test(ep) || !PUSH_HOSTS.test(host) || !/^B[\w-]{86}=?$/.test(sub.keys?.p256dh) || !/^[\w-]{22}(==)?$/.test(sub.keys?.auth) || !await encrypt(sub.keys, enc.encode('x')).catch(() => null)) return json({ error: 'Not a push address' }, 400, cors);
     let watch = [...new Set((Array.isArray(body.watch) ? body.watch : []).filter((k) => /^[mt]\d{1,9}$/.test(k)))].slice(0, 500);
     if (env.DB && await over(env, `pa:${caller(req)}`, 300, 36e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
-    if (env.DB && req.headers.get('authorization') && !await sessionUser(req, env)) return json({ error: 'Signed out' }, 401, cors);
+    if (env.DB && !await sessionUser(req, env)) return json({ error: 'Signed out' }, 401, cors);
     const id = `sub:${await sha(ep)}`, old = await env.PUSH.get(id, 'json');
     if (!old && env.DB) {   // a new device: a few a day from one connection, and only an address its push service answers to
       if (await over(env, `ps:${caller(req)}`, 20, 864e5) || await over(env, `pp:${network(req)}`, 60, 864e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
@@ -184,8 +187,8 @@ async function morningBatch(env, ids, fresh, hour, long) {
     if (long && [...want].filter((k) => k[0] === 't' && !book.n[k.slice(1)]).length > 25) { long.push(id); continue; }
     for (const x of leaving) {
       const k = `${x.type === 'movie' ? 'm' : 't'}${x.id}`, tag = `l${k}:${x.date}`;
-      if (want.has(k) && !seen.has(tag)) hits.push({ tag, k, short: `${x.title} (leaving ${dayName(x.date, day)})`,
-        title: `${x.title} leaves ${LABEL[x.service] || 'its service'} ${dayName(x.date, day)}`, body: 'From your Watchlist. There’s still time to watch it.' });
+      if (want.has(k) && !seen.has(tag)) hits.push({ tag, k, short: `${x.title}${x.season ? ` season ${x.season}` : ''} (leaving ${dayName(x.date, day)})`,
+        title: `${leaves(x)} ${dayName(x.date, day)}`, body: 'From your Watchlist. There’s still time to watch it.' });
     }
     for (const k of [...want].filter((k) => k[0] === 't')) {
       const e = await nextEpisode(env, k.slice(1)).catch(() => null);
@@ -200,7 +203,7 @@ async function morningBatch(env, ids, fresh, hour, long) {
       if (!want.has(x.k) || seen.has(tag)) continue;
       const name = await filmName(env, x.k.slice(1)).catch(() => ''); if (!name) bad = true;
       if (name.trim()) hits.push({ tag, k: x.k, short: `${name} (${money(x.price)} to ${x.kind})`,
-        title: `${name} is cheaper to ${x.kind}`, body: `${money(x.price)} on ${x.on}, down from ${money(x.was)}.` });
+        title: `${name} is cheaper to ${x.kind}`, body: `${money(x.price)} on ${x.on === 'AppleTV' ? 'Apple TV' : x.on}, down from ${money(x.was)}.` });
     }
     hits = hits.filter((h) => wants(s, h.tag[0]));
     if (bad) missed = true;
@@ -226,7 +229,7 @@ async function sendBatch(env, ids, fresh) {
     if (quietNow(s.al?.quiet)) { if (fresh.generatedAt) await env.PUSH.put('meta:held', fresh.generatedAt, { expirationTtl: 2 * 86400 }).catch(() => {}); continue; }   // quiet hours: told once they're over
     const what = (x) => `${x.title}${x.season ? ` season ${x.season}` : ''}`;
     const msg = hits.length === 1
-      ? { title: `${what(hits[0])} is on ${LABEL[hits[0].service] || 'streaming'}`, body: hits[0].season > 1 ? 'A new season from your Watchlist has landed.' : 'From your Watchlist, ready to watch now.', url: `/?t=${hits[0].type === 'movie' ? 'm' : 't'}${hits[0].id}` }
+      ? { title: `${what(hits[0])} is ${onIt(hits[0].service)}`, body: hits[0].season > 1 ? 'A new season from your Watchlist has landed.' : 'From your Watchlist, ready to watch now.', url: `/?t=${hits[0].type === 'movie' ? 'm' : 't'}${hits[0].id}` }
       : { title: `${hits.length} from your Watchlist are on now`, body: hits.slice(0, 4).map((x) => `${what(x)} (${LABEL[x.service] || 'streaming'})`).join(', '), url: '/#watchlist' };
     const res = await send(s.sub, { ...msg, tag: 'tenner-watchlist' }, env).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id).catch(() => {}); continue; }   // that browser turned alerts off
