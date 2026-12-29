@@ -127,7 +127,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Frosted glass** is one recipe (the end of `tenner.css`): the strip along the top, the phone's tabs (70% filled, so their labels read over any picture), search, and everything that opens over a page (sheets, popups, notices,
   menus, Peek). Add a new popup to that rule, never a glass of its own. Inside one, hide what scrolls under a bar with a mask, since glass on glass doesn't blur.
 - **Every search box** says "Search for a" cast member, series, film in turn (`tnFrame.hint`; the owner's words): the menu's, the search area's and Browse's. The slim menu just says Search.
-- **Browse's own search box** is a real box (`data-i=q`): what it finds goes on Browse under the banner, at `#q=`. The banner's X puts it away on that device.
+- **Browse's own search box** is a real box (`data-i=q`): what it finds goes on Browse under it, at `#q=`. The promoted title's banner is above the box (the owner's choice), and shrinks during a search; its X puts it away on that device until the next promotion.
 - **Search** (`site/search.js`, on every page): a frosted panel that pours down from the top edge. Every other search box and button is only a way in to it
   (`data-find`, with any words to start with), as are `/`, Command K and `#search`; nobody types in the menu itself. The main site gives it its own titles and rules
   (`tnFind.source` in `tenner.js`), so Family Mode, hidden titles and dates match; About, Contact, Account, Legal and shared lists read the same data files. Before typing:
