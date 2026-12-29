@@ -57,7 +57,7 @@
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}Back</button>`;
-  const side = (now, inside) => `${inside ? back : ''}${brand}<div class="look" data-k="look" role="search"><label class="find">${I.find}<span class="fw" aria-hidden="true">Search</span><input type="search" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${HINT}<button type="button" class="x" aria-label="Clear search">${I.x}<span>Cancel</span></button></label><div class="hits"></div><p class="sr" role="status"></p></div><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
+  const side = (now, inside) => `${inside ? back : ''}${brand}<div class="look" data-k="look" role="search"><label class="find">${I.find}<span class="fw" aria-hidden="true">Search</span><input type="search" data-i="q" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${HINT}<button type="button" class="x" aria-label="Clear search">${I.x}</button></label></div><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
@@ -214,10 +214,14 @@
   // the page scrolls inside .body, and a popup inside its .sh-b, so the scrolling keys need the focus there: after a click in the menu or the strip, or as a popup opens, it's given it
   addEventListener('keydown', (e) => {
     if (!/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
-    const d = [...document.querySelectorAll('dialog[open]')].at(-1), box = (d || document).querySelector(d ? '.sh-b' : '.body'), a = document.activeElement;
+    const d = [...document.querySelectorAll('dialog[open]')].at(-1), box = d ? d.querySelector('.sh-b') : document.querySelector('.drop:not([hidden],.bye) .db') || document.querySelector('.body'), a = document.activeElement;
     if (!box || box.contains(a) || a.matches('input,select,textarea') || a.closest('.look') || (e.key === ' ' && a.matches('button'))) return;
     if (d) box.tabIndex = -1; box.focus({ preventScroll: true });
   }, true);
+  // the ways to the search box: the magnifying glass (and the slim menu's Search), / and Command K. tnLook is tenner.js's, or below for the pages of their own
+  const rail = matchMedia('(max-width:1100px)');
+  addEventListener('click', (e) => { if ((e.target.closest?.('[data-find]') || (rail.matches && e.target.closest?.('.look'))) && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); window.tnLook?.(); } }, true);   // (heard first: a tap that redraws the bar can leave a search button where another one was)
+  addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if (((k === 'k' && mod) || (k === '/' && !mod && !e.target.closest?.('input,textarea,select'))) && !document.querySelector('dialog[open],.way-in')) { e.preventDefault(); window.tnLook?.(); } });
   // Tab to something half out of a row that scrolls sideways, and the row brings the rest of it in (the browser only does that for what's wholly out of sight)
   addEventListener('focusin', (e) => { const x = e.target; if (!x.matches('a:focus-visible,button:focus-visible')) return; x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (x.getBoundingClientRect().right > innerWidth) x.scrollIntoView({ block: 'nearest', inline: 'start' }); });   // (start: where the row's own snapping would keep it)
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
@@ -239,6 +243,11 @@
   const on = document.body.dataset.page, page = on === 'legal' ? 'settings' : on;   // what's lit in the menu: Privacy and Terms are part of Settings, and somebody else's list is nowhere in it
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
+  // searching from here goes to the main site, where Browse comes down with what it finds, once you pause. You can carry on typing there
+  const box = app.querySelector('.look input'); let pause = 0; const look = () => { clearTimeout(pause); const q = [...box.value.trim()].slice(0, 80).join(''); try { sessionStorage.setItem('tenner-typing', '1'); } catch {} location.href = `./#${q ? `q=${encodeURIComponent(q)}` : 'browse'}`; };
+  window.tnLook = () => { if (rail.matches) look(); else { box.focus(); box.select(); } };
+  box.addEventListener('input', () => { clearTimeout(pause); if (box.value.trim()) pause = setTimeout(look, 600); }); box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && box.value.trim()) look(); });
+  app.querySelector('.look .x').addEventListener('click', (e) => { e.preventDefault(); clearTimeout(pause); box.value = ''; box.focus(); }); addEventListener('pageshow', () => { box.value = ''; });
   const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A shared list is drawn again without what it hides
