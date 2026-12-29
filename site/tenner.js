@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.18';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.19';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -257,17 +257,18 @@
   function go(to, y = 0) {   // to: '#new', '?t=m603', ''
     place(); goal = 0; const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet && !s.cine) under = location.href;
     if (!s.face) shown = on;   // what you've typed or picked since is part of the page
-    if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, show: s.show, ...(to.startsWith('?p=') ? { on, y: page().scrollTop } : isDrop(to) ? { over: s.view === 'browse' ? history.state?.over : on, overY: body.scrollTop } : {}) }, '', base() + to);
+    if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, show: s.show, ...(to.startsWith('?p=') ? { on, y: page().scrollTop, ...(s.view === 'browse' && { over: beneath(), overY: body.scrollTop }) } : isDrop(to) ? { over: s.view === 'browse' ? history.state?.over : on, overY: body.scrollTop } : {}) }, '', base() + to);
     const was = s.view, same = route() || !!s.cine; if (!s.sheet && !same) { if (!s.hall) s.genre = ''; repick(); arm(); opening = !y && s.view !== was && s.view !== 'browse'; } if (s.view === 'browse' && !same) now(); else draw(); if (!s.sheet && !same) { page().scrollTop = y; land(); }
   }
   const came = history.length > 1 && document.referrer.startsWith(`${location.origin}/list`);   // worked out as the page opens: a new tab has nothing behind it
   const back = () => { if (history.state?.n || came) history.back(); else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : s.view === 'collection' ? '#collections' : ''); };
   const plain = () => { if (!s.hall && !s.filt && location.hash.startsWith('#browse/')) history.replaceState(history.state, '', base() + '#browse'); };   // a phone can change the genre a link came with
   // a trailer and the chart's picture are a step of their own, so Back closes them and leaves the page as it was
-  let popped = false; const popup = (d) => { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); popped = true; d.addEventListener('close', () => { d.remove(); if (popped) history.back(); }); window.tnFrame.show(d); };
+  let popped = false, layerN = 0; const popup = (d) => { place(); history.pushState({ ...history.state, n: layerN = (history.state?.n || 0) + 1 }, ''); popped = true; d.addEventListener('close', () => { d.remove(); if (popped) history.back(); }); window.tnFrame.show(d); };
   addEventListener('popstate', () => {
-    if (popped) { popped = false; $('dialog.film')?.shut(); return; }   // a trailer, or the chart's picture: only that goes
-    if (s.filt) { s.filt = false; plain(); place(); draw(); return; }
+    const one = (history.state?.n || 0) === layerN - 1;   // more than one step at once (Back held down) goes on to that page
+    if (popped) { popped = false; $('dialog.film')?.shut(); if (one) return; }   // a trailer, or the chart's picture: only that goes
+    if (s.filt) { s.filt = false; if (one) { plain(); place(); draw(); return; } }
     if ((s.sheet || s.cine) && location.href === under) { s.sheet = false; s.cine = ''; draw(); return; }   // the page beneath hasn't moved
     const same = route(); if (s.cine) { under = ''; regenre(); } if (s.sheet || s.cine || same) { draw(); return; }
     regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; now(); page().scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
@@ -275,6 +276,7 @@
     land(history.state?.at, history.state?.nth);
   });
   roomy.addEventListener('change', () => draw());
+  slim.addEventListener('change', () => { const mid = document.activeElement?.dataset.i === 'q'; now(); if (mid && s.view === 'browse') { const i = $('.find input', slim.matches ? dropB : side); i?.focus({ preventScroll: true }); i?.setSelectionRange(80, 80); } });   // the search box moves between the menu and Browse, and you carry on typing
   small.addEventListener('change', () => { if (location.hash === '#settings') { under = ''; route(); } draw(); });
 
   // ---------- which titles count ----------
@@ -1332,7 +1334,7 @@ ${all}</div>`;
     if (lift) return;   // a row's being moved: settle() draws once it's down
     if (!s.menu) menuOff(); remember(); app.classList.toggle('still', calm()); document.documentElement.classList.toggle('still', calm());
     if (s.view === 'browse') paintDrop(); else { if (!dropEl.hidden) dropOff(); paintPage(); painted = pageId(shown); }
-    const box = $('.look input', side), words = s.view === 'browse' ? s.q : ''; if (box && !emptied && box.value !== words) box.value = words;
+    const box = $('.look input', side), words = s.view === 'browse' ? s.q : ''; if (box && !emptied && !opens1 && box.value !== words) box.value = words;
     toastIt();
     if (peekAt) { if (peekAt.a.isConnected && T.get(peekAt.k)) { paint(peekEl, sound(() => peekOf(peekAt.k), () => '')); keep(); } else peekHide(); }
     sheet.paint(); whos.paint(); mateSeen(); filt.paint(); if (s.cine) theReel().then((r) => { if (s.cine) r.show(); }, () => {}); else cine?.hide(); const t = s.cine ? 'Trailer Reel' : s.sheet ? 'Settings' : s.face ? asked.get(`/person/${s.face}`)?.d?.name : s.view === 'title' ? T.get(s.id)?.title : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : s.hall && s.genre ? s.genre : s.view === 'collections' ? 'Collections' : s.view === 'collection' ? setOf.get(s.set)?.name : s.q ? `Results for ${s.q}` : s.view === 'top10' && s.svc ? tenName(tenKey(), s.show || s.kind || 'tv') : pages().find(([k]) => k === s.view)?.[1];
@@ -1508,7 +1510,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     resync: () => st.account.sync(), lock() { const own = document.activeElement?.matches('.fam'); locked = !locked; st.put('tenner-lock', locked ? '1' : null); pics.clear(); anew(); if (own) body.focus({ preventScroll: true }); say(locked ? 'Family Mode is on. Showing U and PG only' : 'Family Mode is off. Showing every rating'); },
     unseen() { s.unseen = !s.unseen; st.put('tenner-top-unseen', s.unseen ? '1' : null); draw(); }, dice, chartCard, pickOut(k) { s.spot = k; now(); }, open10: (k) => go(`?t=${k}`),
     undo() { const l = s.undo; if (!l) return; setMine(l); anew(); say('Put back'); },
-    filter() { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
+    filter() { place(); history.pushState({ ...history.state, n: layerN = (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
     genre(v) { if (s.genre === v && s.view === 'browse' && !s.filt) return; s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { addEventListener('popstate', () => setTimeout({ dice, chartCard, lucky: A.lucky }[v]), { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
     allSvc() { if (tapped[0] === 'all' && Date.now() - tapped[1] < 500) return; tapped = ['all', Date.now()]; const was = mine; let to = []; if (was.length) st.put(HAD, JSON.stringify(was)); else try { const l = JSON.parse(st.get(HAD)); to = S.map(([k]) => k).filter((k) => l.includes(k)); } catch {} if (!was.length && !to.length) return; if (setMine(to)) { say(to.length ? 'Back to your services' : 'Showing every service', was); anew(); } },   // (a second tap goes back to the ones you had)
@@ -1570,7 +1572,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   app.addEventListener('click', (e) => {
     if (e.detail > 1 && Date.now() - routed < 450) { e.preventDefault(); return; }
     if (Date.now() - dragged < 250 && e.target.closest('.dc,.hero')) { e.preventDefault(); return; }   // the end of a throw or a swipe, or the splash has just turned: not a tap on what's there now
-    if (e.target.closest('.skip')) { e.preventDefault(); body.focus(); return; }
+    if (e.target.closest('.skip')) { e.preventDefault(); page().focus(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
   });
@@ -1578,10 +1580,11 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   let typing = 0, hush = 0, noting = 0, timing = 0;
   // What you type, in the menu's box or Browse's own on phones and tablets: Browse comes down with what it finds. Clearing it puts back the genre
   // you were on, or closes Browse again if typing is what opened it (typed): not till you've stopped, as you may only be changing the word
+  let opens1 = false;   // the first letter is opening Browse: the box is yours meanwhile
   let emptied = 0, sought = false;   // sought: the box was asked for before Browse had come
   function seek(v, at = 450) {
     clearTimeout(emptied); emptied = 0; const words = !!v.trim();
-    if (s.view !== 'browse') { if (!words) return; go('#browse'); history.replaceState({ ...history.state, typed: 1 }, ''); }
+    if (s.view !== 'browse') { if (!words) return; opens1 = true; go('#browse'); opens1 = false; history.replaceState({ ...history.state, typed: 1 }, ''); }
     if (!words && history.state?.typed) { emptied = setTimeout(() => { emptied = 0; shut(); }, at); return; }
     if (words && !s.q.trim()) { s.was = s.genre; s.genre = ''; s.hall = false; dropB.scrollTop = 0; } else if (!words && s.q.trim()) s.genre = s.was;   // it looks through everything, till you pick a genre
     history.replaceState({ ...history.state, max: 0, y: 0, genre: s.genre }, '', base() + (words ? `#q=${encodeURIComponent(cut80(v))}` : '#browse'));
@@ -1608,13 +1611,14 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     for (let left = dt; left > 0; left -= .004) { const x = Math.min(.004, left); b.to = Math.max(-30, Math.min(46, h.v * .034)); for (const p of [w, h, b]) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * x; p.x += p.v * x; } }
     if (going && h.x < 6) { dropEnd(); return; }
     const rests = Math.abs(h.to - h.x) < .4 && Math.abs(h.v) < 6 && Math.abs(w.to - w.x) < .002 && Math.abs(b.x) < .3 && Math.abs(b.v) < 6; if (rests) { h.x = h.to; w.x = w.to; b.x = h.v = w.v = b.v = 0; }
-    outline(); if (!rests) tick = requestAnimationFrame(fall); else if (pouring) { pouring = false; draw(); }
+    outline(); if (!rests) tick = requestAnimationFrame(fall);
   }
   const drip = () => { if (calm()) { if (going) { dropEnd(); return; } glass.h.x = glass.h.to; glass.w.x = glass.w.to; glass.b.x = 0; outline(); } else if (!tick) { last = performance.now(); tick = requestAnimationFrame(fall); } };
   const dropFit = () => { if (going || dropEl.hidden || pulled) return; W0 = gl.offsetWidth; glass.h.to = gl.offsetHeight - LIP; glass.w.to = 1; };
+  const poured = () => { if (pouring) { pouring = false; draw(); } };   // the rest of the posters, half a second in or as soon as you scroll
   function dropOn() {
     const anew = dropEl.hidden; going = false; dropEl.hidden = false; dropEl.classList.remove('bye'); body.inert = topEl.inert = true; glass.h.k = 210; glass.h.c = 21;
-    if (anew) { pouring = !calm(); glass.w.x = .34; glass.h.x = glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; } dropFit(); outline(); drip();
+    if (anew) { if (pouring = !calm()) setTimeout(poured, 500); glass.w.x = .34; glass.h.x = glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; } dropFit(); outline(); drip();
   }
   function dropOff() {   // back up into the edge it came from
     if (going) return; if (dropEl.contains(document.activeElement)) document.activeElement.blur(); going = true; pouring = false; body.inert = topEl.inert = false; dropEl.classList.add('bye'); glass.h.to = 0; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; drip();
@@ -1625,6 +1629,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     if (history.state?.n) { history.back(); return; } history.replaceState(null, '', base() + beneath()); route(); regenre(); repick(); now(); land();
   }
   new ResizeObserver(() => { if (dropEl.hidden || going) return; dropFit(); if (!tick) { glass.h.x = glass.h.to; outline(); } }).observe(gl);
+  dropB.addEventListener('click', (e) => { if (emptied && e.target.closest('[data-a]')) { clearTimeout(emptied); emptied = 0; history.replaceState({ ...history.state, typed: 0 }, ''); seek(''); } }, true);   // cleared, then something here was picked: Browse is wanted after all
   let outside = false; dropEl.addEventListener('pointerdown', (e) => { outside = e.target === dropEl; }); dropEl.addEventListener('click', (e) => { if (e.target === dropEl && outside) shut(); });
   const grab = $('.grab', gl); grab.addEventListener('click', shut);   // pulled up, it comes with your finger
   grab.addEventListener('pointerdown', (e) => { if (!e.isPrimary || going) return; pulled = { y: e.clientY, h: glass.h.x, t: e.timeStamp }; try { grab.setPointerCapture(e.pointerId); } catch {} });
@@ -1721,7 +1726,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   }
   for (const n of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(n, () => { goal = 0; rowsGoal = null; }, { capture: true, passive: true });
   body.addEventListener('scroll', () => { clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); const y = Math.max(0, Math.min(body.scrollTop, body.scrollHeight - body.clientHeight)), d = y - lastY; app.classList.toggle('moved', y > 24); clear(y); if (y < 90) app.classList.remove('fold'); else if (Math.abs(d) < 8) return; else app.classList.toggle('fold', d > 0); lastY = y; }, { passive: true });
-  dropB.addEventListener('scroll', () => { clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); }, { passive: true }); dropB.addEventListener('touchmove', () => { if (document.activeElement?.matches('.dq input')) document.activeElement.blur(); }, { passive: true });   // (a phone's keyboard makes room as you scroll)
+  dropB.addEventListener('scroll', () => { poured(); clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); }, { passive: true }); dropB.addEventListener('touchmove', () => { if (document.activeElement?.matches('.dq input')) document.activeElement.blur(); }, { passive: true });   // (a phone's keyboard makes room as you scroll)
   for (const p of [body, dropB]) p.addEventListener('scroll', (e) => { if (e.target !== p && e.target.matches('.row')) slid.add(e.target); }, { capture: true, passive: true });
   topEl.addEventListener('wheel', (e) => { if (!small.matches && !e.ctrlKey && !e.shiftKey) body.scrollTop += e.deltaY; }, { passive: true });   // the page moves with the pointer over the bar too
   topEl.addEventListener('scroll', (e) => { if (e.target === strip && strip.isConnected) stripX = strip.scrollLeft; }, { capture: true, passive: true });

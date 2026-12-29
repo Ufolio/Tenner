@@ -56,7 +56,7 @@
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
-  const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}Back</button>`;
+  const back = `<button type="button" class="btn bk" data-k="bk" data-a="back" data-v="">${I.prev}Back</button>`;
   const side = (now, inside) => `${inside ? back : ''}${brand}<div class="look" data-k="look" role="search"><label class="find">${I.find}<span class="fw" aria-hidden="true">Search</span><input type="search" data-i="q" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${HINT}<button type="button" class="x" aria-label="Clear search">${I.x}</button></label></div><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
