@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.9';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.10';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -677,7 +677,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   const lately = (j) => j.days === j.l.length ? `Every day for ${many(j.days, 'day')}` : `${j.days} of the last ${many(j.l.length, 'day')}`, best10 = (j) => j.cut && j.days === j.l.length ? `Best No. ${j.best}` : `In the Top 10 ${lately(j).replace('Every', 'every').replace(/^\d/, 'for $&')}, best No. ${j.best}`;
   function trail(t, k) {
     if (!data.ten) return '<div class="trail gh" style="height:119px"></div>';   // its place is kept while the days are on their way, so the words above don't jump
-    const j = journey(t, k); if (!j.days || j.l.length < 2) return '';
+    const j = journey(t, k); if (!j.days || j.l.length < 2 || (j.l.length < 3 && j.l[0][1] === j.l[1][1])) return '';   // (two days in one place is a flat line, which says nothing)
     const span = gap(j.l[0][0], j.l.at(-1)[0]), at = j.l.map(([d, n]) => [gap(j.l[0][0], d) / span * 100, (n - 1) / 9 * 100, d, n]); let pen = false;
     const line = at.map(([x, y, , n]) => { if (!n) { pen = false; return ''; } const c = `${pen ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; pen = true; return c; }).join('');
     return `<div class="trail"><div class="trail-h"><span class="nm">On the Chart</span><span class="sb">${best10(j)}</span></div><div class="trail-g" role="img" aria-label="${esc(at.map(([, , d, n]) => `${when(d)}: ${n ? `No. ${n}` : 'not in the Top 10'}`).join(', '))}"><span>1</span><span>10</span><div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${line}"/></svg>${at.map(([x, y, d, n]) => `<i style="left:${x}%;--w:${100 / at.length}%" title="${esc(when(d))}: ${n ? `No. ${n}` : 'Not in the Top 10'}">${n ? `<b style="top:${y}%"></b>` : ''}</i>`).join('')}</div></div><div class="trail-f sb"><span>${esc(when(j.l[0][0]))}</span><span>${esc(when(j.l.at(-1)[0]))}</span></div></div>`;
@@ -1231,12 +1231,12 @@ ${all}</div>`;
 <b>Top ${type === 'tv' ? 'Shows' : 'Films'}</b><div class="mr">${l.map((x) => `<div data-k="${x.t.k}">${ps(x.t, 'w342', x.n)}<span>${P.ratings !== false && x.t.r ? `★ ${x.t.r.toFixed(1)}` : ''} ${move(x.mv)}</span></div>`).join('')}</div>
 <b>Episodes</b><div class="me"><div><span>1</span>The One You’ve Seen${I.tick}</div><div><span>2</span><em${P.spoil ? ' class="blur"' : ''}>The One With the Twist</em></div></div></div>`;
   }
-  const TABS = [['you', 'Account', 'user'], ['svcs', 'Services', 'tv'], ['look', 'Appearance', 'eye'], ['titles', 'Titles', 'film'], ['alerts', 'Alerts', 'bell'], ['data', 'Data', 'data']];
+  const TABS = [['you', 'Account', 'user'], ['look', 'Appearance', 'eye'], ['titles', 'Titles', 'film'], ['alerts', 'Alerts', 'bell'], ['data', 'Data', 'data']];
   function sheetOf() {
     const p = parts(), open = st.account.token(), own = TABS.filter(([k]) => open ? k !== 'data' || p.data : ['you', 'look', 'titles'].includes(k)), t = own.some(([k]) => k === s.tab) ? s.tab : 'you';   // signed out, only Appearance and Titles are there to change
     return `<div class="sh-t"><h2>Settings</h2>${btn('back', I.x, { c: 'sq', al: 'Close' })}</div>
 <div class="sh-n" role="group" aria-label="Settings">${own.map(([k, n, i]) => `<button type="button" ${act('tab', k)} aria-pressed="${t === k}">${I[i]}${n}</button>`).join('')}</div>
-<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>What You’ve Watched</h2>${p.tally}` : ''}<div class="box">${p.staff ? `<a class="li" href="staff.html"><span class="cp">Staff Portal</span>${I.next}</a>` : ''}<a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a><a class="li" href="contact.html"><span class="cp">Contact Us</span>${I.next}</a></div>${p.foot}` : t === 'svcs' ? `<p class="dim">Choose the ones you have. Tenner only shows what’s on them.</p>${p.svcs}` : t === 'look' ? p.look.replace('</div><button', '</div><div class="box"><button') + '</div>' : `<div class="box">${p[t]}</div>`}</div>`;
+<div class="sh-b" data-k="${t}">${t === 'you' ? `<div class="you">${p.face}<div><h3>${st.account.user() ? p.name : 'Tenner Account'}</h3><p>${p.why}</p></div>${p.go}</div>${open ? `<h2>What You’ve Watched</h2>${p.tally}` : ''}<div class="box">${p.staff ? `<a class="li" href="staff.html"><span class="cp">Staff Portal</span>${I.next}</a>` : ''}<a class="li" href="about.html"><span class="cp">About Tenner</span>${I.next}</a><a class="li" href="contact.html"><span class="cp">Contact Us</span>${I.next}</a></div>${p.foot}` : `<div class="box">${p[t]}</div>`}</div>`;
   }
   const person = (p) => `<a class="card per" data-k="p${esc(p.id)}" href="?p=${esc(p.id)}" ${act('go', '?p=' + p.id)}>${headOf(p, 'w185')}<span class="nm">${esc(p.name)}</span><span class="sb">${esc(p.role || (locked || P.no18 ? p.dept : p.known?.[0]) || '')}</span></a>`;
   // nothing to show for what's chosen. With only Family Mode in the way there are no filters to clear, so it offers to turn that off

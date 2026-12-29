@@ -102,7 +102,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   together sit 8 to 16 apart, sections 32 to 40. From 761 to 1100px the sidebar is a slim rail. Touch screens get 40px controls.
 - **Settings** is a page on computers (`V.settings`: poster wall, account, services as icons, cards, and `mini()`, a live
   preview) and a sheet on phones (`sheetOf`, a `<dialog>` over the page you were on, with tabs). Both are made from `parts()`:
-  add a setting there and it appears in both.
+  add a setting there and it appears in both. The one exception is Services: computers only (the owner took its tab off phones, where the logos on Home do it).
 - **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.
 - **One design language, and it is Apple's** (the owner's standing rule). Every page looks like part of the same app: check any change against Apple's Human Interface Guidelines and the shared parts already in `tenner.css` before adding a style, and never bring in another look. Use the installed design skills (`design:design-system`, `design:design-critique`, `design:accessibility-review`) to check work.
 - **Type and corners come from one scale:** `--t1` page title, `--t2` section title, `--t3` card title, weight 700; corners `--r1` 4px small pictures in lists, `--r2` 8px controls and small pictures in rows, `--r3` 12px posters, wide pictures and menus, `--r4` 16px cards and Peek, `--r5` 22px a sheet on a phone. The whole set, with spacing and heights, is written at the top of `tenner.css`.
