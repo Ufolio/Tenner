@@ -628,7 +628,10 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 }
 /* the strip of facts is the sidebar's glass: its own picture (--wash), blurred, under the same 70% of --side, with the same hairline */
 .fcs[style]:before{content:"";position:absolute;z-index:0;inset:-52px;background:linear-gradient(color-mix(in srgb,var(--side) 70%,transparent) 0 100%),var(--wash) center 30%/cover;filter:blur(26px) saturate(1.6);pointer-events:none}.fcs[style]{box-shadow:inset 0 0 0 1px var(--sep)}.fcs[style] .fc>.dim{opacity:.94}
-@media(prefers-reduced-transparency:reduce),(forced-colors:active){.fcs[style]:before{display:none}}
+/* cards on a title's page, and in Settings and the account, are the same glass in a darker tint, so small print reads over any picture. The colour is drawn small and enlarged, so it costs next to nothing */
+.app :is(.deep,.glance) .box{--dim:#bcbcc2;position:relative;isolation:isolate;overflow:hidden;background:var(--grp);box-shadow:inset 0 0 0 1px var(--sep)}
+.app :is(.deep,.glance) .box:before{content:"";position:absolute;z-index:-1;left:-10%;top:-10%;width:15%;height:15%;transform:scale(8);transform-origin:0 0;background:linear-gradient(rgba(24,24,27,.8) 0 100%),var(--wash) center 30%/cover;filter:blur(4px) saturate(1.7);pointer-events:none}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){.fcs[style]:before,.app :is(.deep,.glance) .box:before{display:none}}
 @media(max-width:350px){.home:not(.deep) .hero .lg{max-height:92px}.deep .hero [data-a=save] svg{display:none}.fc b{font-size:22px}.app .hero h1{font-size:34px}}
 /* ---------- the Watchlist on computers: hours to go, then a numbered list you put in order ---------- */
 .togo .big{display:flex;align-items:flex-end;gap:16px}.app .togo b{font:700 96px/.74 var(--font);padding-bottom:3px}.togo .big>span{font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.012em}.togo .dim{display:block;font-size:14px;font-weight:450;letter-spacing:0}
