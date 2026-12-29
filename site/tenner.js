@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.24';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.25';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -430,11 +430,11 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
     if (!t.lg || t.lg.endsWith('.svg')) { e.v = 0; e.none = !t.lg; return e.p = Promise.resolve(); }
     const img = new Image(); img.crossOrigin = 'anonymous'; img.src = `${IMG}w500${t.lg}?logo`;   // an address of its own: the plain one may be kept in a form that can't be measured
     return e.p = Promise.race([img.decode(), new Promise((_, no) => setTimeout(no, 6000))]).then(() => {
-      const c = document.createElement('canvas'), w = c.width = 60, h = c.height = Math.max(1, Math.round(60 * img.naturalHeight / img.naturalWidth)), g = c.getContext('2d');
-      g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let sum = 0, n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { sum += .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]; n++; }
+      const c = document.createElement('canvas'), w = c.width = 160, h = c.height = Math.max(1, Math.round(160 * img.naturalHeight / img.naturalWidth)), g = c.getContext('2d');
+      g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let sum = 0, n = 0, dark = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { const y = .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]; sum += y; n++; if (y < 60) dark++; }
       const W0 = img.naturalWidth, H0 = img.naturalHeight, z = Math.min(392 / W0, 152 / H0, Math.sqrt(25000 / (W0 * H0)));
-      e.v = n && sum / n > 70 ? { src: img.src, w: Math.round(W0 * z), h: Math.round(H0 * z) } : 0;   // a black logo would vanish into the picture: its name is shown instead
+      e.v = n && sum / n > 70 && dark / n < .6 ? { src: img.src, w: Math.round(W0 * z), h: Math.round(H0 * z) } : 0;   // a black logo, or a mostly black one, would vanish into the picture: its name is shown instead
     }).catch(() => { e.v = 0; });
   }
   function fetchPic(t) {
@@ -1357,13 +1357,14 @@ ${all}</div>`;
     const h = s.view === 'browse' ? $('h1', body) : null, w = h && [...topEl.querySelectorAll('.tt')].find((x) => x.offsetParent), id = w ? [innerWidth, w.textContent, h.textContent, calm()].join() : '';
     if (id === tucked && w === tuckOf?.w && h === tuckOf?.h && (!w || w.style.fontSize)) return;   // (a redraw can wash its size off)
     tucks.forEach((x) => x.cancel()); tucks = []; tuckAt = null; tucked = id; tuckOf = w ? { w, h } : null; const two = w && (h.offsetHeight > parseFloat(getComputedStyle(h).fontSize) * 1.8 || h.textContent !== w.textContent), plain1 = calm() || two; app.classList.toggle('glides', !!w && !plain1); if (!w) return;   // (a long name goes under as it is, and a small one comes up)
-    const f = getComputedStyle(h), size = parseFloat(f.fontSize); w.style.fontSize = f.fontSize; w.style.letterSpacing = f.letterSpacing;
+    const f = getComputedStyle(h), size = parseFloat(f.fontSize); w.style.fontSize = f.fontSize; w.style.fontFamily = f.fontFamily; w.style.fontWeight = f.fontWeight; w.style.letterSpacing = f.letterSpacing;
     const at = (e) => { let x = 0, y = 0; for (; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; }, a = at(h), z = at(topEl), x = a[0] - z[0], y = a[1] - z[1];   // (where it belongs, whatever's still fading in)
     const dy = y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2, far = Math.max(24, dy), next = small.matches ? [...topEl.querySelectorAll('.mob .btn')].find((b) => b.offsetWidth) : $('.end', topEl);
     w.style.left = ''; let room = next.offsetLeft - w.offsetLeft - 8; const tight = small.matches && size * room / w.offsetWidth < 17; if (tight) { w.style.left = '16px'; room = next.offsetLeft - 24; }   // no room beside the logo: in its place
     const k = Math.max(13, Math.min(small.matches ? 21 : 24, size, size * room / w.offsetWidth)) / size;
     const go = (el, frames, from, to) => { const line = window.ScrollTimeline && 'rangeStart' in Animation.prototype, a = el.animate(frames, line ? { timeline: new ScrollTimeline({ source: body }), rangeStart: `${from}px`, rangeEnd: `${to}px`, fill: 'both' } : { delay: from, duration: to - from, fill: 'both' }); if (!line) { a.pause(); tuckAt = () => tucks.forEach((x) => { x.currentTime = Math.max(0, body.scrollTop); }); } tucks.push(a); };
-    w.style.scale = plain1 ? k : ''; if (plain1) { go(w, { opacity: [0, 1], translate: [calm() ? '0 0' : '0 16px', '0 0'] }, far - 30, far); } else { go(w, { translate: [`${x - w.offsetLeft}px ${dy}px`, '0 0'] }, 0, far); go(w, { scale: [1, k] }, Math.max(0, far - 140), far); }
+    w.style.scale = plain1 ? k : ''; w.style.opacity = plain1 ? 0 : ''; w.style.translate = plain1 ? '' : `${x - w.offsetLeft}px ${dy}px`;   // (where it rests when there's nothing to scroll)
+    if (plain1) { go(w, { opacity: [0, 1], translate: [calm() ? '0 0' : '0 16px', '0 0'] }, far - 30, far); } else { go(w, { translate: [`${x - w.offsetLeft}px ${dy}px`, '0 0'] }, 0, far); go(w, { scale: [1, k] }, Math.max(0, far - 140), far); }
     const name = small.matches && $('.mob .brand', topEl); if (name) go(name, tight ? { opacity: [1, 0] } : { color: [getComputedStyle(name).color, 'transparent'] }, far * .35, far * .8);
     tuckAt?.();
   }

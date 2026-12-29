@@ -5,7 +5,7 @@
 // YouTube until the reel is open, and nothing of ours ever covers its player while it plays (YouTube's rule)
 window.tnReel = (x) => {
   const { app, s, IMG, I, esc, im, btn, act, seg } = x, YT = 'https://www.youtube-nocookie.com', MUTED = 'tenner-reel-muted';
-  const icon = (d) => `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v4h2.500L9 14V4L5.500 7z"/>${d}</svg>`, LOUD = icon('<path d="M11.500 6.500a3.500 3.500 0 0 1 0 5M13.500 4.500a6.300 6.300 0 0 1 0 9"/>'), QUIET = icon('<path d="M12 7l4 4M16 7l-4 4"/>');
+  const icon = (d) => `<svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v4h2.500L9 14V4L5.500 7z"/>${d}</svg>`, LOUD = icon('<path d="M11.500 6.500a3.500 3.500 0 0 1 0 5M13.500 4.500a6.300 6.300 0 0 1 0 9"/>'), QUIET = icon('<path d="M12 7l4 4M16 7l-4 4"/>');
   const el = document.createElement('dialog'); el.className = 'rl'; el.tabIndex = -1; el.setAttribute('aria-label', 'Trailer Reel');
   el.innerHTML = `<div class="rl-bg" aria-hidden="true"></div><div class="rl-h"><button type="button" class="btn sq" data-r="shut" aria-label="Close" title="Close">${I.x}</button><div class="rl-g"></div><button type="button" class="btn sq" data-r="sound"></button></div>
 <div class="rl-w" tabindex="-1"><div class="rl-l"></div><div class="rl-v"></div></div><div class="rl-u" role="group" aria-label="Trailers"></div><p class="rl-say" role="status"></p>`;

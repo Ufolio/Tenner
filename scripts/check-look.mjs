@@ -28,6 +28,11 @@ const look = () => {
   if (home && ![...document.querySelectorAll('nav')].some((n) => seen(n) && n.querySelectorAll('a').length > 3)) out.push('has no menu');
   if (least && rows < least) out.push(`has only ${rows} rows`);
   for (const i of document.images) if (i.src.startsWith(location.origin) && i.complete && !i.naturalWidth && seen(i)) out.push(`has a broken picture (${i.src.split('/').pop()})`);
+  // in the middle, top to bottom: a bar's row in its bar, and what's in a button in its button
+  const mid = (r) => (r.top + r.bottom) / 2, lone = (e) => (e.getAttribute('aria-label') || e.innerText || e.className || e.tagName).trim().slice(0, 30);
+  for (const b of document.querySelectorAll('.mob, .pane > .tabs')) { const l = [...b.children].filter(seen).map((e) => e.getBoundingClientRect()); if (seen(b) && l.length) { const r = b.getBoundingClientRect(), d = Math.min(...l.map((x) => x.top)) - r.top - (r.bottom - Math.max(...l.map((x) => x.bottom))); if (Math.abs(d) > 2) out.push(`has a bar that’s ${Math.abs(d).toFixed()}px out of the middle (${b.className})`); } }
+  for (const b of document.querySelectorAll('.btn, .tabs a, .seg button')) { if (!seen(b) || b.closest('.row, [inert]')) continue; const s = b.innerText.trim() && !b.closest('.tabs') ? null : b.querySelector('svg'), r = b.getBoundingClientRect(); let q = s; if (!s) { if (getComputedStyle(b).fontSize === '0px' || !b.innerText.trim()) continue; q = document.createRange(); q.selectNodeContents(b); } q = q.getBoundingClientRect();
+    if (Math.abs(mid(q) - mid(r)) > 2 || (s && Math.abs(q.left + q.right - r.left - r.right) > 4)) out.push(`has a button that isn’t centred (${lone(b)})`); }
   return [...new Set(out)];
 };
 const looks = async (widths, touch, pages) => { const p = await open(widths[0], touch); for (const path of pages) { await p.setViewportSize({ width: widths[0], height: 900 }); if (!await go(p, path)) continue; for (const w of widths) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(150); let l = await p.evaluate(look); if (l.length) { await p.waitForTimeout(1500); l = await p.evaluate(look); } for (const x of l) say(`${path} ${x}`, w); } for (const f of p.faults) say(`${path} has a fault: ${f}`, touch ? 'phone' : 'computer'); } await p.context().close(); };
