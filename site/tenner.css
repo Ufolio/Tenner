@@ -885,7 +885,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 /* on paper: the page itself, all of it, in black on white. On screen it scrolls in a box, which would print only what's showing */
 @media print{html,body,.app,.app .pane,.app .body{display:block;height:auto;overflow:visible;background:none}html .app,[data-theme] .app{--win:#fff;--grp:#fff;--ctl:transparent;--ink:#000;--dim:#444;--sep:#ccc;--accink:#0058b0;color-scheme:light}.app :is(.side,.glows,.top,.tabs,.live,.wall,.skip,.foot-note),.small-print aside{display:none}.app .body{padding:0}.app .page:not(.ab){padding:0;max-width:none}.app .legal .you{margin-top:0}.small-print{display:block}.cine,.zero{height:620px;break-inside:avoid}.cdb{break-inside:avoid}.legal :is(summary,.hd){break-after:avoid}.haze.floor{display:none}.slides .cdb .c{transform:none!important}.ab .rg,.ab .n5 li{opacity:1!important}.ab{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
-@@/* Browsers without color-mix() (Safari before 16.2, Chrome before 111): plain surfaces in place of the glass, so words can always be read */
+/* Browsers without color-mix() (Safari before 16.2, Chrome before 111): plain surfaces in place of the glass, so words can always be read */
 @supports not (color:color-mix(in srgb,red,red)){.app,.app .rl{--ring:3px solid var(--acc)}
 .app,[data-theme=light] .app{--glass:var(--menu)}.app .side{background:var(--side)}.app .pane>.tabs{--dim:var(--ink);background:var(--win)}html .app .top:has(*):before{background:var(--win)}
 .app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
@@ -895,7 +895,3 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 @supports not selector(:has(a)){.app{--hd:64px;height:100vh}.ten{--rung:clamp(56px,calc((100vh - 228px)/10),96px);min-height:100vh}.ten-p{height:100vh}.ps{position:relative}
 .top:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--win)}.app:not(.down) .top.over:before{opacity:0}
 @media(max-width:760px){.app{--hd:calc(var(--sa) + 112px)}.app:not(.down) .top.over{--ink:#fff;--accink:#fff;--ctl2:rgba(255,255,255,.22);color:#fff}}}
-
-@@||||||| base@@
-
-@@

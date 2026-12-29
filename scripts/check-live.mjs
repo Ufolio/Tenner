@@ -22,6 +22,7 @@ await Promise.all([
     const want = readFileSync(new URL('../site/tenner.js', import.meta.url), 'utf8').match(/VER = '([\d.]+)'/)[1];
     let got = ''; for (let i = 0; i < 12 && got !== want; i++) { if (i) await new Promise((r) => setTimeout(r, 5000)); got = (await text(`${SITE}/`)).match(/tenner\.js\?v=([\d.]+)/)?.[1]; }
     ok(got === want, `site is serving ${got} (this version is ${want})`);
+    ok(!/@@|<{7}|>{7}|\|{7}/.test(await text(`${SITE}/tenner.css`)), 'nothing stray in the stylesheet');   // a browser drops the whole rule after it
   }),
   part('nothing added', async () => {   // Cloudflare adds its analytics and a cookie-setting bot check to pages not marked no-transform
     for (const p of ['/', '/about', '/contact', '/legal.html', '/account']) {
