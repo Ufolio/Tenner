@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds site/data/all.json: everything streaming in the UK on Tenner's services, about 40,000 titles, once a day. Browse and
+// Builds site/data/all.json: everything streaming in the UK on Tenner's services, about 34,000 titles, twice a day. Browse and
 // search load it when they're opened; Home and the rest use the small, hourly browse.json. A title counts once five people have
 // rated it on TMDB, which keeps out empty and broken entries. If anything looks wrong nothing is written and the last one stays.
 // Also site/data/picks.json: a few hundred of them, chosen afresh each day for Home and New, in the same columns; and
@@ -14,13 +14,13 @@ import { buildCollections } from './collections.mjs';
 import { AGE, AGES, ageOf } from './title.mjs';
 import { usual } from './uk-day.mjs';
 import { OCCASIONS, occasionsOn } from './occasions.mjs';
-import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn } from './fetch-data.mjs';
+import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn, openOn, answers, sayAnswers } from './fetch-data.mjs';
 
 const OUT = new URL('../site/data/', import.meta.url), began = Date.now(), secs = () => (Date.now() - began) / 1000, today = Math.floor(Date.now() / 864e5);
 const BUSY = 24;
-const old = await savedCopy('all.json'), memo = await savedCopy('ratings.json'), had = memo?.items || {}, left = memo?.left || {}, len = memo?.len || {}, films = memo?.films || {}, hourly = (await savedCopy('titles.json'))?.items || {}, picked = await savedCopy('picks.json');
+const old = await savedCopy('all.json'), memo = await savedCopy('ratings.json'), had = memo?.items || {}, left = memo?.left || {}, len = memo?.len || {}, films = memo?.films || {}, hours = await savedCopy('titles.json'), hourly = hours?.items || {}, picked = await savedCopy('picks.json');
 const age = (Date.now() - Date.parse(old?.generatedAt || 0)) / 36e5;
-if (age < 20 && !process.argv.includes('--now')) { console.log(`The full catalogue is ${age.toFixed(1)} hours old, so it isn't due`); process.exit(0); }
+if (age < 11 && !process.argv.includes('--now')) { console.log(`The full catalogue is ${age.toFixed(1)} hours old, so it isn't due`); process.exit(0); }
 
 const lists = await Promise.all(['tv', 'movie'].map((t) => tmdb(`/watch/providers/${t}`, { watch_region: 'GB' })));
 const ids = Object.fromEntries(SERVICES.map((s) => [s.key, new Set()]));
@@ -53,16 +53,35 @@ async function whole(type, q, from = '1890-01-01', to = new Date(Date.now() + 36
 }
 
 const all = new Map();   // m123 -> what's kept
+function put(type, r, bits) {
+  const k = type[0] + r.id, x = all.get(k); if (x) { x.s |= bits; return; }
+  const date = (type === 'tv' ? r.first_air_date : r.release_date) || '';
+  all.set(k, { k, n: ((type === 'tv' ? r.name : r.title) || '').replace(/\s+/g, ' ').trim(), o: r.original_language, d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: bits, c: '', m: 0, b: (hourly[k]?.bd || r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
+}
 for (const [bit, s] of SERVICES.entries()) {
   const on = [...ids[s.key]].join('|'); if (!on) { warn('Catalogue', `TMDB doesn't list ${s.label}`); continue; }
   for (const type of ['tv', 'movie']) for (const r of await whole(type, { with_watch_providers: on })) {
-    if (!r.poster_path || r.adult) continue;
-    const k = type[0] + r.id, x = all.get(k); if (x) { x.s |= 1 << bit; continue; }
-    const date = (type === 'tv' ? r.first_air_date : r.release_date) || '';
-    all.set(k, { k, n: ((type === 'tv' ? r.name : r.title) || '').replace(/\s+/g, ' ').trim(), o: r.original_language, d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0, b: (hourly[k]?.bd || r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
+    if (r.poster_path && !r.adult) put(type, r, 1 << bit);
   }
 }
 console.log(`${all.size} titles after ${secs().toFixed(0)}s; ${again} lists read again for ${lost} that had slipped, ${missed} still missing`); if (missed > all.size * .02) throw new Error(`${missed} titles slipped between TMDB's pages`);
+
+// the services each title was on last time, by name, so taking one out or adding one can't mix the rest up
+const moved = (s) => (old.sk || []).reduce((b, k, i) => { const to = SERVICES.findIndex((x) => x.key === k); return s & 1 << i && to >= 0 ? b | 1 << to : b; }, 0);
+const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), moved(old.s[i])]));
+// Lists can still drop a title now and then (Dark, Coronation Street and The Good, the Bad and the Ugly were all missing on 29 December 2026). So whatever has gone from a
+// service since last time, or is on one by the hourly details and not in the lists, is asked about by itself, and what its own page says stands
+const onNow = (x) => [...(x.f || []), ...(x.fr || [])].reduce((b, id) => { const i = SERVICES.indexOf(serviceFor(hours.providers[id]?.[0] || '', id)); return i < 0 ? b : b | 1 << i; }, 0);
+const doubt = [...new Set([...Object.keys(hourly).filter((k) => onNow(hourly[k]) & ~(all.get(k)?.s || 0)), ...[...before].filter(([k, s]) => s & ~(all.get(k)?.s || 0)).map(([k]) => k)])];
+let put1 = 0, back = 0, unsaid = 0;
+await pool(doubt.map((k) => async () => {
+  if (secs() > 150) { unsaid++; return; }
+  const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: 'watch/providers' }).catch((e) => { if (!e.said) unsaid++; return null; });
+  if (!d?.id || !d.poster_path || d.adult || (d.vote_count < 5 && !hourly[k])) return;
+  const has = openOn(d['watch/providers']?.results?.GB || {}).flat(), bits = SERVICES.reduce((b, s, i) => has.some((p) => ids[s.key].has(p.provider_id)) ? b | 1 << i : b, 0), had = all.get(k)?.s || 0;
+  if (bits & ~had) { had ? back++ : put1++; put(type, { ...d, genre_ids: (d.genres || []).map((g) => g.id) }, bits); }
+}), BUSY);
+console.log(`${doubt.length} titles asked about one by one: ${put1} put back, ${back} on a service the lists had missed, ${unsaid} not answered`);
 
 // nothing pornographic: TMDB files some of it under films anyone can see, but labels it
 const rude = (await Promise.all(['softcore', 'erotic movie', 'pornography', 'hardcore', 'pornographic video'].map(async (w) => (await tmdb('/search/keyword', { query: w })).results?.filter((x) => x.name.toLowerCase() === w).map((x) => x.id) || []))).flat();
@@ -108,9 +127,6 @@ for (const x of all.values()) if (hourly[x.k] && (x.k[0] === 't' || !behind(x, h
 for (const k in AGE) if (all.has(k)) all.get(k).c = AGE[k];
 
 const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p);
-// the services each title was on yesterday, by name, so taking one out or adding one can't mix the rest up
-const moved = (s) => (old.sk || []).reduce((b, k, i) => { const to = SERVICES.findIndex((x) => x.key === k); return s & 1 << i && to >= 0 ? b | 1 << to : b; }, 0);
-const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), moved(old.s[i])]));
 const was = [...before.values()].filter(Boolean), per = SERVICES.map((s, bit) => [s.label, l.filter((x) => x.s & 1 << bit).length, was.filter((b) => b & 1 << bit).length]);
 console.log(`${l.length} titles, ${cut} left out, ${asked} of ${due.length} show ratings asked for, ${l.filter((x) => x.c).length} with an age rating, ${l.filter((x) => x.m).length} with a running time, ${secs().toFixed(0)}s`, per.map(([s, n]) => `${s} ${n}`).join(', '));
 // how far it has fallen since last time, counting only the services Tenner still has, so taking one out isn't a fall. From day to day it moves by one in a hundred,
@@ -168,4 +184,5 @@ await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new 
 
 // last, so nothing here can hold up the rest: if it fails, or takes too long, yesterday's collections stay
 try { await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), Math.max(3e4, 48e4 - secs() * 1e3))), buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today, unknown })]); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }
+await writeFile(new URL('sources.json', OUT), JSON.stringify({ ...await savedCopy('sources.json'), catalogue: { at: new Date().toISOString(), of: answers() } })); sayAnswers();
 process.exit(0);

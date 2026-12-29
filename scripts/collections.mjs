@@ -2,7 +2,7 @@
 // A collection shows once five of its titles are streaming here (three for a film series). To add one, add a line; TMDB's ids and
 // Wikidata's are checked against the name beside them, so a wrong one is left out with a warning.
 import { readFile, writeFile } from 'node:fs/promises';
-import { tmdb, pool, warn } from './fetch-data.mjs';
+import { tmdb, pool, warn, getJSON } from './fetch-data.mjs';
 import { wonBy } from './winners.mjs';
 
 const G = { action: 28, adventure: 12, animation: 16, comedy: 35, family: 10751, horror: 27, war: 10752, western: 37, documentary: 99, music: 10402 };
@@ -60,7 +60,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
 
   // ---------- award winners ----------
   const awards = group('awards', 'Award Winners');
-  const ask2 = async (q) => { const r = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { headers: { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, signal: AbortSignal.timeout(40e3) }); if (!r.ok) throw new Error(`Wikidata said ${r.status}`); return (await r.json()).results.bindings; };
+  const ask2 = async (q) => (await getJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, 3)).results.bindings;
   try {
     const got = await ask2(`SELECT ?a ?l ?m ?t WHERE { VALUES ?a { ${AWARDS.flatMap((a) => a.slice(2)).map(([q]) => `wd:${q}`).join(' ')} } ?a rdfs:label ?l . FILTER(LANG(?l) = "en") ?x wdt:P166 ?a . OPTIONAL { ?x wdt:P4947 ?m } OPTIONAL { ?x wdt:P4983 ?t } FILTER(BOUND(?m) || BOUND(?t)) }`);
     if (!got.length) throw new Error('an empty answer');

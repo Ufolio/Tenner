@@ -60,23 +60,34 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Eight minutes for all the asking in one run. After that every request gives up at once and the last good copies carry on,
 // so a source that hangs can't keep a finished chart from being published (GitHub stops the job at forty minutes).
 const END = Date.now() + 8 * 60e3, late = () => { if (Date.now() > END) throw Object.assign(new Error('out of time for this run'), { fatal: true }); };
-async function getJSON(url, headers = {}, tries = 4) {
+// Every source is asked through here. A dropped line, a busy answer or half an answer is asked for again; "no such thing" isn't.
+// A source that says it's busy is left alone by everybody for as long as it asks (up to half a minute: any longer and it's left for the next run),
+// and one that has failed ten times running gets one try each after that, so it can't use up the time the others need.
+// What each one did is kept for data/sources.json: n asked, again tried again, lost never answered, ms a usual answer took.
+const hosts = {}, SLOW = { 'query.wikidata.org': 40e3 };
+async function call(url, { read, tries = 4, timeout, ...init }) {
+  const host = new URL(url).hostname, h = hosts[host] ||= { n: 0, again: 0, lost: 0, ms: 0, bad: 0, rest: 0 }; h.n++;
   for (let i = 1; ; i++) {
-    late();
     try {
+      late(); if (h.rest > Date.now()) { await sleep(h.rest - Date.now() + Math.random() * 500); late(); }
       // a request that hangs gives up after 20 seconds and is retried, so a slow partner can't stall the run
-      const res = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(20000) });
-      if (res.ok) return JSON.parse((await res.text()).replace(/&amp;/g, '&').replace(/[\u200b\u200e\u200f\ufeff]|\\u(?:200[bef]|feff)/gi, ''));   // awaited here, so an answer cut off half-way is retried too. (Some titles have invisible marks in them, which spoil A to Z and search)
-      if (res.status < 500 && res.status !== 429) {
-        throw Object.assign(new Error(`${res.status} ${res.statusText} for ${redact(url)}`), { fatal: true });
-      }
-      throw new Error(`${res.status} for ${redact(url)}`);
+      const began = Date.now(), res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeout || SLOW[host] || 20000) });
+      if (res.ok) { const got = read(await res.text()); h.bad = 0; h.ms += Date.now() - began; return got; }   // read here, so an answer cut off half-way is retried too
+      if (res.status < 500 && ![408, 425, 429].includes(res.status)) { h.bad = 0; if (res.status === 401 || res.status === 403) h.lost++; throw Object.assign(new Error(`${res.status} ${res.statusText} for ${redact(url)}`), { fatal: true, said: true }); }
+      const after = res.headers?.get('retry-after'), wait = after ? (+after >= 0 ? after * 1000 : Date.parse(after) - Date.now()) : res.status === 429 ? 5000 * i : 0;
+      if (wait > 0) h.rest = Math.max(h.rest, Date.now() + Math.min(wait, 30e3));
+      throw Object.assign(new Error(`${res.status} for ${redact(url)}`), { fatal: wait > 30e3 });
     } catch (err) {
-      if (err.fatal || i >= tries) throw err;
-      await sleep(1000 * 2 ** i);   // 2s, 4s, 8s
+      if (err.said) throw err;
+      if (err.fatal || i >= (h.bad >= 10 ? 1 : tries)) { h.bad++; h.lost++; throw err; }
+      h.again++; await sleep(1000 * 2 ** i * (.75 + Math.random() / 2));   // about 2s, 4s, 8s, and not everybody at once
     }
   }
 }
+export const answers = () => Object.fromEntries(Object.entries(hosts).map(([k, h]) => [k, { n: h.n, again: h.again, lost: h.lost, ms: Math.round(h.ms / Math.max(1, h.n - h.lost)) }]));
+export const sayAnswers = () => console.log(`Sources: ${Object.entries(answers()).map(([k, h]) => `${k} ${h.n} asked, ${h.again} tried again, ${h.lost} lost, ${h.ms}ms`).join('; ')}`);
+// (some titles have invisible marks in them, which spoil A to Z and search)
+export const getJSON = (url, headers = {}, tries = 4, init = {}) => call(url, { headers: { accept: 'application/json', ...headers }, tries, ...init, read: (t) => JSON.parse(t.replace(/&amp;/g, '&').replace(/[\u200b\u200e\u200f\ufeff]|\\u(?:200[bef]|feff)/gi, '')) });
 const redact = (u) => String(u).replace(/(api_key|apiKey)=[^&]+/g, '$1=***');
 export const warn = (title, msg) => console.warn(process.env.GITHUB_ACTIONS ? `::warning title=${title}::${msg}` : `${title}: ${msg}`);
 
@@ -221,7 +232,7 @@ const madeFor = (n, uk) => /^(hbo|hbo max|max)$/i.test(n) ? 'hbomax' : /^apple t
 const channelOf = (d) => (d.networks || []).map((n) => /^bbc/i.test(n.name) ? 'BBC iPlayer' : /^itv/i.test(n.name) ? 'ITVX' : /^(channel 4|e4)$/i.test(n.name) ? 'Channel 4' : /^(channel )?5$/i.test(n.name) ? '5' : '').find(Boolean);
 const inHouse = (n) => serviceFor(String(n || '').replace(/ (amazon|apple tv) channel$/i, ''))?.key || null;
 // where it can be watched without renting. Prime Video under "free" alone is a free first episode of another service's show (Stick, Frisco King), so it doesn't count
-const openOn = (gb) => { const f = gb.flatrate || [], prime = (p) => serviceFor(p.provider_name, p.provider_id)?.key === 'prime'; return [f, [...(gb.free || []), ...(gb.ads || [])].filter((p) => !prime(p) || /free|ads/i.test(p.provider_name) || f.some(prime))]; };
+export const openOn = (gb) => { const f = gb.flatrate || [], prime = (p) => serviceFor(p.provider_name, p.provider_id)?.key === 'prime'; return [f, [...(gb.free || []), ...(gb.ads || [])].filter((p) => !prime(p) || /free|ads/i.test(p.provider_name) || f.some(prime))]; };
 export function placeOf(d, type, listed) {   // a title's service here, or '' when TMDB has it placed already, or null when nobody can say
   const gb = d['watch/providers']?.results?.[REGION] || {}, on = openOn(gb).flat();
   if (on.some((p) => serviceFor(p.provider_name, p.provider_id))) return '';
@@ -291,7 +302,7 @@ export async function buildUK() {
   let asked = 0, v = UK_V; const again = was && was.v !== UK_V;   // read differently now: every day is asked for again, and stands as it was until it is
   for (const d of [1, 2, 3].map(day)) if (again || !days[d]) try {
     if (asked++) await sleep(10e3);
-    const got = await getJSON(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top-per-country/${REGION}/all-access/${d.replace(/-/g, '/')}`, UK_AGENT, 1);
+    const got = await getJSON(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top-per-country/${REGION}/all-access/${d.replace(/-/g, '/')}`, UK_AGENT, 3);
     const pages = (got.items?.[0]?.articles || []).filter((x) => x.project === 'en.wikipedia'); if (pages.length < 300) throw new Error('hardly any pages in it');
     days[d] = await titlesOf(pages); console.log(`UK interest, ${d}: ${Object.keys(days[d]).length} shows and films in the top ${pages.length} pages`);
   } catch (err) { if (/^404\b/.test(err.message)) continue; warn('UK interest', `${d} not read (${err.message}); trying again next hour`); if (again) v = was.v; break; }   // 404: not out yet
@@ -302,9 +313,8 @@ async function titlesOf(pages) {
   for (let i = 0; i < pages.length; i += 250) {
     const url = new Map(pages.slice(i, i + 250).map((x) => [`https://en.wikipedia.org/wiki/${encodeURIComponent(x.article).replace(/%(2C|3A|40|24|3B|2F)/g, decodeURIComponent).replace(/'/g, '%27')}`, x]));
     const query = `SELECT ?a ?m ?t WHERE { VALUES ?a { ${[...url.keys()].map((u) => `<${u}>`).join(' ')} } ?a schema:about ?i. OPTIONAL { ?i wdt:P4947 ?m } OPTIONAL { ?i wdt:P4983 ?t } FILTER(BOUND(?m) || BOUND(?t)) }`;
-    const res = await fetch('https://query.wikidata.org/sparql', { method: 'POST', headers: { ...UK_AGENT, accept: 'application/sparql-results+json', 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ query }), signal: AbortSignal.timeout(40000) });
-    if (!res.ok) throw new Error(`Wikidata ${res.status}`);
-    const got = (await res.json()).results.bindings; if (url.size >= 50 && !got.length) throw new Error('an empty answer from Wikidata');   // (a day is kept as it's read, so half a one would stand for days)
+    const res = await getJSON('https://query.wikidata.org/sparql', { ...UK_AGENT, accept: 'application/sparql-results+json', 'content-type': 'application/x-www-form-urlencoded' }, 3, { method: 'POST', body: new URLSearchParams({ query }) });
+    const got = res.results.bindings; if (url.size >= 50 && !got.length) throw new Error('an empty answer from Wikidata');   // (a day is kept as it's read, so half a one would stand for days)
     for (const b of got) { const x = url.get(b.a.value); if (!x) continue; seen.add(x.article); if (b.m) put(`m${b.m.value}`, x.views_ceil); if (b.t) put(`t${b.t.value}`, x.views_ceil); }
   }
   // the newest often aren't joined up on Wikidata yet: "Verity (2026 film)" says what it is, so TMDB is asked for one of exactly that name
@@ -420,17 +430,7 @@ function overall(services) {
 // matched to TMDB for its poster, year and rating. Downloaded at most twice a day; otherwise the live copy is reused.
 const NETFLIX_V = 5;   // bump when the reader changes, so the next run re-reads instead of reusing the live copy
 const NETFLIX_TSV = 'https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv';
-async function getText(url, tries = 3) {
-  for (let i = 1; ; i++) {
-    late();
-    try {
-      const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Tenner/1.0; +https://tenner.stream/)', accept: 'text/tab-separated-values,text/plain,*/*' }, signal: AbortSignal.timeout(90000) });
-      if (res.ok) return await res.text();
-      if (res.status < 500 && res.status !== 429) throw Object.assign(new Error(`${res.status} ${res.statusText}`), { fatal: true });
-      throw new Error(`${res.status}`);
-    } catch (err) { if (err.fatal || i >= tries) throw err; await sleep(1000 * 2 ** i); }
-  }
-}
+const getText = (url, tries = 3) => call(url, { tries, timeout: 90000, headers: { 'user-agent': 'Mozilla/5.0 (compatible; Tenner/1.0; +https://tenner.stream/)', accept: 'text/tab-separated-values,text/plain,*/*' }, read: (t) => t });
 const same = (a, b) => norm(a || '') === norm(b || '');
 const ownNetflix = (d) => (d.networks || []).some((n) => n.id === 213);   // TMDB's number for Netflix as the maker
 async function matchTmdb(title, type, year) {
@@ -772,7 +772,7 @@ export async function buildHonours(items, named, life, prev) {
 // ---------- Title details: where to watch in the UK, runtime, age rating, trailer, logo ----------
 // One TMDB request per title (details plus watch providers, videos, images and UK certification), so Tenner can show where to
 // watch without sending people elsewhere. Charted titles refresh every hour; the rest of the Browse catalogue at most
-// once a day, a slice per run, reusing the live copy in between. Providers are stored once in a shared table.
+// every few hours, a slice per run, reusing the live copy in between. Providers are stored once in a shared table.
 const TITLE_V = 1, AHEAD = 62;   // AHEAD: how many days Coming Soon looks ahead (the owner's choice: two months)
 // The day something on New really starts, or '' if it shouldn't be there. Watchmode sometimes gives a day to a season nobody
 // has dated (Dune: Prophecy's second, "out" on Christmas Day), or lists an old one again, so TMDB's own episode dates have to agree
@@ -799,11 +799,11 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
   const old = prev?.v === TITLE_V ? prev : null;
   const providers = { ...(old?.providers || {}) }, items = {};
   const want = [...new Set([...chartKeys, ...catalogueKeys])];
-  const due = want.filter((k) => chartKeys.has(k) || !old?.items?.[k] || hoursAgo(old.items[k].at) > 24);
-  // charted titles first, then the catalogue's oldest, up to 350 requests a run
-  // (at least 100 of them always for the catalogue, so a busy week of new titles can't keep it waiting)
+  const due = want.filter((k) => chartKeys.has(k) || !old?.items?.[k] || hoursAgo(old.items[k].at) > 6);
+  // charted titles first, then the catalogue's oldest, up to 700 requests a run, so nothing here is more than about six hours old
+  // (at least 200 of them always for the catalogue, so a busy week of new titles can't keep it waiting)
   due.sort((a, b) => (old?.items?.[a]?.at || 0) - (old?.items?.[b]?.at || 0));
-  const others = due.filter((k) => !chartKeys.has(k)), order = [...due.filter((k) => chartKeys.has(k)).slice(0, 350 - Math.min(100, others.length))]; order.push(...others.slice(0, 350 - order.length));
+  const others = due.filter((k) => !chartKeys.has(k)), order = [...due.filter((k) => chartKeys.has(k)).slice(0, 700 - Math.min(200, others.length))]; order.push(...others.slice(0, 700 - order.length));
   const fetched = await pool(order.map((k) => async () => {
     const type = k[0] === 'm' ? 'movie' : 'tv', id = k.slice(1);
     try { return [k, await tmdb(`/${type}/${id}`, { language: 'en-GB', append_to_response: `watch/providers,videos,images,${type === 'movie' ? 'release_dates' : 'content_ratings,external_ids,season/1'}`, include_image_language: 'en,null' })]; }
@@ -1475,5 +1475,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
     // 5. A page for each title, so a shared link shows its artwork (never a reason for the run to fail)
     try { await buildTitlePages(); } catch (err) { warn('Title pages', err.message); }
+
+    // 6. How well each source answered, for check-live.mjs (the full catalogue adds its own)
+    await write('sources.json', { ...await savedCopy('sources.json'), generatedAt: new Date().toISOString(), hourly: answers() }); sayAnswers();
   }
 }

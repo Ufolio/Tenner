@@ -239,21 +239,25 @@ before the update is called done. A new data file or automatic job gets a line i
 - **The UK's order** (`buildUK`, `rankUK` in `fetch-data.mjs`): TMDB's popularity is worldwide, so the charts are ranked six parts by what the UK looked up on Wikipedia over the last three days (`data/uk.json`, one gentle request a day, matched to titles by Wikidata) to four of TMDB's popularity, plus a nudge for a place in Netflix's official UK Top 10 (kept small: only Netflix publishes one, and more filled the chart with Netflix). No UK figures: TMDB's order. Netflix's own chart stays Netflix's. TMDB's own order is kept as `world` in `trending.json`: Charts Worldwide, under the UK chart on Top 10. Places from before the change (`uk` in `history.json`) aren't compared.
 - **New titles TMDB hasn't placed yet** (`findGaps`, `placeOf`): every hour the most popular new shows and films, and whatever the UK is looking up, are checked. One TMDB lists nowhere in the UK counts as on a service, for 45 days at most, when there's proof: the new releases list plus its own page there, the service or UK channel it was made for, or a film's digital release naming it (`gaps` in `trending.json`). A popular one with no proof goes in `unplaced`, and check-live.mjs fails on its third day so somebody looks.
 - **Hourly** (`charts.yml` on `main`): charts, Browse, New, cinema and title details rebuilt and saved to `live-site`; keeps its own schedule alive.
-  GitHub skips many scheduled runs, so it's asked three times an hour and a try that finds the live chart under 40 minutes
+  GitHub skips many scheduled runs, so it's asked six times an hour and a try that finds the live chart under 40 minutes
   old stops at once (runs by hand always build).
   It also writes a small page per title (`site/t/<key>/`, saved by the job though `.gitignore` names it) whose tags give shared links that title's artwork and
   name; the sheet's Share uses it, and it sends people on to `/?t=<key>`.
   They're built afresh each run, so a title that's gone leaves no page behind; the site worker sends its old link to `/?t=<key>`.
+  Title details are never more than about six hours old (a charted title's, an hour).
+  Every source is asked through `call()` in `fetch-data.mjs` (`getJSON`, `getText`; FlixPatrol has its own, to count its calls): it tries again, waits when told to (`Retry-After`),
+  and stops leaning on one that's down. How each answered is in `data/sources.json`, and `check-live.mjs` complains when more than one in twenty go unanswered. Never use a bare `fetch` for a source.
   All the asking in one run stops after eight minutes and the last good copies carry on. A service that comes back empty keeps
   its last chart and titles. Watchmode's list is America's, so a show already streaming here on another service is left out of New.
 - **A service that disappears** from TMDB keeps its last chart for up to two weeks (`kept` in `trending.json`); `check-live.mjs` complains after two days.
 - **Services**: nine (the owner took out Crunchyroll, then Tubi), in `SERVICES` (`scripts/fetch-data.mjs`). To add one: a line at the end there, `S` and `TINT` in `tenner.js`, `NAME` in
   `account.js`, `KEYS` in `transfer.js`, `links.js`, a 160px icon in `site/svc/` (and in `sw.js`), and About's box. The accounts service keeps ten
   choices at most, so from a twelfth on that needs raising first, or someone who turns one off loses another.
-- **The full catalogue** (`scripts/fetch-catalogue.mjs`, `data/all.json`, once a day): everything on Tenner's services that five people have
+- **The full catalogue** (`scripts/fetch-catalogue.mjs`, `data/all.json`, every eleven hours or so): everything on Tenner's services that five people have
   rated, about 34,000 titles, in columns to keep it small. `loadFull()` fetches it only when Browse, Tonight, a person or search opens and marks what the hourly
   files don't know as `far`; only `everything()` (Browse, Tonight, search, Pick for Me) shows those, so Home stays quick. `browse.json` is still the
   popular 1,200 or so. Shows' age ratings come one at a time, so they're kept in `data/ratings.json` and asked for again every 60 days.
+  TMDB's lists can drop a title while they're being read, so any that has gone since last time, or that the hourly details say is here, is asked about by itself before it's left out.
   With Hide 18s on, a far title with no known rating is hidden too. On Tonight and Discover a far title has to be well liked too (`liked()`).
   Last in the same job, `scripts/collections.mjs` makes `data/collections.json`: Browse's Collections (`#collections`, `#collection/<id>`), in five
   groups: award winners (Wikidata), film series, studios, directors, and themes and eras (TMDB). Add one by adding a line there. Which series each
