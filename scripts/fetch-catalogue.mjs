@@ -59,7 +59,7 @@ for (const [bit, s] of SERVICES.entries()) {
     if (!r.poster_path || r.adult) continue;
     const k = type[0] + r.id, x = all.get(k); if (x) { x.s |= 1 << bit; continue; }
     const date = (type === 'tv' ? r.first_air_date : r.release_date) || '';
-    all.set(k, { k, n: (type === 'tv' ? r.name : r.title) || '', d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0, b: (hourly[k]?.bd || r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
+    all.set(k, { k, n: ((type === 'tv' ? r.name : r.title) || '').replace(/\s+/g, ' ').trim(), o: r.original_language, d: +date.replace(/-/g, '') || 0, r: r.vote_count >= 20 ? Math.round(r.vote_average * 10) : 0, v: r.vote_count, p: r.popularity, i: r.poster_path, g: r.genre_ids || [], s: 1 << bit, c: '', m: 0, b: (hourly[k]?.bd || r.backdrop_path || '').slice(1).replace(/\.jpg$/, '') });
   }
 }
 console.log(`${all.size} titles after ${secs().toFixed(0)}s; ${again} lists read again for ${lost} that had slipped, ${missed} still missing`); if (missed > all.size * .02) throw new Error(`${missed} titles slipped between TMDB's pages`);
@@ -83,12 +83,12 @@ const young = (c) => AGES.indexOf(c) < 2, behind = (x, c) => young(c) && !young(
 let aged = 0; const unsure = [...twice].filter((x) => !of(x) || behind(x, of(x)));
 await pool(unsure.map((x) => async () => {
   if (secs() > 270) return;
-  try { films[x.k] = [ageOf({ release_dates: await tmdb(`/movie/${x.k.slice(1)}/release_dates`) }, 'movie') || x.c, today]; aged++; } catch { /* next time */ }
+  try { films[x.k] = [ageOf({ id: +x.k.slice(1), release_dates: await tmdb(`/movie/${x.k.slice(1)}/release_dates`) }, 'movie') || x.c, today]; aged++; } catch { /* next time */ }
 }), BUSY);
 console.log(`${twice.size} films rated more than once, ${aged} of ${unsure.length} asked about`);
 for (const k of Object.keys(films)) if (!all.has(k)) delete films[k]; for (const x of twice) if (films[x.k] && !behind(x, films[x.k][0])) x.c = films[x.k][0] || x.c;
-// a film's own length: the search above also finds it by the longer cuts shown elsewhere. Asked for once, for the films Tonight can offer
-let timed = 0; const untimed = [...all.values()].filter((x) => x.k[0] === 'm' && x.r >= 63 && x.v >= 100 && !len[x.k]).sort((a, b) => b.p - a.p);
+// a film's own length: the search above also finds it by the longer cuts shown elsewhere. Asked for once, the best known first, as time allows
+let timed = 0; const untimed = [...all.values()].filter((x) => x.k[0] === 'm' && !len[x.k]).sort((a, b) => b.v - a.v);
 await pool(untimed.map((x) => async () => {
   if (secs() > 270) return;
   try { const m = (await tmdb(`/movie/${x.k.slice(1)}`)).runtime; if (m) { len[x.k] = m; timed++; } } catch { /* next time */ }

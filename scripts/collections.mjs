@@ -3,11 +3,13 @@
 // Wikidata's are checked against the name beside them, so a wrong one is left out with a warning.
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmdb, pool, warn } from './fetch-data.mjs';
+import { wonBy } from './winners.mjs';
 
 const G = { action: 28, adventure: 12, animation: 16, comedy: 35, family: 10751, horror: 27, war: 10752, western: 37, documentary: 99, music: 10402 };
 const has = (x, ...g) => g.some((n) => x.g.includes(G[n])), film = (x) => x.k[0] === 'm', score = (x) => (x.r * x.v + 63 * 300) / (x.v + 300), years = (a, b) => (x) => film(x) && x.d >= a * 1e4 && x.d < (b + 1) * 1e4 && x.r >= 65 && x.v >= 500;
 
-// won: Wikidata's award
+// won: Wikidata's award, and what it has missed is in winners.mjs. WRONG: ones it has that were only nominated
+const WRONG = { 'bafta-film': ['m5801'] };
 const AWARDS = [
   ['best-picture', 'Best Picture Winners', ['Q102427', 'Academy Award for Best Picture']],
   ['best-animation', 'Best Animated Feature Winners', ['Q106800', 'Academy Award for Best Animated Feature']],
@@ -24,15 +26,15 @@ const STUDIOS = [['pixar', 'Pixar', 3], ['marvel', 'Marvel Studios', 420], ['ghi
   ['aardman', 'Aardman', 297], ['blumhouse', 'Blumhouse', 3172], ['working-title', 'Working Title', 10163], ['film4', 'Film4', 'Film4 Productions'], ['bbc-film', 'BBC Film', 288], ['hammer', 'Hammer', 1314], ['ealing', 'Ealing Studios', 'Ealing Studios']];
 const DIRECTORS = ['Steven Spielberg', 'Christopher Nolan', 'Alfred Hitchcock', 'Quentin Tarantino', 'Martin Scorsese', 'Ridley Scott', 'Stanley Kubrick', 'Wes Anderson', 'David Fincher', 'Denis Villeneuve', 'James Cameron', 'Peter Jackson', 'Tim Burton', 'Edgar Wright', 'Danny Boyle', 'Guy Ritchie', 'Joel Coen', 'Hayao Miyazaki', 'Bong Joon Ho', 'Kathryn Bigelow', 'Sofia Coppola', 'Jordan Peele', 'Spike Lee', 'Clint Eastwood', 'Francis Ford Coppola', 'Akira Kurosawa', 'Greta Gerwig', 'Ron Howard', 'Robert Zemeckis', 'Paul Thomas Anderson', 'Ken Loach', 'Michael Mann', 'Sam Mendes', 'Christopher Guest', 'Nora Ephron', 'Jane Campion'];
 // film series TMDB's name doesn't suit once Collection is off the end, by its number there
-const CALLED = { 31562: 'Jason Bourne', 192492: 'Jack Ryan', 24761: 'Millennium', 453993: 'Wolverine', 1156666: 'My Fault', 115575: 'Star Trek (Reboot)' };
+const CALLED = { 31562: 'Jason Bourne', 192492: 'Jack Ryan', 24761: 'Millennium', 453993: 'Wolverine', 1156666: 'My Fault', 115575: 'Star Trek (Reboot)', 790538: 'Out of My League' };
 // themes whose best known title says something else (Martial Arts had Batman, In the Courtroom Good Will Hunting): the one whose picture they have
 const FACES = { 'martial-arts': 'm566525', courtroom: 'm389', 'road-trips': 'm490132', 'best-of-british': 'm346648' };
 // words: TMDB's keywords, any of them; from: a country; fits: which of those count
 const THEMES = [
   ['true-stories', 'Based on a True Story', { words: ['based on true story'] }], ['whodunnits', 'Whodunnits', { words: ['whodunit'] }], ['heists', 'Heists', { words: ['heist'] }], ['time-travel', 'Time Travel', { words: ['time travel'] }],
-  ['space', 'Space', { words: ['space', 'spacecraft', 'outer space', 'space travel'] }], ['superheroes', 'Superheroes', { words: ['superhero'] }], ['spies', 'Spies', { words: ['spy', 'secret agent', 'espionage'] }], ['end-of-the-world', 'The End of the World', { words: ['post-apocalyptic future', 'dystopia', 'end of the world'] }],
+  ['space', 'Space', { words: ['space', 'spacecraft', 'outer space', 'space travel'] }], ['superheroes', 'Superheroes', { words: ['superhero'] }], ['spies', 'Spies', { words: ['spy', 'secret agent', 'espionage'] }], ['end-of-the-world', 'The End of the World', { words: ['post-apocalyptic future', 'end of the world'] }],
   ['coming-of-age', 'Growing Up', { words: ['coming of age'] }], ['robots', 'Robots and AI', { words: ['artificial intelligence (a.i.)', 'robot', 'android'] }], ['zombies', 'Zombies', { words: ['zombie'] }], ['big-monsters', 'Dinosaurs and Monsters', { words: ['dinosaur', 'giant monster', 'kaiju'] }],
-  ['martial-arts', 'Martial Arts', { words: ['martial arts'] }], ['road-trips', 'Road Trips', { words: ['road trip'] }], ['courtroom', 'In the Courtroom', { words: ['courtroom', 'court case', 'trial'] }], ['musicals', 'Musicals', { words: ['musical'] }], ['sport', 'For the Love of Sport', { words: ['sports', 'football (soccer)', 'boxing'], fits: (x) => x.r >= 60 && x.v >= 200 && !x.g.includes(80) }],
+  ['martial-arts', 'Martial Arts', { words: ['martial arts'] }], ['road-trips', 'Road Trips', { words: ['road trip'] }], ['courtroom', 'In the Courtroom', { words: ['courtroom', 'court case'] }], ['musicals', 'Musicals', { words: ['musical'] }], ['sport', 'For the Love of Sport', { words: ['sports', 'football (soccer)', 'boxing'], fits: (x) => x.r >= 60 && x.v >= 200 && !x.g.includes(80) }],
   ['best-of-british', 'Best of British', { from: 'GB', fits: (x) => x.r >= 70 && x.v >= 200 }], ['world-cinema', 'World Cinema', { from: 'FR|ES|IT|DE|JP|KR|DK|SE|NO|MX|BR|IN|IR|PL', foreign: true, fits: (x) => film(x) && x.r >= 72 && x.v >= 300 && !has(x, 'animation') }],
   ['fifties', 'The Fifties and Before', { fits: years(1900, 1959) }], ['sixties', 'The Sixties', { fits: years(1960, 1969) }], ['seventies', 'The Seventies', { fits: years(1970, 1979) }], ['eighties', 'The Eighties', { fits: years(1980, 1989) }], ['nineties', 'The Nineties', { fits: years(1990, 1999) }], ['noughties', 'The Noughties', { fits: years(2000, 2009) }],
 ];
@@ -64,7 +66,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
     if (!got.length) throw new Error('an empty answer');
     for (const [id, name, ...from] of AWARDS) {
       const ok = from.filter(([q, label]) => { const b = got.find((x) => x.a.value.endsWith(`/${q}`)); const right = b && fold(b.l.value) === fold(label); if (!right) { warn('Collections', `${q} is ${b?.l.value || 'nothing'}, not ${label}`); unknown.add(label); } return right; }).map(([q]) => q);
-      add(awards, id, name, titles(got.filter((x) => ok.some((q) => x.a.value.endsWith(`/${q}`))).flatMap((x) => [x.m && `m${x.m.value}`, x.t && `t${x.t.value}`]).filter(Boolean)).filter((x) => x.v >= 20).sort((a, b) => b.d - a.d));
+      add(awards, id, name, titles([...got.filter((x) => ok.some((q) => x.a.value.endsWith(`/${q}`))).flatMap((x) => [x.m && `m${x.m.value}`, x.t && `t${x.t.value}`]).filter((k) => k && !WRONG[id]?.includes(k)), ...l.filter((x) => wonBy(film(x), x.n, Math.floor(x.d / 1e4)).some((w) => w.id === id)).map((x) => x.k)]).filter((x) => x.v >= 20).sort((a, b) => b.d - a.d));
     }
   } catch (e) { warn('Collections', `no awards today (${e.message}); the last ones stay`); awards.keep = true; }
   const last = await readFile(new URL('collections.json', dir), 'utf8').then(JSON.parse).catch(() => null), awardsAt = awards.keep ? last?.awardsAt || last?.generatedAt : new Date().toISOString();
@@ -83,7 +85,7 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   });
   await each(THEMES, group('themes', 'Themes and Eras'), async ([id, name, o], g) => {
     let t = o.words ? titles(await filed(o.words)) : o.from ? await inAll({ with_origin_country: o.from }, o.foreign ? ['movie'] : undefined) : l;
-    if (o.foreign) { const en = new Set((await whole('movie', { ...base, with_origin_country: o.from, with_original_language: 'en' })).map((r) => `m${r.id}`)); t = t.filter((x) => !en.has(x.k)); }
+    if (o.foreign) t = t.filter((x) => x.o !== 'en');   // (The Fifth Element is French, but in English)
     add(g, id, name, t.filter(o.fits || ((x) => x.r >= 60 && x.v >= 200)).sort((a, b) => score(b) - score(a)).slice(0, 150).sort(byPop));
   });
 

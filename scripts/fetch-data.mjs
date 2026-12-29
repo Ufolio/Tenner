@@ -44,11 +44,14 @@ export const SERVICES = [
   { key: 'now',       label: 'NOW',         match: /^now( tv.*)?$/ },
   { key: 'discovery', label: 'Discovery+',  match: /^discovery ?plus/ },
 ];
+// the same service sold through Amazon: some titles are only listed there (Euphoria and Sinners weren't on HBO Max)
+const SAME = { 1825: 'hbomax', 582: 'paramount' };
 const RESELLER = /\b(amazon|apple tv|roku premium|roku) channel\b/;
 
 const norm = (s) => s.toLowerCase().replace(/\+/g, ' plus').replace(/[^a-z0-9]+/g, ' ').trim();
 export const serviceFor = (name, id) => {
   const n = norm(name);
+  if (SAME[id]) return SERVICES.find((s) => s.key === SAME[id]);
   if (RESELLER.test(n)) return null;
   return SERVICES.find((s) => s.match.test(n) || s.ids?.includes(id)) || null;
 };
@@ -693,7 +696,7 @@ function linkStats(titles) {
 // o: [days at No. 1, chart] since Tenner began counting }. Awards are the ones Wikidata records as won (P166; nominations
 // are kept apart there), re-checked weekly. The Netflix weeks are from its own data file, which goes back to July 2021.
 const AWARDS = [['an Oscar', /^Academy (Award|Juvenile)/], ['a BAFTA', /^(BAFTA|British Academy)/], ['an Emmy', /Emmy Award/], ['a Golden Globe', /^Golden Globe/], ['the Palme d’Or', /^Palme d.Or/],
-  ['the Golden Lion', /^Golden Lion/], ['the Golden Bear', /^Golden Bear/], ['a National Television Award', /^National Television Award/], ['a Critics’ Choice Award', /^Critics. Choice/], ['a Screen Actors Guild Award', /^Screen Actors Guild/], ['a Grammy', /^Grammy/], ['a Hugo Award', /^Hugo Award/], ['a Peabody Award', /^Peabody/]];
+  ['the Golden Lion', /^Golden Lion/], ['the Golden Bear', /^Golden Bear/], ['a National Television Award', /^National Television Award/], ['a Critics’ Choice Award', /^Critics. Choice/], ['a Screen Actors Guild Award', /^(Screen Actors Guild|Actor) Award/], ['a Grammy', /^Grammy/], ['a Hugo Award', /^Hugo Award/], ['a Peabody Award', /^Peabody/]];
 const TOP_PRIZE = [/Best Picture|Best Film$|Outstanding Drama Series|Best Drama Series|Outstanding Comedy Series|Best Television Series/i, /Series|Limited|Animated|Motion Picture|Ensemble|Cast/i, /Direct|Screenplay|Writing/i];
 export function readAwards(rows) {   // rows: [label, date]; the best-known prize from each body
   const by = {};
@@ -1026,7 +1029,7 @@ export async function buildCatalogue(ids, gaps = []) {
 function clip(t) {
   t = String(t || '').replace(/\s+/g, ' ').trim();
   if (t.length <= 320) return t;
-  const cut = t.slice(0, 320), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  const cut = t.slice(0, 320), end = [...cut.matchAll(/(?<!\b(?:[A-Z]|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs))[.!?] /g)].at(-1)?.index || 0;   // (not at Monkey D. or the U.S.)
   return end > 120 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…';
 }
 

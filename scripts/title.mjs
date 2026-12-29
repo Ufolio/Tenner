@@ -2,13 +2,17 @@
 // job, the full catalogue and the accounts service always agree (Jaws was PG on one page and 12A on the next, which matters for Family Mode).
 export const AGES = ['U', 'PG', '12', '12A', '15', '18', 'R18'];   // the BBFC's, youngest first
 // d: TMDB's page for it, asked for with release_dates (a film) or content_ratings (a show). A film can be rated again years later, up (Jaws: PG, now 12A)
-// or down (The Godfather: 18, now 15), so the newest rating is the one that stands; of two from the same day, the older age. TMDB's dates are filled in by volunteers,
+// or down (The Godfather: 18, now 15), so the newest rating given for cinemas is the one that stands (a disc's or a download's only when there's no other: those said 12 of John Wick: Chapter 2 and Prisoners); of two from the same day, the older age. TMDB's dates are filled in by volunteers,
 // though, so a U or a PG counts only when nothing says 12 or over: a wrong date can't let a film into Family Mode
+// By hand, where every answer TMDB has is wrong: checked against the BBFC's own site. '' where nobody has rated it here, so Family Mode leaves it out
+const AGE = { m324552: '15', m146233: '15', m238: '15', t81049: '' };
 export function ageOf(d, type) {
+  const own = AGE[(type === 'tv' ? 't' : 'm') + d.id]; if (own != null) return own;
   const gb = (l) => (l?.results || []).find((r) => r.iso_3166_1 === 'GB');
   if (type === 'tv') return gb(d.content_ratings)?.rating || '';
   const all = (gb(d.release_dates)?.release_dates || []).filter((x) => AGES.includes(x.certification)), older = all.filter((x) => AGES.indexOf(x.certification) > 1);
-  return (older.length ? older : all).sort((a, b) => String(b.release_date).slice(0, 10).localeCompare(String(a.release_date).slice(0, 10)) || AGES.indexOf(b.certification) - AGES.indexOf(a.certification))[0]?.certification || '';
+  const kept = older.length ? older : all, cinema = kept.filter((x) => x.type >= 1 && x.type <= 3);
+  return (cinema.length ? cinema : kept).sort((a, b) => String(b.release_date).slice(0, 10).localeCompare(String(a.release_date).slice(0, 10)) || AGES.indexOf(b.certification) - AGES.indexOf(a.certification))[0]?.certification || '';
 }
 // d: asked for with images. TMDB's own choice, unless it's marked as being in a language, so has the title written on it: then the best liked with none
 export function wideOf(d) {
