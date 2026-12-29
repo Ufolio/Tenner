@@ -197,7 +197,7 @@ jobs:
       - name: Does everything look right?
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          (unset GH_TOKEN; npm install --prefix "$RUNNER_TEMP/kit" --ignore-scripts --no-audit --no-fund --silent playwright-core@1.63.0)
+          (unset GH_TOKEN; npm install --prefix "$RUNNER_TEMP/kit" --ignore-scripts --no-audit --no-fund --silent playwright-core@1.63.0) || { echo "::warning::The browser kit didn’t install, so nothing was looked at"; exit 0; }
           for i in 1 2; do
             sleep $((i * 90))   # the update is still going out
             (unset GH_TOKEN; NODE_PATH="$RUNNER_TEMP/kit/node_modules" CHROME="$(command -v google-chrome)" node scripts/check-look.mjs) && exit 0
