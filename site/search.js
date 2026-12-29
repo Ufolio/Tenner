@@ -234,6 +234,6 @@
   }
   function end() { clearTimeout(closing); cancelAnimationFrame(tick); tick = 0; el.close(); if (went) { went = false; if (!document.querySelector('dialog[open]')) app.querySelector('.body')?.focus({ preventScroll: true }); } document.documentElement.classList.remove('finding'); going = false; opening = false; el.classList.remove('bye'); clearTimeout(typing); }
 
-  addEventListener('click', (e) => { const b = e.target.closest?.('[data-find]'); if (b && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); open(b.dataset.find); } });
+  addEventListener('click', (e) => { const b = e.target.closest?.('[data-find]'); if (b && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); open(b.dataset.find); } }, true);   // (heard first: a tap that redraws the bar can leave a search button where another one was)
   addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if ((k === 'k' && mod) || (k === '/' && !mod && (going || !e.target.closest?.('input,textarea,select')))) { if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; e.preventDefault(); open(); } });
 })();
