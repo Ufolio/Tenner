@@ -344,7 +344,11 @@ export async function useFlix(data, flix, cands) {
 // The charts, put in the UK's order: six parts what the UK is looking up to four of TMDB's popularity, and a nudge for a place in
 // a service's own UK Top 10 (FlixPatrol's, or Netflix's; only a nudge: not every service has one, so more than that fills the chart with those that do). With no UK figures it's TMDB's order, as it always was. Those charts are left as they are.
 const UK_LEAST = 700;   // views a day, about where the top thousand ends
-export function rankUK(data, cands, pull, hits) {
+// The titles Tenner is promoting today (PINS in site/tenner.js): in the All UK chart, one that's all but level with the title above goes
+// ahead of it. One place at most, never past a clear lead, and never in a service's own chart. About and the Terms say so.
+const LEVEL = 0.01;
+export const promoted = (src, day) => [...src.matchAll(/\{ k: '([mt]\d+)', svc: '\w+', from: '([\d-]+)'[^}]*?until: '([\d-]+)'/g)].filter(([, , from, until]) => from <= day && day <= until).map((m) => m[1]);
+export function rankUK(data, cands, pull, hits, picks = []) {
   const nf = data.services.find((s) => s.key === 'netflix'), told = (s, kind) => !!s.flix?.of.includes(kind) || (s === nf && !!nf.official), any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
   for (const kind of ['tv', 'movie']) {
     const all = new Map(), add = (it, s) => { const x = all.get(it.id) || { it: plain(it), on: new Set() }; x.on.add(s); all.set(it.id, x); };
@@ -365,7 +369,9 @@ export function rankUK(data, cands, pull, hits) {
     }
     l.sort((a, b) => b.score - a.score);
     for (const s of data.services) if (!told(s, kind) && !s.kept?.[kind] && s[kind]?.length) s[kind] = l.filter((x) => x.on.has(s.key)).slice(0, PER_LIST).map((x) => ({ ...x.it }));
-    data.overall[kind] = l.sort((a, b) => (b.all ?? b.score) - (a.all ?? a.score)).slice(0, PER_LIST).map((x) => ({ ...x.it, on: [...x.on] }));
+    const worth = (x) => x.all ?? x.score; l.sort((a, b) => worth(b) - worth(a));
+    for (const k of picks) { const i = l.findIndex((x) => k === `${kind[0]}${x.it.id}`); if (i > 0 && worth(l[i - 1]) - worth(l[i]) < LEVEL) l.splice(i - 1, 2, l[i], l[i - 1]); }
+    data.overall[kind] = l.slice(0, PER_LIST).map((x) => ({ ...x.it, on: [...x.on] }));
     const charted = new Set([...data.services.flatMap((s) => s[kind] || []), ...data.overall[kind]].map((x) => x.id)); (data.ranks ||= {})[kind] = l.map((x) => x.it.id).filter((id) => charted.has(id));   // everything in a service's chart or the UK's, in the UK's order: Home's one chart for several services
   }
 }
@@ -1312,7 +1318,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     if (built) {   // TMDB's order is the world's, so it's kept as that; then the charts take the UK's
       data.world = structuredClone(data.overall); for (const t of ['tv', 'movie']) for (const x of data.world[t] || []) { delete x.mv; delete x.top; }   // (a kept chart still has last hour's arrows)
-      try { const hits = (await findHits(pull)).concat(gaps.map(({ g, type, d }) => ({ type, it: toItem(d, type), on: [g.s] }))); rankUK(data, built.cands, pull, hits); console.log(`UK order: ${hits.length} of ${Object.keys(pull).length} titles the UK is looking up stream here. ${['tv', 'movie'].map((t) => data.overall[t].map((x) => x.title).join(', ')).join(' | ')}`); }
+      try { const hits = (await findHits(pull)).concat(gaps.map(({ g, type, d }) => ({ type, it: toItem(d, type), on: [g.s] }))); const picks = promoted(await readFile(join(OUT, '..', 'tenner.js'), 'utf8').catch(() => ''), new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/London' })); rankUK(data, built.cands, pull, hits, picks); console.log(`UK order: ${hits.length} of ${Object.keys(pull).length} titles the UK is looking up stream here. ${['tv', 'movie'].map((t) => data.overall[t].map((x) => x.title).join(', ')).join(' | ')}`); }
       catch (err) { warn('UK interest', `charts not put in the UK's order (${err.message})`); }
     }
     // chart movement, only when the chart is fresh (a kept chart has nothing new to compare)
