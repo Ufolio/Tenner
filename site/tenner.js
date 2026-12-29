@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.17';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.18';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -320,7 +320,7 @@
     return [...T.values()].filter((t) => !t.far && ok(t) && !t.soon && t.s.length).sort((a, b) => (rank.get(a.k) ?? 99) - (rank.get(b.k) ?? 99) || b.pop - a.pop);
   }
   // Browse's list: those, then everything else that streams here
-  let allKey = '', allList = [], cutKey = '', cutList = [], nearKey = '', nearAs = '', near = [], counted = '';
+  let allKey = '', allList = [], cutKey = '', cutList = [], nearKey = '', nearAs = '', near = [], found = {}, counted = '';
   function everything() { const id = popId(s.genre) + full; if (id !== allKey) { allKey = id; allList = full < 2 ? popular() : [...popular(), ...far.filter((t) => t.far && ok(t))]; } return allList; }
   const fair = (t) => t.r ? (t.r * (t.v ?? 300) + 6.3 * 300) / ((t.v ?? 300) + 300) : 0;   // a score that needs plenty of people behind it before it can lead Top Rated
   const names = new Intl.Collator('en-GB', { ignorePunctuation: true, numeric: true });
@@ -915,19 +915,22 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
         if (nearAs !== words) { words = nearAs; q = fold(words) || words.toLowerCase(); }
         if (q.length > 1) {   // (the search service is asked once you pause)
           const r = typing ? undefined : ask(`/search?q=${encodeURIComponent(words)}`), p = typing ? null : ask(`/people?q=${encodeURIComponent(words)}`); busy = r === undefined; failed = r === null;
-          const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = merge(near, more, q); if (!busy) l = [...new Set([...slips(T.values(), T.size, q, l).filter(okAny), ...l])];
+          if (found.id !== id || found.r !== r || found.at !== setsAt) {   // kept too, until there's more to go on
+            const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = merge(near, more, q); if (!busy) l = [...new Set([...slips(T.values(), T.size, q, l).filter(okAny), ...l])];
+            found = { id, r, at: setsAt, l: series(l, [...setOf.values()], (k) => { const t = T.get(k); return okAny(t) ? t : null; }, q) };
+          }
+          l = found.l;
           people = (p?.results || []).filter((x) => x.photo && x.pop > 1).slice(0, 8);
-          l = series(l, [...setOf.values()], (k) => { const t = T.get(k); return okAny(t) ? t : null; }, q);
         } else l = near;
         const g = [...hallIn.keys(), ...Object.values(genres)].some((x) => foldName(x) === q) ? everything().filter((t) => t.g.some((x) => foldName(x) === q)) : []; if (g.length) l = [...new Set([...l, ...g])];
       }
       if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
       // opened by its link, a search waits up to four seconds for what goes above it (the banner, people and collections), not to be pushed down by them
       whole ||= !q || (loadedAt && Date.now() - loadedAt > 4e3) || (((settledData && setsAt > 1) || lost.has('collections')) && (q.length < 2 || asked.get(`/people?q=${encodeURIComponent(words)}`)?.d !== undefined)); if (!whole) { loadSets(); l = []; clearTimeout(wholeAt); wholeAt = setTimeout(draw, 4100); }
-      const cut = l.slice(0, s.max);
+      const part = (typing || pouring) && s.max === STEP && !goal, cut = l.slice(0, part ? innerWidth > 1760 ? 48 : 24 : s.max);   // what's in sight goes up at once, the rest when you pause or the glass has settled
       const lucky = btn('lucky', 'Pick for Me'), sorts = pop('sort', s.sort, SORTS(), 'Sort by'), score = pop('min', s.min, SCORES, 'Score'), look = seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as');
       const mid = bandAny() + (s.genre || q ? '' : setRow());   // the banner and the collections sit among the posters, a row or two down
-      const got = cut.length ? (s.as === 'list' ? `${mid}<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t, i) => (i === 6 ? mid : '') + cardOf(t, { sub: q ? [!small.matches && W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}${cut.length < 7 ? mid : ''}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : !whole ? ghosts() : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
+      const got = cut.length ? (s.as === 'list' ? `${mid}<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t, i) => (i === 6 ? mid : '') + cardOf(t, { sub: q ? [!small.matches && W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}${cut.length < 7 ? mid : ''}</div>`) + (l.length > s.max && !part ? '<div class="end-mark" aria-hidden="true"></div>' : '') : !whole ? ghosts() : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
       const n = busy && !l.length ? 'Searching…' : (!whole || failed || filling()) && !l.length ? '' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
       if (!q || (!hush && !busy)) counted = n; const count = `<span aria-hidden="true">${n}</span><span class="sr" role="status">${counted}</span>`;   // (screen readers hear it once you pause, not at every letter)
       const find = `<label class="find">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">${window.tnFrame.hint}</label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
@@ -1595,7 +1598,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   // It's one outline: how wide and how far down it is, and how much its lower edge bows. Each is a spring, so it pours out of the
   // top edge as a drop, spreads, runs a little past its size and settles. Only the outline is redrawn; nothing inside is laid out again
   const spring = (x, k, c) => ({ x, v: 0, to: x, k, c }), glass = { w: spring(0, 190, 21), h: spring(0, 210, 21), b: spring(0, 260, 15) }, LIP = 50;   // LIP: room below for the bow
-  let going = false, tick = 0, last = 0, pulled = null, shutAt = 0, W0 = 0;
+  let going = false, pouring = false, tick = 0, last = 0, pulled = null, shutAt = 0, W0 = 0;
   function outline() {
     const f = small.matches ? 0 : slim.matches ? 24 : 44, cx = W0 / 2, h = Math.max(0, glass.h.x), full = W0 - 2 * f, w = Math.max(40, Math.min(glass.w.x, 1.02) * full), r = Math.min(f || 32, h / 2), c = Math.min(small.matches ? 32 : 44, h / 2, w / 2), l = cx - w / 2, e = cx + w / 2, K = .45, b = Math.max(-w * .035, Math.min(w * .075, LIP, glass.b.x * Math.min(1, h / 120))), n = (x) => x.toFixed(1), y = h - c, g = (w / 2 - c) * .55;
     const d = `M${n(l - r)} 0C${n(l - r * K)} 0 ${n(l)} ${n(r * K)} ${n(l)} ${n(r)}L${n(l)} ${n(y)}C${n(l)} ${n(y + c * (1 - K))} ${n(l + c * K)} ${n(h)} ${n(l + c)} ${n(h)}C${n(l + c + g)} ${n(h)} ${n(cx - g)} ${n(h + b)} ${n(cx)} ${n(h + b)}C${n(cx + g)} ${n(h + b)} ${n(e - c - g)} ${n(h)} ${n(e - c)} ${n(h)}C${n(e - c * K)} ${n(h)} ${n(e)} ${n(y + c * (1 - K))} ${n(e)} ${n(y)}L${n(e)} ${n(r)}C${n(e)} ${n(r * K)} ${n(e + r * K)} 0 ${n(e + r)} 0Z`; gl.style.clipPath = `path("${d}")`; rim.setAttribute('d', d);   // (the hairline round it is the same line, so half of it shows)
@@ -1605,16 +1608,16 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     for (let left = dt; left > 0; left -= .004) { const x = Math.min(.004, left); b.to = Math.max(-30, Math.min(46, h.v * .034)); for (const p of [w, h, b]) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * x; p.x += p.v * x; } }
     if (going && h.x < 6) { dropEnd(); return; }
     const rests = Math.abs(h.to - h.x) < .4 && Math.abs(h.v) < 6 && Math.abs(w.to - w.x) < .002 && Math.abs(b.x) < .3 && Math.abs(b.v) < 6; if (rests) { h.x = h.to; w.x = w.to; b.x = h.v = w.v = b.v = 0; }
-    outline(); if (!rests) tick = requestAnimationFrame(fall);
+    outline(); if (!rests) tick = requestAnimationFrame(fall); else if (pouring) { pouring = false; draw(); }
   }
   const drip = () => { if (calm()) { if (going) { dropEnd(); return; } glass.h.x = glass.h.to; glass.w.x = glass.w.to; glass.b.x = 0; outline(); } else if (!tick) { last = performance.now(); tick = requestAnimationFrame(fall); } };
   const dropFit = () => { if (going || dropEl.hidden || pulled) return; W0 = gl.offsetWidth; glass.h.to = gl.offsetHeight - LIP; glass.w.to = 1; };
   function dropOn() {
     const anew = dropEl.hidden; going = false; dropEl.hidden = false; dropEl.classList.remove('bye'); body.inert = topEl.inert = true; glass.h.k = 210; glass.h.c = 21;
-    if (anew) { glass.w.x = .34; glass.h.x = glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; } dropFit(); outline(); drip();
+    if (anew) { pouring = !calm(); glass.w.x = .34; glass.h.x = glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; } dropFit(); outline(); drip();
   }
   function dropOff() {   // back up into the edge it came from
-    if (going) return; if (dropEl.contains(document.activeElement)) document.activeElement.blur(); going = true; body.inert = topEl.inert = false; dropEl.classList.add('bye'); glass.h.to = 0; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; drip();
+    if (going) return; if (dropEl.contains(document.activeElement)) document.activeElement.blur(); going = true; pouring = false; body.inert = topEl.inert = false; dropEl.classList.add('bye'); glass.h.to = 0; glass.w.to = .5; glass.h.k = 260; glass.h.c = 30; drip();
   }
   function dropEnd() { going = false; dropEl.hidden = true; dropB._h = ''; dropB.replaceChildren(); }
   function shut() {   // back to the page it's over
