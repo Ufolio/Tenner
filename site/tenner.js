@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.97.1';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.97.2';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -155,7 +155,7 @@
   const pickOf = (id, had) => { const no = st.swipes.live(), l = few(each((chosen[id] || []).filter((k) => typeof k === 'string' && !had.has(k)), (k) => T.get(k)).filter((t) => ok(t) && !t.soon && !savedSet.has(t.k) && !seen(t.k) && !st.stars.has(t.k) && !no[t.k]).slice(0, 18)); l.forEach((t) => had.add(t.k)); return l; };   // had: what the page has shown, so nothing's in two rows
   // Browse's collections (data/collections.json, made once a day): film series, award winners, studios, directors, themes. Only names,
   // pictures and which titles: the titles themselves come with the full catalogue
-  let groups = [], setsAt = 0, whole = !/^#q=/.test(location.hash); const setOf = new Map(), setsWith = new Map();   // setsAt: 1 on its way, 2 here. setsWith: a title -> the ones it's in
+  let groups = [], setsAt = 0, whole = !/^#q=/.test(location.hash), wholeAt = 0; const setOf = new Map(), setsWith = new Map();   // setsAt: 1 on its way, 2 here. setsWith: a title -> the ones it's in
   async function loadSets() {
     if (setsAt) return; setsAt = 1; await load('collections', data); const pic = (b) => file(`/${b}${String(b).includes('.') ? '' : '.jpg'}`);
     groups = each(data.collections?.groups, (g) => ({ id: slug(String(g.id)), name: clean(g.name), items: each(g.items, (c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k) && { id: c.id, name: clean(c.name), bd: pic(c.b), fam: c.f && pic(c.f), k: c.k.filter((k) => typeof k === 'string'), of: +c.of || 0, in: g.id }) })).filter((g) => g.items.length); delete data.collections;
@@ -176,7 +176,7 @@
   const nowOn = (x) => [...(x?.f || []), ...(x?.fr || [])].map((id) => { const n = prov[id]?.[0], s = S.find((v) => v[1] === brand(n)); return s ? s[0] : FREE.has(n) ? 'free' : ''; }).filter(Boolean);
   function got(path, d) {
     const [, what, k] = path.split('/');
-    if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { x.c = T.get(k).c || x.c; /* the rating the lists went by, or Family Mode could show a title and then hide its page */ const t = detail(k, x), far = t.far; for (const v of nowOn(x)) on(t, v); t.far = far; } }
+    if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { x.c = T.get(k).c || x.c; /* the rating the lists went by, or Family Mode could show a title and then hide its page */ const t = detail(k, x), far = t.far; if (far) t.s = []; for (const v of nowOn(x)) on(t, v); t.far = far; } }
     if (path.startsWith('/search')) each(d.results, (x) => { const had = T.has(x.k), t = put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.backdrop), ov: x.overview }); if (!had) t.far = true; });   // (nobody's told us its rating either)
     if (what === 'more') { each(d.like, card); if (d.col) d.col.name = latin(d.col.name); each(d.seasons, (v) => { v.name = latin(v.name); }); }
     if (what === 'credits') for (const l of [d.cast, d.crew]) each(l, (x) => { x.role = part(x.role); });
@@ -318,12 +318,13 @@
     if (sz[p[0] - 1] && p[1] < sz[p[0] - 1]) return [p[0], p[1] + 1];
     return sz.length ? (p[0] < sz.length && (!t.info?.lo || t.info.nx || p[0] < t.info.lo[0]) ? [p[0] + 1, 1] : null) : [p[0], p[1] + 1];   // (a season that's only been announced isn't next)
   }
+  const snOf = (t, i) => t.info?.sn?.[i - 1] || i;   // a season's own number, from its place in the list: some shows skip a few
   // the last episode that's out: the one before the next, or lo (its place in sz), or else the end of the last season with a date
   function lastOut(t) {
     const sz = t.sz || [], nx = t.info?.nx, past = nx && nx[2] - (nx[0] > today()); if (!sz.length) return null;
     if (nx) return past ? [nx[1], past] : nx[1] > 1 ? [nx[1] - 1, sz[nx[1] - 2] || 1] : null;
     if (t.info?.lo) return t.info.lo; let n = sz.length; const of = asked.get(`/more/${t.k}`)?.d?.seasons || [];
-    while (n > 1) { const v = of.find((x) => x.n === (t.info?.sn?.[n - 1] || n)); if (!v || (v.date && v.date <= today())) break; n--; } return [n, sz[n - 1]];
+    while (n > 1) { const v = of.find((x) => x.n === snOf(t, n)); if (!v || (v.date && v.date <= today())) break; n--; } return [n, sz[n - 1]];
   }
   const at = (p) => p ? p[0] * 1e4 + p[1] : 0, before = {};   // before: how far you were in a show before it was marked as watched
   // a show that's watched but stays on the Watchlist is watched to the last episode out, so its next one brings it back to Up Next
@@ -389,7 +390,7 @@
     let m = 0; for (const t of up) { const g = toGo(t).m; m += g; by[best(t) || ''] = (by[best(t) || ''] || 0) + g; }
     const hrs = (n) => Math.max(1, Math.round(n / 60)).toLocaleString('en-GB'), on = Object.entries(by).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), name = (k) => NAME[k] || 'Not Streaming';
     const line = (t, i) => {
-      const n = nextUp(t), g = toGo(t), w = watch(t), what = n ? `Season ${n[0]}, Episode ${n[1]}` : prog[t.k] ? 'Up to date' : t.type === 'movie' ? 'Film' : t.sz?.length ? many(t.sz.length, 'season') : 'Show';
+      const n = nextUp(t), g = toGo(t), w = watch(t), what = n ? `Season ${snOf(t, n[0])}, Episode ${n[1]}` : prog[t.k] ? 'Up to date' : t.type === 'movie' ? 'Film' : t.sz?.length ? many(t.sz.length, 'season') : 'Show';
       return `<li class="qr" data-k="${esc(t.k)}"><em>${i + 1}</em><a class="qt" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}><span class="qp">${t.bd || t.img ? im(IMG + (t.bd ? 'w300' + t.bd : 'w342' + t.img)) : ''}</span><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${marks(t)}<span>${what}</span></span></span></a><span class="lf">${g.pc ? `<span class="pb"><i style="width:${Math.round(g.pc * 100)}%"></i></span>` : ''}${g.m ? `<span>${mins(g.m)}${g.pc ? ' left' : ''}</span>` : ''}</span>${w?.href ? `<a class="btn${i ? '' : ' pri'}" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(`${w.label}: ${t.title}`)}" title="${esc(w.label)}">${w.face.replace(/^<img[^>]*>/, '')}</a>` : `<a class="btn" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)} aria-label="${esc(`More Info: ${t.title}`)}">More Info</a>`}${up.length > 1 ? `<button type="button" class="grip" aria-label="${esc(`Move ${t.title}, number ${i + 1} of ${up.length}. Use the up and down arrow keys`)}">${I.grip}</button>` : ''}</li>`;
     };
     return `<main class="page" data-k="wq">${listHead()}${m ? `<section class="togo" data-k="togo"><p class="big"><b>${hrs(m)}</b><span>${hrs(m) === '1' ? 'hour' : 'hours'} to watch<span class="dim">${many(up.length, 'title')}${wait.length ? `, and ${wait.length} coming soon` : ''}</span></span></p>
@@ -502,7 +503,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
       : shelf(name, l.slice(0, 18).map(face), { id, more: l.length > 4 ? more : '', c: id }); };
   function bigNew(rest) {
     const p = premiere(), t = p.t, soon = p.date > today(), w = !soon && watch(t), name = nameOf(t);
-    const left = Math.max(0, Date.parse(p.date + 'T00:00Z') - UKNOW()), n = untilOf(left);
+    const z = Date.parse(p.date + 'T00:00Z'), left = Math.max(0, 2 * z - Date.parse(new Date(z).toLocaleString('sv-SE', { timeZone: 'Europe/London' }).replace(' ', 'T') + 'Z') - Date.now()), n = untilOf(left);
     return `<main class="home prem" data-k="new"><section class="hero" aria-label="${soon ? 'Next big arrival' : 'Newest arrival'}"><div class="art" aria-hidden="true">${layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}<div class="shade"></div></div>
 <div class="tx" data-k="nx-${t.k}"><p class="on">${badge(t, p.on)}${esc(soon ? `${p.season > 1 ? `Season ${p.season}, ` : ''}${p.date.endsWith('-12-25') ? 'Christmas Day' : when(p.date)} ${onIt(p.on)}` : `${p.season > 1 ? `Season ${p.season}, new` : 'New'} ${p.on === 'free' ? 'and ' : ''}${onIt(p.on)}`)}</p><h1 aria-label="${esc(t.title)}">${name}${logos.get(t.k)?.v ? `<span class="ten-n">${esc(t.title)}</span>` : ''}</h1><p class="ln">${esc(t.ov || (t.k === PIN.k ? PIN.ov : ''))}</p>
 ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, u.toLowerCase())).join(', ')} to go">${n.map(([v, u]) => `<span><b>${v}</b>${u}${v === 1 ? '' : 's'}</span>`).join('')}</div>` : ''}
@@ -850,7 +851,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       const had = new Set([up, ...kinds().map((w) => chart(lead(), w)), recent, next, gone, series].flat().map((x) => x.k)), now = each(today3[today()], (x) => (x.id !== 'christmas' || XMAS()) && { ...x, l: pickOf(x.id, had) }).filter((x) => x.l.length), xmas = XMAS() && !now.length ? pl.filter((t) => t.xm && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 18) : []; xmas.forEach((t) => had.add(t.k));   // had: what's on the page so far, so nothing suggested is there already
       const [rise, love, more, you] = picked(pl, had), gems = pickOf('gems', had), short = pickOf('short', had);
       return `<main class="home" data-k="home">${h ? hero(h) : '<h1 class="sr">Home</h1>'}<div class="page">${[
-        s.kind === 'movie' ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${a}, Episode ${b}` }); }), { all: '#watchlist' }),
+        s.kind === 'movie' ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${snOf(t, a)}, Episode ${b}` }); }), { all: '#watchlist' }),
         ...chartShelf(lead()),
         shelf('New This Week', recent.map((x) => small.matches ? landed(x) : cardOf(x.t, { on: x.on, ...x.season > 1 && { sub: `Season ${x.season}` } })), { all: '#new' }),
         shelf('Coming Soon', next.map((x) => small.matches ? dated(x) : cardOf(x.t, { on: x.on, sub: [x.season > 1 && `Season ${x.season}`, when(x.date)].filter(Boolean).join(', ') })), { all: '#new' }),
@@ -902,7 +903,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
     },
     collections() {
       const grey = `<main class="page sets" data-k="wait"><div class="hd"><h1>Collections</h1></div>${setWait('<span class="gh" style="width:130px;height:18px"></span>').repeat(5)}</main>`;
-      loadSets(); loadFull(); if (setsAt < 2) return wait('Collections', 'collections', grey); if (full < 2 && !free4()) return wait('Collections', 'all', grey);
+      loadSets(); loadFull(); if (setsAt < 2) return wait('Collections', 'collections', grey); if (full < 2 && !free4()) return wait('Collections', lost.has('browse') ? 'browse' : 'all', grey);
       const out = groups.map((g) => opens(`sets-${g.id}`, esc(g.name), setsIn(g), setCard)).join(''); if (!out) return noMatch();
       return `<main class="page sets" data-k="sets"><div class="hd"><h1>Collections</h1></div>${out}</main>`;
     },
@@ -911,7 +912,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       if (setsAt < 2) return wait('Collection', 'collections', small.matches ? `<main class="page" data-k="wait"><div class="set-h">${from}</div><div class="set big gh" aria-hidden="true"></div><p class="dim count-l">\u00a0</p>${ghosts()}</main>` : `<main class="home hallp" data-k="wait"><section class="hero gh"></section><div class="page"><section data-k="all"><div class="hd" aria-hidden="true"><span class="gh" style="width:130px;height:18px"></span></div>${ghosts()}</section></div></main>`);   // (its name comes with its picture, so there's no heading till then)
       const c = setOf.get(s.set);
       if (!c) return `<main class="page" data-k="set-none">${none('Collection Not Found', 'It may have changed since that link was made.', from, 1)}</main>`;
-      if (full < 2 && lost.has('all')) return wait('Collection', 'all'); const here = full > 1, all = titlesIn(c); let l = +s.min ? all.filter((t) => (t.r || 0) >= +s.min) : all; if (s.sort !== 'pop') l = bySort(l);
+      if (full < 2 && (lost.has('all') || lost.has('browse'))) return wait('Collection', lost.has('all') ? 'all' : 'browse'); const here = full > 1, all = titlesIn(c); let l = +s.min ? all.filter((t) => (t.r || 0) >= +s.min) : all; if (s.sort !== 'pop') l = bySort(l);
       const dated = c.in === 'series' || c.in === 'awards';
       const tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
       const got = !here ? ghosts(Math.min(12, c.k.length)) : l.length ? (s.as === 'list' ? `<div class="box">${l.slice(0, s.max).map((t) => row(t)).join('')}</div>` : `<div class="grid">${l.slice(0, s.max).map((t) => cardOf(t, dated ? { sub: t.year } : {})).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : noneFit(`Nothing here fits ${inWay()}.`);
@@ -936,7 +937,8 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
         const g = [...hallIn.keys(), ...Object.values(genres)].some((x) => foldName(x) === q) ? everything().filter((t) => t.g.some((x) => foldName(x) === q)) : []; if (g.length) l = [...new Set([...l, ...g])];
       }
       if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
-      whole ||= !q || (settledData && setsAt > 1) || lost.has('collections'); if (!whole) { loadSets(); l = []; }   // opened by its link, a search waits for the banner and the collections above it, not to be pushed down by them
+      // opened by its link, a search waits up to four seconds for what goes above it (the banner, people and collections), not to be pushed down by them
+      whole ||= !q || (loadedAt && Date.now() - loadedAt > 4e3) || (((settledData && setsAt > 1) || lost.has('collections')) && (q.length < 2 || asked.get(`/people?q=${encodeURIComponent(s.q.trim())}`)?.d !== undefined)); if (!whole) { loadSets(); l = []; clearTimeout(wholeAt); wholeAt = setTimeout(draw, 4100); }
       const cut = l.slice(0, s.max), pic = hallPic();
       const lucky = btn('lucky', 'Pick for Me'), tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
       const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : !whole ? ghosts() : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
@@ -956,7 +958,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const every = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: curl(x.title || ''), year: x.year, img: file(x.poster) }), x }), l = every.filter(({ t }) => fits(t) && (!s.kind || t.type === s.kind) && inGenre(t) && (!mine.length || (!t.info && !t.s.length) || t.s.some((k) => mine.includes(k))));
       (locked ? every : l).filter(({ t }) => !t.info && !t.s.length).slice(0, 24).forEach(({ t }) => ask(`/title/${t.k}`));   // not in the hourly lists: where it's streaming is looked up
       const day = (d) => when(d).replace(/^(\d+ \w{3})\w*/, '$1').replace(/^(\d+) (\w+)$/, '$1\u00a0$2').replace(small.matches ? /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\w*$/ : /$^/, '$1');   // short enough for a phone's three posters
-      const sub = (t) => { if (s.wl === 'seen') return t.year || 'Watched'; if (rests(t)) return 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${n[0]}\u00a0E${n[1]}` : `Season ${n[0]}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `${small.matches && t.info.us ? '' : 'New '}${day(nextOn(t.info))}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : undefined; };
+      const sub = (t) => { if (s.wl === 'seen') return t.year || 'Watched'; if (rests(t)) return 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${snOf(t, n[0])}\u00a0E${n[1]}` : `Season ${snOf(t, n[0])}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `${small.matches && t.info.us ? '' : 'New '}${day(nextOn(t.info))}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : undefined; };
       if (s.wl === 'todo') l.sort((a, b) => rests(a.t) - rests(b.t));   // the ones with nothing left to watch go last
       if (l.length && s.wl === 'todo' && !small.matches) return queue(l.map(({ t }) => t));
       return `<main class="page" data-k="wl">${listHead()}${l.length ? `<div class="grid">${l.map(({ t }) => cardOf(t, { sub: sub(t) })).join('')}</div>` : all.length ? noneFit(`Nothing here fits ${inWay()}.`) : st.account.stale && st.get('tenner-owed') !== '0' ? none('Your Watchlist Hasn’t Loaded', 'We couldn’t reach your account just now. Check your connection, and we’ll keep trying.', btn('resync', 'Try Again'), 1) : none('No Titles', s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
@@ -989,7 +991,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
     title() {
       const k = s.id, d = ask(`/title/${k}`), x = ask(`/more/${k}`), cr = ask(`/credits/${k}`), t = T.get(k); loadSets();
       const top = `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>`;
-      if (t?.title ? !t.bd && !settledData && !d : d === undefined) return deskWait(`t-${k}`);   // (its picture comes with the rest: without it the page would be drawn twice)
+      if (t?.title ? !t.bd && !settledData && d === undefined : d === undefined) return deskWait(`t-${k}`);   // (its picture comes with the rest: without it the page would be drawn twice)
       if (!t?.title) return `<main class="page" data-k="t-${k}">${top}${lostLink(`/title/${k}`, 'Title')}</main>`;
       if (!fits(t)) return !t.c && (d === undefined || !settledData) ? deskWait(`t-${k}`) : !t.c && !t.info ? `<main class="page" data-k="t-${k}">${top}${lostLink(`/title/${k}`, 'Title')}</main>` : `<main class="page" data-k="t-${k}">${top}${none('Hidden by Family Mode', t.c ? `It’s rated ${esc(t.c)}, and Family Mode only shows titles rated U or PG.` : 'It has no UK age rating, and Family Mode only shows titles rated U or PG.', btn('lock', 'Turn Off'), 1)}</main>`;
       const i = t.info || {}, w = watch(t), names = (ids) => { const had = new Set(); return (ids || []).map((id) => prov[id]).filter(Boolean).filter(([n]) => !had.has(brand(n)) && had.add(brand(n))); };
@@ -1052,7 +1054,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
     const p = prog[t.k], nx = nextUp(t), day = today(), at = nx?.[0] || p?.[0] || 1, open = s.season || 0, len = t.sz.length;
     const from = Math.max(0, Math.min(at - 2, len - 6)), list = t.sz.map((n, i) => [i + 1, n]).filter(([sn], i) => s.full.includes('seasons') || len <= 7 || (i >= from && i < from + 6) || sn === open);
     return `<section class="box" data-k="eps"><div class="hd"><h2>Episodes</h2>${len > 7 ? `<div class="r">${showAll('seasons', many(len, 'season'))}</div>` : ''}</div>${list.map(([sn, n]) => {
-      const done = (e) => !!p && (sn < p[0] || (sn === p[0] && e <= p[1])), got = !p || sn > p[0] ? 0 : sn < p[0] ? n : Math.min(n, p[1]), on = sn === open, no = t.info?.sn?.[sn - 1] || sn, d = on ? ask(`/season/${t.k}/${no}`) : null;
+      const done = (e) => !!p && (sn < p[0] || (sn === p[0] && e <= p[1])), got = !p || sn > p[0] ? 0 : sn < p[0] ? n : Math.min(n, p[1]), on = sn === open, no = snOf(t, sn), d = on ? ask(`/season/${t.k}/${no}`) : null;
       const eps = d?.eps?.length ? d.eps : Array.from({ length: n }, (_, i) => ({ n: i + 1 })), veil = (e) => P.spoil && (p || !seen(t.k)) && !done(e) && !(p ? nx && nx[0] === sn && nx[1] === e : sn === 1 && e === 1);
       return `<div class="fold-s" data-k="s${sn}"><button type="button" class="li" ${act('fold', sn)} aria-expanded="${on}"><span class="tw">${I.next}</span><span class="cp">Season ${no}${((n) => n ? ` <span class="dim">${esc([/^((Season|Series) \d+|(19|20)\d\d)$/.test(n.name || '') ? '' : n.name, outOn(t, no, n)].filter(Boolean).join(', '))}</span>` : '')(named?.find((v) => v.n === no))}</span><span class="dim">${got === n ? 'Watched' : got ? `${got} of ${n} watched` : n === 1 && named?.find((v) => v.n === no)?.date > day ? '' : many(n, 'episode')}</span></button>${on ? `<div class="eps-l">${eps.map((e) => { const us = t.info?.us, later = e.date && ukDay(e.date, t.info) > day; e = { ...e, date: us ? e.date : ukDay(e.date, t.info) }; return `<button type="button" class="li" data-k="e${sn}-${e.n}" ${act('ep', `${sn}-${e.n}`)} aria-pressed="${done(e.n)}" ${later ? 'disabled' : ''}><span class="no">${e.n}</span><span class="cp"><span class="nm${veil(e.n) ? ' blur" role="img" aria-label="Name hidden by Spoiler shield' : ''}">${esc(e.name || `Episode ${e.n}`)}</span>${e.date ? `<span class="sb">${later ? 'Out ' : ''}${esc(when(e.date))}${later && us ? ' in the US' : ''}${e.rt ? `, ${mins(e.rt)}` : ''}</span>` : ''}</span><span class="ck">${done(e.n) ? I.tick : ''}</span></button>`; }).join('')}</div>` : ''}</div>`; }).join('')}</section>`;
   }
@@ -1128,7 +1130,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
       called = (v) => clean(v.name).split(/\s*\|\s*/).filter((n) => !Object.values(NAME).includes(n) && n !== t.title).join(', ') || v.type;
     const row = under ? 6 : put.clips ? 4 : 8, extras = !wait && vids.length > 1 ? `<section class="box" data-k="vids"><div class="hd"><h2>Trailers and Extras</h2>${vids.length > row ? `<div class="r">${showAll('vids', many(vids.length, 'video'))}</div>` : ''}</div><div class="vids${under ? ' full-w' : ''}">${(s.full.includes('vids') ? vids : vids.slice(0, row)).map((v) => `<button type="button" data-k="v${v.key}" ${act('trailer', v.key)} aria-label="Play ${esc(called(v))}"><span class="vp" style="background-image:url(still/${v.key}.jpg)${t.bd ? `,url(${IMG}w300${t.bd})` : ''}"><i>${I.play}</i></span><span class="nm">${esc(called(v))}</span><span class="sb">${esc(v.type)}</span></button>`).join('')}</div></section>` : '';
     const menu = [['seen', seen(k) ? 'Mark as Not Watched' : 'Mark as Watched'], ...(!seen(k) && savedSet.has(k) && P.seenoff !== false ? [['seenKeep', 'Watched, Keep on Watchlist']] : []), ['hide', st.hidden.has(k) ? 'Show Again' : 'Not Interested']];
-    const eps = long ? seasons(t, x?.seasons) : '', people = `${cast.length && !(wait && long) ? `<section class="box" data-k="cast"><h2>Cast and Crew</h2>${small.matches ? `<div class="row ppl">${cast.map(person).join('')}</div>` : `<div class="mates">${cast.map(face).join('')}</div>`}</section>` : cr === undefined || (wait && cast.length) ? '<section class="box" data-k="cast"><h2>Cast and Crew</h2><div class="gh" style="height:264px"></div></section>' : ''}`, where = `${cardBox('where', 'Where to Watch', wat || (d === undefined ? '' : `<div class="li dim">${t.cin && t.cin <= today() ? 'In cinemas now' : 'Not on a UK streaming service at the moment'}</div>`))}`, charts = cardBox('ch', `In the Charts${dayOn('')}`, chs), info = `${about.length && !wait ? cardBox('facts', 'Information', `<div class="abt">${factRows(about)}</div>` + (out.length ? `<div class="acts">${out.map(([h, n]) => `<a class="btn" href="${esc(h)}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>` : '')) : ''}`;
+    const eps = long ? seasons(t, x?.seasons) : '', people = `${cast.length && !(wait && long) ? `<section class="box" data-k="cast"><h2>Cast and Crew</h2>${small.matches ? `<div class="row ppl">${cast.map(person).join('')}</div>` : `<div class="mates">${cast.map(face).join('')}</div>`}</section>` : cr === undefined || (wait && cast.length) ? '<section class="box" data-k="cast"><h2>Cast and Crew</h2><div class="gh" style="height:264px"></div></section>' : ''}`, where = `${cardBox('where', 'Where to Watch', wat || (d === undefined ? '' : d === null && !t.info && !asked.get(`/title/${k}`)?.gone && !(t.cin <= today()) ? `<div class="li dim"><span class="cp">This Didn’t Load</span>${btn('retry', 'Try Again')}</div>` : `<div class="li dim">${t.cin && t.cin <= today() ? 'In cinemas now' : 'Not on a UK streaming service at the moment'}</div>`))}`, charts = cardBox('ch', `In the Charts${dayOn('')}`, chs), info = `${about.length && !wait ? cardBox('facts', 'Information', `<div class="abt">${factRows(about)}</div>` + (out.length ? `<div class="acts">${out.map(([h, n]) => `<a class="btn" href="${esc(h)}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>` : '')) : ''}`;
     const cards = small.matches ? `<div class="stack">${where}${eps}${people}${extras}${charts}${info}${note}</div>` : `<div class="bento${put.gap > put.most || wait || (long && s.season && !s.held) ? '' : long && s.season ? ` level held" style="--hl:${s.held[0]}px;--hr:${s.held[1]}px` : ' level'}"><div>${eps}${put.cast ? '' : people}${under ? '' : extras}${put.info === 1 ? info : ''}</div>
 <div>${where}${charts}${put.info ? '' : info}${note}</div></div>${put.cast ? people : ''}${under ? extras : ''}${put.info === 2 ? info : ''}`;
     return `<main class="home deep" data-k="t-${k}">${deskHero(t, deskTop(endsOf(k)) + (!t.bd && t.img ? `<div class="alone" aria-hidden="true">${ps(t, 'w500')}</div>` : ''),   // a title with no wide picture shows its poster
@@ -1336,7 +1338,7 @@ ${all}</div>`;
   // Tapping Yours again, once you're on it, opens it as a folder does on an iPhone, dripping out of its button: the button and the folder are one piece of glass, joined by
   // a neck, and the little icons run down through it to their places. As with the search area (search.js), only an outline is redrawn:
   // `h` is how far the drop has fallen, `w` how far it's spread and `b` how much its lower edge bows. Each is a spring
-  let folder = null;
+  let folder = null, cutAt = 0;
   const yoursAt = () => $('.picks [data-k=mine]', body), EDGE = 28;   // EDGE: room round the glass for running past its size
   function folderOn() {
     const b = yoursAt(), l = order(); if (!b || folder) return; const p = b.parentNode; p.scrollLeft = b.offsetLeft - (p.clientWidth - b.offsetWidth) / 2;   // (its button stays put while it's open)
@@ -1348,15 +1350,15 @@ ${all}</div>`;
     const spring = (k, c, x = 0) => ({ x, v: 0, to: x, k, c }), end = at(y) + box.offsetHeight;
     Object.assign(el, { _y: body.scrollTop, _: { t, cx, top: at(y), foot: t.b - t.t, h: spring(92, 13.5), w1: spring(115, 14.5), b: spring(240, 13), size: { x: spring(170, 19, x), w: spring(170, 19, w), end: spring(170, 17, end) } } });
     const tag = $('.yo', el), wr = $('.yo', b).getBoundingClientRect(); Object.assign(tag.style, { left: `${wr.left}px`, top: `${wr.top - t.t}px`, font: getComputedStyle(b).font, letterSpacing: getComputedStyle(b).letterSpacing });
-    folder = el; app.classList.add('opened'); b.setAttribute('aria-expanded', 'true');
-    if (calm()) { el._.h.x = el._.w1.x = 1; folderDraw(el); } else { folderIcons(el, 1); folderPour(el, 1); }
+    folder = el; app.classList.add('opened'); b.setAttribute('aria-expanded', 'true'); if (b.matches(':focus-visible')) $('.sv', el).focus({ preventScroll: true });
+    if (calm()) { el._.h.x = el._.w1.x = 1; folderDraw(el); } else { folderIcons(el, 1); folderPour(el, 1); el.lastChild.style.pointerEvents = 'none'; setTimeout(() => { el.lastChild.style.pointerEvents = ''; }, 400); }   // (a second click on Yours would land on an icon passing over it)
   }
-  const folderCols = (n) => innerHeight < 620 ? Math.min(n, 6) : n < 5 && n !== 3 ? 2 : 3, folderX = (cx, w) => Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
+  const folderCols = (n) => innerHeight < 620 ? Math.min(n, Math.floor((innerWidth - 56) / 76)) : n < 5 && n !== 3 ? 2 : 3, folderX = (cx, w) => Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
   function folderDraw(el) {
     const { t, cx, top, foot, h, w1, b, size } = el._, { x: { x }, w: { x: w }, end: { x: end } } = size, go = Math.max(0, h.x), wide = Math.max(0, w1.x), E = EDGE, n = (v) => v.toFixed(1), tw = t.r - t.l, mix = (a, z, k) => a + (z - a) * k;
-    const B = mix(foot, end, go), fall = Math.max(0, B - foot), T = foot + Math.min(top - foot, fall * .45), l = mix(cx - tw * .36, x, wide) + E, r = mix(cx + tw * .36, x + w, wide) + E, c = Math.min(32, (B - T) / 2, (r - l) / 2), g = (r - l) / 2 - c, m = (l + r) / 2, bow = Math.max(-18, Math.min((r - l) * .1, b.x * Math.min(1, fall / 90)));
+    const B = mix(foot, end, go), fall = Math.max(0, B - foot), T = foot + Math.min(top - foot, fall * .45), wn = mix(tw, Math.max(small.matches ? 66 : 54, tw * .62), Math.min(1, fall / 40)) * (1 - .2 * Math.sin(Math.PI * Math.min(1, go))), l = Math.min(cx - wn / 2, mix(cx - tw * .36, x, wide)) + E, r = Math.max(cx + wn / 2, mix(cx + tw * .36, x + w, wide)) + E, c = Math.min(32, (B - T) / 2, (r - l) / 2), g = (r - l) / 2 - c, m = (l + r) / 2, bow = Math.max(-Math.min(18, g * .15), Math.min((r - l) * .1, g * .5, b.x * Math.min(1, fall / 90)));
     // the neck draws in as the drop falls, thinnest half way, and thickens again as it settles
-    const wn = mix(tw, Math.max(small.matches ? 66 : 54, tw * .62), Math.min(1, fall / 40)) * (1 - .2 * Math.sin(Math.PI * Math.min(1, go))), nl = cx - wn / 2 + E, nr = cx + wn / 2 + E, my = (foot + T) / 2, fl = Math.max(0, Math.min(26, nl - l - c)), fr = Math.max(0, Math.min(26, r - c - nr)), K = .45, q = t.c, tl = t.l + E, tr = t.r + E;
+    const nl = cx - wn / 2 + E, nr = cx + wn / 2 + E, my = (foot + T) / 2, fl = Math.max(0, Math.min(26, nl - l - c)), fr = Math.max(0, Math.min(26, r - c - nr)), K = .45, q = t.c, tl = t.l + E, tr = t.r + E;
     const d = `M${n(tl)} ${q}Q${n(tl)} 0 ${n(tl + q)} 0H${n(tr - q)}Q${n(tr)} 0 ${n(tr)} ${q}V${n(foot - q)}C${n(tr)} ${n(foot)} ${n(nr)} ${n(foot - 4)} ${n(nr)} ${n(my)}`
       + `C${n(nr)} ${n(mix(my, T, .8))} ${n(nr + fr * .35)} ${n(T)} ${n(nr + fr)} ${n(T)}L${n(Math.max(nr + fr, r - c))} ${n(T)}C${n(r - c * K)} ${n(T)} ${n(r)} ${n(T + c * K)} ${n(r)} ${n(T + c)}L${n(r)} ${n(B - c)}`
       + `C${n(r)} ${n(B - c * K)} ${n(r - c * K)} ${n(B)} ${n(r - c)} ${n(B)}C${n(r - c - g * .55)} ${n(B)} ${n(m + g * .55)} ${n(B + bow)} ${n(m)} ${n(B + bow)}C${n(m - g * .55)} ${n(B + bow)} ${n(l + c + g * .55)} ${n(B)} ${n(l + c)} ${n(B)}C${n(l + c * K)} ${n(B)} ${n(l)} ${n(B - c * K)} ${n(l)} ${n(B - c)}`
@@ -1365,51 +1367,51 @@ ${all}</div>`;
     Object.assign(shade.style, { left: `${l - E}px`, top: `${T}px`, width: `${r - l}px`, height: `${B - T}px`, opacity: Math.min(1, go) });
   }
   function folderPour(el, on, then) {
-    const { h, w1, b, size } = el._, all = [h, w1, b, ...Object.values(size)]; let last = 0; cancelAnimationFrame(el._.tick); h.to = on; if (!on) { w1.to = 0; Object.assign(h, { k: 260, c: 30 }); Object.assign(w1, { k: 420, c: 38 }); }
+    const { h, w1, b, size } = el._, all = [h, w1, b, ...Object.values(size)]; let last = 0; cancelAnimationFrame(el._.tick); h.to = on; if (!on) { w1.to = 0; Object.assign(h, { k: 150, c: 24.5 }); Object.assign(w1, { k: 200, c: 28 }); }
     const step = (now) => {
-      if (!el.isConnected) return; const dt = Math.min(.08, (now - last) / 1000 || .016); last = now;
+      if (!el.isConnected) return; const dt = last ? Math.min(.08, Math.max(0, now - last) / 1000) : .016; last = now;
       for (let left = dt; left > 0; left -= .004) { const s = Math.min(.004, left); if (on && h.x > .3) w1.to = 1; b.to = Math.max(-18, Math.min(30, h.v * 9 + size.end.v * .03)); for (const p of all) { p.v += ((p.to - p.x) * p.k - p.v * p.c) * s; p.x += p.v * s; } }
       if (!on && h.x < .02) { then?.(); return; }
       const rest = on && w1.to && [h, w1].every((p) => Math.abs(p.to - p.x) < .001 && Math.abs(p.v) < .02) && Object.values(size).every((p) => Math.abs(p.to - p.x) < .3 && Math.abs(p.v) < 4) && Math.abs(b.x) < .3; if (rest) { h.x = w1.x = 1; b.x = 0; for (const p of Object.values(size)) p.x = p.to; }
       folderDraw(el); if (!rest) el._.tick = requestAnimationFrame(step);
     }; folderDraw(el); el._.tick = requestAnimationFrame(step);
   }
-  function folderIcons(el, on) {
+  function folderIcons(el, on, was) {
     const { t, cx, foot, top } = el._, mini = [...yoursAt().querySelectorAll('.four img')].map((i) => i.getBoundingClientRect()), { SPRING } = window.tnFrame, ny = t.t + (foot + top) / 2;
     el.querySelectorAll('.sv').forEach((b, i) => {   // from its place in the button, down through the neck, to its place in the folder
       const p = b.firstChild.getBoundingClientRect(), m = mini[i] || { left: cx - 7, top: t.t + foot * .4, width: 14 }, to = (x, y, w) => `translate(${x - p.left}px,${y - p.top}px) scale(${w / p.width})`, ink = getComputedStyle(b).color, a = to(m.left, m.top, m.width), neck = to(cx - 11, ny - 11, 22);
       if (on) b.animate([{ transform: a, color: 'transparent', opacity: mini[i] ? 1 : 0, easing: 'cubic-bezier(.5,0,.8,.6)' }, { transform: neck, color: 'transparent', opacity: 1, offset: .17, easing: SPRING }, { transform: 'none', color: ink }], { duration: 760, delay: 24 * i, fill: 'backwards' });
-      b.nextSibling.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], on ? { duration: 320, delay: 520 + 28 * i, easing: SPRING, fill: 'backwards' } : { duration: 90, direction: 'reverse', fill: 'forwards' });
-      if (!on) b.animate([{ transform: 'none', color: ink }, { transform: neck, color: 'transparent', opacity: 1, offset: .6 }, { transform: a, color: 'transparent', opacity: mini[i] ? 1 : 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+      b.nextSibling.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: on ? 1 : was[i][3] }], on ? { duration: 320, delay: 520 + 28 * i, easing: SPRING, fill: 'backwards' } : { duration: 90, direction: 'reverse', fill: 'forwards' });
+      if (!on) b.animate([{ transform: was[i][0], color: was[i][1], opacity: was[i][2] }, { transform: neck, color: 'transparent', opacity: 1, offset: .6 }, { transform: a, color: 'transparent', opacity: mini[i] ? 1 : 0 }], { duration: 260, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
     });
   }
   function toChart(v) {
     const at = (k) => picking().findIndex((x) => x[0] === k), way = at(v) < at(tenKey()) ? -1 : 1;
-    pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10${small.matches && v === lead() ? '' : `/${v}`}`); shown = urlOf(); now(); toTop(); }, way); inStrip(); folderOff();
+    pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10${small.matches && v === lead() ? '' : `/${v}`}`); shown = urlOf(); now(); toTop(); }, way); if (folder) folderOff(0, inStrip); else inStrip();   // (the row stays put until the glass is back in its button)
   }
   // its X: that service leaves your own, the rest close up, and the glass draws in round them
   function unpick(k) {
     const el = folder, box = el?.lastChild, x = box?.querySelector(`span[data-k="${k}"]`); if (!x || x.inert) return;
-    const near = x.contains(document.activeElement) && (x.nextSibling || x.previousSibling); setMine(mine.filter((v) => v !== k)); pour(() => { s.spot = ''; anew(); now(); }, -1); showing();
-    if (mine.length < 2) { folderOff(1); toChart(lead()); return; }
+    const near = x.contains(document.activeElement) && (x.nextSibling || x.previousSibling); x.inert = true; cutAt = Date.now(); setMine(mine.filter((v) => v !== k)); pour(() => { s.spot = ''; anew(); now(); }, -1); showing();
+    if (mine.length < 2) { folderOff(1); toChart(lead()); if (near) $('.picks [aria-pressed=true]', body)?.focus({ preventScroll: true }); return; }
     const all = [...box.children].filter((v) => v !== x), at = new Map(all.map((v) => [v, v.getBoundingClientRect()])); x.remove(); el.style.setProperty('--n', folderCols(all.length)); near?.lastChild?.focus({ preventScroll: true });
     const { size, cx, top, h, w1 } = el._; size.w.to = box.offsetWidth; size.x.to = folderX(cx, box.offsetWidth); size.end.to = top + box.offsetHeight; box.style.left = `${size.x.to}px`;
     if (calm()) { for (const p of Object.values(size)) p.x = p.to; folderDraw(el); return; }
     all.forEach((v) => { const a = at.get(v), b = v.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top; if (dx || dy) v.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 520, easing: window.tnFrame.SPRING }); });
     h.x = Math.max(h.x, .31); w1.to = 1; folderPour(el, 1);
   }
-  function folderOff(snap) {
-    const el = folder; if (!el) return; const b = yoursAt(), used = el.contains(document.activeElement), gone = () => { el.remove(); if (!folder) app.classList.remove('opened'); };
+  function folderOff(snap, then) {
+    const el = folder; if (!el) return; const b = yoursAt(), used = el.contains(document.activeElement), gone = () => { el.remove(); if (!folder) app.classList.remove('opened'); then?.(); };
     folder = null; el.inert = true; b?.setAttribute('aria-expanded', 'false'); if (used) b?.focus({ preventScroll: true });
-    if (snap || calm() || !b) gone(); else { el.getAnimations({ subtree: true }).forEach((x) => x.cancel()); folderIcons(el, 0); folderPour(el, 0, gone); }
+    if (snap || calm() || !b) gone(); else { const was = [...el.querySelectorAll('.sv')].map((v) => { const c = getComputedStyle(v), x = getComputedStyle(v.nextSibling); return [c.transform, c.color, c.opacity, x.opacity]; }); el.getAnimations({ subtree: true }).forEach((x) => x.cancel()); folderIcons(el, 0, was); folderPour(el, 0, gone); }
   }
-  app.addEventListener('click', (e) => { if (folder && !e.target.closest('.folder,.picks,.toast')) { folderOff(); if (body.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } } }, true);   // a tap beside it only puts it away
+  // the second click of a double on an X would land on whatever has slid under it
+  app.addEventListener('click', (e) => { if (e.detail > 1 && Date.now() - cutAt < 400) { e.preventDefault(); e.stopPropagation(); return; } if (folder && !e.target.closest('.folder,.picks,.toast')) { folderOff(); if (body.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } } }, true);   // a tap beside it only puts it away
   body.addEventListener('scroll', () => { if (folder && Math.abs(body.scrollTop - folder._y) > 8) folderOff(); }, { passive: true }); addEventListener('resize', () => folderOff(1)); body.addEventListener('scroll', (e) => { if (folder && e.target.matches?.('.picks') && Math.abs(yoursAt().getBoundingClientRect().left + yoursAt().offsetWidth / 2 - folder._.cx) > 4) folderOff(1); }, { passive: true, capture: true });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && folder) { e.stopImmediatePropagation(); e.preventDefault(); folderOff(); } }, true);
+  addEventListener('keydown', (e) => { if (folder && e.repeat && e.target.closest?.('.folder .off')) e.preventDefault(); if (e.key === 'Escape' && folder && !$('dialog[open]')) { e.stopImmediatePropagation(); e.preventDefault(); folderOff(); } }, true);
   let strip = null, stripX = 0;
   function paintAll() {
     window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
-    if (folder && s.view !== 'top10') folderOff(1);
     if (!s.menu) menuOff(); remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10', deep = s.view === 'title', tab = ((v) => v.startsWith('collection') ? 'browse' : v)(deep ? history.state?.tab || 'home' : s.view);
     app.classList.toggle('still', calm());
     if (small.matches) {   // what shows through a phone's bars
@@ -1417,7 +1419,7 @@ ${all}</div>`;
     }
     else { const on = app.style.getPropertyValue('--wash'); const p = home ? h : !on && heroes[hi]; if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!app.style.getPropertyValue('--wash')); }
     paint(side, sideOf(tab));
-    const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && !asked.get(`/title/${s.id}`)?.d) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
+    const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && asked.get(`/title/${s.id}`)?.d === undefined) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
     topEl.classList.toggle('slim', deep || one);
     paint(topEl, `<div class="mob">${deep ? `<button type="button" class="btn bk" ${act('back')}>${I.prev}Back</button>` : ''}${brandOf}${deep ? (it?.title ? endsOf(s.id) : '') : `${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${s.view === 'settings' || one || deep ? '' : `<div class="tool"><div class="svcs${mine.length ? ' some' : ''}" role="group" aria-label="Streaming services. Choose one or more"><button type="button" class="svc all" ${act('allSvc')} aria-pressed="${!mine.length}" aria-label="All services" title="All services">${I.all}</button>${S.map(([k, n]) => `<button type="button" class="svc" ${act('svc', k)} aria-pressed="${mine.includes(k)}" aria-label="${n}" title="${n}"><img src="${ico(k)}" alt=""></button>`).join('')}</div><div class="end">${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}</div>${s.view === 'home' ? '' : famOn()}${btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' })}${s.view === 'home' ? `<button type="button" class="lock" role="switch" ${act('lock')} aria-checked="${locked}">${I.family}<span>Family Mode <span class="dim">U and PG only</span></span><span class="sw"></span></button>` : ''}</div>`}`);
@@ -1426,6 +1428,7 @@ ${all}</div>`;
     const tx = !calm() && layOn === s.view && $('.hero .tx:not(.bye)', body), off = tx && getComputedStyle(tx).opacity, main = body.firstElementChild;
     const moved = s.view === 'watchlist' && drawnFor === s.view && !calm() ? flow('.qr,.grid>.card,.due', true) : null;
     paint(body, sound(() => V[s.view](h))); opening = false;
+    if (folder && `${[...folder.lastChild.children].filter((x) => !x.inert).map((x) => x.dataset.k)}` !== `${yoursAt() ? order() : ''}`) folderOff(1);   // Yours has gone from the page, or isn't what the folder shows
     if (body.firstElementChild !== main) body.querySelectorAll('.hero .bg,.hero .tx,.hero .lg,.hero .tx:has(.lg) .on,.page>.shelf').forEach((x) => x.getAnimations().forEach((a) => a.finish()));   // a new page fades in whole: what's on it already doesn't fade again by itself
     if (f && !f.isConnected) ((f.dataset.a && $(`[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v || '')}"]`, body)) || body).focus({ preventScroll: true });   // what you were on was drawn again
     moved?.();

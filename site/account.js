@@ -73,7 +73,7 @@
   if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?in\b/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
   let remember = get('tenner-keep') !== '0', me = null, f = { mode: 'in', email: '' };
   async function enter({ token, user }) {
-    try { if (get('tenner-want')) sessionStorage.setItem('tenner-want', get('tenner-want')); } catch {} ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
+    ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
     dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync();
     sessionStorage.setItem('tenner-hello', '1'); if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
     if (!/^\?in\b/.test(location.search)) { dispatchEvent(new Event('tn:in')); return; }
@@ -261,6 +261,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   if (location.hash === '#delete') { history.replaceState(null, '', location.pathname); if (A.token()) window.tnFrame.part(true); }   // from Settings (frame.js)
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify'), ticket: get('tenner-ticket') }).then(async (d) => {
     const asked = !A.user() && !!d.verified && get('tenner-signup') === d.verified;
+    if (asked) try { if (get('tenner-want')) sessionStorage.setItem('tenner-want', get('tenner-want')); } catch {}
     if (asked || theirs(d, d.verified || d.user.name)) await enter(d);
   }).catch((e) => e.data?.needKey ? mode('confirm', { token: h.get('verify'), email: e.data.needKey }) : A.token() && e.status === 400 ? A.call('GET', '/me').then((d) => msg(d.password && d.password_ok && !d.waiting ? 'Your email is already confirmed' : 'That link has expired. Send a new one below'), (x) => msg(says(x))) : msg(says(e)));
 })();

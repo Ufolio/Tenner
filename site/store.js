@@ -18,6 +18,7 @@
   const sync = { get: () => ({ removed: {}, pat: {}, pt: {}, sat: 0, pfat: 0, dat: 0, ...obj('tenner-sync') }), edit(f) { const s = sync.get(); f(s); put('tenner-sync', JSON.stringify(s)); } };
 
   // the Watchlist is part of your account: signed out, there's nothing to read or change. One saved here before that joins the account you sign in to
+  const moved = new Set();
   const saved = {
     MAX: 500,
     all: () => (get('tenner-session') ? arr('tenner-watchlist') : []).filter((x) => typeof x?.k === 'string' && x.k),
@@ -39,10 +40,10 @@
     keep(k) { saved.set(saved.all().map((x) => x.k === k ? { ...x, at: stamp(Math.max(x.at || 0, seen.map()[k]?.[1] || 0)) } : x)); },
     // puts a title straight after another, or first. Accounts keep the list newest first and trust the newer copy of a title, so times only ever go up
     move(k, after) {
-      const l = saved.all(), x = l.find((y) => y.k === k), r = l.filter((y) => y !== x); if (!x) return;
+      const on = new Set(saved.due().map((y) => y.k)), l = saved.all(), x = l.find((y) => y.k === k), r = l.filter((y) => y !== x && on.has(y.k)); if (!x) return;
       r.splice(after ? r.findIndex((y) => y.k === after) + 1 : 0, 0, x);
-      for (let i = r.length - 2; i >= 0; i--) if ((r[i].at || 0) <= (r[i + 1].at || 0)) r[i] = { ...r[i], at: (r[i + 1].at || 0) + 1 };
-      saved.set(r);
+      for (let i = r.length - 2; i >= 0; i--) if ((r[i].at || 0) <= (r[i + 1].at || 0)) { r[i] = { ...r[i], at: (r[i + 1].at || 0) + 1 }; moved.add(r[i].k); }
+      saved.set([...r, ...l.filter((y) => y !== x && !on.has(y.k))].sort((a, b) => (b.at || 0) - (a.at || 0)));
     },
   };
   // watched, not interested and notes: { k: [value, when, title, year, poster] }
@@ -169,7 +170,7 @@
         if (!!staff !== account.staff()) { put('tenner-staff', staff ? '1' : null); say('tn:account'); }
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
         account.stale = false;
-        if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; put(OWED, '0'); put(SENT, String(from)); }
+        if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; put(OWED, '0'); put(SENT, String(from)); moved.clear(); }
         return data;
       }).catch(() => { if (get(SES) === t) { account.stale = true; if (get(OWED) !== '0') { owed = true; if (!account.locked()) { clearTimeout(timer); timer = setTimeout(account.sync, 3e4); } } say('tn:late'); } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
       return busy;
@@ -194,7 +195,7 @@
   const parting = () => {
     if (!owed || !get(SES) || leaving || account.locked()) return;
     const l = account.local(), from = +get(SENT) || 0, some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => (Array.isArray(v) ? v[1] : v) >= from)), pat = some(l.pat);
-    const data = { ...l, watchlist: l.watchlist.filter((x) => (x.at || 0) >= from), removed: some(l.removed), pat, progress: Object.fromEntries(Object.keys(pat).map((k) => [k, l.progress[k] || null])), ...Object.fromEntries(['stars', 'swipes', 'seen', 'hidden', 'notes'].map((n) => [n, some(l[n])])) };
+    const data = { ...l, watchlist: l.watchlist.filter((x) => (x.at || 0) >= from || moved.has(x.k)), removed: some(l.removed), pat, progress: Object.fromEntries(Object.keys(pat).map((k) => [k, l.progress[k] || null])), ...Object.fromEntries(['stars', 'swipes', 'seen', 'hidden', 'notes'].map((n) => [n, some(l[n])])) };
     const said = JSON.stringify({ data }); if (said === parted) return; parted = said;   // (hidden and then closed: once is enough)
     fetch(`${API}/me/data`, { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` }, body: said }).catch(() => { parted = ''; });
   };
@@ -248,7 +249,7 @@
       const reg = await navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready), { key } = await (await fetch(`${API}/push/key`)).json();
       if (!key) throw new Error('Alerts aren’t ready yet');
       const k = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((key.length + 3) % 4)), (c) => c.charCodeAt(0));
-      await watch(await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k })); return 'on';
+      const s = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k }); try { await watch(s); } catch (e) { await alerts.disable(); throw e; } return 'on';
     },
     async disable() { const s = await sub(); if (s) { post('/push/unsubscribe', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe().catch(() => {}); } return 'off'; },
   };

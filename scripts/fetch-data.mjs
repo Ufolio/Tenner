@@ -324,15 +324,16 @@ export function pullOf(uk, now = Date.now()) {
 // TMDB can't name is left alone.
 export async function useFlix(data, flix, cands) {
   const known = new Map(); for (const l of [...data.services, ...Object.values(cands)]) for (const type of ['tv', 'movie']) for (const it of l?.[type] || []) if (typeof it.id === 'number') known.set(`${type[0]}${it.id}`, plain(it));
-  const was = new Map(); for (const l of (await liveCopy('trending.json'))?.services || []) for (const type of ['tv', 'movie']) for (const it of l[type] || []) if (typeof it.id === 'number') { const { mv, top, ...x } = it; was.set(`${type[0]}${it.id}`, plain(x)); }
+  const was = new Map(); for (const l of (await liveCopy('trending.json'))?.services || []) for (const type of ['tv', 'movie']) for (const it of l[type] || []) if (typeof it.id === 'number') { const { mv, top, ...x } = it; for (const k of [`${type[0]}${it.id}`, `${type}|${norm(it.title)}`]) was.set(k, plain(x)); }
   const want = new Map(); for (const c of Object.values(flix)) for (const type of ['tv', 'movie']) for (const [id, title] of c[type]) want.set(`${type}${id}|${title}`, { type, id, title });
   await pool([...want.values()].map((w) => async () => {
-    const { type, id, title } = w, k = `${type[0]}${id}`, words = (v) => norm(v || '').split(' ').filter((x) => x.length > 2), alike = (x) => same(x?.title || x?.name, title) || words(title).some((v) => words(`${x?.title || x?.name} ${x?.original_title || x?.original_name || ''}`).includes(v)) || !words(title).length;
+    const { type, id, title } = w, k = `${type[0]}${id}`, words = (v) => norm(v || '').split(' ').filter((x) => x.length > 2 && !/^(the|and|for|with|from)$/.test(x)), alike = (x) => same(x?.title || x?.name, title) || words(title).some((v) => words(`${x?.title || x?.name} ${x?.original_title || x?.original_name || ''}`).includes(v)) || !words(title).length;
     if (id && known.has(k) && alike(known.get(k))) { w.it = known.get(k); return; }
     let d = id ? await tmdb(`/${type}/${id}`, { language: 'en-GB' }).catch(() => null) : null, odd = d && !alike(d) ? d : null; if (odd) d = null;   // a number that's another title's: by name, then
     // now and then the number is IMDb's rather than TMDB's (Neagley, Off Campus), or belongs to nothing: look it up as that, then by name
-    if (!d && id) { const f = await tmdb(`/find/tt${String(id).padStart(7, '0')}`, { external_source: 'imdb_id', language: 'en-GB' }).catch(() => null); d = f?.[`${type}_results`]?.[0]; }
-    d ||= await matchTmdb(title, type).catch(() => null); d ||= odd; if (d && !d.adult) w.it = toItem(d, type); else if (id && was.has(k)) w.it = was.get(k);   // (no answer this hour: as it was last time)
+    if (!d && id) { const f = await tmdb(`/find/tt${String(id).padStart(7, '0')}`, { external_source: 'imdb_id', language: 'en-GB' }).catch(() => null); d = (f?.[`${type}_results`] || []).find(alike); }
+    const old = [was.get(k), was.get(`${type}|${norm(title)}`)].find((x) => x && alike(x)); if (!d && !odd && old) { w.it = old; return; }   // no answer this hour: as it was last time
+    d ||= await matchTmdb(title, type).catch(() => null); d ||= odd; if (d && !d.adult) w.it = toItem(d, type);
   }));
   for (const s of data.services) {
     const c = flix[s.key], used = []; if (!c) continue;

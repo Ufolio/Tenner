@@ -83,7 +83,7 @@
   const what = (x) => { const l = x?.closest?.('a[href],[data-a]'); return l ? [l.getAttribute('href'), l.dataset.a, l.dataset.v].join('|') : ''; };
   addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') { tap = null; return; } if (!e.isPrimary) { if (tap) tap.no = true; return; }
-    const now = Date.now(); tap = { x: e.clientX, y: e.clientY, on: e.target, what: what(e.target), no: rolled.some(([el, t]) => now - t < 100 && el.contains(e.target)) || (!!opened && now - opened.t < 400 && (opened.from !== location.href || (opened.what !== what(e.target) && Math.hypot(e.clientX - opened.x, e.clientY - opened.y) < 30))) };   // (the second of a double tap, on what the first one brought under the finger)
+    const now = Date.now(); tap = { x: e.clientX, y: e.clientY, on: e.target, what: what(e.target), no: rolled.some(([el, t]) => now - t < 100 && el.contains(e.target)) || (!!opened && now - opened.t < 400 && (opened.from !== location.href || (opened.what !== what(e.target) && !e.target.closest('[data-a=skip]') && Math.hypot(e.clientX - opened.x, e.clientY - opened.y) < 30))) };   // (the second of a double tap, on what the first one brought under the finger)
   }, { capture: true, passive: true });
   addEventListener('pointermove', (e) => { if (tap && e.isPrimary && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap.no = true; }, { capture: true, passive: true });
   addEventListener('scroll', (e) => { const now = Date.now(); rolled = [...rolled.filter(([el, t]) => el !== e.target && now - t < 100), [e.target, now]]; }, { capture: true, passive: true });
