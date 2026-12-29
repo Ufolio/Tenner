@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.95.1';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.95.2';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -69,8 +69,8 @@
       made = Date.parse(trending.generatedAt) || 0; flix = {}; each(trending.services, (x) => { if (/^\d{4}-\d\d-\d\d$/.test(x.flix?.date) && Array.isArray(x.flix.of)) flix[x.key] = x.flix; });
       const byName = (x, type) => { const n = fold(clean(x.title)); for (const t of T.values()) if (t.type === type && fold(t.title) === n) return t; return null; };   // a chart entry Netflix names but TMDB has no number for
       const row = (l, type, s) => { const out = [], had = new Set(); let n = 0; each(l, (x) => { const t = chartItem({ ...x, type }) || byName(x, type); if (t && had.has(t.k)) return; n++; if (!t || !t.img) return; had.add(t.k); if (s) { on(t, s); if (url(x.url)) (t.at ||= {})[s] = x.url; } out.push({ k: t.k, n, mv: x.mv }); });   // n: its real place, even when one above it can't be shown
-        // Netflix can list a show twice (two seasons): the next most popular on that service makes it up to ten
-        if (out.length && n < 10 && s && !flix[s]?.of.includes(type)) out.push(...[...T.values()].filter((t) => t.type === type && t.img && t.s.includes(s) && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 10 - n).map((t) => ({ k: t.k, n: ++n })));
+        // a service can name the same title twice: the next most popular on that service makes it up to ten, and under FlixPatrol's name the chart says that's ours (own)
+        if (out.length && n < 10 && s) out.push(...[...T.values()].filter((t) => t.type === type && t.img && t.s.includes(s) && t.due !== s && !t.soon && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 10 - n).map((t) => ({ k: t.k, n: ++n, own: !!flix[s]?.of.includes(type) })));
         return out.slice(0, 10); };
       for (const s of each(trending.services, (x) => x)) ch[s.key] = { tv: row(s.tv, 'tv', s.key), movie: row(s.movie, 'movie', s.key) };
       for (const [w, l] of Object.entries(trending.ranks || {})) ranks[w] = new Map((Array.isArray(l) ? l : []).map((id, i) => [w[0] + id, i]));
@@ -286,7 +286,7 @@
   const lead = () => mine.length > 1 ? 'mine' : mine[0] || 'all';   // the chart Home and Top 10 open with: the UK's, or your own as soon as you pick any
   const tenKey = () => s.svc === 'mine' ? lead() : s.svc || lead();
   const chart = (k, kind) => (k === 'mine' ? blend(kind) : ch[k]?.[kind] || []).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t));
-  const numOf = (k, t) => (ch[k]?.[t.type] || []).find((x) => x.k === t.k)?.n || 0;   // a title's place in a chart, 0 when it's not there
+  const numOf = (k, t) => (ch[k]?.[t.type] || []).find((x) => x.k === t.k && !x.own)?.n || 0;   // a title's place in a chart, 0 when it's not there (or only there to make ten)
   const kinds = () => s.kind ? [s.kind] : ['tv', 'movie'], W = { tv: 'Show', movie: 'Film' };
   const order = () => S.filter(([k]) => mine.includes(k)).map(([k]) => k);
   let popKey = '', popList = [];
@@ -689,7 +689,8 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     if (both(k)) return SVCS().some((x) => flixed(x, w)); const is = !!flix[k]?.of.includes(w), since = data.ten?.from?.[`${k}:${w}`];
     return s.day === 'week' ? is || gap(since, today()) < 7 : s.day && s.day < since ? !is : is;
   };
-  const byFlix = (k, w) => flixed(k, w) ? `. ${both(k) ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from ${FLIXA(FLIXES[k] || 'streaming')}${both(k) || s.day ? '' : `, ${low(flix[k].at?.[w] || flix[k].date)}`}` : both(k) ? '' : k === 'netflix' && (s.day || data.trending.services.find((x) => x.key === k)?.official) ? '. Netflix’s own weekly Top 10' : `. Worked out by Tenner ${flixed('all', w) ? `with ${FLIXA('streaming')} and` : 'from'} what’s popular in the UK`;   // a service with no Top 10 of its own: a place in another's lifts a title there too (rankUK)
+  const oursIn = (k, w) => { const l = (ch[k]?.[w] || []).filter((x) => x.own).map((x) => `No. ${x.n}`); return l.length ? `. ${l.join(' and ')} ${l.length > 1 ? 'are' : 'is'} Tenner’s own pick, to make ten` : ''; };
+  const byFlix = (k, w) => flixed(k, w) ? `. ${both(k) ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from ${FLIXA(FLIXES[k] || 'streaming')}${both(k) || s.day ? '' : `, ${low(flix[k].at?.[w] || flix[k].date)}${oursIn(k, w)}`}` : both(k) ? '' : k === 'netflix' && (s.day || data.trending.services.find((x) => x.key === k)?.official) ? '. Netflix’s own weekly Top 10' : `. Worked out by Tenner ${flixed('all', w) ? `with ${FLIXA('streaming')} and` : 'from'} what’s popular in the UK`;   // a service with no Top 10 of its own: a place in another's lifts a title there too (rankUK)
   // the day today's charts are from: today, unless Tenner's been offline, or its hourly job stopped, for more than a day
   const madeOn = () => made && Date.now() - made > DAY ? iso(made) : today(), asOf = () => { const d = low(madeOn()); return /^\d/.test(d) ? `on ${d}` : d; }, dayOn = (d) => d || madeOn() !== today() ? `, ${when(d || madeOn())}` : ' Today';   // (dayOn: the end of a heading)
   const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${low(s.day)}` : `Updated ${ago(made)}`;

@@ -335,7 +335,8 @@ export async function useFlix(data, flix, cands) {
     for (const type of ['tv', 'movie']) {
       const l = c[type].map(([id, title]) => want.get(`${type}${id || title}`).it || { id: `fp-${norm(title)}`, type, title, year: null, overview: '', rating: null, popularity: 0, poster: null, backdrop: null });
       const lost = l.filter((x) => typeof x.id !== 'number'); if (l.length < 5 || lost.length > 2) { if (l.length) warn('FlixPatrol', `${s.key} ${type}: TMDB doesn’t know ${lost.map((x) => x.title).join(', ')}`); continue; }
-      const own = s.official ? s[type] : []; s[type] = l.map((x) => { const o = own.find((y) => y.id === x.id); return { ...x, ...(o ? Object.fromEntries(['season', 'weeks', 'url'].filter((f) => o[f]).map((f) => [f, o[f]])) : {}) }; });
+      const own = s.official ? s[type] : [], once = l.filter((x, i) => l.findIndex((y) => y.id === x.id) === i);   // (they can list a title twice: Endgame at 6 and 10)
+      s[type] = once.map((x) => { const o = own.find((y) => y.id === x.id); return { ...x, ...(o ? Object.fromEntries(['season', 'weeks', 'url'].filter((f) => o[f]).map((f) => [f, o[f]])) : {}) }; });
       if (s.kept) { delete s.kept[type]; if (!Object.keys(s.kept).length) delete s.kept; } used.push(type);
     }
     if (used.length) s.flix = { date: c.date, at: c.at, of: used };
