@@ -330,8 +330,8 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 @media(max-width:760px){.advent{margin:0 -16px;border-radius:0;padding:56px 16px 80px}.doors{grid-template-columns:repeat(4,1fr);gap:9px}.app .door.last:not(.now){grid-row:7/9}.app .day .door.now{aspect-ratio:5/3}.app .count h2{font-size:28px}.clock{width:100%}.clock span{flex:1;min-width:0}.leaf b{font-size:27px}.now .leaf b,.last .leaf b{font-size:62px}.leaf i{right:9px;width:7px;height:7px}}
 /* Phones: the page runs under a glass header and tab bar, and the header folds to the services as you scroll down */
 @media(max-width:760px){
-.app{--m:16px;--g:12px;--n:3;--sa:max(8px,env(safe-area-inset-top));--hd:calc(var(--sa) + 44px);--tl:max(12px,env(safe-area-inset-bottom) - 8px);--tb:calc(68px + var(--tl))}.app.tools:not(.slimmed){--hd:calc(var(--sa) + 112px)}
-.top{transition:transform .32s cubic-bezier(.3,.8,.3,1)}.mob{padding-top:var(--sa)}.top.slim .tool{display:none}
+.app{--m:16px;--g:12px;--n:3;--sa:max(4px,env(safe-area-inset-top));--hd:calc(var(--sa) + 48px);--tl:max(12px,env(safe-area-inset-bottom) - 8px);--tb:calc(68px + var(--tl))}.app.tools:not(.slimmed){--hd:calc(var(--sa) + 116px)}
+.top{transition:transform .32s cubic-bezier(.3,.8,.3,1)}.mob{padding-top:var(--sa);padding-bottom:4px}.top.slim .tool{display:none}
 .top:has(*):before{transition:opacity .25s ease}
 .mob{transition:opacity .22s ease,visibility .22s}
 .fold .top:not(.slim){transform:translateY(-44px)}.fold .top:not(.slim) .mob{opacity:0;visibility:hidden}
@@ -901,7 +901,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 /* and without :has() (Chrome before 105, Firefox before 121) */
 @supports not selector(:has(a)){.app{--hd:64px;height:100vh}.ten{--rung:clamp(56px,calc((100vh - 276px)/10),96px);min-height:100vh}.ten-p{height:100vh}.ps{position:relative}
 .top:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--win)}.app:not(.down) .top.over:before{opacity:0}
-@media(max-width:760px){.app{--hd:calc(var(--sa) + 112px)}.app:not(.down) .top.over{--ink:#fff;--accink:#fff;--ctl2:rgba(255,255,255,.22);color:#fff}}}
+@media(max-width:760px){.app{--hd:calc(var(--sa) + 116px)}.app:not(.down) .top.over{--ink:#fff;--accink:#fff;--ctl2:rgba(255,255,255,.22);color:#fff}}}
 /* Family Mode and Filter, when on, draw as big as Top 10's (36), with the full 44 to tap */
 @media(max-width:760px){.app .mob :is(.fam,.flt-b.on){background-clip:content-box;padding:4px}.fil .toast{bottom:88px}}   /* and the filters' note stays above Reset and Done */
 /* a phone on its side: Top 10's picture fades in one go, as there's no height for three */
