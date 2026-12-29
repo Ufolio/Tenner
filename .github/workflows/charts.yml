@@ -21,6 +21,7 @@ jobs:
   charts:
     if: github.ref == 'refs/heads/main'
     concurrency: { group: charts, cancel-in-progress: false }   # one at a time (here, not on the whole file, so a new run can't push the daily check out of the queue)
+    outputs: { go: '${{ steps.gate.outputs.go }}' }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -178,6 +179,32 @@ jobs:
             if (due(old)) { console.log("::error title=The chart is stuck::TMDB has not given a chart for " + Math.floor(old / 60) + " hours"); stop(); }
             if (due(behind)) { console.log("::error title=The site is not updating::Cloudflare is " + Math.floor(behind / 60) + " hours behind the live-site branch"); stop(); }
           '
+
+  # Each hour's charts, and every page, opened in a real browser once they're out: a repeat in a chart, one without its ten, buttons
+  # on two lines, anything off the edge. Two looks, three minutes apart, so an update halfway out says nothing. A fault that lasts is said twice a day.
+  look:
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.charts.outputs.go == 'yes' }}
+    needs: charts
+    concurrency: { group: look, cancel-in-progress: true }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with: { ref: live-site, persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444   # v5.0.0
+        with: { node-version: 24 }
+      - name: Does everything look right?
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          (unset GH_TOKEN; npm install --prefix "$RUNNER_TEMP/kit" --ignore-scripts --no-audit --no-fund --silent playwright-core@1.63.0)
+          for i in 1 2; do
+            sleep $((i * 90))   # the update is still going out
+            (unset GH_TOKEN; NODE_PATH="$RUNNER_TEMP/kit/node_modules" CHROME="$(command -v google-chrome)" node scripts/check-look.mjs) && exit 0
+          done
+          told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?status=failure&created=%3E%3D$(date -u -d '12 hours ago' +%FT%TZ)" --jq '.workflow_runs[].id' | while read -r id; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.conclusion == "failure").name'; done | grep -cx 'Does everything look right?') || told=0
+          [ "${told:-0}" = 0 ] || { echo "::warning title=Something still looks wrong::Already said in the last twelve hours: see the lines marked FAIL"; exit 0; }
+          echo "::error title=Something looks wrong on Tenner::See the lines marked FAIL"; exit 1
 
   # GitHub pauses scheduled workflows after 60 days without a commit; re-enabling it every run keeps it going
   awake:
