@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.29';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.30';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -60,7 +60,7 @@
   // what one bad file can't stop: the rest is still drawn
   const sure = (f) => { try { f(); } catch (e) { console.error(e); } };
   function build() {
-    for (const n in inbox) { data[n] = inbox[n]; delete inbox[n]; } const { trending, browse, featured, titles } = data, more = data['browse-more'];
+    stock++; for (const n in inbox) { data[n] = inbox[n]; delete inbox[n]; } const { trending, browse, featured, titles } = data, more = data['browse-more'];
     if (browse) {
       genres = Object.fromEntries(Object.entries(browse.genres || {}).filter(([, g]) => typeof g === 'string'));
       each(browse.items, (x) => { const t = put(`${x.t[0]}${x.i}`, { title: clean(x.n), year: +(x.d || '').slice(0, 4) || null, date: x.d, r: x.r, pop: x.p, img: file(x.img), g: (x.g || []).map((g) => genres[g]).filter(Boolean), xm: x.xm, v: x.v }); if (x.r) t.r = x.r; if (x.p) t.pop = x.p; (x.s || []).forEach((s) => on(t, s)); });
@@ -74,7 +74,7 @@
         return out.slice(0, 10); };
       for (const s of each(trending.services, (x) => x)) ch[s.key] = { tv: row(s.tv, 'tv', s.key), movie: row(s.movie, 'movie', s.key) };
       for (const [w, l] of Object.entries(trending.ranks || {})) ranks[w] = new Map((Array.isArray(l) ? l : []).map((id, i) => [w[0] + id, i]));
-      for (const g of trending.gaps || []) if (g.on && T.has(g.k)) T.get(g.k).ch = g.on;   // the free channel it's on, while TMDB hasn't said
+      for (const g of each(trending.gaps, (x) => x)) if (g.on && T.has(g.k)) T.get(g.k).ch = g.on;   // the free channel it's on, while TMDB hasn't said
       ch.all = { tv: row(trending.overall?.tv, 'tv'), movie: row(trending.overall?.movie, 'movie') }; ch.world = { tv: row(trending.world?.tv, 'tv'), movie: row(trending.world?.movie, 'movie') };
     }
     if (featured) feat = each(featured.items, (x) => { const t = chartItem(x); if (t) { (x.on || []).forEach((s) => on(t, s)); if (x.lg) put(t.k, { lg: file(x.lg) }); } return t?.k; });
@@ -108,14 +108,14 @@
   function detail(k, d) { if (d.c === 'R18') delete d.c; const was = T.get(k)?.info; if (d.dl === undefined && was?.dl && d.nx) { d.dl = was.dl; d.us = was.us; d.nx = [ukDay(d.nx[0], d), ...d.nx.slice(1)]; } const t = put(k, { g: d.g, rt: d.rt, c: d.c, sz: d.sz, tr: d.tr, lg: file(d.lg), bd: file(d.bd), ov: d.ov, tl: d.tl }); for (const f of ['sz', 'rt', 'c']) if (d[f]?.length || d[f] > 0) t[f] = d[f]; t.info = d; if (t.lg && logos.get(k)?.none) logos.delete(k); return t; }
   const lost = new Set();   // files that wouldn't load: the pages that need them say so, and they're tried again
   const inbox = {};   // the hourly files wait here until build() takes them in, so no page is drawn from half of them
-  const load = async (n, to = inbox) => { try { const early = n === 'featured' && await window.tnLead; if (early) window.tnLead = null; const r = !early && await fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }), d = early || (r.ok ? await r.json() : null); if (!d || typeof d !== 'object' || !Object.keys(d).length) throw new Error(n); to[n] = tidy(d); lost.delete(n); } catch { lost.add(n); } };
+  const load = async (n, to = inbox) => { try { const early = n === 'featured' && await window.tnLead; if (early) window.tnLead = null; const r = !early && await fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }), d = early || (r.ok ? await r.json() : null); if (!d || typeof d !== 'object' || !Object.keys(d).length) throw new Error(n); to[n] = n === 'all' ? d : tidy(d); lost.delete(n); } catch { lost.add(n); } };
   const breath = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); });   // once what's been drawn is on the screen (a hidden tab draws nothing, so it doesn't wait)
   async function loadAll() {
     loadedAt = Date.now(); const first = !made;
     const get = (l) => Promise.all(l.map((n) => load(n))), soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 1500, 'slow'))]);   // one slow file doesn't hold up the pages the others are for
     const lead = get(['trending', 'featured', 'browse']); await soon(lead); sure(build); if (first && s.view === 'home') sure(() => { const h = pickHeroes(); if (h) fetchPic(h); }); draw();   // (its big picture sets off before the page is drawn)
     const rest = Promise.all([lead, get(['new', 'titles', 'browse-more', 'prices', 'cinema', 'honours', 'trakt', 'picks'])]);
-    if (await soon(rest) === 'slow') { sure(build); draw(); await rest; }
+    while (await soon(rest) === 'slow') if (Object.keys(inbox).length) { sure(build); draw(); }   // (what's come so far goes up while the slow ones are still on their way)
     // Home's big picture goes up before the rest is taken in, and that's done a piece at a time: a slower computer never stops for all of it at once
     if (first && s.view === 'home' && heroes[hi]) await Promise.race([fetchPic(heroes[hi]).wait.then(breath), new Promise((r) => setTimeout(r, 1200))]);
     sure(build); await breath(); sure(readPicks); settledData = true; pics.clear(); await breath(); opening = first && !goal && body.scrollTop < 24; draw(); warm();
@@ -142,14 +142,14 @@
     if (!c) { full = -1; lost.add('all'); draw(); setTimeout(() => { if (full < 0) { full = 0; draw(); } }, 6e4); return; }
     const breathe = () => new Promise((r) => setTimeout(r));
     for (let i = 0; i < c.n; i++) { if (i % 64 === 63 && performance.now() - at > 8) { await breathe(); at = performance.now(); } const t = c.read(i); if (t?.far) l.push(t); }   // a little at a time, so the page never sticks
-    for (const t of l) T.set(t.k, t); far = l; full = 2;
+    for (const t of l) T.set(t.k, t); far = l; full = 2; stock++;
     for (const f of [popular, ...s.view === 'browse' ? [everything, wall, ...groups.map((g) => () => setsIn(g))] : []]) { await breathe(); f(); }   // and what counts them all, each on its own and kept, so drawing them is quick
     draw();
   }
   // the day's picks from it, for Home and New: a small file, so those pages needn't wait for the big one
   let chosen = {}, added = [], today3 = {};   // today3: which rows suit the time of year, for today and the next two days
   function readPicks() {
-    const c = columns(data.picks); if (!c) return; for (let i = 0; i < c.n; i++) { const t = c.read(i); if (t) T.set(t.k, t); }
+    const c = columns(data.picks); if (!c) return; for (let i = 0; i < c.n; i++) { const t = c.read(i); if (t) T.set(t.k, t); } stock++;
     chosen = data.picks.rows || {}; today3 = data.picks.on || {}; added = each(data.picks.added, ([k, date, on]) => ({ k, date, on })); delete data.picks;
   }
   const pickOf = (id, had) => { const no = st.swipes.live(), l = few(each((chosen[id] || []).filter((k) => typeof k === 'string' && !had.has(k)), (k) => T.get(k)).filter((t) => ok(t) && !t.soon && !savedSet.has(t.k) && !seen(t.k) && !st.stars.has(t.k) && !no[t.k]).slice(0, 18)); l.forEach((t) => had.add(t.k)); return l; };   // had: what the page has shown, so nothing's in two rows
@@ -176,7 +176,7 @@
   const nowOn = (x) => [...(x?.f || []), ...(x?.fr || [])].map((id) => { const n = prov[id]?.[0], s = S.find((v) => v[1] === brand(n)); return s ? s[0] : FREE.has(n) ? 'free' : ''; }).filter(Boolean);
   function got(path, d) {
     const [, what, k] = path.split('/');
-    if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { x.c = T.get(k).c || x.c; /* the rating the lists went by, or Family Mode could show a title and then hide its page */ const t = detail(k, x), far = t.far; if (far) t.s = []; for (const v of nowOn(x)) on(t, v); t.far = far; } }
+    if (what === 'title' && d.info) { Object.assign(prov, d.providers); const i = d.info; put(k, { title: i.title, year: +i.year || null, ov: i.overview, r: +i.rating || 0, img: file(i.poster), bd: file(i.backdrop) }); const x = d.items?.[k]; if (x) { x.c = T.get(k).c || x.c; /* the rating the lists went by, or Family Mode could show a title and then hide its page */ const t = detail(k, x), far = t.far, was = `${t.s}`; if (far) t.s = []; for (const v of nowOn(x)) on(t, v); t.far = far; if (`${t.s}` !== was) stock++; } }
     if (path.startsWith('/search')) each(d.results, (x) => { const had = T.has(x.k), t = put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.backdrop), ov: x.overview }); if (!had) t.far = true; });   // (nobody's told us its rating either)
     if (what === 'more') { each(d.like, card); if (d.col) d.col.name = latin(d.col.name); each(d.seasons, (v) => { v.name = latin(v.name); }); }
     if (what === 'credits') for (const l of [d.cast, d.crew]) each(l, (x) => { x.role = part(x.role); });
@@ -255,11 +255,14 @@
   const came = history.length > 1 && document.referrer.startsWith(`${location.origin}/list`);   // worked out as the page opens: a new tab has nothing behind it
   const back = () => { if (history.state?.n || came) history.back(); else if (s.view === 'browse' && s.genre) { s.genre = ''; go('#browse'); } else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : s.view === 'collection' ? '#collections' : ''); };
   const plain = () => { if (!s.hall && !s.filt && location.hash.startsWith('#browse/')) history.replaceState(history.state, '', base() + '#browse'); };   // a phone can change the genre a link came with
+  // a trailer, the chart's picture, or the code for another device: it's one step in the browser's history, so Back closes only that
+  let popped = null, layerN = 0; const popup = window.tnFrame.step = (d) => { place(); history.pushState({ ...history.state, n: layerN = (history.state?.n || 0) + 1 }, ''); popped = d; d.addEventListener('close', () => { d.remove(); if (popped === d) history.back(); }); window.tnFrame.show(d); };
   addEventListener('popstate', () => {
-    $('dialog.film')?.shut();
-    if (s.filt) { s.filt = false; plain(); place(); draw(); return; }
+    const one = (history.state?.n || 0) === layerN - 1;   // more than one step at once (Back held down) goes on to that page
+    if (popped) { const d = popped; popped = null; d.shut(); if (one) return; }
+    if (s.filt) { s.filt = false; if (one) { plain(); place(); draw(); return; } }
     if ((s.sheet || s.cine) && location.href === under) { s.sheet = false; s.cine = ''; draw(); return; }   // the page beneath hasn't moved
-    const same = route(); if (s.cine) { under = ''; regenre(); } if (s.sheet || s.cine || same) { draw(); return; }
+    const same = route(); if (s.cine) { under = ''; regenre(); } if (s.sheet || s.cine || same) { draw(); if (!s.sheet && !s.cine) setTimeout(() => { if (document.activeElement === document.body) land(history.state?.at, history.state?.nth); }, 300); return; }   // (once a popup's gone, back to the link it came from)
     regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
     unslide(); reslide(history.state?.rows);
     land(history.state?.at, history.state?.nth);
@@ -275,8 +278,8 @@
   const inGenre = (t, g = s.genre) => !g || (g in HALLS ? hallsIn(t.g).has(g) : t.g.includes(g));
   const slug = (g) => g.toLowerCase().replace(/[^a-z]+/g, '-');
   let P = st.prefs.get(), mine = [],   /* the services switched on at the top: nothing is every one of them */
-    savedSet = new Set(), keptSet = new Set(), seenMap = {}, hiddenMap = {}, prog = {};
-  function remember() { P = st.prefs.get(); const l = st.services.get(); mine = S.map(([k]) => k).filter((k) => l.includes(k)); if (mine.length === S.length) mine = []; savedSet = new Set(st.saved.all().map((x) => x.k)); seenMap = st.seen.map(); keptSet = new Set(st.saved.due().map((x) => x.k).filter(seen)); hiddenMap = st.hidden.map(); prog = st.progress.all(); }
+    savedSet = new Set(), keptSet = new Set(), seenMap = {}, hiddenMap = {}, hiddenN = '', prog = {};
+  function remember() { P = st.prefs.get(); const l = st.services.get(); mine = S.map(([k]) => k).filter((k) => l.includes(k)); if (mine.length === S.length) mine = []; savedSet = new Set(st.saved.all().map((x) => x.k)); seenMap = st.seen.map(); keptSet = new Set(st.saved.due().map((x) => x.k).filter(seen)); hiddenMap = st.hidden.map(); hiddenN = `${Object.keys(hiddenMap).length},${Object.values(hiddenMap).filter((x) => x?.[0]).length}`; prog = st.progress.all(); }
   const seen = (k) => !!seenMap[k]?.[0];
   // the lock at the top of Home: only titles rated U or PG, anywhere on Tenner. One without a UK rating stays hidden. Kept on this device
   let locked = st.get('tenner-lock') === '1';
@@ -297,13 +300,13 @@
   const numOf = (k, t) => (ch[k]?.[t.type] || []).find((x) => x.k === t.k && !x.own)?.n || 0;   // a title's place in a chart, 0 when it's not there (or only there to make ten)
   const kinds = () => s.kind ? [s.kind] : ['tv', 'movie'], W = { tv: 'Show', movie: 'Film' };
   const order = () => S.filter(([k]) => mine.includes(k)).map(([k]) => k);
-  let popKey = '', popList = [];
+  let popKey = '', popList = [], stock = 0;   // stock: goes up when what's streaming changes (not when search hears of a title nobody streams), so the long lists are only made again then
   function popular() {   // what's out now, the charts first, then by how much it's being watched
     const id = popId(s.genre);
     if (id === popKey) return popList;
     popKey = id; return popList = ranked();
   }
-  const popId = (g) => [today(), mine, s.kind, g, P.no18, locked, T.size, made, data.titles ? 1 : 0, Object.keys(hiddenMap).length, Object.values(hiddenMap).filter((x) => x?.[0]).length].join('|');
+  const popId = (g) => [today(), mine, s.kind, g, P.no18, locked, stock, hiddenN].join('|');
   function ranked() {
     const rank = new Map(), from = mine.length ? mine : ['all', ...S.map((x) => x[0])]; if (mine.length > 1) for (const w of ['tv', 'movie']) blend(w).forEach((x, i) => rank.set(x.k, i));
     for (const c of from) for (const w of ['tv', 'movie']) (ch[c]?.[w] || []).forEach((x, i) => { const v = i + (c === 'all' || mine.length === 1 ? 0 : 10); if (!(rank.get(x.k) <= v)) rank.set(x.k, v); });
@@ -457,7 +460,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
     const top = leads(), pin = top || (pinned() && ok(T.get(PIN.k)) && T.get(PIN.k)); if (pin && (top || ![...out.keys()].slice(0, 8).includes(pin.k))) { const l = [...out].filter(([k]) => k !== pin.k); l.splice(top ? 0 : 2, 0, [pin.k, pin]); out.clear(); for (const [k, t] of l) out.set(k, t); }
     for (const t of pl) { if (out.size >= 8) break; out.set(t.k, t); }
     const one = mine.length && kinds().flatMap((w) => chart(lead(), w)).find((x) => x.t.bd && x.t.ov)?.t; if (one && one !== top) { const l = [...out.values()].filter((t) => t !== one); l.splice(top ? 1 : 0, 0, one); out.clear(); for (const t of l) out.set(t.k, t); }   // yours start with your No. 1: the first of your charts with a picture and a story to show
-    const was = heroes[s.hero]?.k, had = heroes.includes(top) || (!top && (!one || heroes.includes(one))); heroes = [...out.values()].filter((t) => t.bd && (t.ov || t === pin)).slice(0, 8);
+    const was = heroes[s.hero]?.k, had = top ? heroes[0] === top : !one || heroes.includes(one); heroes = [...out.values()].filter((t) => t.bd && (t.ov || t === pin)).slice(0, 8);
     const at = heroes.findIndex((t) => t.k === was); if (!had) s.hero = 0; else if (at >= 0) s.hero = at; else if (heroes.length) s.hero %= heroes.length;
     if (window.tnFirst && heroes.length) { const n = heroes.findIndex((t) => t.k === window.tnFirst); window.tnFirst = ''; if (!top && n >= 0) s.hero = n; }   // the one index.html has already sent for
     hi = Math.min(s.hero, Math.max(0, heroes.length - 1));
@@ -550,7 +553,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   }
   function halls() {
     const l = wall(), c = spans(l.length);
-    return l.length ? `<div class="halls" data-k="halls">${l.map((x, i) => { const to = `#browse/${slug(x.name)}`, pic = x.t ? `${IMG}${c[i] ? 'w1280' : 'w780'}${x.t.bd}` : ''; return `<a class="hall ${c[i]}" data-k="${slug(x.name)}" href="${to}" ${act('go', to)}>${x.t ? `<span class="hall-g" style="background-image:url(${pic})"></span>` : ''}<span class="hall-b">${x.t ? im(pic) : ''}<span class="hall-l"></span><span class="hall-t"><b>${esc(x.name)}</b><i>${many(x.n, 'title')}</i></span></span></a>`; }).join('')}</div>` : '';
+    return l.length ? `<div class="halls" data-k="halls"${small.matches ? '' : ' data-h="Genres"'}>${l.map((x, i) => { const to = `#browse/${slug(x.name)}`, pic = x.t ? `${IMG}${c[i] ? 'w1280' : 'w780'}${x.t.bd}` : ''; return `<a class="hall ${c[i]}" data-k="${slug(x.name)}" href="${to}" ${act('go', to)}>${x.t ? `<span class="hall-g" style="background-image:url(${pic})"></span>` : ''}<span class="hall-b">${x.t ? im(pic) : ''}<span class="hall-l"></span><span class="hall-t"><b>${esc(x.name)}</b><i>${many(x.n, 'title')}</i></span></span></a>`; }).join('')}</div>` : '';
   }
   // a genre leans towards the pointer, with light on it where the pointer is. x and y: where on it, -1 to 1; o: how far it's lifted
   const leans = new Map(); let leanAt = 0;
@@ -662,7 +665,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // ---------- Top 10: earlier days, how each title got here, today's changes, Pick for Me and the picture to share ----------
   // data/ten.json holds every chart for the last 30 days. It's only asked for here, and a new copy comes with new charts
   let tenAt = 0;
-  function tenDays() { if (tenAt === made || !made) return; tenAt = made; fetch('data/ten.json', { signal: AbortSignal.timeout?.(6e4) }).then((r) => r.ok ? r.json() : null).then((d) => { if (!d?.days) throw 0; data.ten = d; Object.entries(d.x || {}).forEach(([k, [title, year, img]]) => { if (/^[mt]\d+$/.test(k) && !T.has(k)) put(k, { title: clean(title), year, img: file(img) }); }); draw(); }).catch(() => { data.ten ||= {}; draw(); setTimeout(() => { tenAt = 0; draw(); }, 3e4); }); }
+  function tenDays() { if (tenAt === made || !made) return; tenAt = made; fetch('data/ten.json', { signal: AbortSignal.timeout?.(6e4) }).then((r) => r.ok ? r.json() : null).then((d) => { if (!d?.days) throw 0; for (const k in d.days) if (!d.days[k] || typeof d.days[k] !== 'object') delete d.days[k]; data.ten = d; Object.entries(d.x || {}).forEach(([k, [title, year, img]]) => { if (/^[mt]\d+$/.test(k) && !T.has(k)) put(k, { title: clean(title), year, img: file(img) }); }); draw(); }).catch(() => { data.ten ||= {}; draw(); setTimeout(() => { tenAt = 0; draw(); }, 3e4); }); }
   const dayList = () => Object.keys(data.ten?.days || {}).sort(), onDay = (d, k, w) => (data.ten?.days?.[d]?.[`${k}:${w}`] || []).filter((x, i, l) => x && l.indexOf(x) === i),   /* (Netflix can name two seasons of one show: those under the second move up a place) */ gap = (a, b) => (Date.parse(b) - Date.parse(a)) / DAY;
   const dayBefore = (d, k, w) => { const b = dayList().filter((x) => x < d).pop(), over = (o) => o && b < o && d >= o; return b && gap(b, d) <= 2 && !(k !== 'netflix' && over(data.ten.uk)) && !over(data.ten.from?.[`${k}:${w}`]) ? b : ''; };   // (not across a change in how the charts are ordered, or where one comes from)
   const nowOf = (k, w) => ch[k]?.[w] || [];
@@ -700,7 +703,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     return `<div class="news" role="group" aria-label="What’s changed">${h.length ? h.join('') : l.length && before ? '<p class="dim">No changes since the day before.</p>' : ''}</div>`;
   }
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5.5 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.6 7.7A15.7 15.7 0 0 0 3 12s3.5 6 9 6a9.3 9.3 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>', MIX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c2 0 3.3-1.600 4.4-3.5M13.600 9.500C14.600 8 15.800 7 17.500 7H21M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500"/></svg>';
-  const days = () => pop('day', s.day, [['', madeOn() === today() ? 'Today' : 'Latest'], ['week', 'This Week'], ...dayList().filter((d) => d < today() && Object.values(data.ten.days[d]).flat().every((k) => k?.[0] === 'x' || T.has(k))).reverse().map((d) => [d, when(d)])], 'Which day’s chart');
+  const days = () => pop('day', s.day, [['', madeOn() === today() ? 'Today' : 'Latest'], ['week', 'This Week'], ...dayList().filter((d) => d < today() && (d === s.day || onDay(d, tenKey(), s.show || s.kind || 'tv').length) && Object.values(data.ten.days[d]).flat().every((k) => k?.[0] === 'x' || T.has(k))).reverse().map((d) => [d, when(d)])], 'Which day’s chart');
   const tenName = (k, w) => `Top 10 ${k === 'free' ? 'Free ' : ''}${W[w]}s${k === 'all' ? ' in the UK' : k === 'free' ? '' : ` on ${NAME[k]}`}`, onAt = (k) => k === 'all' ? 'in the UK' : k === 'free' ? 'for the free channels' : `on ${NAME[k]}`;
   const which = () => pop('svc', tenKey(), [['all', 'All Services'], ...S], 'Whose chart'), showSeg = () => seg('show', s.show || s.kind || 'tv', [['tv', 'Shows'], ['movie', 'Films']], 'Shows or films');   // the way from one chart to another
   // on computers, Top 10 has a notch in place of the strip along the top: always there, in the middle, with the page moving behind it
@@ -744,7 +747,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     if ($('.card-out')) { URL.revokeObjectURL(src); return; }   // a double click asks twice
     const d = document.createElement('dialog'); d.className = 'film card-out'; d.setAttribute('aria-label', 'Share this chart');
     d.innerHTML = `<img src="${src}" alt="A picture of the Top 10"><div><button type="button" class="btn" data-x="done">Done</button><a class="btn${able ? '' : ' pri'}" href="${src}" download="tenner-top-10.png">Save Picture</a>${able ? '<button type="button" class="btn pri" data-x="share">Share</button>' : ''}</div>`;
-    const shut = window.tnFrame.soft(d); d.addEventListener('close', () => { d.remove(); URL.revokeObjectURL(src); }); d.addEventListener('click', (e) => { const x = e.target.dataset.x; if (x === 'share') navigator.share({ files: [file] }).catch(() => {}); else if (x) shut(); }); window.tnFrame.show(d);
+    const shut = window.tnFrame.soft(d); d.addEventListener('close', () => URL.revokeObjectURL(src)); d.addEventListener('click', (e) => { const x = e.target.dataset.x; if (x === 'share') navigator.share({ files: [file] }).catch(() => {}); else if (x) shut(); }); popup(d);
   }
   const SVCS = () => S.map(([k]) => k), where = (k) => k === 'all' ? 'In the UK' : k === 'free' ? 'Free to Watch' : `On ${NAME[k]}`;
   // on phones, four things worth knowing, the day's changes first and then what's always true: [heading, title, which chart (not said when they're all from `one`), what to say]
@@ -935,7 +938,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       return `<main class="page" data-k="set-${c.id}">${setPic(c) ? `<div class="set big">${im(`${IMG}w780${setPic(c)}`)}<span><h1>${esc(c.name)}</h1></span></div>` : `<h1>${esc(c.name)}</h1>`}<p class="dim count-l" role="status">${n}</p>${got}</main>`;
     },
     browse() {
-      if (!data.browse) return wait('Browse', 'browse');
+      if (!data.browse) return wait('Browse', 'browse', s.genre || s.q ? '' : `<main class="page" data-k="br"><div class="hd"><h1>Browse</h1></div>${ghosts()}${behind() || '<div class="hero behind"></div>'}</main>`);
       loadFull(); let words = s.q.trim(), q = fold(words) || words.toLowerCase(); let l = everything(), people = [], busy = false, failed = false;
       if (q) {
         const id = `${popId(s.genre)}|${full}|${q}`;
@@ -946,7 +949,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
         if (nearAs !== words) { words = nearAs; q = fold(words) || words.toLowerCase(); }
         if (q.length > 1) {   // (the search service is asked once you pause)
           const r = typing ? undefined : ask(`/search?q=${encodeURIComponent(words)}`), p = typing ? null : ask(`/people?q=${encodeURIComponent(words)}`); busy = r === undefined; failed = r === null;
-          const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = merge(near, more, q); if (!busy) l = [...new Set([...slips(T.values(), T.size, q, l).filter(okAny), ...l])];
+          const more = (r?.results || []).map((x) => T.get(x.k)).filter(okAny); l = merge(near, more, q); if (!busy) l = [...new Set([...slips(T.values(), stock, q, l).filter(okAny), ...l])];
           people = (p?.results || []).filter((x) => x.photo && x.pop > 1).slice(0, 8);
           l = series(l, [...setOf.values()], (k) => { const t = T.get(k); return okAny(t) ? t : null; }, q);
         } else l = near;
@@ -965,7 +968,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => hit(c.name, q) > 1 && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
       // on phones the choices are in Filter, and the genres are a row of pictures to tap
       const head = `<main class="page" data-k="br"><div class="hd"><h1>${small.matches && s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>${band()}${find}`;   // (the promo goes above the search box: the owner's choice)
-      if (small.matches) return `${head}${q ? '' : genreRow()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l">${count}</p>${got}${behind()}</main>`;
+      if (small.matches) return `${head}${q ? '' : genreRow()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l" data-h="${q ? 'Results' : esc(s.genre) || 'All Titles'}">${count}</p>${got}${behind()}</main>`;
       // the wall, then everything; a search puts what it finds in their place
       return `${head}${q ? folk + named : s.genre ? '' : setRow() + halls()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${tools}</div></div>${got}</section>${behind()}</main>`;
     },
@@ -1298,10 +1301,10 @@ ${all}</div>`;
         const v = was.get(k), x = v && v.r.left - r.left, y = v && v.r.top - r.top, still = v && v.el === el && !x && !y && (!v.as || v.as.className === el.className); if (still) v.o = 0; if (still || !(near(r) || (glide && v && near(v.r)))) continue;
         if (glide && v) el.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }); else el.animate([{ opacity: 0 }, {}], { duration: 300, easing: 'ease-out' });
       }
-      for (const { el, r, x, o, as } of was.values()) { const old = el.isConnected ? as : el; if (!old || !+o) continue;
-        old.style.cssText = `position:absolute;margin:0;left:0;top:0;width:${r.width}px;height:${r.height}px`; fadeOff(old, page, o);
-        const z = old.getBoundingClientRect(); old.style.left = `${r.left - z.left}px`; old.style.top = `${r.top - z.top}px`; if (x) old.lastElementChild.scrollLeft = x;
-      }
+      const off = []; for (const { el, r, x, o, as } of was.values()) { const old = el.isConnected ? as : el; if (!old || !+o) continue;
+        old.style.cssText = `position:absolute;margin:0;left:0;top:0;width:${r.width}px;height:${r.height}px`; fadeOff(old, page, o); off.push([old, r, x]); }
+      const at = off.map(([old]) => old.getBoundingClientRect());   // (all put in, then all measured, then all moved: one at a time laid the page out again for each)
+      off.forEach(([old, r, x], i) => { old.style.left = `${r.left - at[i].left}px`; old.style.top = `${r.top - at[i].top}px`; if (x) old.lastElementChild.scrollLeft = x; });
     };
   }
   const soften = (f, on = true) => { const then = on && !calm() && s.view !== 'watchlist' && flow('.page>.shelf,.page .grid>.card,.page .box>.li[data-k]'); f(); if (then) then(); };
@@ -1365,17 +1368,17 @@ ${all}</div>`;
   let tucked = '', tuckOf = null, tuckAt = null, heads = null;
   // then each heading down the page (Popular, Coming Soon…) takes its place as it reaches the strip, pushing the one before up and out. Never beside the service logos: those have the strip to themselves
   function headsUp() {
-    const two = [...topEl.querySelectorAll('.tt.se')].filter((x) => x.offsetParent), list = two.length ? [...body.querySelectorAll('.page .hd h2')].filter((h) => h.offsetParent) : []; heads = null; if (!list.length) return;
-    const mob = small.matches && $('.mob', topEl), bk = mob && $('.bk span', mob), brand = mob && !bk && $('.brand', mob), z = topEl.getBoundingClientRect().top, mid = z + (mob ? mob.offsetHeight - 26 : 32);
+    const two = [...topEl.querySelectorAll('.tt.se')].filter((x) => x.offsetParent), list = two.length ? [...body.querySelectorAll('.page .hd h2,.page>[data-h]')].filter((h) => h.offsetParent) : []; heads = null; if (!list.length) { for (const e of two) e.style.opacity = 0; return; }   // (data-h: what a part without a heading of its own is called up there)
+    const mob = small.matches && $('.mob', topEl), bk = mob && $('.bk span', mob), brand = mob && !bk && $('.brand', mob), z = topEl.offsetParent.getBoundingClientRect().top, mid = z + (mob ? mob.offsetHeight - 26 : 32);
     const end = mob ? [...mob.querySelectorAll('.btn:not(.bk)')].find((b) => b.offsetWidth)?.offsetLeft ?? mob.offsetWidth : $('.end', topEl).offsetLeft, left = bk ? bk.getBoundingClientRect().left - mob.getBoundingClientRect().left : mob ? 16 : parseFloat(getComputedStyle(body).getPropertyValue('--m')) || 32;
     heads = { two, list, mid, left, room: end - left - (mob ? 8 : 20), name: brand || bk };
   }
   function headsAt() {   // how far the page's own name has been pushed out, 0 to 1
-    if (!heads) return 0; const { two, list, mid, left, room, name } = heads, H = 32, at = list.map((h) => { const q = h.getBoundingClientRect(); return (q.top + q.bottom) / 2 - mid; });   // (all the measuring first)
+    if (!heads) return 0; const { two, list, mid, left, room, name } = heads, H = 32, at = list.map((h) => { const q = h.getBoundingClientRect(); return h.dataset.h ? q.top + 12 - mid : (q.top + q.bottom) / 2 - mid; });   // (all the measuring first)
     let n = -1; at.forEach((y, i) => { if (y < H) n = i; }); const p = n < 0 ? 0 : Math.min(1, 1 - at[n] / H), still = calm();
     [[n, p, 1 - p], [n - 1, 1 - p, -p]].forEach(([i, o, y]) => {   // each heading keeps the same one of the two all the way through
-      const e = two[Math.abs((i + 2) % 2)], h = list[i]; if (!h) { e.style.opacity = 0; return; } const said = h.textContent;
-      if (e.textContent !== said || !e.style.fontSize) { e.textContent = said; Object.assign(e.style, { left: `${left}px`, maxWidth: '', fontSize: small.matches ? '21px' : '24px' }); const w = e.offsetWidth, k = Math.max(small.matches ? 13 / 21 : .625, Math.min(1, room / w)); e.style.scale = k; if (w * k > room + 1) e.style.maxWidth = `${room / k}px`; }
+      const e = two[Math.abs((i + 2) % 2)], h = list[i]; if (!h) { e.style.opacity = 0; return; } const said = h.dataset.h || h.textContent, fit = `${left} ${room}`;
+      if (e.textContent !== said || !e.style.fontSize || e._fit !== fit) { e._fit = fit; e.textContent = said; Object.assign(e.style, { left: `${left}px`, maxWidth: '', fontSize: small.matches ? '21px' : '24px' }); const w = e.offsetWidth, k = Math.max(small.matches ? 13 / 21 : .625, Math.min(1, room / w)); e.style.scale = k; if (w * k > room + 1) e.style.maxWidth = `${room / k}px`; }
       e.style.opacity = o; e.style.translate = still ? '' : `0 ${y * H}px`;
     });
     if (name && (n >= 0 || !tuckAt)) name.style.opacity = n > 0 ? 0 : 1 - p;
@@ -1385,7 +1388,7 @@ ${all}</div>`;
     headsUp();
     const h = glider() ? $('h1', body) : null, w = h && [...topEl.querySelectorAll('.tt:not(.se)')].find((x) => x.offsetParent), words = h?.textContent, ten = s.view === 'top10', id = w ? [innerWidth, words, calm(), h.offsetTop, h.offsetParent?.offsetTop, ten && app.style.getPropertyValue('--notch')].join() : '';
     if (id === tucked && w === tuckOf?.w && h === tuckOf?.h && (!w || (w.style.fontSize && w.textContent === words))) { tuckAt ? tuckAt() : headsAt(); return; }   // (a redraw can wash its size and its words off)
-    tuckAt = null; tucked = id; tuckOf = w ? { w, h } : null; const f = w && getComputedStyle(h), size = w && parseFloat(f.fontSize), plain1 = w && (calm() || h.offsetHeight > size * 1.8); app.classList.toggle('glides', !!w && !plain1); if (!w) { headsAt(); return; }   // (a long name goes under as it is, and a small one comes up)
+    tuckAt = null; tucked = id; tuckOf = w ? { w, h } : null; const f = w && getComputedStyle(h), size = w && parseFloat(f.fontSize); let plain1 = w && (calm() || h.offsetHeight > size * 1.8); app.classList.toggle('glides', !!w && !plain1); if (!w) { headsAt(); return; }   // (a long name goes under as it is, and a small one comes up)
     const cut = ten ? words.indexOf(' ', 4) : -1; w.innerHTML = cut > 0 ? `<b>${esc(words.slice(0, cut))}</b><i>${esc(words.slice(cut))}</i>` : esc(words); w.classList.toggle('capt', ten);   // Top 10: only those words go up, beside the notch, on glass of their own
     Object.assign(w.style, { fontSize: f.fontSize, fontFamily: f.fontFamily, fontWeight: f.fontWeight, letterSpacing: f.letterSpacing, left: '', maxWidth: '' });
     const at = (e) => { let x = 0, y = 0; for (; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; }, a = at(h), z = at(topEl), x = a[0] - z[0], y = a[1] - z[1];   // (where it belongs, whatever's still fading in)
@@ -1394,7 +1397,7 @@ ${all}</div>`;
     if (word) w.style.left = `${word.getBoundingClientRect().left - mob.getBoundingClientRect().left}px`;   // a collection's name takes the word Back's place, beside its arrow
     let room = end - w.offsetLeft - 8; const tight = mob && !bk && size * room / wide < 17; if (tight) { w.style.left = '16px'; room = end - 24; }   // no room beside the logo: in its place
     const k = Math.max(13, Math.min(mob ? 21 : 24, size, size * room / wide)) / size, far = Math.max(24, y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2), dx = x - w.offsetLeft, dy = y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2;
-    if (!tail && wide * k > room + 1) w.style.maxWidth = `${room / k}px`;   // the longest ones end in …
+    if (!tail && wide * k > room + 1) { w.style.maxWidth = `${room / k}px`; plain1 = true; app.classList.remove('glides'); }   // the longest ones end in … up there, and whole on the page
     const name = word || (mob && $('.brand', mob)), part = (y, from, to) => Math.max(0, Math.min(1, (y - from) / (to - from)));   // (how far through a stretch of the scroll, 0 to 1)
     tuckAt = () => {
       const y = body.scrollTop, left = 1 - part(y, 0, far), up = part(y, far - 30, far), gone = part(y, far * .35, far * .8);
@@ -1418,7 +1421,7 @@ ${all}</div>`;
     else { const on = app.style.getPropertyValue('--wash'); const p = home ? h : lit() || (!on && heroes[hi]); if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!app.style.getPropertyValue('--wash')); }
     paint(side, sideOf(tab, deep || one || s.view === 'collection' || (s.view === 'browse' && s.genre && !s.q.trim())));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && asked.get(`/title/${s.id}`)?.d === undefined) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
-    topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && !!data.trending && !(locked && settledData && !data.titles)) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'browse' && !!data.browse) || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
+    topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && !!data.trending && !(locked && settledData && !data.titles)) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'browse' && (!!data.browse || !(s.genre || s.q || lost.has('browse')))) || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
     const bar = !(s.view === 'settings' || deep), slim = !/^(home|new|top10)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar);   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
     app.classList.toggle('decked', s.view === 'tonight' && s.mode === 'deck');
     const ttl = '<span class="tt" aria-hidden="true"></span>', titled = `${glider() ? ttl : ''}${glider() && s.view !== 'top10' ? ttl.replace('tt', 'tt se').repeat(2) : ''}`;
@@ -1465,7 +1468,7 @@ ${all}</div>`;
     el.addEventListener('pointerup', letGo); el.addEventListener('pointercancel', letGo);
     return { el, paint() {
       if (on()) {
-        const [label, h] = html(); el.setAttribute('aria-label', label); paint(pane, h); if (el.open && !shutting) return;
+        const [label, h] = html(); el.setAttribute('aria-label', label); const mid = pane.contains(document.activeElement); paint(pane, h); if (el.open && !shutting) { if (mid && !pane.contains(document.activeElement)) el.focus(); return; }
         clearTimeout(shutting); shutting = 0; el.classList.remove('bye'); box.style.transform = ''; liveTo(el); el.append(peekEl); if (!el.open) { box.style.animation = ''; el.showModal(); el.focus(); }
         const b = $('.sh-b', pane); if (inner && b) b.scrollTop = history.state?.py || 0;
       } else if (el.open && !shutting) { peekHide(); liveTo(liveAt); window.tnFrame.bye(el, box); shutting = setTimeout(done, calm() ? 0 : 240); }
@@ -1535,7 +1538,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   function flip(k) {
     if (tapped[0] === k && Date.now() - tapped[1] < 500) return; tapped = [k, Date.now()];   // (a double tap is one)
     const was = mine, l = was.length ? was : SVCS(), off = l.includes(k); if (off && l.length === 1) { say('Keep at least one service on'); return; }
-    const kept = setMine(off ? l.filter((x) => x !== k) : [...l, k]); anew(); if (kept) say(`${NAME[k]} titles ${off ? 'hidden' : 'added'}`, was);
+    const kept = setMine(off ? l.filter((x) => x !== k) : [...l, k]); if (kept) say(`${NAME[k]} titles ${off ? 'hidden' : 'added'}`, was); anew();
   }
   // what needs your account waits while you sign in, then happens when you're back
   const WANT = 'tenner-want', signIn = (want) => { try { sessionStorage.setItem(WANT, JSON.stringify({ ...want, n: Date.now() })); } catch {} location.href = 'account.html?in'; };
@@ -1573,10 +1576,10 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     resync: () => st.account.sync(), lock() { const own = document.activeElement?.matches('.fam'); locked = !locked; st.put('tenner-lock', locked ? '1' : null); pics.clear(); anew(); if (own) body.focus({ preventScroll: true }); say(locked ? 'Family Mode is on. Showing U and PG only' : 'Family Mode is off. Showing every rating'); },
     unseen() { s.unseen = !s.unseen; st.put('tenner-top-unseen', s.unseen ? '1' : null); draw(); }, dice, chartCard, pickOut(k) { s.spot = k; now(); }, open10: (k) => go(`?t=${k}`),
     undo() { const l = s.undo; if (!l) return; setMine(l); anew(); say('Put back'); },
-    filter() { place(); history.pushState({ ...history.state, n: (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
+    filter() { place(); history.pushState({ ...history.state, n: layerN = (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
     genre(v) { s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { addEventListener('popstate', () => setTimeout(v === 'dice' ? dice : chartCard), { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
-    allSvc() { if (tapped[0] === 'all' && Date.now() - tapped[1] < 500) return; tapped = ['all', Date.now()]; const was = mine; let to = []; if (was.length) st.put(HAD, JSON.stringify(was)); else try { const l = JSON.parse(st.get(HAD)); to = S.map(([k]) => k).filter((k) => l.includes(k)); } catch {} if (!was.length && !to.length) return; if (setMine(to)) { anew(); say(to.length ? 'Back to your services' : 'Showing every service', was); } },   // (a second tap goes back to the ones you had)
+    allSvc() { if (tapped[0] === 'all' && Date.now() - tapped[1] < 500) return; tapped = ['all', Date.now()]; const was = mine; let to = []; if (was.length) st.put(HAD, JSON.stringify(was)); else try { const l = JSON.parse(st.get(HAD)); to = S.map(([k]) => k).filter((k) => l.includes(k)); } catch {} if (!was.length && !to.length) return; if (setMine(to)) { say(to.length ? 'Back to your services' : 'Showing every service', was); anew(); } },   // (a second tap goes back to the ones you had)
     svc: flip,
     mine: flip, tab(v) { s.tab = v; draw(); $('.sh-b', sheet.el).scrollTop = 0; },
     kind(v) { s.kind = v; st.put('tenner-kind', v || 'both'); refilter(); }, clear() { const was = narrowed(); s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.min = '0'; if (s.hall || !was) go('#browse'); refilter(); place(); },
@@ -1629,7 +1632,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   function film(v) {
     if (!/^[\w-]{6,20}$/.test(v)) return; const d = document.createElement('dialog'); d.className = 'film'; d.setAttribute('aria-label', 'Trailer');
     d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v}?autoplay=1&rel=0&playsinline=1" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe><button type="button" class="btn">Done</button>`;
-    const shut = window.tnFrame.soft(d); d.addEventListener('close', () => d.remove()); d.addEventListener('click', (e) => { if (e.target.closest('.btn')) shut(); }); window.tnFrame.show(d);
+    const shut = window.tnFrame.soft(d); d.addEventListener('click', (e) => { if (e.target.closest('.btn')) shut(); }); popup(d);
   }
   const slide = (e, d) => { const r = $('.row', e.closest('.shelf')); r.scrollBy({ left: d * r.clientWidth * .8, behavior: calm() ? 'auto' : 'smooth' }); };
   app.addEventListener('click', (e) => {
@@ -1647,10 +1650,10 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
       const t = mins(s.time = +v); e.target.setAttribute('aria-valuetext', t); e.target.style.setProperty('--v', `${(s.time - 20) / 1.8}%`); $('.time .big b', body).textContent = t; clearTimeout(timing); timing = setTimeout(draw, 110);
     }
     if (k === 'q') {   // Browse's own box: what it finds goes on the page under it
-      if (small.matches && !s.q) s.genre = '';   // a search looks through everything
+      if (small.matches ? !s.q : !v) s.genre = '';   // a search looks through everything (and a cleared one goes back to Browse, not to a genre's own page, which has no box)
       history.replaceState({ ...history.state, max: 0, y: 0 }, '', base() + (v ? `#q=${encodeURIComponent(cut80(v))}` : '#browse'));
-      const then = !v !== !s.q && s.view === 'browse' && !calm() && flow('.page>:is(.band,.find)', true);   // the banner shrinks for a search, and the box glides up with it
-      s.q = v; s.max = STEP; clearTimeout(typing); typing = setTimeout(() => { typing = 0; draw(); }, 260); clearTimeout(hush); hush = setTimeout(() => { hush = 0; draw(); }, 700); if (then) { now(); then(); } else draw();
+      const turn = !v !== !s.q && s.view === 'browse', y = turn && body.scrollTop > 0 && e.target.getBoundingClientRect().top, then = turn && !calm() && flow('.page>:is(.band,.find)', true);   // the banner shrinks for a search, and the box glides up with it
+      s.q = v; s.max = STEP; clearTimeout(typing); typing = setTimeout(() => { typing = 0; draw(); }, 260); clearTimeout(hush); hush = setTimeout(() => { hush = 0; draw(); }, 700); if (turn) { now(); if (y !== false && e.target.isConnected) body.scrollTop += e.target.getBoundingClientRect().top - y; if (then) then(); } else draw();   // (part-way down, the box stays under your eyes)
     }
     if (k === 'note') { const t = T.get(e.target.dataset.v); clearTimeout(noting); noting = setTimeout(() => { noting = 0; if (t && st.account.token()) keepNote(t, v.trim()); }, 500); }
   });
@@ -1693,6 +1696,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (lift?.id === e.pointerId + 1) letDown(n === 'pointercancel'); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && lift?.id) letDown(true); });
   body.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset?.i === 'q' && touch.matches && !e.isComposing) e.target.blur();   // the keyboard's Search: out of the way of what it found
     const h = e.target.closest('.grip'), d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!h) return;
     if (!d || lift?.id) return; e.preventDefault(); const r = h.closest('.qr'); hold(r); const to = lift.i + d; if (to < 0 || to >= lift.l.length) { settle(); return; }
     shift(to); setDown(); r.scrollIntoView({ block: 'nearest' });

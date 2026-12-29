@@ -213,7 +213,7 @@ html{background:#000}body{overflow:hidden}
 /* the line above the name waits with it, as the logo's height moves it: it's never seen to jump */
 .hero .tx:has(.wait) .on{animation:fade .3s ease 1.2s backwards}.hero .tx:has(.lg) .on{animation:come .3s ease}@keyframes come{from{opacity:0}}
 .li .cp{flex:1}.nt{display:block;font-size:12px;margin-top:1px;white-space:normal}
-.li .rt{display:flex;gap:12px;align-items:center}.fv{margin-left:auto;text-align:right;text-wrap:balance;min-width:0;overflow-wrap:anywhere}.fv i{display:inline-block;font-style:normal}.bio{white-space:pre-line}.li>.dim:has(+.fv){flex:none}
+.li .rt{display:flex;gap:12px;align-items:center}.fv{margin-left:auto;text-align:right;text-wrap:balance;min-width:0;overflow-wrap:anywhere}.fv i{display:inline-block;font-style:normal}:is(.bio,.blurb,.tline){overflow-wrap:anywhere}.bio{white-space:pre-line}.li>.dim:has(+.fv){flex:none}
 .mv{font-size:11px;font-variant-numeric:tabular-nums;color:var(--dim)}.mv i{font-style:normal;font-size:8px;margin-right:2px;vertical-align:1px}.mv.up{color:var(--green)}.mv.dn{color:var(--red)}
 
 .menu.up{top:auto;bottom:36px;transform-origin:0 100%}
@@ -224,7 +224,7 @@ html{background:#000}body{overflow:hidden}
 .revs p{flex:1 0 auto;text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.5}@media(max-width:760px){.revs .link{margin-bottom:-12px}}
 .app .av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;object-fit:cover;background:hsl(var(--h,210) 60% 42%);color:#fff;font-weight:600}
 .foot-note{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}.app .foot-note a{color:var(--accink)}@media(min-width:761px){.app main .who-we+.foot-note{margin-top:16px}}
-.credit{font-size:12px;text-wrap:pretty}.src{text-wrap:balance}.app :is(.page,.form)>:is(.credit,.foot-note){
+.credit{overflow-anchor:none;font-size:12px;text-wrap:pretty}.src{text-wrap:balance}.app :is(.page,.form)>:is(.credit,.foot-note){
 margin-top:32px}.app :is(.credit,.src) a{position:relative;color:var(--accink)}:is(.credit,.src) a:after{content:"";position:absolute;inset:-15px 0}   /* a sentence, not a row of links */
 .bk{gap:0!important;padding:0 12px 0 4px!important}
 .film{position:fixed;inset:0;margin:auto;width:min(1100px,100vw - 32px,(100dvh - 96px)*16/9);max-width:none;border:0;padding:0;background:none;overflow:visible;color:#fff}.film::backdrop{background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}.film iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:var(--r3);background:#000}.app .film .btn{margin-top:12px;background:rgba(255,255,255,.2)}.app .film>.btn{display:flex;margin-inline:auto}

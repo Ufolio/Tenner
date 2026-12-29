@@ -9,24 +9,26 @@
   const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { try { localStorage.length; } catch { mem[k] = v; } return false; } };
   const obj = (k) => { try { const x = JSON.parse(get(k) || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch { return {}; } };
   const arr = (k) => { try { const x = JSON.parse(get(k) || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
+  // the big lists are read many times in one drawing: each is only taken apart again once it's changed. For looking at, never for changing
+  const looked = new Map(), look = (k, as = obj) => { const raw = get(k), was = looked.get(k); if (was && was.raw === raw) return was.v; const v = as(k); looked.set(k, { raw, v }); return v; };
   const say = (n) => dispatchEvent(new Event(n));
   const KINDS = ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:swiped', 'tn:marks'];   // what a page hears when something kept here changes
   const MONTHS = 200 * 864e5;   // how long something taken off is remembered: longer than a device stays signed in, so an old one never brings it back
   // when a change was made: always after the one it replaces, even if that came from a device whose clock runs fast
   const stamp = (was) => Math.max(Date.now(), (+was || 0) + 1);
   // when each thing last changed, so the newest wins when two devices meet
-  const sync = { get: () => ({ removed: {}, pat: {}, pt: {}, sat: 0, pfat: 0, dat: 0, ...obj('tenner-sync') }), edit(f) { const s = sync.get(); f(s); put('tenner-sync', JSON.stringify(s)); } };
+  const sync = { get: () => ({ removed: {}, pat: {}, pt: {}, sat: 0, pfat: 0, dat: 0, ...obj('tenner-sync') }), edit(f) { const s = sync.get(); f(s); return put('tenner-sync', JSON.stringify(s)); } };
 
   // the Watchlist is part of your account: signed out, there's nothing to read or change. One saved here before that joins the account you sign in to
   const moved = new Set();
   const saved = {
     MAX: 500,
-    all: () => (get('tenner-session') ? arr('tenner-watchlist') : []).filter((x) => typeof x?.k === 'string' && x.k),
+    all: () => (get('tenner-session') ? look('tenner-watchlist', arr) : []).filter((x) => typeof x?.k === 'string' && x.k),
     has: (k) => saved.all().some((x) => x.k === k),
     set(list) {
       if (!get('tenner-session')) return false;
       const keep = new Set(list.map((x) => x.k)), gone = saved.all().filter((x) => !keep.has(x.k));
-      if (gone.length) sync.edit((s) => { for (const x of gone) s.removed[x.k] = stamp(x.at); });
+      if (gone.length && !sync.edit((s) => { for (const x of gone) s.removed[x.k] = stamp(x.at); })) return false;   // no room to note what's gone: it would only come back
       const ok = put('tenner-watchlist', JSON.stringify(list)); say('tn:saved'); return ok;
     },
     // true: it's on now. false: it's off. null: nothing changed, because it's full or this browser won't keep anything
@@ -48,12 +50,13 @@
   };
   // watched, not interested and notes: { k: [value, when, title, year, poster] }
   const marks = (key, MAX = 1000) => ({
-    MAX, map: () => obj(key), get(k) { const v = obj(key)[k]; return v?.[0] ? v : null; }, has(k) { return !!this.get(k); },
-    list: () => Object.entries(obj(key)).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => ({ k, v: v[0], at: v[1], title: v[2] || '', year: v[3] || null, poster: v[4] || null, type: k[0] === 'm' ? 'movie' : 'tv' })),
+    MAX, map: () => look(key), get(k) { const v = look(key)[k]; return v?.[0] ? v : null; }, has(k) { return !!this.get(k); },
+    list: () => Object.entries(look(key)).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => ({ k, v: v[0], at: v[1], title: v[2] || '', year: v[3] || null, poster: v[4] || null, type: k[0] === 'm' ? 'movie' : 'tv' })),
     set(t, v) {
       const m = obj(key), old = Date.now() - MONTHS;
       m[t.k] = [v || 0, stamp(m[t.k]?.[1]), String(t.title || '').slice(0, 200), t.year ? String(t.year).slice(0, 4) : null, t.poster || null];
       for (const [k, x] of Object.entries(m)) if (!x?.[0] && x?.[1] < old) delete m[k];
+      if (!v && !get('tenner-session')) delete m[t.k];   // signed out, taking a mark off leaves nothing behind to undo your account's own
       const ks = Object.keys(m); if (ks.length > MAX) ks.filter((k) => !m[k][0] && k !== t.k).sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - MAX).forEach((k) => delete m[k]);   // what's been taken off goes first
       if (Object.keys(m).length > MAX) return false;   // full: nothing of yours is dropped to make room
       const ok = put(key, JSON.stringify(m)); say('tn:marks'); return ok;
@@ -65,6 +68,7 @@
     toggle(k) {
       const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
       for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
+      if (!on && !get('tenner-session')) delete m[k];
       const ok = put('tenner-stars', JSON.stringify(m)); say('tn:saved'); return ok ? on : null;
     },
   };
@@ -73,13 +77,13 @@
     save(m) { const ks = Object.keys(m); if (ks.length > 1500) ks.sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - 1500).forEach((k) => delete m[k]); put('tenner-swipes', JSON.stringify(m)); say('tn:swiped'); },
     set(k, yes) { const m = swipes.map(); m[k] = [yes ? 1 : 0, stamp(m[k]?.[1])]; swipes.save(m); },
     // Start Again: skips from before now don't count, on any of your devices
-    live() { const m = swipes.map(), from = prefs.get().again; for (const k in m) if (!m[k]?.[0] && m[k]?.[1] <= from) delete m[k]; return m; },
+    live() { const m = { ...look('tenner-swipes') }, from = prefs.get().again; for (const k in m) if (!m[k]?.[0] && m[k]?.[1] <= from) delete m[k]; return m; },
     clear() { prefs.set('again', Math.max(Date.now(), ...Object.values(swipes.map()).map((v) => +v?.[1] || 0))); swipes.save(swipes.live()); },
   };
   // how far you are in a show: [season, episode] last watched
   const progress = {
     all: () => obj('tenner-progress'), get(k) { const v = progress.all()[k]; return Array.isArray(v) && v.length === 2 ? v : null; },
-    set(k, v) { const m = progress.all(); if (v) m[k] = v; else delete m[k]; put('tenner-progress', JSON.stringify(m)); sync.edit((s) => { s.pat[k] = stamp(s.pat[k]); }); say('tn:saved'); },
+    set(k, v) { const m = progress.all(); if (v) m[k] = v; else delete m[k]; put('tenner-progress', JSON.stringify(m)); if (get('tenner-session')) sync.edit((s) => { s.pat[k] = stamp(s.pat[k]); }); say('tn:saved'); },   // (signed out it has no time, so it never outranks what your account knows)
     fill(o) {   // from a backup or another device: only shows you haven't started here, saved in one go
       const m = progress.all(), ks = Object.keys(o).filter((k) => !progress.get(k)); if (!ks.length) return 0;
       for (const k of ks) m[k] = o[k]; put('tenner-progress', JSON.stringify(m)); sync.edit((s) => { for (const k of ks) s.pat[k] = stamp(s.pat[k]); }); say('tn:saved'); return ks.length;

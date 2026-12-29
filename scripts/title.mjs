@@ -5,7 +5,7 @@ export const AGES = ['U', 'PG', '12', '12A', '15', '18', 'R18'];   // the BBFC's
 // or down (The Godfather: 18, now 15), so the newest rating given for cinemas is the one that stands (a disc's or a download's only when there's no other: those said 12 of John Wick: Chapter 2 and Prisoners); of two from the same day, the older age. TMDB's dates are filled in by volunteers,
 // though, so a U or a PG counts only when nothing says 12 or over: a wrong date can't let a film into Family Mode
 // By hand, where every answer TMDB has is wrong: checked against the BBFC's own site. '' where nobody has rated it here, so Family Mode leaves it out
-const AGE = { m324552: '15', m146233: '15', m238: '15', t81049: '', t245551: '15' };
+export const AGE = { m324552: '15', m146233: '15', m238: '15', t81049: '', t245551: '15' };
 export function ageOf(d, type) {
   const own = AGE[(type === 'tv' ? 't' : 'm') + d.id]; if (own != null) return own;
   const gb = (l) => (l?.results || []).find((r) => r.iso_3166_1 === 'GB');

@@ -35,8 +35,9 @@
   // near: what sift found. said: the search service's answer, best first (none until it comes). The names here that are what's typed, or start with it, then the rest of its answer.
   // Its first leads when nothing here is called that, or only something few have heard of is (endgame, no way home)
   function merge(near, said, q) {
-    const h = (t) => answers(t, q); if (ending(q).year) said = [...said].sort((a, b) => (h(b) > 3) - (h(a) > 3));   // (dune 1984: the one from that year)
-    const on = near.filter((t) => known(t) && h(t) > 2), named = on.filter((t) => h(t) > 3), t = said[0], n = t ? h(t) : 0, sure = (x) => known(x) || h(x) > 2 || x.r > 0;   // (the service only gives a score with twenty votes behind it)
+    const got = new Map(), h = (t) => { let v = got.get(t); if (v === undefined) got.set(t, v = answers(t, q)); return v; }; if (ending(q).year) said = [...said].sort((a, b) => (h(b) > 3) - (h(a) > 3));   // (dune 1984: the one from that year)
+    const on = []; for (const t of near) { if (!(h(t) > 2)) break; if (known(t)) on.push(t); }   // (they come best first)
+    const named = on.filter((t) => h(t) > 3), t = said[0], n = t ? h(t) : 0, sure = (x) => known(x) || h(x) > 2 || x.r > 0;   // (the service only gives a score with twenty votes behind it)
     const lead = !known(t || { s: [] }) ? n > 3 && named.every((x) => !(x.pop > .9) && h(x) <= n) : n > 1 && (!named.length || (n === 2 && q.length > 3 && t.pop > 1 && named.every((x) => !(x.pop > 1))));
     return [...new Set([...lead ? [t] : [], ...on, ...said.filter(sure), ...said, ...near])];
   }

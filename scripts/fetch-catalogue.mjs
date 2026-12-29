@@ -11,7 +11,7 @@
 //   i posters (no slash or .jpg)   g genres, a letter each from gi   s services, a bit each from sk   c age rating, from ck (0: none known)
 import { mkdir, writeFile } from 'node:fs/promises';
 import { buildCollections } from './collections.mjs';
-import { AGES, ageOf } from './title.mjs';
+import { AGE, AGES, ageOf } from './title.mjs';
 import { usual } from './uk-day.mjs';
 import { OCCASIONS, occasionsOn } from './occasions.mjs';
 import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn } from './fetch-data.mjs';
@@ -95,15 +95,17 @@ await pool(untimed.map((x) => async () => {
 }), BUSY);
 console.log(`${timed} of ${untimed.length} film lengths asked for, ${secs().toFixed(0)}s`);
 for (const k of Object.keys(len)) if (all.has(k)) all.get(k).m = len[k]; else delete len[k];
-const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filter((x) => !had[x.k] || had[x.k].length < 4 || today - had[x.k][1] > 60).sort((a, b) => (had[a.k]?.[1] || 0) - (had[b.k]?.[1] || 0) || b.p - a.p);
+// (the 2: asked since a crime drama marked U or PG stopped being believed, 29 December 2026)
+const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filter((x) => !had[x.k] || had[x.k].length < 4 || today - had[x.k][1] > 60 || (had[x.k][3] !== 2 && /^(U|PG)$/.test(had[x.k][0]))).sort((a, b) => (had[a.k]?.[1] || 0) - (had[b.k]?.[1] || 0) || b.p - a.p);
 let asked = 0;
 await pool(due.map((x) => async () => {
   if (secs() > 270) return;
-  try { const d = await tmdb(`/tv/${x.k.slice(1)}`, { append_to_response: 'content_ratings,season/1' }); had[x.k] = [ageOf(d, 'tv'), today, usual(d) || 0, 1]; asked++; } catch { /* next time */ }
+  try { const d = await tmdb(`/tv/${x.k.slice(1)}`, { append_to_response: 'content_ratings,season/1' }); had[x.k] = [ageOf(d, 'tv'), today, usual(d) || 0, 2]; asked++; } catch { /* next time */ }
 }), BUSY);
 for (const x of shows) { x.c = had[x.k]?.[0] || ''; x.m = had[x.k]?.[2] || x.m; }
 for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];
 for (const x of all.values()) if (hourly[x.k] && (x.k[0] === 't' || !behind(x, hourly[x.k].c))) x.c = hourly[x.k].c || '';   // what the hourly files say, so the two agree
+for (const k in AGE) if (all.has(k)) all.get(k).c = AGE[k];
 
 const l = [...all.values()].filter((x) => x.n).sort((a, b) => b.p - a.p);
 // the services each title was on yesterday, by name, so taking one out or adding one can't mix the rest up
