@@ -1,7 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
 const GOOGLE = 'https://accounts.google.com/gsi/', API = 'https://tenner-api.danseacroft.workers.dev';   // Google's button is on the account page only
-const VERSION = '3.99.26';   // the same as the pages' own (?v=)
+const VERSION = '3.99.27';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -14,9 +14,8 @@ async function prints(html) {
   const all = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
   return (await Promise.all(all)).map((d) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(d)))}'`).join(' ');
 }
-// a title's own page is white from the start for people using Day, then sends you on (made by scripts/fetch-data.mjs: change both together). The second is how it was before, for pages the hourly job hasn't made again yet
-const LIGHT = `try{const t=localStorage.getItem('tenner-theme');if(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.style.cssText='background:#fff;color-scheme:light'}catch{}`;
-const sendsOn = (k) => [LIGHT, ''].map((day) => `<script>${day}location.replace('../../?t=${k}')</script>`).join('');
+// a title's own page only sends you on (made by scripts/fetch-data.mjs: change both together)
+const sendsOn = (k) => `<script>location.replace('../../?t=${k}')</script>`;
 async function rules(html, google) {
   const g = google ? ` ${GOOGLE}` : '';
   return [`default-src 'self'`, `script-src 'self' ${await prints(html)}${g}`, `style-src 'self' 'unsafe-inline'${g}`, `connect-src 'self' ${API}${g}`,

@@ -52,7 +52,7 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 /* toolbar */
 .pane{background:var(--win);flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 /* Browse's title: one word that glides between its place on the page and the strip (tuck() in tenner.js). On phones it takes the word Tenner's place */
-.tt{position:absolute;left:var(--m);top:32px;margin-top:-.6em;line-height:1.2;font-weight:700;white-space:nowrap;transform-origin:0 50%;pointer-events:none;animation:fade .3s ease}.glides .body h1{opacity:0}
+.tt{position:absolute;left:var(--m);top:32px;margin-top:-.6em;line-height:1.2;font-weight:700;white-space:nowrap;transform-origin:0 50%;pointer-events:none;will-change:translate;animation:fade .3s ease}.glides .body h1{opacity:0}
 @media(max-width:760px){.mob{position:relative}.tt{left:50px;top:calc(var(--sa) + 22px)}}
 /* the notch: frosted glass hanging from the top edge, with an iPhone's shoulders (12px) and corners (20px). Its shape is a mask in six pieces, so it can be any width */
 .app .notch{pointer-events:auto;position:absolute;top:0;left:50%;width:calc(var(--notch,0px) + 48px);height:56px;transform:translateX(-50%);color:var(--ink);transition:width .5s cubic-bezier(.34,1.3,.5,1);animation:notch .5s var(--ease);

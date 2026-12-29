@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.26';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.27';
   const $ = (q, e = document) => e.querySelector(q);
   const { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1350,22 +1350,26 @@ ${all}</div>`;
     const l = ['all', ...SVCS()], way = l.indexOf(v) < l.indexOf(tenKey()) ? -1 : 1; pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10/${v}`); shown = urlOf(); now(); toTop(); }, way);
   }
   // Browse's title glides up into the strip as you scroll, shrinking as it goes, and back down to its place. The word you see is
-  // the strip's own (.tt), tied to the scroll itself so it never lags or jumps; the page's heading keeps its place beneath it, unseen
-  let tucked = '', tuckOf = null, tucks = [], tuckAt = null;
+  // the strip's own (.tt), put in its place at every scroll (Safari's scroll timelines lose their place as a page grows, and left it
+  // hanging out of the strip); the page's heading keeps its place beneath it, unseen
+  let tucked = '', tuckOf = null, tuckAt = null;
   function tuck() {
     const h = s.view === 'browse' ? $('h1', body) : null, w = h && [...topEl.querySelectorAll('.tt')].find((x) => x.offsetParent), id = w ? [innerWidth, w.textContent, h.textContent, calm()].join() : '';
     if (id === tucked && w === tuckOf?.w && h === tuckOf?.h && (!w || w.style.fontSize)) return;   // (a redraw can wash its size off)
-    tucks.forEach((x) => x.cancel()); tucks = []; tuckAt = null; tucked = id; tuckOf = w ? { w, h } : null; const two = w && (h.offsetHeight > parseFloat(getComputedStyle(h).fontSize) * 1.8 || h.textContent !== w.textContent), plain1 = calm() || two; app.classList.toggle('glides', !!w && !plain1); if (!w) return;   // (a long name goes under as it is, and a small one comes up)
+    tuckAt = null; tucked = id; tuckOf = w ? { w, h } : null; const two = w && (h.offsetHeight > parseFloat(getComputedStyle(h).fontSize) * 1.8 || h.textContent !== w.textContent), plain1 = calm() || two; app.classList.toggle('glides', !!w && !plain1); if (!w) return;   // (a long name goes under as it is, and a small one comes up)
     const f = getComputedStyle(h), size = parseFloat(f.fontSize); w.style.fontSize = f.fontSize; w.style.fontFamily = f.fontFamily; w.style.fontWeight = f.fontWeight; w.style.letterSpacing = f.letterSpacing;
     const at = (e) => { let x = 0, y = 0; for (; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; }, a = at(h), z = at(topEl), x = a[0] - z[0], y = a[1] - z[1];   // (where it belongs, whatever's still fading in)
     const dy = y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2, far = Math.max(24, dy), next = small.matches ? [...topEl.querySelectorAll('.mob .btn')].find((b) => b.offsetWidth) : $('.end', topEl);
     w.style.left = ''; let room = next.offsetLeft - w.offsetLeft - 8; const tight = small.matches && size * room / w.offsetWidth < 17; if (tight) { w.style.left = '16px'; room = next.offsetLeft - 24; }   // no room beside the logo: in its place
     const k = Math.max(13, Math.min(small.matches ? 21 : 24, size, size * room / w.offsetWidth)) / size;
-    const go = (el, frames, from, to) => { const line = window.ScrollTimeline && 'rangeStart' in Animation.prototype, a = el.animate(frames, line ? { timeline: new ScrollTimeline({ source: body }), rangeStart: `${from}px`, rangeEnd: `${to}px`, fill: 'both' } : { delay: from, duration: to - from, fill: 'both' }); if (!line) { a.pause(); tuckAt = () => tucks.forEach((x) => { x.currentTime = Math.max(0, body.scrollTop); }); } tucks.push(a); };
-    w.style.scale = plain1 ? k : ''; w.style.opacity = plain1 ? 0 : ''; w.style.translate = plain1 ? '' : `${x - w.offsetLeft}px ${dy}px`;   // (where it rests when there's nothing to scroll)
-    if (plain1) { go(w, { opacity: [0, 1], translate: [calm() ? '0 0' : '0 16px', '0 0'] }, far - 30, far); } else { go(w, { translate: [`${x - w.offsetLeft}px ${dy}px`, '0 0'] }, 0, far); go(w, { scale: [1, k] }, Math.max(0, far - 140), far); }
-    const name = small.matches && $('.mob .brand', topEl); if (name) go(name, tight ? { opacity: [1, 0] } : { color: [getComputedStyle(name).color, 'transparent'] }, far * .35, far * .8);
-    tuckAt?.();
+    const dx = x - w.offsetLeft, name = small.matches && $('.mob .brand', topEl), part = (y, from, to) => Math.max(0, Math.min(1, (y - from) / (to - from)));   // (how far through a stretch of the scroll, 0 to 1)
+    tuckAt = () => {
+      const y = body.scrollTop, left = 1 - part(y, 0, far), up = part(y, far - 30, far), gone = part(y, far * .35, far * .8);
+      if (plain1) { w.style.opacity = up; w.style.scale = k; w.style.translate = calm() ? '' : `0 ${16 * (1 - up)}px`; }
+      else { w.style.opacity = ''; w.style.scale = 1 + (k - 1) * part(y, Math.max(0, far - 140), far); w.style.translate = `${dx * left}px ${dy * left}px`; }
+      if (name) name.style = !gone ? '' : tight ? `opacity:${1 - gone}` : `color:color-mix(in srgb,var(--ink) ${100 - gone * 100}%,transparent)`;
+    };
+    tuckAt();
   }
   addEventListener('resize', () => { if (tuckOf) tuck(); }); document.fonts?.ready.then(() => { tucked = ''; tuck(); });
   let strip = null, stripX = 0, notchIn = null; const notchFits = new ResizeObserver(([e]) => e.target.isConnected && app.style.setProperty('--notch', `${Math.ceil(e.contentRect.width)}px`));   // (its width can only flow from one number to another)
