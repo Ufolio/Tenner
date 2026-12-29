@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.89.0';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.90.0';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -696,7 +696,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   async function chartCard() {
     const { k, w } = tenOf(), l = listOf(k, w); if (!l.length) { say('There’s no chart to share'); return; }
     const c = document.createElement('canvas'), g = c.getContext('2d'), sans = getComputedStyle(app).fontFamily, W1 = c.width = 1080, H1 = c.height = 1350, pic = (src) => new Promise((yes) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => yes(i); i.onerror = () => yes(null); i.src = src; setTimeout(() => yes(null), 6000); });
-    const [bg, logo] = await Promise.all([l[0].t.bd ? pic(`${IMG}w1280${l[0].t.bd}?share`) : null, pic('icon-192.png'), document.fonts.load('600 40px Playfair')]);
+    const [bg, logo] = await Promise.all([l[0].t.bd ? pic(`${IMG}w1280${l[0].t.bd}?share`) : null, pic('icon-192.png')]);
     g.fillStyle = '#000'; g.fillRect(0, 0, W1, H1);
     if (bg) { const h = 620, z = Math.max(W1 / bg.width, h / bg.height); g.drawImage(bg, (W1 - bg.width * z) / 2, 0, bg.width * z, bg.height * z); const f = g.createLinearGradient(0, 0, 0, h); [[0, .5], [.25, .15], [.55, .55], [1, 1]].forEach(([a, o]) => f.addColorStop(a, `rgba(0,0,0,${o})`)); g.fillStyle = f; g.fillRect(0, 0, W1, h); g.fillStyle = '#000'; g.fillRect(0, h, W1, H1); }
     const text = (str, x, y, font, col = '#fff', max = 0) => { g.font = font; g.fillStyle = col; let v = str; while (max && v.length > 1 && g.measureText(v).width > max) v = v.slice(0, -2).trimEnd() + '…'; g.fillText(v, x, y); };
@@ -704,7 +704,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     text(k === 'mine' ? `My Top 10 ${W[w]}s` : tenName(k, w), 64, 372, `700 58px ${sans}`, '#fff', 952);
     const sub = `400 30px ${sans}`, day = s.day === 'week' ? 'This week' : dateOf(s.day || madeOn()), on = (x) => `${day}, on ${x}`, all = on(naming(order())); g.font = sub;
     text(k !== 'mine' ? day : g.measureText(all).width > 952 ? on(`${mine.length} services`) : all, 64, 424, sub, 'rgba(255,255,255,.8)');   // by name when they fit
-    l.forEach((x, i) => { const y = 520 + i * 76; g.textAlign = 'center'; text(String(x.n), 100, y - 2, `700 42px ${sans}`); g.textAlign = 'left'; text(x.t.title, 172, y - 4, '600 38px Playfair', '#fff', 844); });
+    l.forEach((x, i) => { const y = 520 + i * 76; g.textAlign = 'center'; text(String(x.n), 100, y - 2, `700 42px ${sans}`); g.textAlign = 'left'; text(x.t.title, 172, y - 4, `600 36px ${sans}`, '#fff', 844); });
     text(`tenner.stream${flixed(k, w) ? `. ${both(k) ? 'Services’ Top 10s' : 'Chart'} from FlixPatrol` : k !== 'netflix' && flixed('all', w) ? '. Worked out with FlixPatrol' : ''}`, 64, 1300, `500 28px ${sans}`, 'rgba(255,255,255,.7)');
     const blob = await new Promise((yes) => c.toBlob(yes, 'image/png')), file = new File([blob], 'tenner-top-10.png', { type: 'image/png' }), src = URL.createObjectURL(blob), able = !!navigator.canShare?.({ files: [file] });
     if ($('.card-out')) { URL.revokeObjectURL(src); return; }   // a double click asks twice
@@ -1329,6 +1329,7 @@ ${all}</div>`;
     if (small.matches) {   // what shows through a phone's bars. A computer's sidebar is plain grey
       const lit = home ? layers(h.k) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map(({ k, id }) => `<div class="glow" data-k="${id}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     }
+    if (heroes[0] && settledData && !app.classList.contains('tint')) window.tnFrame.tint(heroes[0].bd);   // once a visit: the menu stays still, whatever's chosen
     paint(side, sideOf(tab));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));

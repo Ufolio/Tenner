@@ -93,6 +93,9 @@
   }, true);
   // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
+  // the picture whose colours show through a computer's sidebar: the day's first, kept for the visit so every page has the same one from the start
+  const tint = window.tnFrame.tint = (p) => { const a = document.querySelector('.app'); if (!/^\/[\w-]+\.(jpg|png)$/.test(p || '')) return; a.style.setProperty('--tint', `url(https://image.tmdb.org/t/p/w300${p})`); a.classList.add('tint'); try { sessionStorage.setItem('tenner-tint', p); } catch { /* storage off */ } };
+  try { const p = sessionStorage.getItem('tenner-tint'); if (p) { document.querySelector('.app').classList.add('kept'); tint(p); } } catch { /* storage off */ }
   // the lit button's pill flows to the one you pick, wherever buttons stand in a group: it reaches for its new place before it lets go of the old one, then
   // springs back to size. The pill is the button's own :before, so at rest there's nothing to keep in step. Between two lines of buttons it goes straight over
   const SPRING = window.tnFrame.SPRING = /* past its place by a little, and back */ !window.CSS?.supports?.('transition-timing-function', 'linear(0,1)') ? 'cubic-bezier(.2,1.1,.3,1)' : 'linear(0,.014,.053,.111,.184,.266,.354,.443,.53,.612,.688,.757,.817,.868,.911,.945,.973,.993,1.008,1.018,1.025,1.028,1.028,1.027,1.024,1.021,1.017,1.014,1.01,1.008,1.005,1.003,1.001,1)';
