@@ -7,7 +7,8 @@
   <title>Tenner</title>
   <!-- an old address: the main site has it now -->
   <style>html{background:#000;color-scheme:dark}</style>
-  <script>location.replace('./' + location.search + ({ '#top10': '#top10', '#watchlist': '#watchlist' }[location.hash] || '#new'))</script>
+  <script>try{const t=localStorage.getItem('tenner-theme');if(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.style.cssText='background:#fff;color-scheme:light'}catch{}
+    location.replace('./' + location.search + ({ '#top10': '#top10', '#watchlist': '#watchlist' }[location.hash] || '#new'))</script>
   <meta http-equiv="refresh" content="1; url=./#new">
 </head>
 <body><p><a href="./#new">Go to Tenner</a></p></body>

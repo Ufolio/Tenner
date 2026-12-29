@@ -18,13 +18,17 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
+  <script>/* Dark is the default; Light or Auto only when chosen */
+  function tnTheme(t){var r=document.documentElement,q=matchMedia("(prefers-color-scheme: dark)"),d=t==="auto"?(q.matches?"dark":"light"):t;r.setAttribute("data-theme",d);r.toggleAttribute("data-auto",t==="auto");
+    if(!tnTheme.q){tnTheme.q=1;q.addEventListener("change",function(){if(r.hasAttribute("data-auto"))tnTheme("auto")})}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=d==="light"?"#ffffff":"#000000"})}
+  try{var t=localStorage.getItem("tenner-theme");tnTheme(t==="light"||t==="auto"?t:"dark")}catch(e){tnTheme("dark")}</script>
   <style>@view-transition{navigation:auto}</style><link rel="expect" href="#drawn" blocking="render"><!-- the page you came from stays up until this one is drawn -->
   <script>/* a file that didn't arrive (the connection dropped, or an update was going out): the page says so, rather than staying blank */
   {let bad=0;const heard=function(e){if(e.target!==window&&e.target.matches("[rel=stylesheet]")&&e.target.href.indexOf(location.origin)===0)bad=1};addEventListener("error",heard,true);
   addEventListener("DOMContentLoaded",function(){removeEventListener("error",heard,true);if(!bad)return;const again=function(){location.reload()};
     document.body.innerHTML='<main class="app" style="display:grid;place-content:center;min-height:100vh;padding:16px;text-align:center;font-family:system-ui,sans-serif"><div class="none" role="alert"><h1 style="font-size:24px;margin:0">Tenner Couldn’t Load</h1><p class="dim">Check your connection, then try again.</p><button type="button" class="btn">Try Again</button></div></main>';
-    document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.99.19">
+    document.documentElement.style.colorScheme=document.documentElement.dataset.theme;document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
+  <link rel="stylesheet" href="tenner.css?v=3.99.20">
 </head>
 <body data-page="about">
   <div class="app" id="app">
@@ -55,10 +59,10 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.99.19"></script>
-  <script src="frame.js?v=3.99.19"></script>
-  <script src="search.js?v=3.99.19"></script>
-  <script src="about.js?v=3.99.19"></script>
+  <script src="store.js?v=3.99.20"></script>
+  <script src="frame.js?v=3.99.20"></script>
+  <script src="search.js?v=3.99.20"></script>
+  <script src="about.js?v=3.99.20"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

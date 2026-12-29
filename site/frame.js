@@ -4,10 +4,7 @@
   'inert' in HTMLElement.prototype || Object.defineProperty(HTMLElement.prototype, 'inert', { configurable: true, get() { return this.hasAttribute('inert'); }, set(v) { this.toggleAttribute('inert', !!v); } });   // (Safari 15.4)
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // outside words in the site's own quotes and apostrophes: ’90s, ‘’Allo ’Allo!’, 5′11″
-  // a long name all in capitals (THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH) is written like the rest; short ones (FROM, WALL·E) are left as they are
-  const quiet = (s) => /\p{Ll}/u.test(s) || s.split(' ').length < 3 || (s.match(/\p{Lu}/gu) || []).length < 12 ? s : s.replace(/[\p{L}\d]+(?:['’]\p{L}+)?/gu, (w, i) => /^(BTS|LEGO|UK|USA|TV|DC|WWE|I{2,3}|IV)$/.test(w) ? w : i && !/[:|]\s*$/.test(s.slice(0, i)) && /^(A|AN|AND|AT|BY|FOR|IN|OF|ON|OR|THE|TO)$/.test(w) ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase());
-  const curl = (s) => marks(quiet(s).replace(/(\S) - (?=\S)/g, '$1 – '));   // and a dash where someone typed a hyphen
-  const marks = (s) => /['"]/.test(s) ? s.replace(/''/g, '"').replace(/(\d)'(\s?\d{1,2})"/g, '$1′$2″').replace(/(^|[\s([{—–/‘'-])"/g, '$1“').replace(/"/g, '”').replace(/(^|[^\p{L}\d])'(?=(\d0s|til|tis|twas|em|cause|allo|ave|bout|n)(?![\p{L}\d])|\d\d(?!['\p{L}\d]|[^']*\S'(?![\p{L}\d])))/giu, '$1’').replace(/(^|[\s([{—–/“-])'(?=\S)/g, '$1‘').replace(/'/g, '’') : s;
+  const curl = (s) => /['"]/.test(s) ? s.replace(/''/g, '"').replace(/(\d)'(\s?\d{1,2})"/g, '$1′$2″').replace(/(^|[\s([{—–/‘'-])"/g, '$1“').replace(/"/g, '”').replace(/(^|[^\p{L}\d])'(?=(\d0s|til|tis|twas|em|cause|allo|ave|bout|n)(?![\p{L}\d])|\d\d(?!['\p{L}\d]|[^']*\S'(?![\p{L}\d])))/giu, '$1’').replace(/(^|[\s([{—–/“-])'(?=\S)/g, '$1‘').replace(/'/g, '’') : s;
   const UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), XMAS = () => { const [, m, d] = UK.format(new Date(Date.now() + 6e4)).split('-').map(Number); return m === 12 && d <= 26; };   // Christmas goes at 23:59 on Boxing Day, UK time, and is back on 1 December
   const svg = (p, z = 18) => `<svg width="${z}" height="${z}" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const GRID = '<rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.500"/><rect x="10" y="2.500" width="5.500" height="5.500" rx="1.500"/><rect x="2.500" y="10" width="5.500" height="5.500" rx="1.500"/><rect x="10" y="10" width="5.500" height="5.500" rx="1.500"/>';
@@ -19,7 +16,7 @@
     filter: svg('<path d="M2.500 5h13M5 9h8M7.500 13h3"/>'), all: svg(GRID, 20), prev: svg('<path d="M11 4L6 9l5 5"/>', 16), next: svg('<path d="M7 4l5 5-5 5"/>', 16), grip: svg('<path d="M2 5.500h14M2 9h14M2 12.500h14"/>', 18), phone: svg('<rect x="5" y="1.800" width="8" height="14.400" rx="2"/><path d="M8 13.800h2"/>'), tablet: svg('<rect x="3.200" y="1.800" width="11.600" height="14.400" rx="2"/><path d="M7.500 13.800h3"/>'), laptop: svg('<rect x="3.200" y="3.500" width="11.600" height="8" rx="1.500"/><path d="M1.500 14.300h15"/>'), share: svg('<path d="M9 11V2.500M6 5l3-3 3 3M5.500 8h-2v7.500h11V8h-2"/>', 16),
     user: svg('<circle cx="9" cy="6.200" r="3"/><path d="M3.200 15.200c.7-3 2.900-4.400 5.800-4.400s5.100 1.400 5.800 4.400"/>'), tv: svg('<rect x="2" y="3.500" width="14" height="9.500" rx="2"/><path d="M6.500 15.500h5"/>'), film: svg('<rect x="2.500" y="3.500" width="13" height="11" rx="2"/><path d="M6 3.500v11M12 3.500v11M2.500 9h13"/>'),
     out: svg('<path d="M11 5.500V4a1.500 1.500 0 0 0-1.500-1.500h-5A1.500 1.500 0 0 0 3 4v10a1.500 1.500 0 0 0 1.500 1.500h5A1.500 1.500 0 0 0 11 14v-1.500M7.500 9H16M13.500 6.500 16 9l-2.500 2.500"/>'),
-    bell: svg('<path d="M9 2.500c2.700 0 4.200 2 4.200 4.600 0 2.800 1.300 3.500 1.300 5.200h-11c0-1.700 1.300-2.400 1.300-5.200C4.800 4.500 6.300 2.500 9 2.500zM7.500 15h3"/>'), data: svg('<path d="M9 2.500v8M5.800 7.500L9 10.700l3.200-3.200M3 12v3h12v-3"/>'), key: svg('<circle cx="7" cy="5.200" r="2.800"/><path d="M1.800 15c.3-3 2.400-4.800 5.200-4.800 1 0 1.900.2 2.700.7"/><circle cx="13.500" cy="9.800" r="2"/><path d="M13.500 11.800v4.400M13.500 14.300h1.600"/>'), x: svg('<path d="M5 5l8 8M13 5l-8 8"/>', 16),
+    sun: svg('<circle cx="9" cy="9" r="3"/><path d="M9 2v1.500M9 14.500V16M2 9h1.500M14.500 9H16M4.100 4.100l1 1M12.900 12.900l1 1M4.100 13.900l1-1M12.900 5.100l1-1"/>'), bell: svg('<path d="M9 2.500c2.700 0 4.200 2 4.200 4.600 0 2.800 1.300 3.500 1.300 5.200h-11c0-1.700 1.300-2.400 1.300-5.200C4.800 4.500 6.300 2.500 9 2.500zM7.500 15h3"/>'), data: svg('<path d="M9 2.500v8M5.800 7.500L9 10.700l3.200-3.200M3 12v3h12v-3"/>'), key: svg('<circle cx="7" cy="5.200" r="2.800"/><path d="M1.800 15c.3-3 2.400-4.800 5.200-4.800 1 0 1.900.2 2.700.7"/><circle cx="13.500" cy="9.800" r="2"/><path d="M13.500 11.800v4.400M13.500 14.300h1.600"/>'), x: svg('<path d="M5 5l8 8M13 5l-8 8"/>', 16),
     heart: svg('<path d="M9 15S2.500 11.300 2.500 6.900A3.400 3.400 0 0 1 9 5.500a3.400 3.400 0 0 1 6.500 1.400C15.500 11.300 9 15 9 15z"/>', 16), cup: svg('<path d="M5.500 2.500h7v5a3.500 3.500 0 0 1-7 0zM5.500 4H3v1.200a2.500 2.500 0 0 0 2.700 2.500M12.500 4H15v1.200a2.500 2.500 0 0 1-2.700 2.500M9 11v4M6 15.500h6"/>', 20),
     family: svg('<circle cx="6.500" cy="5.300" r="2.600"/><path d="M1.800 15.200c.2-3.600 1.900-5.300 4.700-5.300 1.200 0 2.200.3 3 .9"/><circle cx="12.900" cy="9.600" r="1.800"/><path d="M9.600 15.200c.2-2.100 1.400-3.200 3.300-3.200s3.100 1.100 3.300 3.200"/>'),
     eye: svg('<path d="M1.800 9S4.400 4 9 4s7.200 5 7.200 5-2.600 5-7.200 5S1.800 9 1.800 9z"/><circle cx="9" cy="9" r="2.200"/>'), shut: svg('<path d="M1.800 9S4.400 4 9 4s7.200 5 7.200 5-2.600 5-7.200 5S1.800 9 1.800 9z"/><circle cx="9" cy="9" r="2.200"/><path d="M3 15.500L15 2.500"/>'),
@@ -56,8 +53,8 @@
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
-  const back = `<button type="button" class="btn bk" data-k="bk" data-a="back" data-v="">${I.prev}Back</button>`;
-  const side = (now, inside) => `${inside ? back : ''}${brand}<div class="look" data-k="look" role="search"><label class="find">${I.find}<span class="fw" aria-hidden="true">Search</span><input type="search" data-i="q" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">${HINT}<button type="button" class="x" aria-label="Clear search">${I.x}</button></label></div><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
+  const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}Back</button>`;
+  const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   const tabs = (now) => NAV.map(([k, n]) => link(k, n, now)).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
@@ -69,7 +66,7 @@
     return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
-  window.tnFrame = { back, esc, curl, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, named, still, aboutPics };
+  window.tnFrame = { back, esc, curl, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -104,7 +101,7 @@
   // the lit button's pill flows to the one you pick, wherever buttons stand in a group: it reaches for its new place before it lets go of the old one, then
   // springs back to size. The pill is the button's own :before, so at rest there's nothing to keep in step. Between two lines of buttons it goes straight over
   const SPRING = window.tnFrame.SPRING = /* past its place by a little, and back */ !window.CSS?.supports?.('transition-timing-function', 'linear(0,1)') ? 'cubic-bezier(.2,1.1,.3,1)' : 'linear(0,.014,.053,.111,.184,.266,.354,.443,.53,.612,.688,.757,.817,.868,.911,.945,.973,.993,1.008,1.018,1.025,1.028,1.028,1.027,1.024,1.021,1.017,1.014,1.01,1.008,1.005,1.003,1.001,1)';
-  const GROUPS = '.seg,.sh-n,.gens,.gs,.tabs', LIT = '[aria-pressed=true],[aria-current=page]', SIDES = ['left', 'top', 'width', 'height'];
+  const GROUPS = '.seg,.sh-n,.gens,.looks,.tabs', LIT = '[aria-pressed=true],[aria-current=page]', SIDES = ['left', 'top', 'width', 'height'];
   const pill = (b, by) => { const c = getComputedStyle(b, ':before'), r = b.getBoundingClientRect(), [x, y, w, h] = SIDES.map((k) => parseFloat(c[k])); return [x + r.left - by.left, y + r.top - by.top, w, h]; };
   const calmly = (b) => b.getAnimations({ subtree: true }).forEach((a) => { if (a.id === 'pill') a.cancel(); });
   new MutationObserver((l) => {
@@ -214,17 +211,12 @@
   // the page scrolls inside .body, and a popup inside its .sh-b, so the scrolling keys need the focus there: after a click in the menu or the strip, or as a popup opens, it's given it
   addEventListener('keydown', (e) => {
     if (!/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
-    const d = [...document.querySelectorAll('dialog[open]')].at(-1), box = d ? d.querySelector('.sh-b') : document.querySelector('.drop:not([hidden],.bye) .db') || document.querySelector('.body'), a = document.activeElement;
-    if (!box || box.contains(a) || a.matches('input,select,textarea') || a.closest('.look') || (e.key === ' ' && a.matches('button'))) return;
+    const d = [...document.querySelectorAll('dialog[open]')].at(-1), box = (d || document).querySelector(d ? '.sh-b' : '.body'), a = document.activeElement;
+    if (!box || box.contains(a) || a.matches('input,select,textarea') || (e.key === ' ' && a.matches('button'))) return;
     if (d) box.tabIndex = -1; box.focus({ preventScroll: true });
   }, true);
-  // the ways to the search box: the magnifying glass (and the slim menu's Search), / and Command K. tnLook is tenner.js's, or below for the pages of their own
-  const rail = matchMedia('(max-width:1100px)');
-  addEventListener('click', (e) => { if ((e.target.closest?.('[data-find]') || (rail.matches && e.target.closest?.('.look'))) && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); window.tnLook?.(); } }, true);   // (heard first: a tap that redraws the bar can leave a search button where another one was)
-  addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if (((k === 'k' && mod) || (k === '/' && !mod && !e.target.closest?.('input,textarea,select'))) && !document.querySelector('dialog[open],.way-in')) { e.preventDefault(); window.tnLook?.(); } });
   // Tab to something half out of a row that scrolls sideways, and the row brings the rest of it in (the browser only does that for what's wholly out of sight)
-  let moved = 0; addEventListener('keydown', (e) => { moved = /^(Tab|Arrow)/.test(e.key) ? performance.now() : 0; }, true);   // only when it's a key that moved there, not a popup handing it back
-  addEventListener('focusin', (e) => { const x = e.target; if (performance.now() - moved > 300 || !x.matches('a:focus-visible,button:focus-visible')) return; x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (x.getBoundingClientRect().right > innerWidth) x.scrollIntoView({ block: 'nearest', inline: 'start' }); });   // (start: where the row's own snapping would keep it)
+  addEventListener('focusin', (e) => { const x = e.target; if (!x.matches('a:focus-visible,button:focus-visible')) return; x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (x.getBoundingClientRect().right > innerWidth) x.scrollIntoView({ block: 'nearest', inline: 'start' }); });   // (start: where the row's own snapping would keep it)
   addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
   const gone = () => card('Your account has been deleted.', 'Thanks for being part of Tenner.'); addEventListener('tn:gone', gone);   // (tn:gone: it was deleted on another device)
@@ -244,11 +236,6 @@
   const on = document.body.dataset.page, page = on === 'legal' ? 'settings' : on;   // what's lit in the menu: Privacy and Terms are part of Settings, and somebody else's list is nowhere in it
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
-  // searching from here goes to the main site, where Browse comes down with what it finds, once you pause. You can carry on typing there
-  const box = app.querySelector('.look input'); let pause = 0; const look = () => { clearTimeout(pause); const q = [...box.value.trim()].slice(0, 80).join(''); try { sessionStorage.setItem('tenner-typing', '1'); } catch {} location.href = `./#${q ? `q=${encodeURIComponent(q)}` : 'browse'}`; };
-  window.tnLook = () => { if (rail.matches) look(); else { box.focus(); box.select(); } };
-  box.addEventListener('input', () => { clearTimeout(pause); if (box.value.trim()) pause = setTimeout(look, 600); }); box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && box.value.trim()) look(); });
-  app.querySelector('.look .x').addEventListener('click', (e) => { e.preventDefault(); clearTimeout(pause); box.value = ''; box.focus(); }); addEventListener('pageshow', () => { box.value = ''; });
   const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A shared list is drawn again without what it hides

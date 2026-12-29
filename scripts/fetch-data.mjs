@@ -360,8 +360,6 @@ const UK_LEAST = 700;   // views a day, about where the top thousand ends
 // ahead of it. One place at most, never past a clear lead, and never in a service's own chart. About and the Terms say so.
 const LEVEL = 0.01;
 export const promoted = (src, day) => [...src.matchAll(/\{ k: '([mt]\d+)', svc: '\w+', from: '([\d-]+)'[^}]*?until: '([\d-]+)'/g)].filter(([, , from, until]) => from <= day && day <= until).map((m) => m[1]);
-// the one opening Home's splash today, if there is one
-export const leading = (src, day) => [...src.matchAll(/\{ k: '([mt]\d+)', svc: '\w+', from: '([\d-]+)', lead: '([\d-]+)'/g)].find(([, , from, to]) => from <= day && day <= to)?.[1];
 export function rankUK(data, cands, pull, hits, picks = []) {
   const nf = data.services.find((s) => s.key === 'netflix'), told = (s, kind) => !!s.flix?.of.includes(kind) || (s === nf && !!nf.official), any = Object.keys(pull).length > 20; data.order = any ? 'uk' : 'world';
   for (const kind of ['tv', 'movie']) {
@@ -1192,6 +1190,8 @@ export async function buildTitlePages() {
     const ov = String(t.overview || '').replace(/\s+/g, ' ').trim(), desc = `${kind}${year} · ${where}.${ov ? ` ${ov.length > 160 ? `${ov.slice(0, 157).replace(/\s+\S*$/, '').replace(/[\s.,;:–—-]+$/, '')}…` : ov}` : ''}`;
     const url = `https://tenner.stream/t/${k}/`, art = /^https:\/\/image\.tmdb\.org\//.test(t.art || '') ? t.art : '', tall = /\/w(185|342)\//.test(art);   // tall: a poster, for a title with no wide picture. Asked for bigger (some apps won't show one under 200 wide), and shown whole, not cut to a strip
     const img = art.replace(/\/w(185|342)\//, '/w500/') || 'https://tenner.stream/og.jpg?v=2';
+    // white from the start for people using Day. The site's Worker only lets this very script run (LIGHT in site-worker/index.js): change both together
+    const LIGHT = `try{const t=localStorage.getItem('tenner-theme');if(t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.style.cssText='background:#fff;color-scheme:light'}catch{}`;
     const html = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(t.title)} · Tenner</title>
@@ -1203,7 +1203,7 @@ export async function buildTitlePages() {
 <meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="${tall ? 'summary' : 'summary_large_image'}">
 <style>html{background:#000;color-scheme:dark}</style>
-<script>location.replace('../../?t=${k}')</script>
+<script>${LIGHT}location.replace('../../?t=${k}')</script>
 <noscript><meta http-equiv="refresh" content="0; url=../../?t=${k}"></noscript>
 </head><body></body></html>
 `;
@@ -1456,7 +1456,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       } catch (err) { warn('Links', err.message); }
       for (const { g } of gaps) { const x = g.on && titles.items[g.k], id = x && !x.f && !x.fr && Object.entries(titles.providers).find(([, p]) => p[0] === g.on)?.[0]; if (id) x.fr = [+id]; }   // on a free channel TMDB hasn't listed yet
       await write('titles.json', titles);
-      if (feat) feat.lead = +leading(await readFile(join(OUT, '..', 'tenner.js'), 'utf8').catch(() => ''), new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/London' }))?.slice(1) || undefined;   // so Home sends for the right big picture first
       if (feat) { for (const x of feat.items) { const lg = titles.items[key(x.type, x.id)]?.lg; if (lg) x.lg = lg; else delete x.lg; } await write('featured.json', feat); }   // each one's logo, so Home's splash is whole before the big files arrive
       try {   // awards and weeks at No. 1, for the title pages (the last copy carries on if a source is down)
         const named = {};

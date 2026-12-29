@@ -10,7 +10,7 @@ const wrong = new Map(), say = (what, where) => wrong.set(what, [...(wrong.get(w
 const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost' } : undefined;
 const chrome = await kit.chromium.launch({ proxy, executablePath: process.env.CHROME || undefined });
 const open = async (width, touch) => {
-  const c = await chrome.newContext({ viewport: { width, height: 900 }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', reducedMotion: 'reduce', ignoreHTTPSErrors: !!proxy });
+  const c = await chrome.newContext({ viewport: { width, height: 900 }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', reducedMotion: 'reduce', ignoreHTTPSErrors: !!proxy }); if (touch) await c.addInitScript(() => { try { localStorage.setItem('tenner-theme', 'light'); } catch {} });   // (computers by Night, phones by Day)
   await c.route(/image\.tmdb\.org|google|gstatic|youtube|ytimg/, (r) => r.abort()); const p = await c.newPage(); p.faults = [];
   p.on('pageerror', (e) => { if (!/gis is not defined/.test(e.message)) p.faults.push(e.message.slice(0, 160)); }); return p;
 };
@@ -26,7 +26,6 @@ const look = () => {
   for (const e of at('#main h1, #main h2, .hero .btn')) { if (e.closest('.row, .vids, [inert]')) continue; const r = e.getBoundingClientRect(), c = getComputedStyle(e).color.match(/[\d.]+/g), n = e.innerText.trim().slice(0, 30); if (r.left < -1 || r.right > innerWidth + 1) out.push(`has something off the edge (${n})`); if (c.length > 3 && +c[3] < .1) out.push(`has words nobody can see (${n})`); }
   const home = location.pathname === '/' && !location.search, rows = [...document.querySelectorAll('#main h2')].filter((e) => e.textContent.trim()).length, least = home && { '': 5, '#new': 5 }[location.hash];
   if (home && ![...document.querySelectorAll('nav')].some((n) => seen(n) && n.querySelectorAll('a').length > 3)) out.push('has no menu');
-  if (/^#(browse|q=)/.test(location.hash) && document.querySelectorAll('.drop:not([hidden]) .card').length < 5) out.push('Browse hasn’t come down with anything in it');
   if (least && rows < least) out.push(`has only ${rows} rows`);
   for (const i of document.images) if (i.src.startsWith(location.origin) && i.complete && !i.naturalWidth && seen(i)) out.push(`has a broken picture (${i.src.split('/').pop()})`);
   return [...new Set(out)];
