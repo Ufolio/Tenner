@@ -159,6 +159,10 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   and tapping one filters the page in place.
   Under the pointer a genre lifts and leans towards it (`lean()`): light follows the pointer, its picture glows behind it and the others dim. Reduce Motion gets a plain brightening.
 - **Dates are the UK's** (`scripts/uk-day.mjs`): HBO's evening shows and Apple's reach the UK the day after America's date, so `dl` in `titles.json` is the days added and `us` marks a date only America has. Use `nx` and `ukDay()`, never TMDB's date as it comes.
+- **Home's first seconds** (the owner tests them with GTmetrix): the splash's picture sets off before the page is drawn and goes up before the second lot of data is taken in, a piece at a time (`loadAll`, `breath`); its logo comes in
+  featured.json (`lg`), and rows below the screen aren't laid out until you're near (`content-visibility`; their height is worked out in the CSS, so change it if a card's height changes).
+- **Lit buttons flow** (the owner loves it: keep it everywhere): in a group where one button is lit, the pill stretches to the one you pick and springs back to size. It's the button's own `:before`,
+  moved by one watcher in `frame.js` (`GROUPS`), so a new group only needs its class there and its look in the CSS beside `.seg`. The buttons must stay the same elements when the page is drawn again. The search area's row does the same for itself.
 - **How things move** (Project Butter): folding goes through `tnFrame.fold` (what's below glides, a second tap turns it round), dialogs close through `tnFrame.soft`
   and `tnFrame.bye` (from wherever they'd got to, never vanishing). In `tenner.js`, `soften`/`flow`/`fadeOff` cross-fade what a filter changes; what's leaving is marked `inert`
   and `paint` skips it. A new page starts part way in (`arrive`) and nothing already on it fades again by itself. Rows below the fourth go on a frame later (`below`), so a page answers sooner.
@@ -172,7 +176,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   pictures), Coming Soon (posters with the date on them, two months ahead, the owner's choice: `AHEAD` in `fetch-data.mjs`; by week and then by month on phones), Leaving Soon and cinemas. See All opens a row out in place. It picks everything by itself from `new.json`; with nothing to come it shows the newest.
 - **Top 10 on phones** (`oneChart()` in `tenner.js`, `#top10` and `#top10/netflix`; the owner's choice, as easier to understand) opens on a real top ten: a row of icons (the UK first), Shows or Films, the No. 1 as a
   big picture, two to ten as a list, then What's Changed (`moves(w, k)`) and the worldwide chart. One chart at a time, never several. It opens on your own chart when you've picked services (`tenKey()`), then the icons choose; the genre picked on Home doesn't change it.
-  The day, Hide Watched, Pick for Me and Share are in the Filter sheet (Chart Options). Going from chart to chart moves as the search area does (`pour()` in `tenner.js`, `tnFind.SPRING`): the ring stretches over, titles in both glide, the rest rise in.
+  The day, Hide Watched, Pick for Me and Share are in the Filter sheet (Chart Options). Going from chart to chart moves as the search area does (`pour()` in `tenner.js`, `tnFrame.SPRING`): titles in both glide, the rest rise in.
 - **Top 10 on computers** (`deskChart()`, `.ten-*`) keeps the same choice of service and Shows or Films: the ten down the left, and the picked one
   (`s.spot`) filling the page behind, with its facts, achievements, Watch and Watchlist. Click or arrow keys pick; clicking the picked one again opens it. The rows share the window's height, so all ten fit.
 - **Top 10's extras** (`listOf()`, `news()`, `tools()`, `trail()`, `dice()`, `chartCard()`): the last 30 days of every chart are in `data/ten.json` (written each hour with

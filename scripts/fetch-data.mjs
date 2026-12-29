@@ -1368,7 +1368,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
 
     // 2a. The homepage's banner; yesterday's carries on if it can't be made.
-    try { await write('featured.json', await buildFeatured(data, catalogue)); }
+    let feat = null;
+    try { await write('featured.json', feat = await buildFeatured(data, catalogue)); }
     catch (err) { const prev = await liveCopy('featured.json'); warn('Featured', `not rebuilt (${err.message})`); if (prev) await write('featured.json', prev); }
 
     // 3a. At the cinema; the live copy carries on for up to three days if TMDB has a bad moment.
@@ -1435,6 +1436,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.log(process.env.GITHUB_ACTIONS ? `::notice title=Links::${msg}` : `Links: ${msg}`);
       } catch (err) { warn('Links', err.message); }
       await write('titles.json', titles);
+      if (feat) { for (const x of feat.items) { const lg = titles.items[key(x.type, x.id)]?.lg; if (lg) x.lg = lg; else delete x.lg; } await write('featured.json', feat); }   // each one's logo, so Home's splash is whole before the big files arrive
       try {   // awards and weeks at No. 1, for the title pages (the last copy carries on if a source is down)
         const named = {};
         for (const x of catalogue?.items || []) named[`${x.t[0]}${x.i}`] = { title: x.n, year: +String(x.d || '').slice(0, 4) || null };

@@ -93,6 +93,22 @@
   }, true);
   // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
+  // the lit button's pill flows to the one you pick, wherever buttons stand in a group: it reaches for its new place before it lets go of the old one, then
+  // springs back to size. The pill is the button's own :before, so at rest there's nothing to keep in step. Between two lines of buttons it goes straight over
+  const SPRING = window.tnFrame.SPRING = /* past its place by a little, and back */ !window.CSS?.supports?.('transition-timing-function', 'linear(0,1)') ? 'cubic-bezier(.2,1.1,.3,1)' : 'linear(0,.014,.053,.111,.184,.266,.354,.443,.53,.612,.688,.757,.817,.868,.911,.945,.973,.993,1.008,1.018,1.025,1.028,1.028,1.027,1.024,1.021,1.017,1.014,1.01,1.008,1.005,1.003,1.001,1)';
+  const GROUPS = '.seg,.picks,.sh-n,.gens,.looks,.side', LIT = '[aria-pressed=true],[aria-current=page]', SIDES = ['left', 'top', 'width', 'height'];
+  const pill = (b, by) => { const c = getComputedStyle(b, ':before'), r = b.getBoundingClientRect(), [x, y, w, h] = SIDES.map((k) => parseFloat(c[k])); return [x + r.left - by.left, y + r.top - by.top, w, h]; };
+  const calmly = (b) => b.getAnimations({ subtree: true }).forEach((a) => { if (a.id === 'pill') a.cancel(); });
+  new MutationObserver((l) => {
+    const was = new Map(); for (const { target: b, oldValue: v } of l) { const g = /^(true|page)$/.test(v) && !b.matches(LIT) && b.closest(GROUPS); if (g) was.set(g, b); }
+    for (const [g, a] of was) {
+      const b = g.querySelector(LIT); if (!b) { calmly(a); continue; }
+      const by = b.getBoundingClientRect(), p = pill(a, by); calmly(a); calmly(b); if (still() || !p[2]) continue;   // (from wherever it had got to, if you're quick)
+      const q = pill(b, by), at = (z, o) => ({ ...Object.fromEntries(SIDES.map((k, i) => [k, `${z[i]}px`])), ...o }), n = [0, 1].map((i) => Math.min(p[i], q[i])), both = [0, 1].map((i) => Math.max(p[i] + p[i + 2], q[i] + q[i + 2]) - n[i]);
+      const over = Math.abs(p[0] - q[0]) > 9 && Math.abs(p[1] - q[1]) > 9; if (p.every((v, i) => Math.abs(v - q[i]) < 1)) continue;
+      b.animate(over ? [at(p), at(q)] : [at(p, { easing: 'cubic-bezier(.3,0,.4,1)' }), at([...n, ...both], { offset: .38, easing: SPRING }), at(q)], { id: 'pill', duration: 520, easing: over ? SPRING : 'linear', pseudoElement: '::before' });
+    }
+  }).observe(document.body, { subtree: true, attributeFilter: ['aria-pressed', 'aria-current'], attributeOldValue: true });
   // something folding away: what's below it glides to its new place, from wherever it is now, while what's opened fades in. `at` is the
   // part that folds, `turn` opens or shuts it, and what it returns is what's just been shown
   window.tnFrame.fold = (at, turn) => {

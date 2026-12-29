@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.88.0';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.89.0';
   const $ = (q, e = document) => e.querySelector(q);
   const { fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -69,7 +69,7 @@
       for (const [w, l] of Object.entries(trending.ranks || {})) ranks[w] = new Map((Array.isArray(l) ? l : []).map((id, i) => [w[0] + id, i]));
       ch.all = { tv: row(trending.overall?.tv, 'tv'), movie: row(trending.overall?.movie, 'movie') }; ch.world = { tv: row(trending.world?.tv, 'tv'), movie: row(trending.world?.movie, 'movie') };
     }
-    if (featured) feat = each(featured.items, (x) => { const t = chartItem(x); if (t) (x.on || []).forEach((s) => on(t, s)); return t?.k; });
+    if (featured) feat = each(featured.items, (x) => { const t = chartItem(x); if (t) { (x.on || []).forEach((s) => on(t, s)); if (x.lg) put(t.k, { lg: file(x.lg) }); } return t?.k; });
     if (data.new) {
       const day = today(), week = plus(-7); fresh = [];
       each(data.new.items, (x) => {   // (New This Week is the last seven days, however old the list is)
@@ -100,13 +100,16 @@
   const lost = new Set();   // files that wouldn't load: the pages that need them say so, and they're tried again
   const inbox = {};   // the hourly files wait here until build() takes them in, so no page is drawn from half of them
   const load = async (n, to = inbox) => { try { const r = await fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }), d = r.ok ? await r.json() : null; if (!d || typeof d !== 'object' || !Object.keys(d).length) throw new Error(n); to[n] = tidy(d); lost.delete(n); } catch { lost.add(n); } };
+  const breath = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); });   // once what's been drawn is on the screen (a hidden tab draws nothing, so it doesn't wait)
   async function loadAll() {
     loadedAt = Date.now(); const first = !made;
     const get = (l) => Promise.all(l.map((n) => load(n))), soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 3000, 'slow'))]);   // one slow file doesn't hold up the pages the others are for
-    const lead = get(['trending', 'featured', 'browse']); await soon(lead); sure(build); draw(); if (first) inStrip(true);
+    const lead = get(['trending', 'featured', 'browse']); await soon(lead); sure(build); if (first && s.view === 'home') sure(() => { const h = pickHeroes(); if (h) fetchPic(h); }); draw(); if (first) inStrip(true);   // (its big picture sets off before the page is drawn)
     const rest = Promise.all([lead, get(['new', 'titles', 'browse-more', 'prices', 'cinema', 'honours', 'trakt', 'picks'])]);
     if (await soon(rest) === 'slow') { sure(build); draw(); await rest; }
-    settledData = true; sure(build); sure(readPicks); pics.clear(); draw(); warm();
+    // Home's big picture goes up before the rest is taken in, and that's done a piece at a time: a slower computer never stops for all of it at once
+    if (first && s.view === 'home' && heroes[hi]) await Promise.race([fetchPic(heroes[hi]).wait.then(breath), new Promise((r) => setTimeout(r, 1200))]);
+    sure(build); await breath(); sure(readPicks); settledData = true; pics.clear(); await breath(); opening = first && !goal && body.scrollTop < 24; draw(); warm();
   }
   // Everything streaming here (about 40,000 titles, data/all.json): asked for when Browse or search first opens. The ones the hourly
   // files don't know are marked far, and only Browse and search show them, so Home stays quick and its rows stay well chosen
@@ -746,7 +749,7 @@ ${changes(what)}</div>` : bare(own, w)}
   // the worldwide chart, under the UK's: only what streams here, in TMDB's order
   const wide = (k, w) => k !== 'all' || s.day ? '' : shelf(`Popular ${W[w]}s Worldwide`, nowOf('world', w).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t) && !(s.unseen && seen(x.k))).map((x) => cardOf(x.t, { n: x.n }))).replace('class="shelf', 'class="shelf wld');
   const picking = () => [['all', 'All UK'], ...(mine.length > 1 ? [['mine', 'Yours']] : []), ...S], fold4 = () => `<span class="ico four" aria-hidden="true">${order().slice(0, 4).map((k) => im(ico(k))).join('')}</span>`;   // yours: a folder of the ones you've picked
-  const picks = (k) => `<div class="picks" role="group" aria-label="Streaming service">${small.matches ? `<i class="lit" style="--i:${picking().findIndex((x) => x[0] === k)}"></i>` : ''}${picking().map(([v, n]) => `<button type="button" data-k="${v}" ${act('chart', v)} aria-pressed="${v === k}" aria-label="${v === 'all' ? 'All UK services' : v === 'mine' ? 'Yours: your services together' : n}">${v === 'mine' ? `${fold4()}Yours` : v === 'all' && small.matches ? '<span class="ico uk" aria-hidden="true">🇬🇧</span>UK' : `<img class="ico" src="${v === 'all' ? 'icon-192.png' : ico(v)}" alt="">${v === 'free' ? 'Free' : n}`}</button>`).join('')}</div>`;
+  const picks = (k) => `<div class="picks" role="group" aria-label="Streaming service">${picking().map(([v, n]) => `<button type="button" data-k="${v}" ${act('chart', v)} aria-pressed="${v === k}" aria-label="${v === 'all' ? 'All UK services' : v === 'mine' ? 'Yours: your services together' : n}">${v === 'mine' ? `${fold4()}Yours` : v === 'all' && small.matches ? '<span class="ico uk" aria-hidden="true">🇬🇧</span>UK' : `<img class="ico" src="${v === 'all' ? 'icon-192.png' : ico(v)}" alt="">${v === 'free' ? 'Free' : n}`}</button>`).join('')}</div>`;
   // Top 10 on a phone: one chart at a time, the UK's first. Its No. 1 as a big picture, two to ten as a list, then what's changed. The day and the rest are in the Filter sheet
   function oneChart() {
     tenDays(); const { k, w, l } = tenOf(), a = l[0]?.t.bd ? l[0] : null, day = s.day === 'week' ? ' This Week' : dayOn(s.day);
@@ -1287,7 +1290,7 @@ ${all}</div>`;
   let opening = false, rest = null;
   const below = (c) => {
     const out = [], cut = (x, at) => { if (!x?.nextSibling) return; const f = tpl.content.ownerDocument.createDocumentFragment(); while (x.nextSibling) f.append(x.nextSibling); out.push([at, f]); };
-    cut(c.querySelectorAll('.page > .shelf')[small.matches ? 1 : 3], (el) => $('.page', el));
+    cut(c.querySelectorAll('.page > .shelf')[1], (el) => $('.page', el));
     if (small.matches && s.view === 'browse') { const g = $('.page>.grid', c); cut(g?.children[11], (el) => $('.page>.grid', el)); cut(g, (el) => $('.page', el)); }   // (a phone shows about nine of Browse's posters at first)
     else if (s.view === 'browse') cut($('[data-k=all]>.grid', c)?.children[29], (el) => $('[data-k=all]>.grid', el));
     return out.length ? out : null;
@@ -1296,25 +1299,18 @@ ${all}</div>`;
   let queued = 0, drawnFor = '';
   const draw = () => { if (!queued) { queued = 1; const run = () => { if (queued) { queued = 0; paintAll(); } }; if (document.hidden) setTimeout(run); else { requestAnimationFrame(run); } } };
   const now = () => { queued = 0; paintAll(); };
-  // from one of a phone's charts to the next, moving as the search area does: the ring stretches over and springs back, titles in both charts glide to
+  // from one of a phone's charts to the next, moving as the search area does: titles in both charts glide to
   // their new places, the rest rise in one after another, and the new No. 1 comes across over the old one. way: 1 for a chart further right, -1 left
   function pour(f, way) {
-    const ring = () => $('.picks .lit', body), rows = () => [...body.querySelectorAll('.one .cols .li')], a = !calm() && small.matches && ring();
-    if (!a) { f(); return; }
-    const r = a.getBoundingClientRect(), strip = a.parentNode, x0 = r.left - strip.getBoundingClientRect().left + strip.scrollLeft, was = new Map(rows().map((x) => [x.dataset.k, x.offsetTop])), old = $('.topone>img[data-ok]', body); f();
-    const b = ring(), top = $('.topone', body), spring = window.tnFind.SPRING, ease = 'cubic-bezier(.2,.8,.2,1)'; if (!b) return;
-    if (Math.abs(b.offsetLeft - x0) > 1) { const l = Math.min(x0, b.offsetLeft), w = Math.max(x0 + r.width, b.offsetLeft + b.offsetWidth) - l; b.getAnimations().forEach((x) => x.cancel()); b.animate([{ left: `${x0}px`, width: `${r.width}px`, easing: 'cubic-bezier(.3,0,.4,1)' }, { left: `${l}px`, width: `${w}px`, offset: .38, easing: spring }, { left: `${b.offsetLeft}px`, width: `${b.offsetWidth}px` }], { duration: 520 }); }
+    const rows = () => [...body.querySelectorAll('.one .cols .li')]; if (calm() || !small.matches) { f(); return; }
+    const was = new Map(rows().map((x) => [x.dataset.k, x.offsetTop])), old = $('.topone>img[data-ok]', body); f();
+    const top = $('.topone', body), spring = window.tnFrame.SPRING, ease = 'cubic-bezier(.2,.8,.2,1)';
     let n = 0; for (const x of rows()) { const y = was.get(x.dataset.k); if (y === undefined) x.animate([{ transform: `translate(${way * 28}px,18px) scale(.96)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 30 * n++, easing: spring, fill: 'backwards' }); else if (y !== x.offsetTop) x.animate([{ transform: `translateY(${y - x.offsetTop}px)` }, { transform: 'none' }], { duration: 560, easing: spring }); }
     if (!top) return; for (const x of top.querySelectorAll('b,.cp')) x.animate([{ transform: `translate(${way * 28}px,14px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: x.matches('b') ? 60 : 110, easing: spring, fill: 'backwards' });
     const pic = $('img', top); if (!old || !pic || old.src === pic.src) return;
     old.dataset.k = 'was'; top.prepend(old);   // the old picture waits underneath until the new one's here
     const over = () => { if (!old.isConnected) return; const o = { duration: 460, easing: ease }; old.animate([{ transform: 'none' }, { transform: `translateX(${-way * 30}%)` }], o); pic.animate([{ transform: `translateX(${way * 100}%)` }, { transform: 'none' }], o).finished.catch(() => {}).then(() => old.remove()); };
     pic.decode().then(over, () => old.remove());
-  }
-  // the sidebar, with its highlight gliding to the page you pick from wherever it had got to
-  function glide(html) {
-    if (side._h === html) return; const here = () => $('.nav [aria-current=page]', side), a = !small.matches && !calm() && here(), y = a && a.getBoundingClientRect().top + new DOMMatrix(getComputedStyle(a, ':before').transform).f;
-    paint(side, html); const b = a && here(); if (b && b !== a) b.animate([{ transform: `translateY(${y - b.getBoundingClientRect().top}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.3,.8,.3,1)', pseudoElement: '::before' });
   }
   const famOn = () => locked ? btn('lock', I.family, { c: 'sq fam', al: 'Family Mode is on. Turn off' }) : '';   // Home has the switch itself: everywhere else, a button while it's on
   // a page that can't be drawn says so, and the rest of Tenner carries on
@@ -1333,7 +1329,7 @@ ${all}</div>`;
     if (small.matches) {   // what shows through a phone's bars. A computer's sidebar is plain grey
       const lit = home ? layers(h.k) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map(({ k, id }) => `<div class="glow" data-k="${id}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     }
-    glide(sideOf(tab));
+    paint(side, sideOf(tab));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
     topEl.classList.toggle('slim', deep || one);

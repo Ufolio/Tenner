@@ -137,9 +137,7 @@
   }
 
   // ---------- drawing it ----------
-  // a spring as an easing, for what glides inside: past its place by a little, and back
-  const SPRING = !window.CSS?.supports?.('transition-timing-function', 'linear(0,1)') ? 'cubic-bezier(.2,1.1,.3,1)' : 'linear(0,.014,.053,.111,.184,.266,.354,.443,.53,.612,.688,.757,.817,.868,.911,.945,.973,.993,1.008,1.018,1.025,1.028,1.028,1.027,1.024,1.021,1.017,1.014,1.01,1.008,1.005,1.003,1.001,1)';
-  find.SPRING = SPRING;   // (the phone's Top 10 moves the same way)
+  const { SPRING } = window.tnFrame;
   const slide = (x, dx, dy, o = {}) => x.animate([{ transform: `translate(${dx}px,${dy}px)`, ...o }, { transform: 'none', opacity: 1 }], { duration: 560, easing: SPRING });
   function show() {
     const d = look(), h = d.tabs.map((t) => t.join()).join('|') + d.on, now = d.tiles.map((t) => t[1]).join('') || (d.wait ? 'wait' : `none${d.failed}`), calm = still();
