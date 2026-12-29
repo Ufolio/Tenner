@@ -217,7 +217,7 @@
     d.addEventListener('cancel', (e) => e.preventDefault()); d.addEventListener('close', () => { if (cover === d) { d.showModal(); d.focus(); } else d.remove(); });
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-h]'); if (!b) return; if (b.dataset.h === 'out') return out();
-      const p = d.querySelector('[role=status]'); b.disabled = true; p.textContent = ''; const ok = await again().then(() => true, (x) => x.status === 423); b.disabled = false; if (cover === d) p.textContent = ok ? 'It’s still locked.' : 'No connection. Try again.';
+      const p = d.querySelector('[role=status]'); b.disabled = true; p.textContent = ''; const ok = await again().then(() => true, (x) => x.status === 423); b.disabled = false; if (d.open && !d.contains(document.activeElement)) b.focus(); if (cover === d) p.textContent = ok ? 'It’s still locked.' : 'No connection. Try again.';
     });
     document.querySelectorAll('dialog[open]').forEach((x) => x.close()); show(d);
   };
@@ -255,6 +255,6 @@
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A shared list is drawn again without what it hides
   app.addEventListener('click', (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (page === 'list') location.reload(); });
-  addEventListener('storage', (e) => { if (e.key === 'tenner-lock') app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); });
+  addEventListener('storage', (e) => { if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); if (page === 'list') location.reload(); });
   for (const n of ['tn:account', 'tn:saved', 'tn:marks', 'tn:prefs']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
 })();

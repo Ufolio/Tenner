@@ -5,7 +5,8 @@ export const AGES = ['U', 'PG', '12', '12A', '15', '18', 'R18'];   // the BBFC's
 // or down (The Godfather: 18, now 15), so the newest rating given for cinemas is the one that stands (a disc's or a download's only when there's no other: those said 12 of John Wick: Chapter 2 and Prisoners); of two from the same day, the older age. TMDB's dates are filled in by volunteers,
 // though, so a U or a PG counts only when nothing says 12 or over: a wrong date can't let a film into Family Mode
 // By hand, where every answer TMDB has is wrong: checked against the BBFC's own site. '' where nobody has rated it here, so Family Mode leaves it out
-export const AGE = { m324552: '15', m146233: '15', m238: '15', t81049: '', t245551: '15' };
+export const AGE = { m324552: '15', m146233: '15', m238: '15', t81049: '', t245551: '15',
+  m587682: '', m585268: '', m73986: '', m532869: '', m1309344: '', m987622: '', m1244643: '', m1239511: '' };
 export function ageOf(d, type) {
   const own = AGE[(type === 'tv' ? 't' : 'm') + d.id]; if (own != null) return own;
   const gb = (l) => (l?.results || []).find((r) => r.iso_3166_1 === 'GB');
@@ -20,4 +21,9 @@ export function ageOf(d, type) {
 export function wideOf(d) {
   const l = d.images?.backdrops || [], own = d.backdrop_path || '', bare = (x) => !x.iso_639_1; if (!l.length || l.some((x) => x.file_path === own && bare(x))) return own;
   return l.filter((x) => x.file_path && bare(x) && x.width >= 1280).sort((a, b) => b.vote_average - a.vote_average || b.width - a.width)[0]?.file_path || own;
+}
+// gb: TMDB's places to watch it here -> [with a subscription, for nothing]. Prime Video under "free" alone is a free first episode of another service's show (Stick, Frisco King), so it doesn't count
+export function openOn(gb) {
+  const f = gb.flatrate || [], prime = (p) => /^(amazon )?prime( video)?\b(?!.*channel)/i.test(p.provider_name);
+  return [f, [...(gb.free || []), ...(gb.ads || [])].filter((p) => !prime(p) || /free|ads/i.test(p.provider_name) || f.some(prime))];
 }

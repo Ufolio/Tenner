@@ -76,7 +76,7 @@
     ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
     dispatchEvent(new Event('tn:account')); f = { mode: 'in', email: '' }; me = null; draw(); await A.sync();
     try { sessionStorage.setItem('tenner-hello', '1'); } catch { location.replace(asked()?.list ? './#watchlist' : './'); return; } if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
-    if (!/^\?in\b/.test(location.search)) { const w = asked(); if (w?.save?.k) { sessionStorage.removeItem('tenner-want'); if (w.n) put('tenner-had', String(w.n)); if (!window.tnStore.saved.has(w.save.k)) { window.tnStore.saved.toggle(w.save); me = null; draw(); } } dispatchEvent(new Event('tn:in')); return; }
+    if (asked()?.take) { location.replace('./'); return; } if (!/^\?in\b/.test(location.search)) { const w = asked(); if (w?.save?.k) { sessionStorage.removeItem('tenner-want'); if (w.n) put('tenner-had', String(w.n)); if (!window.tnStore.saved.has(w.save.k)) { window.tnStore.saved.toggle(w.save); me = null; draw(); } } dispatchEvent(new Event('tn:in')); return; }
     // back to where you were, with a welcome. A move link came straight here, so there's no page of Tenner's behind it
     if (document.referrer.startsWith(location.origin + '/') && history.length > 1 && !/^{"take/.test(sessionStorage.getItem('tenner-want'))) history.back(); else location.replace('./');
   }
@@ -136,7 +136,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     ev.preventDefault(); const em = $('#em'), pw = $('#pw'), nm = $('#nm'), b = ev.target.querySelector('.pri');
     if (ev.target.id === 'pwForm') {
       const e = $('#wEm').value.trim(), p = $('#wPw').value; if (p.length < 8) { toast('Use 8 or more characters for your password'); return; }
-      if (b.disabled) return; b.disabled = true; try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); load(); } catch (x) { b.disabled = false; fail(x); } return;
+      if (b.disabled) return; b.disabled = true; try { const d = await A.call('POST', '/me/password', { email: e, key: await pwKey(e, p) }); adding = false; toast(d.verify ? `Tap the link we sent to ${d.verify} to finish` : d.out ? 'Password saved. Your other devices have been signed out' : 'Password saved'); await load(); if (document.activeElement === document.body) $('[data-a=pw]')?.focus({ preventScroll: true }); } catch (x) { b.disabled = false; fail(x); } return;
     }
     try { room(); } catch (x) { msg(x.message); return; }
     if (nm && !nm.value.trim()) { wrong(nm, 'Add your name first'); return; } if (!isMail(em.value.trim())) { wrong(em, 'Enter your email address'); return; }

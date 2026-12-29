@@ -187,7 +187,7 @@ main{animation:arrive .22s ease-out}@keyframes arrive{from{opacity:.45}}.shelf{a
 .seg,.app .pop,.app .btn{height:36px;font-size:14px}.app .seg button{padding:0 12px}.app .btn.sq:not(.mob *){width:36px}.app .pop{max-width:none}
 .page{padding:16px 16px 32px}.page>*+*{margin-top:32px}
 .hero{height:clamp(480px,80svh,740px)}.home .page{margin-top:-32px}.hero .bg{background-position:center top}.hero .shade{background:linear-gradient(0deg,rgba(0,0,0,.88) 6%,rgba(0,0,0,.5) 48%,transparent 78%)}.hero .tx{left:16px;right:16px;bottom:92px}.dots{left:0;right:0;bottom:44px;justify-content:center}.app .dots button{height:44px;position:relative}.dots [data-a=pause]:after{content:"";position:absolute;inset:0 -20px 0 0}.dots svg{filter:drop-shadow(0 0 1px rgba(0,0,0,.5))}.lg{zoom:.86}
-.row>*{width:142px}.row:has(>.lnd)>*{width:min(76vw,320px)}.arr{display:none}
+.row>*{width:142px}.row>.lnd{width:min(76vw,320px)}.arr{display:none}
 .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}.sb{font-size:13px}
 .app .menu button{height:44px}.menu{top:50px}.app .link{display:inline-flex;align-items:center;height:44px}
 .app .find{display:flex;height:44px;margin:0;width:100%}
@@ -270,7 +270,7 @@ margin-top:32px}.app :is(.credit,.src) a{position:relative;color:var(--accink)}:
 .won .rp{opacity:.3}.won .rp.win{z-index:1;opacity:1;transform:scale(1.2);box-shadow:0 0 0 3px var(--win),0 0 0 6px var(--acc),0 16px 40px rgba(0,0,0,.5)}
 .res{max-width:560px;display:flex;flex-direction:column;align-items:center;gap:6px}.app .res h2{font-size:var(--t1);text-wrap:balance;line-height:1.15;font-weight:700;letter-spacing:-.022em;animation:up .45s cubic-bezier(.2,1.3,.4,1)}.res .sb{font-size:14px;justify-content:center;animation:up .45s cubic-bezier(.2,1.3,.4,1)}@keyframes up{from{opacity:0;transform:translateY(12px)}}
 /* Discover keeps room for the longest words, so Skip and Watchlist stay under your finger from throw to throw */
-.deck:not(:has([style*=transform]))+.res{position:relative}.deck+.res{min-height:170px}.app .deck+.res h2{width:max-content;max-width:calc(100vw - var(--sw) - 2*var(--m))}.res .blurb{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.deck+.res{position:relative}.dc[style*=transform]{z-index:1}.deck+.res{min-height:170px}.app .deck+.res h2{width:max-content;max-width:calc(100vw - var(--sw) - 2*var(--m))}.res .blurb{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .ton .acts{justify-content:center}.btn[aria-disabled=true]{opacity:.5}.ton+section{margin-top:40px}
 /* (on a short window it's small enough to leave room for Skip and Watchlist) */
 .deck{position:relative;width:min(290px,64vw,32vh,max(140px,(100vh - 430px)*2/3));aspect-ratio:2/3;margin:8px 0 16px}
@@ -690,7 +690,7 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 /* while you search, the banner folds down to its name, so what's found is in sight (and not under a phone's keyboard) */
 .app .page[data-k=br]>.band,.app .page[data-k=br]>.band+.find{margin:24px 0 0}
 /* Browse's picture, the same as Home's: behind the headline, melting away under the banner and the search box */
-.app .page[data-k=br]:has(>.behind){position:relative;isolation:isolate;padding-top:calc(var(--hd) + clamp(72px,15vh,150px))}.app .behind{position:absolute;z-index:-1;inset:0 0 auto;height:clamp(420px,66vh,640px);margin:0;pointer-events:none}
+.app .page[data-k=br]:has(>.behind){position:relative;isolation:isolate;padding-top:calc(var(--hd) + clamp(72px,15vh,150px))}.app .behind{position:absolute;z-index:-1;inset:0 0 auto;height:clamp(420px,66vh,640px);pointer-events:none}.app .page[data-k=br]>.behind{margin:0}
 .app .page:has(>.behind)>.find,.app .page:has(>.behind)>.hd:first-child .btn{background:color-mix(in srgb,#1c1c1e 62%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}.app .page:has(>.behind)>.hd:first-child .btn:hover{background:color-mix(in srgb,#3a3a3c 70%,transparent)}
 @media(prefers-reduced-transparency:reduce){.app .page:has(>.behind)>.find,.app .page:has(>.behind)>.hd:first-child .btn{background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(max-width:760px){.app .page[data-k=br]:has(>.behind){padding-top:calc(var(--hd) + 112px)}.app .behind{height:360px}.behind .art{background:#000}.behind .bg{filter:brightness(.8)}}.app .band.slim{aspect-ratio:auto;height:92px}.band.slim>img{object-position:50% 40%}.band.slim :is(.acts,.ln){display:none}.app .band.slim h2{margin:4px 0 0;font-size:24px}.band.slim .tx{right:64px;bottom:14px}
@@ -778,7 +778,7 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 /* three across on a phone, the words beside the services are never cut off: the tucked ones make way first, then on narrower phones the icon and words are a little smaller */
 @media(max-width:380px){.grid .svs{--z:28px;--by:6px}.app .grid .sb:has(>.svs){gap:6px;font-size:12px;min-height:30px}}@media(max-width:350px){.grid .svs{--z:22px;--by:5px}.app .grid .sb:has(>.svs){gap:4px;letter-spacing:-.02em}}
 /* a phone skips the posters that are off the screen. Every card's the same height, so nothing moves as they come and go */
-@media(max-width:760px){[data-k=br]>.grid>.card{content-visibility:auto;contain-intrinsic-size:auto 100px auto calc((100vw - 2*var(--m) - 24px)/2 + var(--cap,68.6px))}}@media(max-width:380px){[data-k=br]{--cap:62.6px}}
+@media(max-width:760px){:is([data-k=br],[data-k=fits])>.grid>.card{content-visibility:auto;contain-intrinsic-size:auto 100px auto calc((100vw - 2*var(--m) - 24px)/2 + var(--cap,68.6px))}}@media(max-width:380px){:is([data-k=br],[data-k=fits]){--cap:62.6px}}
 @media(min-width:761px){[data-k=br] [data-k=all]>.grid>.card{content-visibility:auto;contain-intrinsic-size:auto 160px auto calc((100vw - var(--sw) - 2*var(--m) - (var(--n) - 1)*var(--g))/var(--n)*1.5 + 70.6px);overflow-clip-margin:12px}[data-k=br] [data-k=all]>.grid>.card:is(:hover,:focus-visible){content-visibility:visible}}
 /* Rows below a phone's screen are laid out as you get near them, so Home is ready sooner. One whose heading may take two lines (.tall) is laid out at once: its height can’t be guessed. (6px of the space above each is inside it, or it would cut the top off See All’s 44px) */
 @media(max-width:760px){.home .shelf:not(.tall){content-visibility:auto;contain-intrinsic-size:auto 330px}.home .shelf{margin-inline:calc(-1*var(--m));padding:6px var(--m) 0}.home .page>*+.shelf{margin-top:26px}.home .page:has(>.shelf:first-child){margin-top:-38px}.home .shelf:not(.tall):has(.lnd){contain-intrinsic-size:auto calc(min(76vw,320px)*9/16 + 48px)}}
@@ -822,8 +822,8 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 :root.still::view-transition-group(*),:root.still::view-transition-old(*),:root.still::view-transition-new(*){animation:none!important}:root.still::view-transition-old(*){display:none}
 @media(max-width:760px),(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}::view-transition-old(*){display:none}}
 /* what the search panel's box says: Search for a cast member, series, film */
-.hint{position:absolute;right:8px;pointer-events:none;white-space:nowrap}input:not(:placeholder-shown)~.hint{display:none}.app button.find{width:100%;cursor:default}.find{position:relative}.side .fw{display:none}.side .find .hint{position:static}label.find .hint{right:auto;left:48px}@media(max-width:760px){label.find .hint{left:44px}}.hint span{display:inline-grid}.hint i{grid-area:1/1;font-style:normal;opacity:0;transform:translateY(6px);transition:opacity .4s ease,transform .4s ease}
-:is([data-hint="0"] .hint i:nth-child(1),[data-hint="1"] .hint i:nth-child(2),[data-hint="2"] .hint i:nth-child(3)){opacity:1;transform:none}
+.hint{position:absolute;right:8px;pointer-events:none;white-space:nowrap}input:not(:placeholder-shown)~.hint{display:none}.app button.find{width:100%;cursor:default}.find{position:relative}.side .fw{display:none}.side .find .hint{position:static}label.find .hint{right:auto;left:48px}@media(max-width:760px){label.find .hint{left:44px}}.hint span{display:inline-grid}.hint i{grid-area:1/1;font-style:normal;opacity:0;transform:translateY(6px);transition:opacity .16s ease,transform 0s .16s}
+:is([data-hint="0"] .hint i:nth-child(1),[data-hint="1"] .hint i:nth-child(2),[data-hint="2"] .hint i:nth-child(3)){opacity:1;transform:none;transition:opacity .34s ease .16s,transform .34s ease .16s}
 /* Search (search.js): frosted glass that pours down from the top edge. The outline is a clip-path, drawn as it moves; the box itself never changes size on a computer */
 .seek{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:none;color:var(--ink);overflow:hidden;--in:32px}
 .finding .body :is(.wall div,.strip,.snow,.lights i,.gh,.no1 img){animation-play-state:paused}

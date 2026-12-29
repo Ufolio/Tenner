@@ -11,10 +11,10 @@
 //   i posters (no slash or .jpg)   g genres, a letter each from gi   s services, a bit each from sk   c age rating, from ck (0: none known)
 import { mkdir, writeFile } from 'node:fs/promises';
 import { buildCollections } from './collections.mjs';
-import { AGE, AGES, ageOf } from './title.mjs';
+import { AGE, AGES, ageOf, openOn } from './title.mjs';
 import { usual } from './uk-day.mjs';
 import { OCCASIONS, occasionsOn } from './occasions.mjs';
-import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn, openOn, answers, sayAnswers } from './fetch-data.mjs';
+import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn, answers, sayAnswers } from './fetch-data.mjs';
 
 const OUT = new URL('../site/data/', import.meta.url), began = Date.now(), secs = () => (Date.now() - began) / 1000, today = Math.floor(Date.now() / 864e5);
 const BUSY = 24;
@@ -74,9 +74,13 @@ const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Mat
 const onNow = (x) => [...(x.f || []), ...(x.fr || [])].reduce((b, id) => { const i = SERVICES.indexOf(serviceFor(hours.providers[id]?.[0] || '', id)); return i < 0 ? b : b | 1 << i; }, 0);
 const doubt = [...new Set([...Object.keys(hourly).filter((k) => onNow(hourly[k]) & ~(all.get(k)?.s || 0)), ...[...before].filter(([k, s]) => s & ~(all.get(k)?.s || 0)).map(([k]) => k)])];
 let put1 = 0, back = 0, unsaid = 0;
+// one nobody could be asked about stays as it was last time
+const oldAt = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), i])), order = [...all.values()].map((x) => x.p).sort((a, b) => b - a);
+const stay = (k) => { unsaid++; const i = oldAt.get(k), s = before.get(k), x = all.get(k); if (!s) return; if (x) { x.s |= s; return; }
+  all.set(k, { k, n: old.n[i], o: 'en', d: old.d[i], r: old.r[i], v: old.v[i], p: order[Math.min(i, order.length - 1)] || 0, i: `/${old.i[i]}.jpg`, g: [...String(old.g[i])].map((c) => old.gi[parseInt(c, 36)]), s, c: '', m: 0, b: (hourly[k]?.bd || '').slice(1).replace(/\.jpg$/, '') }); };
 await pool(doubt.map((k) => async () => {
-  if (secs() > 150) { unsaid++; return; }
-  const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: 'watch/providers' }).catch((e) => { if (!e.said) unsaid++; return null; });
+  if (secs() > 150) return stay(k);
+  const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: 'watch/providers' }).catch((e) => { if (!e.said) stay(k); return null; });
   if (!d?.id || !d.poster_path || d.adult || (d.vote_count < 5 && !hourly[k])) return;
   const has = openOn(d['watch/providers']?.results?.GB || {}).flat(), bits = SERVICES.reduce((b, s, i) => has.some((p) => ids[s.key].has(p.provider_id)) ? b | 1 << i : b, 0), had = all.get(k)?.s || 0;
   if (bits & ~had) { had ? back++ : put1++; put(type, { ...d, genre_ids: (d.genres || []).map((g) => g.id) }, bits); }
@@ -90,12 +94,16 @@ goes = 1;   // there are hundreds of searches from here on, and what they find m
 
 // how long each one is, by asking for every length Tonight's slider can reach. A show can come up twice: the longer one is safer
 const long = (type, from, to) => pool(Array.from({ length: to - from + 1 }, (_, i) => async () => { const m = from + i; for (const r of await whole(type, { with_watch_providers: every, 'with_runtime.gte': m, 'with_runtime.lte': m })) { const x = all.get(type[0] + r.id); if (x && m > x.m) x.m = m; } }), 4);
-await long('movie', 20, 200); await long('tv', 5, 120);
+// (a film or show already asked about by itself has its own, below: once nearly all have, this isn't needed)
+const newest = +new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10).replace(/-/g, ''), untimed = [...all.values()].filter((x) => x.k[0] === 'm' && (!len[x.k] || x.d >= newest)).sort((a, b) => !!len[a.k] - !!len[b.k] || b.v - a.v);
+if (untimed.length > 2500) await long('movie', 20, 200); if ([...all.keys()].filter((k) => k[0] === 't' && !had[k]?.[2]).length > 2500) await long('tv', 5, 120);
+for (const x of all.values()) if (!x.m) x.m = +old?.m?.[oldAt.get(x.k)] || 0;   // (what was known last time stands)
 console.log(`running times after ${secs().toFixed(0)}s`);
 
 // age ratings: films by asking for each rating in turn, shows one at a time, with their length (new ones first, then the oldest answers), as time allows
 const twice = new Set();
 for (const c of AGES) for (const r of await whole('movie', { with_watch_providers: every, certification_country: 'GB', certification: c })) { const x = all.get(`m${r.id}`); if (x) { if (x.c) twice.add(x); x.c = c; } }
+for (const x of all.values()) if (!x.c && x.k[0] === 'm') x.c = old?.ck?.[old.c[oldAt.get(x.k)]] || '';   // (one the searches missed keeps the rating it had)
 // a film rated more than once comes up under each (the strictest stands until it's known): which one is newest is in the hourly details, or asked for, and again after 60 days
 // (but nothing found under a 12 or over today is let into Family Mode by an older answer that says U or PG: Jaws was, for a day)
 const young = (c) => AGES.indexOf(c) < 2, behind = (x, c) => young(c) && !young(x.c), of = (x) => hourly[x.k]?.c || (today - films[x.k]?.[1] <= 60 ? films[x.k][0] : '');
@@ -106,14 +114,6 @@ await pool(unsure.map((x) => async () => {
 }), BUSY);
 console.log(`${twice.size} films rated more than once, ${aged} of ${unsure.length} asked about`);
 for (const k of Object.keys(films)) if (!all.has(k)) delete films[k]; for (const x of twice) if (films[x.k] && !behind(x, films[x.k][0])) x.c = films[x.k][0] || x.c;
-// a film's own length: the search above also finds it by the longer cuts shown elsewhere. Asked for once, the best known first, as time allows
-let timed = 0; const untimed = [...all.values()].filter((x) => x.k[0] === 'm' && !len[x.k]).sort((a, b) => b.v - a.v);
-await pool(untimed.map((x) => async () => {
-  if (secs() > 270) return;
-  try { const m = (await tmdb(`/movie/${x.k.slice(1)}`)).runtime; if (m) { len[x.k] = m; timed++; } } catch { /* next time */ }
-}), BUSY);
-console.log(`${timed} of ${untimed.length} film lengths asked for, ${secs().toFixed(0)}s`);
-for (const k of Object.keys(len)) if (all.has(k)) all.get(k).m = len[k]; else delete len[k];
 // (the 2: asked since a crime drama marked U or PG stopped being believed, 29 December 2026)
 const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filter((x) => !had[x.k] || had[x.k].length < 4 || today - had[x.k][1] > 60 || (had[x.k][3] !== 2 && /^(U|PG)$/.test(had[x.k][0]))).sort((a, b) => (had[a.k]?.[1] || 0) - (had[b.k]?.[1] || 0) || b.p - a.p);
 let asked = 0;
@@ -123,6 +123,15 @@ await pool(due.map((x) => async () => {
 }), BUSY);
 for (const x of shows) { x.c = had[x.k]?.[0] || ''; x.m = had[x.k]?.[2] || x.m; }
 for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];
+// a film's own length: the search above also finds it by the longer cuts shown elsewhere. Asked for once, the best known first, as time allows (after the
+// shows' ratings, which Family Mode goes by: for two days this took all the time there was). A film out in the last three months is asked about each time, as its length can still be put right
+let timed = 0;
+await pool(untimed.map((x) => async () => {
+  if (secs() > 270) return;
+  try { const m = (await tmdb(`/movie/${x.k.slice(1)}`)).runtime; if (m) { len[x.k] = m; timed++; } } catch { /* next time */ }
+}), BUSY);
+console.log(`${timed} of ${untimed.length} film lengths asked for, ${secs().toFixed(0)}s`);
+for (const k of Object.keys(len)) if (all.has(k)) all.get(k).m = len[k]; else delete len[k];
 for (const x of all.values()) if (hourly[x.k] && (x.k[0] === 't' || !behind(x, hourly[x.k].c))) x.c = hourly[x.k].c || '';   // what the hourly files say, so the two agree
 for (const k in AGE) if (all.has(k)) all.get(k).c = AGE[k];
 
@@ -139,7 +148,7 @@ const pack = (l) => ({ v: 1, generatedAt: new Date().toISOString(), gi, sk: SERV
   t: l.map((x) => (x.k[0] === 't' ? -1 : 1) * x.k.slice(1)), n: l.map((x) => x.n), d: l.map((x) => x.d), r: l.map((x) => x.r), v: l.map((x) => x.v), m: l.map((x) => x.m),
   i: l.map((x) => x.i.slice(1).replace(/\.jpg$/, '')), g: l.map((x) => x.g.slice(0, 4).map((g) => ABC[gi.indexOf(g)]).join('')), s: l.map((x) => x.s), c: l.map((x) => ck.indexOf(x.c)) });
 await mkdir(OUT, { recursive: true });
-await writeFile(new URL('all.json', OUT), JSON.stringify(pack(l)));
+await writeFile(new URL('all.json', OUT), JSON.stringify({ ...pack(l), pi: SERVICES.map((s) => [...ids[s.key]]) }));   // pi: TMDB's numbers for each service, so one it has just gained isn't taken for a hundred arrivals
 
 // today's picks: 14 for each service from the best 150 that qualify, shuffled by the date, taking turns so every service has some near the front
 const mix = (x) => Math.imul(+x.k.slice(1) ^ today * 7919, 2654435761) >>> 0, score = (x) => (x.r * x.v + 63 * 300) / (x.v + 300), ymd = (days) => +new Date(Date.now() - days * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
@@ -172,8 +181,8 @@ for (const o of OCCASIONS) if (show || Object.values(on).flat().some((x) => x.id
 // what's turned up on a service since last time. Only a real arrival counts: not one that left and came back within a month (TMDB's lists
 // flicker), nor an old title that has just had its fifth rating; and a service that gains hundreds at once is a slip, not news
 const day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
-// (nor is a service Tenner has only just added, or one that grows by a tenth in a day)
-const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d]) => Date.now() - Date.parse(d) < 14 * 864e5).map(([k, d, on]) => [k, [d, on]]));
+// (nor is a service Tenner has only just added, or that TMDB has given another number, as Amazon's HBO Max and Paramount+ were on 29 December 2026: that day's can come out of here after 12 January. Nor one that grows by a tenth in a day)
+const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || (old.pi && [...ids[v.key]].some((id) => !old.pi[old.sk.indexOf(v.key)]?.includes(id))) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d, on]) => Date.now() - Date.parse(d) < 14 * 864e5 && !(d === '2026-12-29' && /^(hbomax|paramount)$/.test(on))).map(([k, d, on]) => [k, [d, on]]));
 for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= [day, SERVICES.filter((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit).map((v) => v.key)];   // and which services it's new to
 for (const [k, d] of Object.entries(left)) if (today - d >= 30) delete left[k]; for (const [k, s] of before) if (s & ~(all.get(k)?.s || 0)) left[k] = today;
 const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filter(([k]) => byKey.has(k)), some = [...new Set([...Object.values(rows).flat(), ...news.map(([k]) => byKey.get(k))])];

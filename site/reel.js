@@ -4,6 +4,7 @@
 // you've stopped at and is never rebuilt, so each one starts quickly and the sound stays as you left it. Nothing is asked of
 // YouTube until the reel is open, and nothing of ours ever covers its player while it plays (YouTube's rule)
 window.tnReel = (x) => {
+  let left = 0; const leave = () => { if (Date.now() - left > 400) { left = Date.now(); x.back(); } };   // a double click, or Escape twice, is still one step back
   const { app, s, IMG, I, esc, im, btn, act, seg } = x, YT = 'https://www.youtube-nocookie.com', MUTED = 'tenner-reel-muted';
   const icon = (d) => `<svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v4h2.500L9 14V4L5.500 7z"/>${d}</svg>`, LOUD = icon('<path d="M11.500 6.500a3.500 3.500 0 0 1 0 5M13.500 4.500a6.300 6.300 0 0 1 0 9"/>'), QUIET = icon('<path d="M12 7l4 4M16 7l-4 4"/>');
   const el = document.createElement('dialog'); el.className = 'rl'; el.tabIndex = -1; el.setAttribute('aria-label', 'Trailer Reel');
@@ -52,11 +53,11 @@ window.tnReel = (x) => {
     }
     frame.title = `Trailer: ${t.title}`;
     // a browser that won't start a trailer with its sound on (iPhones, at first) starts it without
-    after(1800, () => { if (!played && talking && state !== 3 && !muted) { hushed = true; cmd('mute'); cmd('playVideo'); dressAll(); } });
+    after(1800, () => { if (!played && talking && state !== 3 && !muted && !document.hidden) { hushed = true; cmd('mute'); cmd('playVideo'); dressAll(); } });
     after(6500, () => { if (!played && frame) { if (talking) cover(false); else { cover(true, 'fail'); tell('This trailer is taking a while. Check your connection'); } } });   // its own play button is there to press
   }
   function moved(v) {
-    state = v;
+    state = v; if (v === 1 && !played && document.hidden) { resume = true; cmd('pauseVideo'); return; }
     if (v === 1) { played = true; still(); cover(false); } else if (v === 0 && played) { played = false; if (i < list.length - 1) turn(1); else cover(true, 'ask'); }
   }
   addEventListener('message', (e) => {
@@ -112,11 +113,11 @@ window.tnReel = (x) => {
   function sound() { const off = muted || hushed; hushed = false; muted = !off; x.put(MUTED, muted ? '1' : null); cmd(muted ? 'mute' : 'unMute'); if (off) { cmd('setVolume', [100]); cmd('playVideo'); } dressAll(); }
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-r]'); if (!b) return; e.stopPropagation();
-    ({ shut: () => x.back(), sound, play, to: () => to(+b.dataset.n) })[b.dataset.r]?.();
+    ({ shut: leave, sound, play, to: () => to(+b.dataset.n) })[b.dataset.r]?.();
   }, true);
-  el.addEventListener('cancel', (e) => { if (e.target === el) { e.preventDefault(); x.back(); } });
-  el.addEventListener('close', () => { if (open && s.cine) x.back(); });
-  document.addEventListener('visibilitychange', () => { if (!open || !frame) return; if (document.hidden) { resume = state === 1; cmd('pauseVideo'); } else if (resume) { resume = false; cmd('playVideo'); } });
+  el.addEventListener('cancel', (e) => { if (e.target === el) { e.preventDefault(); leave(); } });
+  el.addEventListener('close', () => { if (open && s.cine) leave(); });
+  document.addEventListener('visibilitychange', () => { if (!open || !frame) return; if (document.hidden) { resume = state === 1 || (!played && state !== 0); cmd('pauseVideo'); } else if (resume) { resume = false; cmd('playVideo'); } });
   new ResizeObserver(() => { if (!open || !list.length) return; going = -1; win.scrollTo({ top: i * high(), behavior: 'instant' }); seat(); centre(false); }).observe(win);
 
   // ---------- opening, closing and keeping up ----------

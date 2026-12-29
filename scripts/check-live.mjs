@@ -38,7 +38,7 @@ await Promise.all([
     // said once, on its third morning: a show can be this popular and not be out in the UK at all
     for (const x of d.unplaced || []) { const h = hours(x.at); if (hours(x.seen) < 6 && new Date().getUTCHours() < 12) ok(h < 48 || h >= 72, `${x.n} is as popular as the top five, but no source says where it streams in the UK (${Math.round(h)} h)`); }
     for (const s of d.services) ok((s.tv?.length ?? 0) >= (s.flix ? 8 : 10) && ((s.movie?.length ?? 0) >= (s.flix ? 8 : 10) || s.key === 'discovery'), `${s.label}: ${s.tv?.length ?? 0} shows, ${s.movie?.length ?? 0} films`);   // Discovery+ has hardly any films, so no film chart. FlixPatrol can list one twice, and the page makes it up to ten (check-look.mjs counts those)
-    for (const s of d.services) for (const [k, t] of Object.entries(s.kept || {})) ok(hours(t) < 48, `${s.label}'s ${k === 'tv' ? 'shows' : 'films'} are ${age(hours(t))} old, as TMDB has stopped listing it`);
+    for (const s of d.services) for (const [k, t] of Object.entries({ ...s.unlisted, ...s.kept })) ok(hours(t) < 48, `${s.label}'s ${k === 'tv' ? 'shows' : 'films'} are ${age(hours(t))} old, as TMDB has stopped listing it`);
     for (const s of d.services) if (s.gone) ok(false, `TMDB no longer has number ${s.gone.join(' or ')}, which is part of ${s.label}: its titles are missing until its new number is written in`);
     ok(d.services.length >= 6, `${d.services.length} services`);
     const r = await fetch(`${SITE}/t/t${d.overall.tv[0].id}/`, { signal: AbortSignal.timeout(30000) }), t = await r.text(), its = createHash('sha256').update(t.match(/<script>([\s\S]*?)<\/script>/)?.[1] || '').digest('base64');

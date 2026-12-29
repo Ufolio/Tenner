@@ -20,7 +20,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plus, ukLate, ukNext, usual } from './uk-day.mjs';
-import { ageOf, wideOf } from './title.mjs';
+import { ageOf, wideOf, openOn } from './title.mjs';
 import { buildFlix, flixNow } from './flixpatrol.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,13 +69,14 @@ async function call(url, { read, tries = 4, timeout, ...init }) {
   const host = new URL(url).hostname, h = hosts[host] ||= { n: 0, again: 0, lost: 0, ms: 0, bad: 0, rest: 0 }; h.n++;
   for (let i = 1; ; i++) {
     try {
-      late(); if (h.rest > Date.now()) { await sleep(h.rest - Date.now() + Math.random() * 500); late(); }
+      late(); if (h.off > Date.now()) throw Object.assign(new Error(`${host} is busy until the next run`), { fatal: true }); if (h.rest > Date.now()) { await sleep(h.rest - Date.now() + Math.random() * 500); late(); }
       // a request that hangs gives up after 20 seconds and is retried, so a slow partner can't stall the run
       const began = Date.now(), res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeout || SLOW[host] || 20000) });
       if (res.ok) { const got = read(await res.text()); h.bad = 0; h.ms += Date.now() - began; return got; }   // read here, so an answer cut off half-way is retried too
       if (res.status < 500 && ![408, 425, 429].includes(res.status)) { h.bad = 0; if (res.status === 401 || res.status === 403) h.lost++; throw Object.assign(new Error(`${res.status} ${res.statusText} for ${redact(url)}`), { fatal: true, said: true }); }
       const after = res.headers?.get('retry-after'), wait = after ? (+after >= 0 ? after * 1000 : Date.parse(after) - Date.now()) : res.status === 429 ? 5000 * i : 0;
       if (wait > 0) h.rest = Math.max(h.rest, Date.now() + Math.min(wait, 30e3));
+      if (wait > 30e3) h.off = Date.now() + wait;
       throw Object.assign(new Error(`${res.status} for ${redact(url)}`), { fatal: wait > 30e3 });
     } catch (err) {
       if (err.said) throw err;
@@ -98,7 +99,7 @@ export const warn = (title, msg) => console.warn(process.env.GITHUB_ACTIONS ? `:
 // didn't answer used up the run's eight minutes.)
 const lives = new Map();
 async function liveCopy(name) {
-  const made = (j) => Date.parse(j?.generatedAt) || Date.parse(`${Object.keys(j?.hours || {}).sort().at(-1)}:00:00Z`) || 0;
+  const made = (j) => Date.parse(j?.generatedAt) || Date.parse(j?.fetchedAt) || Date.parse(`${Object.keys(j?.hours || {}).sort().at(-1)}:00:00Z`) || 0;
   if (process.env.SITE_URL && !lives.has(name)) lives.set(name, getJSON(new URL(`data/${name}`, process.env.SITE_URL.replace(/\/?$/, '/')), {}, 2).then((j) => (j?.sample ? null : j)).catch(() => null));   // (null: the saved copy will do)
   const live = structuredClone(await lives.get(name) ?? null);
   const saved = await savedCopy(name);
@@ -195,14 +196,14 @@ async function buildTrending() {
     cands[s.key] = { movie: (m.results || []).map((r) => toItem(r, 'movie')), tv: (t.results || []).map((r) => toItem(r, 'tv')) };
     const now = { movie: cands[s.key].movie.slice(0, PER_LIST), tv: cands[s.key].tv.slice(0, PER_LIST) }, was = last.find((x) => x.key === s.key);
     // a service that suddenly comes back empty keeps its last chart, for a fortnight at most. kept: since when (check-live.mjs says so after two days)
-    const kept = {};
+    const kept = {}, over = {};
     for (const k of ['tv', 'movie']) if (now[k].length < 5 && was?.[k]?.length >= 5) {
-      const since = was.kept?.[k] || new Date().toISOString(); if (hoursOld({ generatedAt: since }) > 336) continue;
+      const since = was.kept?.[k] || was.unlisted?.[k] || new Date().toISOString(); if (hoursOld({ generatedAt: since }) > 336) { over[k] = since; continue; }
       warn('Chart', `${s.label}: only ${now[k].length} ${k}, so keeping its last chart`); now[k] = was[k]; kept[k] = since;
     }
     for (const k of ['tv', 'movie']) if (now[k].length < 3) now[k] = [];   // one or two titles aren't a chart (Discovery+ has hardly any films)
     const gone = (s.ids || []).filter((id) => !seen[id]);   // a number written down here that TMDB no longer has: the other free channels would hide it
-    return { key: s.key, label: s.label, logo: logoOf(s), providerIds, ...now, ...(gone.length ? { gone } : {}), ...(Object.keys(kept).length ? { kept } : {}) };
+    return { key: s.key, label: s.label, logo: logoOf(s), providerIds, ...now, ...(gone.length ? { gone } : {}), ...(Object.keys(kept).length ? { kept } : {}), ...(Object.keys(over).length ? { unlisted: over } : {}) };
   }));
 
   // 3. Films to buy or rent: the most popular with a UK digital release in the last six months. Tenner sticks to streaming,
@@ -231,8 +232,6 @@ const madeFor = (n, uk) => /^(hbo|hbo max|max)$/i.test(n) ? 'hbomax' : /^apple t
 // the free channel's own name, as TMDB has it among the places to watch
 const channelOf = (d) => (d.networks || []).map((n) => /^bbc/i.test(n.name) ? 'BBC iPlayer' : /^itv/i.test(n.name) ? 'ITVX' : /^(channel 4|e4)$/i.test(n.name) ? 'Channel 4' : /^(channel )?5$/i.test(n.name) ? '5' : '').find(Boolean);
 const inHouse = (n) => serviceFor(String(n || '').replace(/ (amazon|apple tv) channel$/i, ''))?.key || null;
-// where it can be watched without renting. Prime Video under "free" alone is a free first episode of another service's show (Stick, Frisco King), so it doesn't count
-export const openOn = (gb) => { const f = gb.flatrate || [], prime = (p) => serviceFor(p.provider_name, p.provider_id)?.key === 'prime'; return [f, [...(gb.free || []), ...(gb.ads || [])].filter((p) => !prime(p) || /free|ads/i.test(p.provider_name) || f.some(prime))]; };
 export function placeOf(d, type, listed) {   // a title's service here, or '' when TMDB has it placed already, or null when nobody can say
   const gb = d['watch/providers']?.results?.[REGION] || {}, on = openOn(gb).flat();
   if (on.some((p) => serviceFor(p.provider_name, p.provider_id))) return '';
@@ -358,7 +357,7 @@ export async function useFlix(data, flix, cands) {
       if (once.length < 5 || lost.length > 2) { if (l.length) warn('FlixPatrol', `${s.key} ${type}: TMDB doesn’t know ${lost.map((x) => x.title).join(', ')}`); continue; }
       const own = s.official ? s[type] : [];
       s[type] = once.map((x) => { const o = own.find((y) => y.id === x.id); return { ...x, ...(o ? Object.fromEntries(['season', 'weeks', 'url'].filter((f) => o[f]).map((f) => [f, o[f]])) : {}) }; });
-      if (s.kept) { delete s.kept[type]; if (!Object.keys(s.kept).length) delete s.kept; } used.push(type);
+      if (s.kept) { if (s.kept[type]) (s.unlisted ||= {})[type] = s.kept[type]; delete s.kept[type]; if (!Object.keys(s.kept).length) delete s.kept; } used.push(type);
     }
     if (used.length) s.flix = { date: c.date, at: c.at, of: used };
   }
@@ -440,7 +439,7 @@ async function matchTmdb(title, type, year) {
   // an exact title match (from the right year, when Netflix says which), the most popular if several; else TMDB's best guess
   const exact = list.filter((x) => same(type === 'movie' ? x.title : x.name, title) || same(type === 'movie' ? x.original_title : x.original_name, title));
   // the same name can belong to several titles: take the one closest to Netflix's year (it can't have started after it)
-  const gap = (x) => !year || !yearOf(x) ? 50 : yearOf(x) > year + 1 ? 99 : year - yearOf(x);
+  const gap = (x) => !year || !yearOf(x) ? 50 : yearOf(x) > year + 1 ? 99 : Math.abs(year - yearOf(x));
   const best = exact.sort((a, b) => gap(a) - gap(b) || b.popularity - a.popularity)[0];
   // a show can have started years before the season Netflix is counting (WWE Raw: 1993). When several share the name
   // (One Piece: a 1999 cartoon and Netflix's own), it's the one made by Netflix with a season that year, else any with a
@@ -666,7 +665,7 @@ export async function buildLinks(items, old) {
       try {
         const res = await getJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`,
           { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, 3);
-        if (batch.length >= 50 && !res.results?.bindings?.length) throw new Error('an empty answer');
+        if ((batch.length >= 50 || batch.some((k) => hasLinks(old?.[k]))) && !res.results?.bindings?.length) throw new Error('an empty answer');
         const found = {};
         // matches by TMDB ID first: if the two IDs lead to different entries, TMDB's own wins
         for (const b of (res.results?.bindings || []).sort((x, y) => !!y.t - !!x.t)) {
@@ -712,7 +711,7 @@ export function readAwards(rows) {   // rows: [label, date]; the best-known priz
   }
   return AWARDS.filter(([n]) => by[n]).map(([n]) => [n, by[n].cat, by[n].year]);
 }
-async function wikidataAwards(keys, items, out) {   // out is filled in as it goes, so one bad answer doesn't lose the good ones before it
+async function wikidataAwards(keys, items, out, old) {   // out is filled in as it goes, so one bad answer doesn't lose the good ones before it
   for (const [p, prop] of [['m', 'P4947'], ['t', 'P4983']]) {
     const mine = keys.filter((k) => k[0] === p);
     for (let i = 0; i < mine.length; i += 100) {
@@ -720,7 +719,7 @@ async function wikidataAwards(keys, items, out) {   // out is filled in as it go
       const q = `SELECT ?t ?im ?a ?d WHERE { { VALUES ?t { ${batch.map((k) => `"${k.slice(1)}"`).join(' ')} } ?i wdt:${prop} ?t . } UNION { VALUES ?im { ${Object.keys(byIm).map((x) => `"${x}"`).join(' ')} } ?i wdt:P345 ?im . } `
         + '?i p:P166 ?s . ?s ps:P166 ?w ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) ?w rdfs:label ?a . FILTER(LANG(?a) = "en") OPTIONAL { ?s pq:P585 ?d } }';
       const res = await getJSON(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { 'user-agent': 'Tenner/1.0 (https://tenner.stream)', accept: 'application/sparql-results+json' }, 3);
-      if (batch.length >= 50 && !res.results?.bindings?.length) throw new Error('an empty answer');
+      if ((batch.length >= 50 || batch.some((k) => old?.[k]?.aw)) && !res.results?.bindings?.length) throw new Error('an empty answer');
       const rows = Object.fromEntries(batch.map((k) => [k, { t: [], im: [] }]));
       for (const b of res.results?.bindings || []) { const k = b.t ? `${p}${b.t.value}` : byIm[b.im?.value]; rows[k]?.[b.t ? 't' : 'im'].push([b.a.value, b.d?.value]); }
       for (const k of batch) out[k] = readAwards(rows[k].t.length ? rows[k].t : rows[k].im);   // if the two IDs lead to different entries, TMDB's own wins
@@ -753,7 +752,7 @@ export async function buildHonours(items, named, life, prev) {
   const old = prev?.v === 1 ? prev : null, out = {}, keys = Object.keys(items); let nfAt = old?.names === NAMES_V ? old.nfAt || 0 : 0, weeks = null, awardsAt = old?.awardsAt || old?.generatedAt || new Date().toISOString(), failed = 0; const wd = {};
   if (hoursAgo(nfAt) > 20) try { weeks = readNetflixWeeks(await getText(NETFLIX_TSV)); if (Object.keys(weeks).length < 200) throw new Error('hardly any UK titles in it'); nfAt = Date.now(); } catch (err) { weeks = null; failed++; warn('Honours', `Netflix's chart history not read (${err.message}); keeping the last`); }
   const due = keys.filter((k) => hoursAgo(old?.items?.[k]?.at || 0) > 168).sort((a, b) => (old?.items?.[a]?.at || 0) - (old?.items?.[b]?.at || 0)).slice(0, 700);
-  try { if (due.length) await wikidataAwards(due, items, wd); awardsAt = new Date().toISOString(); } catch (err) { failed++; warn('Honours', `Wikidata didn't answer (${err.message}); keeping the last awards`); }
+  try { if (due.length) await wikidataAwards(due, items, wd, old?.items); awardsAt = new Date().toISOString(); } catch (err) { failed++; warn('Honours', `Wikidata didn't answer (${err.message}); keeping the last awards`); }
   const theirs = {};   // k -> its line in Netflix's file: only for a title that's on Netflix and was already out by then
   if (weeks) await pool(keys.map((k) => async () => {
     const x = named[k], hit = x && (items[k].f || []).some((p) => [8, 175, 1796].includes(p)) ? weeks[`${k[0] === 'm' ? 'movie' : 'tv'} ${norm(x.title)}`] : null; if (!hit || (x.year && x.year > hit.from)) return;
@@ -876,6 +875,7 @@ export async function buildNew() {
   // three asks of up to 250 each: the last week, and what's coming, a month at a time (the list's Coming Soon)
   const ask = (a, b) => getJSON(`https://api.watchmode.com/v1/releases/?start_date=${day(a)}&end_date=${day(b)}&limit=250`, { 'X-API-Key': key });
   const [past, ...next] = await Promise.all([ask(new Date(now - 7 * 864e5), now), ...[0, 31].map((n) => ask(new Date(+now + (n + 1) * 864e5), new Date(+now + (n + 31) * 864e5)).catch((err) => { warn('New', `what's coming didn't come (${err.message}); trying again next hour`); throw err; }))]);
+  if (!past.releases?.length || next.some((x) => !Array.isArray(x.releases))) throw new Error('part of the list came back empty');
   const seenRel = new Set();
   const releases = [...(past.releases || []), ...next.flatMap((x) => x.releases || [])].filter((r) => { const k = `${r.id}:${r.source_id}:${r.season_number}`; if (seenRel.has(k)) return false; seenRel.add(k); return true; });
 
@@ -1023,7 +1023,8 @@ export async function buildCatalogue(ids, gaps = []) {
   }
   const season = seasonNow();
   if (season) {
-    try { await markSeason(season, ids, byId, more, base); } catch (err) { warn('Season', `couldn't look up ${season} titles (${err.message})`); }
+    try { await markSeason(season, ids, byId, more, base); } catch (err) { warn('Season', `couldn't look up ${season} titles (${err.message}), so last time's stand`);
+      const [b, m] = await Promise.all(['browse.json', 'browse-more.json'].map(liveCopy)); for (const x of b?.items || []) if (x.xm) { const id = `${x.t[0]}${x.i}`; if (byId.has(id)) byId.get(id).xm = 1; else { byId.set(id, x); more[id] = m?.items?.[id] || ['', '']; } } }
   }
   const genres = {};
   for (const g of [...gm.genres, ...gt.genres]) genres[g.id] = g.name;
@@ -1354,7 +1355,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       if (!built) throw new Error('the chart was not rebuilt this hour');
       const { cat, more } = await buildCatalogue(built.ids, gaps), wasCat = await liveCopy('browse.json');
       for (const { key, label } of SERVICES) for (const type of ['tv', 'movie']) {   // a service whose shows or films suddenly don't come back keeps the ones it had, for as long as its chart is kept
-        if (!data.services.find((x) => x.key === key)?.kept?.[type] || cat.items.filter((x) => x.t === type && x.s.includes(key)).length >= 5) continue;
+        const sv = data.services.find((x) => x.key === key); if (!(hoursOld({ generatedAt: sv?.kept?.[type] || sv?.unlisted?.[type] }) <= 336) || cat.items.filter((x) => x.t === type && x.s.includes(key)).length >= 5) continue;
         const lost = (wasCat?.items || []).filter((x) => x.t === type && x.s.includes(key)), wasMore = lost.length ? await liveCopy('browse-more.json') : null; if (!lost.length) continue;
         warn('Browse', `no ${type === 'tv' ? 'shows' : 'films'} came back for ${label}, so keeping its last ${lost.length}`);
         for (const x of lost) { const it = cat.items.find((y) => y.i === x.i && y.t === x.t); if (it) { if (!it.s.includes(key)) it.s.push(key); } else { const k = `${x.t[0]}${x.i}`; cat.items.push({ ...x, s: [key] }); if (wasMore?.items?.[k]) more.items[k] = wasMore.items[k]; } }

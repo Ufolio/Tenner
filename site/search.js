@@ -5,6 +5,8 @@
   const st = window.tnStore, { API } = st, { esc, curl, I, still } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', app = document.querySelector('.app');
   const ODD = { æ: 'ae', Æ: 'ae', ø: 'o', Ø: 'o', ı: 'i' }, plainly = (s) => /^[ -~]*$/.test(s) ? s : s.replace(/[¼-¾⅐-⅞]/g, ' $&').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[æÆøØı]/g, (c) => ODD[c]);   // (most names have no accents to take off. Alien³ is alien3)
   const fold = (s) => plainly(String(s || '')).toLowerCase().replace(/&/g, ' and ').replace(/['’‘]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  // the short names people use, when that's all that's typed
+  const AKA = { __proto__: null, lotr: 'the lord of the rings', got: 'game of thrones', hotd: 'house of the dragon', himym: 'how i met your mother', tbbt: 'the big bang theory', gbbo: 'the great british bake off', b99: 'brooklyn nine nine', bcs: 'better call saul', ofah: 'only fools and horses', tlou: 'the last of us', potc: 'pirates of the caribbean', hp: 'harry potter', ahs: 'american horror story', oitnb: 'orange is the new black', satc: 'sex and the city', twd: 'the walking dead', tvd: 'the vampire diaries', hsm: 'high school musical', iasip: 'it’s always sunny in philadelphia', atla: 'avatar the last airbender', corrie: 'coronation street', dbz: 'dragon ball z', tng: 'star trek the next generation', ds9: 'star trek deep space nine' }, aka = (w) => { const m = /^(\w+)( \d+)?$/.exec(fold(w)); return AKA[m?.[1]] ? AKA[m[1]] + (m[2] || '') : w; };   // (lotr 2 too)
   const folded = new Map(), foldName = (s) => { let f = folded.get(s); if (f === undefined) folded.set(s, f = fold(s)); return f; };   // every title's name is compared as you type
   // the same name however it's written: Rocky IV and rocky 4, Spider-Man and spiderman, Se7en and seven, Dr. and Doctor, with or without its little words
   const SAME = { __proto__: null, the: '', a: '', an: '', and: '', part: '', vol: '', volume: '', chapter: '', dr: 'doctor', mr: 'mister', mrs: 'missus', i: 1, one: 1, two: 2, too: 2, ii: 2, three: 3, iii: 3, four: 4, iv: 4, five: 5, v: 5, six: 6, vi: 6, seven: 7, vii: 7, eight: 8, viii: 8, nine: 9, ix: 9, ten: 10, x: 10, eleven: 11, twelve: 12, thirteen: 13, twenty: 20, thirty: 30, forty: 40, fifty: 50 }, LOOKS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 7: 'v' };
@@ -67,7 +69,7 @@
   // 502: TMDB was too busy for it. That passes in a moment, so it's asked twice more before anyone's told
   const reach = (path, waits = [700, 1500]) => fetch(API + path, { signal: AbortSignal.timeout?.(15e3) }).then((r) => r.ok ? r.json()
     : r.status === 502 && waits.length ? new Promise((y) => { setTimeout(y, waits[0]); }).then(() => reach(path, waits.slice(1))) : Promise.reject(r.status));
-  const find = window.tnFind = { core, fold, foldName, sameName, hit, sift, merge, series, slips, reach, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
+  const find = window.tnFind = { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach, source: null, open, shut: () => el?.open && leave(), get on() { return !!el?.open; }, fresh: () => { if (el?.open && !due) due = requestAnimationFrame(() => { due = 0; show(); }); } };
 
   // Kept light: one blur, on the glass alone; the page behind stops moving while it's open; every title (a big file) is only fetched once
   // you type; each letter looks through what the last one found; and posters off the edge wait until they're near
@@ -118,7 +120,7 @@
   const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' || st.prefs.get().no18 ? p.dept : p.known?.[0] || p.dept || '');
   const set = (c) => tile(`set-${c.id}`, `#collection/${c.id}`, art(c.pic, 'w780'), c.name, `${c.n} title${c.n === 1 ? '' : 's'}`);
   function look() {   // [the buttons, the tiles for the one that's on, a note when there are none]
-    let now = fold(q) || q.trim().toLowerCase(), words = q.trim();
+    let words = aka(q.trim()), now = fold(words) || words.toLowerCase();
     if (!now) {
       const saved = st.saved.due().map((x) => src.get(x.k) || { k: x.k, type: x.type, title: x.title, year: x.year, img: file(x.poster), s: [] });
       const l = [...src.tabs(), ['saved', 'Watchlist', saved]].map(([id, n, x]) => [id, n, x.filter(src.ok)]).filter((x) => x[2].length), on = l.find((x) => x[0] === tab) || l[0];

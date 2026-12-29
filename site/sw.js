@@ -4,7 +4,7 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.99.31', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.99.32', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://tenner-api.danseacroft.workers.dev';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -42,14 +42,14 @@ async function carry() {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request; if (req.method !== 'GET') return;
-  const url = new URL(req.url);
+  const url = new URL(req.url), answer = (p) => e.respondWith(p.catch(() => fetch(req)));   // (a browser whose store of copies won't open: the network, as if this worker weren't here)
   if (url.origin === location.origin) {
-    if (url.pathname.endsWith('.woff2')) { e.respondWith(cacheFirst(e, FONTS)); return; }   // only off Apple devices
-    if (/\.(png|svg|jpg|webp)$/.test(url.pathname)) { e.respondWith(cacheFirst(e, SHELL)); return; }
-    e.respondWith(networkFirst(e)); return;
+    if (url.pathname.endsWith('.woff2')) { answer(cacheFirst(e, FONTS)); return; }   // only off Apple devices
+    if (/\.(png|svg|jpg|webp)$/.test(url.pathname)) { answer(cacheFirst(e, SHELL)); return; }
+    answer(networkFirst(e)); return;
   }
-  if (url.hostname === 'image.tmdb.org') { e.respondWith(artwork(e)); return; }
-  if ((url.origin === APIS && /^\/(title|credits|more)\/[mt]\d+$|^\/season\/t\d+\/\d+$/.test(url.pathname))) e.respondWith(apiFirst(e));
+  if (url.hostname === 'image.tmdb.org') { answer(artwork(e)); return; }
+  if ((url.origin === APIS && /^\/(title|credits|more)\/[mt]\d+$|^\/season\/t\d+\/\d+$/.test(url.pathname))) answer(apiFirst(e));
 });
 // the search API: the network first; with no connection, the copy kept from last time (or the Watchlist's own copy)
 async function apiFirst(e) {

@@ -37,7 +37,7 @@
       if (d.check) done('Check Your Inbox', `We’ve emailed ${esc(mail)}. Tap the link within a day to confirm it’s you and send your message. We’ll reply to that address.`, 'mail');
       else done('Message Sent', `Thank you, ${esc(name)}. We’ll reply to ${esc(mail)}, usually within 24 hours.`);
     } catch (x) {
-      b.disabled = false; if (x?.status === 400) return wrong($('#cMail'), 'Check your email address.');
+      b.disabled = false; if (x?.status === 400) return wrong($('#cMail'), 'Check your email address.'); if (document.activeElement === document.body) b.focus({ preventScroll: true });
       say.innerHTML = `${x?.status === 429 ? 'That’s a lot for one day.' : 'That didn’t send.'} <a class="link" href="mailto:${MAIL}?subject=${encodeURIComponent('Tenner')}&body=${encodeURIComponent(text)}">Email us instead</a>`;
     }
   });

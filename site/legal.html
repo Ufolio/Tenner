@@ -18,13 +18,14 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <style>@view-transition{navigation:auto}</style><link rel="expect" href="#drawn" blocking="render"><!-- the page you came from stays up until this one is drawn -->
+  <style>@view-transition{navigation:auto}</style><script>/* coming from another of Tenner's pages, that one stays up until this one is drawn. Any other way in, what's here shows as it arrives */
+  if(document.referrer.indexOf(location.origin+"/")===0){var x=document.createElement("link");x.rel="expect";x.href="#drawn";x.blocking="render";document.head.appendChild(x)}</script>
   <script>/* a file that didn't arrive (the connection dropped, or an update was going out): the page says so, rather than staying blank */
   {let bad=0;const heard=function(e){if(e.target!==window&&e.target.matches("[rel=stylesheet]")&&e.target.href.indexOf(location.origin)===0)bad=1};addEventListener("error",heard,true);
   addEventListener("DOMContentLoaded",function(){removeEventListener("error",heard,true);if(!bad)return;const again=function(){location.reload()};
     document.body.innerHTML='<main class="app" style="display:grid;place-content:center;min-height:100vh;padding:16px;text-align:center;font-family:system-ui,sans-serif"><div class="none" role="alert"><h1 style="font-size:24px;margin:0">Tenner Couldn’t Load</h1><p class="dim">Check your connection, then try again.</p><button type="button" class="btn">Try Again</button></div></main>';
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.99.31">
+  <link rel="stylesheet" href="tenner.css?v=3.99.32">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -37,7 +38,7 @@
       <div class="you"><span class="av" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2l5.500 2v4.300c0 3.600-2.300 6.300-5.500 7.700-3.200-1.400-5.500-4.100-5.500-7.700V4zM6.500 9l1.800 1.800 3.300-3.500"/></svg></span><h1>Privacy and Terms</h1><p>What Tenner keeps, and what it doesn’t.</p></div>
       <div class="small-print">
         <div class="docs">
-        <section class="box faq" id="privacy"><div class="hd"><h2>Privacy Policy</h2><span class="r dim">Updated 28 December 2026</span></div>
+        <section class="box faq" id="privacy"><div class="hd"><h2>Privacy Policy</h2><span class="r dim">Updated 29 December 2026</span></div>
           <p class="lead dim">You can browse Tenner without telling us who you are. There are no adverts, no tracking and no analytics, and we never sell your information. If you make an account, we keep only what it needs to work, and you can delete it whenever you like.</p>
           <details><summary>Who We Are</summary><div class="tx">
             <p>Tenner is an independent website made in the UK, at tenner.stream. In this policy “we”, “us” and “Tenner” mean the person who runs it, who decides how your information is used (in data protection law, the “controller”).</p>
@@ -50,7 +51,7 @@
             <p><strong>If you turn on alerts,</strong> we keep the address your browser gives us for sending notifications to that device, the titles on your Watchlist (as numbers), your alert choices and quiet hours, and which alerts you’ve had. Alerts are encrypted so only your device can read them.</p>
             <p><strong>If you turn on the Sunday email,</strong> we use your confirmed email address, Watchlist and services to write it, and note the last one we sent. Every one has an unsubscribe link.</p>
             <p><strong>If you contact us,</strong> we get your name, your email address and what you write. We may first email you a link to check the address is yours: your message waits until you tap it, and is deleted after a day if you don’t.</p>
-            <p><strong>If you import a file</strong> from Letterboxd, IMDb, Trakt or Netflix, it’s read on your device and never uploaded. Only the titles, years and IMDb numbers in it are sent to our search service, to find each one.</p>
+            <p><strong>If you import a file</strong> from Letterboxd, IMDb, Trakt or Netflix, it’s read on your device and never uploaded. Only the titles and IMDb numbers in it are sent to our search service, to find each one.</p>
             <p><strong>To keep Tenner safe,</strong> we count sign-ins, sign-ups, emails and messages. For some of these we keep a scrambled form of the connection’s address, or of the email address typed, for about a day.</p>
             <p>We don’t ask for your date of birth, address, phone number, payment details or exact location, or for sensitive information such as your health or beliefs. Please don’t put any in your notes or messages.</p>
           </div></details>
@@ -61,7 +62,7 @@
             <p>UK law says we need a reason, called a lawful basis, for each use of your information:</p>
             <ul class="rows"><li><strong>To run your account</strong><br>Signing you in, keeping your devices in step, and sending the emails an account needs, such as a password reset. Reason: it’s needed for the service you asked for (contract).</li><li><strong>To send alerts and the Sunday email</strong><br>Only if you switch them on. Reason: your consent. You can withdraw it at any time by switching them off.</li><li><strong>To answer you</strong><br>Reading and replying to your messages. Reason: our legitimate interest in helping people and improving Tenner.</li><li><strong>To keep Tenner safe and working</strong><br>Stopping password guessing, spam and overload, dealing with misuse, and keeping a record of what staff do. Reason: our legitimate interest in protecting Tenner and the people who use it.</li><li><strong>To meet the law</strong><br>If the law requires us to keep or hand over something. Reason: legal obligation.</li></ul>
             <p>You don’t have to give us anything to browse. Without a name and a way to sign in, though, we can’t give you an account.</p>
-            <p>Tenner’s suggestions come from what you’ve loved and swiped. No computer makes decisions about you that have a legal or similarly serious effect, and we don’t use your information to train AI.</p>
+            <p>Tenner’s suggestions come from what you’ve loved, swiped, saved, started and watched. No computer makes decisions about you that have a legal or similarly serious effect, and we don’t use your information to train AI.</p>
           </div></details>
           <details id="services"><summary>Who We Share It With</summary><div class="tx">
             <p>We don’t sell or rent your information, or share it for advertising. These companies handle some of it so Tenner can work:</p>
@@ -91,7 +92,7 @@
           </div></details>
           <details id="device"><summary>What’s Kept on Your Device</summary><div class="tx">
             <p>Tenner keeps some things in your browser’s own storage so it opens quickly and remembers your choices:</p>
-            <ul class="rows"><li><strong>How Tenner looks and works</strong><br>Animations, whether you last chose shows or films, posters or a list, your trailer sound, tips you’ve seen, a banner you’ve removed, and whether Family Mode is on.</li><li><strong>An offline copy</strong><br>Tenner’s pages, the latest charts and recent posters, so it works without a connection.</li><li><strong>What you’ve chosen or saved</strong><br>Your services, settings, Watchlist, progress, hearts, swipes and notes. If you’re signed in, your account keeps the main copy.</li><li><strong>Your sign-in</strong><br>The code that keeps you signed in, with your name, picture, email address and colour so the menu can show them.</li></ul>
+            <ul class="rows"><li><strong>How Tenner looks and works</strong><br>Animations, whether you last chose shows or films, posters or a list, your trailer sound, what you last chose on Tonight and Top 10, the calendar doors you’ve opened, tips you’ve seen, a banner you’ve removed, and whether Family Mode is on.</li><li><strong>An offline copy</strong><br>Tenner’s pages, the latest charts and recent posters, so it works without a connection.</li><li><strong>What you’ve chosen or saved</strong><br>Your services, settings, Watchlist, progress, hearts, swipes and notes. If you’re signed in, your account keeps the main copy.</li><li><strong>Your sign-in</strong><br>The code that keeps you signed in, with your name, picture, email address and colour so the menu can show them.</li></ul>
             <p>Signing out removes your sign-in, Watchlist, progress, notes, services and settings from the device. If it has changes your account hasn’t had yet, a copy stays until they’re sent: for up to a month if you were signed out from another device, or two weeks if Remember Me is off.</p>
             <p>Move to Another Device puts your list into a link or code that only you see. We don’t receive it. You can clear everything at any time by clearing your browser’s data for Tenner.</p>
           </div></details>
@@ -113,13 +114,13 @@
             <p>We’ll update this page and the date at the top before we change how we use your information. If it’s an important change, we’ll also tell account holders by email or in Tenner.</p>
           </div></details>
         </section>
-        <section class="box faq" id="cookies"><div class="hd"><h2>Cookies</h2><span class="r dim">Updated 28 December 2026</span></div>
+        <section class="box faq" id="cookies"><div class="hd"><h2>Cookies</h2><span class="r dim">Updated 29 December 2026</span></div>
           <p class="lead dim">Tenner doesn’t set any cookies, so there’s nothing to accept or turn off.</p>
           <details><summary>What We Use Instead</summary><div class="tx">
             <p>Tenner keeps your choices, and your sign-in if you have an account, in your browser’s own storage. It’s there to give you what you asked for, never to follow you or show you adverts, and it can’t be read by other websites. The full list is under <a href="#device">What’s Kept on Your Device</a>.</p>
           </div></details>
           <details><summary>Cookies From Other Companies</summary><div class="tx">
-            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
+            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page while you’re signed out, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
             <p>We can’t read any of these. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s</a> and <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s</a> privacy policies.</p>
           </div></details>
           <details><summary>Turning Them Off</summary><div class="tx">
@@ -275,10 +276,10 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=3.99.31"></script>
-  <script src="frame.js?v=3.99.31"></script>
-  <script src="search.js?v=3.99.31"></script>
-  <script src="legal.js?v=3.99.31"></script>
+  <script src="store.js?v=3.99.32"></script>
+  <script src="frame.js?v=3.99.32"></script>
+  <script src="search.js?v=3.99.32"></script>
+  <script src="legal.js?v=3.99.32"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>
