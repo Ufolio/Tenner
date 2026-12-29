@@ -22,7 +22,7 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .app button,.app select{touch-action:manipulation}
 .app :focus-visible{outline:var(--ring);outline-offset:2px}.app .rng:focus-visible{outline:0}.rng:focus-visible::-webkit-slider-thumb{outline:var(--ring);outline-offset:2px}.rng:focus-visible::-moz-range-thumb{outline:var(--ring);outline-offset:2px}
 /* a poster's ring follows the poster's own curve; a row leaves 4px round what's in it, so its rings sit a little closer */
-.app .card:has(.ps):focus-visible{outline:0}.card:focus-visible .ps{outline:var(--ring);outline-offset:1px}.app .row>:focus-visible{outline-offset:1px}.app :is(.picks,.fcs,.cbar) :focus-visible{outline-offset:-3px}
+.app .card:has(.ps):focus-visible{outline:0}.card:focus-visible .ps{outline:var(--ring);outline-offset:1px}.app .row>:focus-visible{outline-offset:1px}.app :is(.fcs,.cbar) :focus-visible{outline-offset:-3px}
 .app svg{display:block;flex:none}
 .dim{color:var(--dim)}
 /* the splash's colours, showing through a phone's bars: drawn small and enlarged, so the blur costs next to nothing */
@@ -64,21 +64,23 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .svc img,.ico{display:block;border-radius:22.5%;object-fit:cover;box-shadow:0 0 0 .5px rgba(128,128,128,.55)}
 .svc img{width:100%;height:100%}
 .svc:active{transform:scale(.94)}
-.svcs.some .svc[aria-pressed=false]{opacity:.42}
-.svcs.some .svc[aria-pressed=false]:hover{opacity:.8}
-.app .svc[aria-pressed=true]{box-shadow:0 0 0 2px var(--win),0 0 0 4px var(--acc)}
-.app .all{display:grid;place-items:center;background:var(--ctl2);color:var(--ink)}
+/* off: small and grey, so its titles are plainly out */
+.svc img{transition:transform .35s cubic-bezier(.3,1.6,.5,1),filter .2s,opacity .2s}.svc[aria-pressed=false] img{transform:scale(.8);filter:grayscale(1);opacity:.5;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 45%,transparent)}
+@media(hover:hover){.svc[aria-pressed=false]:hover img{opacity:.75}}
+.app .svc.word{display:grid;place-items:center;width:auto;min-width:38px;padding:0 10px;font-size:14px;font-weight:600;background:var(--ctl2);color:var(--ink)}
+.app .word[aria-pressed=true]{box-shadow:0 0 0 2px var(--win),0 0 0 4px var(--acc)}
+
 .end{margin-left:auto;display:flex;gap:12px;align-items:center}
 .seg{display:inline-flex;height:32px;padding:2px;border-radius:var(--r2);background:var(--ctl);flex:none}
 .app .seg button{padding:0 12px;border-radius:6px;white-space:nowrap;text-align:center}
 /* the lit button's pill, in every group of them. It flows to the one you pick: tnFrame, in frame.js */
-:is(.seg,.picks,.sh-n,.gens,.looks){position:relative;isolation:isolate}.app :is(.seg,.picks,.sh-n,.gens,.looks) button{position:relative}
-.app :is(.seg,.picks,.sh-n,.gens,.looks) button:before,.app .nav a:before{content:"";position:absolute;z-index:-1;inset:0;box-sizing:border-box;border-radius:inherit;pointer-events:none}
-.app .seg button[aria-pressed=true]:before{background:var(--seg);box-shadow:0 1px 2px rgba(0,0,0,.2)}.app :is(.picks,.nav) :is([aria-pressed=true],[aria-current=page]):before{background:var(--ctl2)}.app .sh-n [aria-pressed=true]:before{background:var(--ctl)}.app .gens [aria-pressed=true]:before{background:var(--fill)}
+:is(.seg,.sh-n,.gens,.looks){position:relative;isolation:isolate}.app :is(.seg,.sh-n,.gens,.looks) button{position:relative}
+.app :is(.seg,.sh-n,.gens,.looks) button:before,.app .nav a:before{content:"";position:absolute;z-index:-1;inset:0;box-sizing:border-box;border-radius:inherit;pointer-events:none}
+.app .seg button[aria-pressed=true]:before{background:var(--seg);box-shadow:0 1px 2px rgba(0,0,0,.2)}.app .nav :is([aria-pressed=true],[aria-current=page]):before{background:var(--ctl2)}.app .sh-n [aria-pressed=true]:before{background:var(--ctl)}.app .gens [aria-pressed=true]:before{background:var(--fill)}
 .app .pop{height:32px;border:0;border-radius:var(--r2);background:var(--ctl) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 4L4 1.500 6.500 4M1.500 8L4 10.500 6.500 8'/%3E%3C/svg%3E") no-repeat right 9px center;padding:0 24px 0 12px;-webkit-appearance:none;appearance:none;max-width:150px;text-overflow:ellipsis}
 .pop option{background:var(--menu);color:var(--ink)}
 .app .btn{height:32px;padding:0 4px;border-radius:var(--r2);background:var(--ctl);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:none;font-weight:500}
-.app .btn,.app .seg button,.app .nav :is(a,.out),.app .li,.app .pop,.app :is(.picks,.sh-n,.gens) button{transition:background-color .15s ease,transform .15s ease,color .15s ease}.app .btn:active{transform:scale(.97)}
+.app .btn,.app .seg button,.app .nav :is(a,.out),.app .li,.app .pop,.app :is(.sh-n,.gens) button{transition:background-color .15s ease,transform .15s ease,color .15s ease}.app .btn:active{transform:scale(.97)}
 .app .btn:hover{background:var(--ctl2)}.app .btn:disabled{pointer-events:none}.app .btn:active{filter:brightness(.88)}
 .app .btn.pri{background:var(--fill);color:#fff;font-weight:600}
 .app .btn.sq{width:32px;padding:0}
@@ -338,8 +340,8 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .one>.hd{margin:0}.one>.hd h1{margin-right:auto}.app .page.one>*+*{margin-top:12px}
 .app .topone{position:relative;display:flex;align-items:flex-end;gap:14px;height:min(52vw,300px);padding:16px;border-radius:var(--r3);overflow:hidden;background:#151517;box-shadow:var(--art);color:#fff}.topone>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}.topone:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(0,0,0,.86))}
 .topone b,.topone .cp{position:relative;z-index:1}.topone b{font-size:64px;line-height:.78}.topone .cp{min-width:0}.app .topone .nm{font-size:24px;line-height:1.15}.app .topone .sb{color:rgba(255,255,255,.85)}
-.one .sb:has(>.ico){padding:1px;margin:1px -1px -1px}.one .sb>.ico{flex:none;width:18px;height:18px;margin-right:2px}.picks .uk{display:grid;place-items:center;background:var(--ctl);font-size:27px;line-height:1}
-.app .one .picks button:before{inset:4px auto auto calc(50% - 28px);width:56px;height:56px;border-radius:15px}.app .one .picks [aria-pressed=true]:before{background:none;border:2px solid var(--acc)}
+.one .sb:has(>.ico){padding:1px;margin:1px -1px -1px}.one .sb>.ico{flex:none;width:18px;height:18px;margin-right:2px}
+
 .one .cols .li{min-height:76px;margin:0;width:100%;padding:8px 0}.one .cols .li .ps{width:42px}.one .cols .li+.li{border-top:1px solid var(--sep);border-radius:0}.one section>.dim{margin-top:16px;font-size:13px}
 }
 @media(max-width:350px){.app .tabs a{font-size:10px}}
@@ -351,18 +353,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .page>*+*,.app .home .page>*+*{margin-top:40px}.page>.hd:first-child+*{margin-top:24px}.page>.bk+*{margin-top:16px}
 .form .hd{margin-bottom:8px}
 }
-/* the named row of services on Top 10 */
-.picks{position:relative;display:flex;gap:4px;margin:0 calc(-1*var(--m));padding:0 12px;overflow-x:auto;scrollbar-width:none}.picks::-webkit-scrollbar{display:none}
-.app .picks button{flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-radius:var(--r3);font-size:12px;font-weight:500;color:var(--dim);white-space:nowrap}
-.app .picks [aria-pressed=true]{color:var(--ink)}.picks .ico{width:48px;height:48px;transition:transform .15s ease}.picks button:active .ico{transform:scale(.94)}
-.picks .four{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:3px;padding:7px;background:var(--ctl2)}.picks .four img{width:100%;border-radius:22.5%}   /* Yours: a folder of the services you've picked */
-/* opened: one piece of glass (i) from the button down, its hairline (svg), its shadow (b), the button's own word over it (span) and the icons */
-.yo{position:relative}.yo svg{position:absolute;left:calc(100% + 3px);top:calc(50% - 5px);width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.7;transform:rotate(-90deg)}
-/* Yours stretched open: its services are in the strip, on one piece of glass (.gl) */
-.picks:is(.open,.run){padding-block:6px;margin-block:-6px}.app .one .picks:is(.open,.run){margin-top:6px}.picks .gl{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;z-index:-1;pointer-events:none}.gl path{fill:var(--ctl2);stroke:color-mix(in srgb,var(--ink) 20%,transparent);stroke-width:1}
-.app .picks.open [data-k=mine]{flex:0 0 46px}.app .picks:is(.open,.run) [data-k=mine]:before{opacity:0}.picks.run:not(.open) .four{visibility:hidden}.app .picks .shut{display:grid;place-items:center;background:none;box-shadow:none}.app .picks.run button{transition:none}.shut svg{width:30px;height:30px;padding:8px;border-radius:50%;background:var(--ctl);color:var(--ink)}
-.f{position:relative;display:flex;flex:0 0 76px;transform-origin:0 0}.app .picks .f .sv{flex:1;max-width:none;color:var(--ink)}.f :is(.fn,.off){opacity:var(--o,1)}
-.app .picks .f .off{position:absolute;left:50%;top:-12px;width:44px;height:44px;padding:0;flex:none;display:grid;place-items:center;border-radius:50%;color:var(--ink)}.app .picks .f .off:before{inset:11px;width:auto;height:auto;z-index:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 34%,var(--win));box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 30%,transparent),0 2px 5px rgba(0,0,0,.3)}.f .off svg{position:relative;z-index:1;width:11px;height:11px;stroke-width:2.6}
+.toast:has(.und){display:flex;align-items:center}.app .und{pointer-events:auto;margin:-8px -16px -8px 0;padding:0 16px;min-height:44px;font-weight:600;color:var(--accink)}
 .app .btn.fam{background:var(--fill);color:#fff}   /* Family Mode, on */
 /* Tablets and narrow windows: the sidebar becomes a slim rail, so every service fits */
 @media(min-width:761px) and (max-width:1100px){
@@ -538,10 +529,10 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .app .home.deep .page>.bento~.box{margin-top:16px}.vids{display:grid;align-items:start;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:4px 0}.hd:has(.r)+.vids{margin-top:8px}.vp{display:grid;position:relative;aspect-ratio:16/9;border-radius:var(--r3);overflow:hidden;background:var(--ctl) center/cover;box-shadow:var(--art);margin-bottom:8px}.vp i{position:relative;margin:auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff;transition:transform .2s ease}.vids button:hover i{transform:scale(1.12)}.full-w{grid-template-columns:repeat(6,minmax(0,1fr))}.vids .nm{white-space:normal;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 @media(min-width:761px) and (max-width:1300px){.vids:not(.full-w){grid-template-columns:repeat(2,minmax(0,1fr))}.full-w{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* ---------- Top 10 on computers: the ten, and the picked one behind them ---------- */
-.ten{--fog:76%;position:relative;min-height:100dvh;--rung:clamp(56px,calc((100dvh - 228px)/10),96px)}[data-theme=light] .ten{--fog:90%}.ten :is(.picks button,.meta,.sb){color:color-mix(in srgb,var(--ink) 78%,transparent)}.ten-s{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ten{--fog:76%;position:relative;min-height:100dvh;--rung:clamp(56px,calc((100dvh - 228px)/10),96px)}[data-theme=light] .ten{--fog:90%}.ten :is(.meta,.sb){color:color-mix(in srgb,var(--ink) 78%,transparent)}.ten-h h1{flex:1;min-width:0;display:flex;align-items:center;gap:12px}.ten-h h1 .ico{width:36px;height:36px;flex:none}.ten-h h1 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ten-p{position:absolute;inset:0 0 auto;height:100dvh;overflow:hidden}.ten-p>div{position:absolute;inset:0 0 0 34%;-webkit-mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 22%,#000 52%);mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 22%,#000 52%)}.ten-p>div:after{content:"";position:absolute;inset:0;background:linear-gradient(color-mix(in srgb,var(--win) var(--fog),transparent) max(7%,64px),transparent min(22%,max(140px,100% - 560px)) min(32%,max(140px,100% - 560px)),color-mix(in srgb,var(--win) var(--fog),transparent) min(64%,100% - 380px),var(--win) 96%)}
 .ten-p .bg{position:absolute;inset:0;background-size:cover;background-position:50% 20%;animation:fade .5s ease}
-.ten-h{position:relative;display:flex;align-items:center;gap:16px;padding:16px var(--m) 16px}.ten-h .picks{flex:1;min-width:0;margin:0 0 0 -8px}.app .ten-h .picks :is(button,.f){flex-basis:84px}.app .ten-h .picks button:not([aria-pressed=true]):hover{background:var(--ctl)}.ten-h .seg{background:color-mix(in srgb,var(--win) 62%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}[data-theme=light] .ten-h .seg{background:color-mix(in srgb,var(--ink) 8%,color-mix(in srgb,var(--win) 62%,transparent))}
+.ten-h{position:relative;display:flex;align-items:center;gap:16px;padding:16px var(--m) 16px}.ten-h .seg{background:color-mix(in srgb,var(--win) 62%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}[data-theme=light] .ten-h .seg{background:color-mix(in srgb,var(--ink) 8%,color-mix(in srgb,var(--win) 62%,transparent))}
 .ten-g{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(348px,1fr);gap:clamp(24px,5vw,80px);padding:0 var(--m) 24px}   /* (348: Watch, Watchlist and More Info on one line) */
 .ten-l{position:relative;margin-left:-12px;min-height:calc(var(--rung)*10 + 29px)}   /* (as tall as all ten and their foot when there are fewer, so the picked title's words stay on the faded part of its picture) */
 .app .ten-l button{position:relative;display:flex;align-items:center;gap:16px;width:100%;height:var(--rung);padding:0 12px;border-radius:var(--r3);text-align:left}.ten-l b{flex:none;width:56px;font-size:38px;line-height:1;text-align:center}.ten-l .nm{font-size:17px;line-height:1.2}
@@ -552,10 +543,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .ten-d{position:sticky;bottom:32px;align-self:end;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;animation:ten-in .5s var(--ease)}@keyframes ten-in{from{opacity:0;transform:translateY(14px)}}
 .app .ten-d h2{font-size:clamp(28px,3vw,44px);line-height:1.1;text-wrap:balance}.ten-d .lg{max-width:100%;object-fit:contain;object-position:0 100%}.ten-n{display:none}[data-theme=light] .ten-d .lg{display:none}[data-theme=light] .ten-d .ten-n{display:block}
 .ten-d .meta{font-weight:500}.ten-o{text-wrap:pretty;max-width:640px;font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ten-d ul{display:flex;flex-wrap:wrap;gap:12px 28px;list-style:none;margin:0;padding:0}.ten-d li{display:flex;align-items:center;gap:10px;max-width:100%}.ten-d li svg{width:20px;height:20px;flex:none;color:var(--accink)}
-.ten-h>.bk{flex:none}@media(max-width:1100px){.ten-i{display:none}.ten-l .nm{font-size:16px}.app .ten-l button{gap:12px;padding:0 8px}.ten-l b{width:44px;font-size:36px}.ten-p>div{left:30%}.ten-h{gap:8px}.ten-h .picks{margin-left:0}}
-/* where the icons don't all fit (ten, or eleven with Yours), they fade at the ends as they scroll */
-.app .ten-h .picks{padding:0 var(--end,0px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--end,0px) calc(100% - var(--end,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--end,0px) calc(100% - var(--end,0px)),transparent)}
-@media(min-width:761px) and (max-width:975px),(min-width:1101px) and (max-width:1185px){.ten-h .picks{--end:16px}}@media(min-width:761px) and (max-width:1033px),(min-width:1101px) and (max-width:1237px){.ten-h .picks:has([data-k=mine]){--end:16px}}
+.ten-h>.bk{flex:none}@media(max-width:1100px){.ten-i{display:none}.ten-l .nm{font-size:16px}.app .ten-l button{gap:12px;padding:0 8px}.ten-l b{width:44px;font-size:36px}.ten-p>div{left:30%}.ten-h{gap:8px}}
 /* ---------- a person: a popup over the page you're on; on phones, a sheet ---------- */
 .whos{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:none;color:var(--ink);overflow:hidden;--m:28px;--n:6}
 .whos>.sh{position:absolute;inset:0;margin:auto;width:min(1080px,100% - 64px);height:min(880px,100% - 64px);border-radius:var(--r4);overflow:hidden;background:var(--win);transition:opacity .2s ease,transform .24s cubic-bezier(.3,.8,.3,1)}.whos .sh-b{padding:0;animation:none;scroll-padding:64px 0 8px}.whos .toast{bottom:44px}
@@ -577,14 +565,14 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .app .ov-uk{position:relative;display:flex;align-items:flex-end;align-items:last baseline;gap:18px;height:clamp(320px,24vw,460px);padding:24px;border-radius:var(--r3);overflow:hidden;background:#151517;box-shadow:var(--art);color:#fff}.ov-uk img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}.ov-uk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.35),transparent 45%),linear-gradient(transparent 35%,rgba(0,0,0,.88))}.ov-uk>:not(img){position:relative;z-index:1}
 .ov-uk b{font-size:104px;line-height:.78}.ov-uk .cp{flex:1;min-width:0}.app .ov-uk .sb{color:rgba(255,255,255,.84);font-size:13px}.app .ov-uk .nm{margin-top:2px;font-size:32px;line-height:1.15}.app .ov-uk .btn{flex:none;align-self:flex-end;width:auto;padding:0 16px;background:rgba(255,255,255,.2);color:#fff;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .ov-c{display:flex;flex-direction:column}.ov-c h2{margin-bottom:12px}.ov-c>div{flex:1;display:flex;flex-direction:column}.app .ov-c a{flex:1;display:flex;align-items:center;gap:14px;min-height:72px;max-height:104px;padding:6px 0;border-top:1px solid var(--sep)}.app .ov-c a:first-child{border:0}.ov-c img{flex:none;width:92px;height:54px;border-radius:var(--r2);object-fit:cover;background:var(--ctl);box-shadow:var(--art)}.ov-c .cp{flex:1;min-width:0}.app .ov-c .nm{font-size:16px;line-height:1.3}.app .ov-c .sb{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ov-v,.app .ov-v .mv{flex:none;font-size:13px;font-weight:600}
-.ov-a>h2{margin-bottom:12px}.ov-a>p{margin-top:16px;font-size:12px}.ov-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px 20px}.ov-s{min-width:0}svg.go{flex:none;width:9px;height:14px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ov-a>h2{margin-bottom:12px}.ov-a>p{margin-top:16px;font-size:12px}.ov-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:32px 20px}.ov-s{min-width:0}@media(max-width:760px){.ov-g{grid-template-columns:minmax(0,1fr);gap:0}.app .page.one>:is(.ov-a,.ov-c){margin-top:32px}}svg.go{flex:none;width:9px;height:14px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .app .ov-h{display:flex;align-items:center;gap:8px;height:32px;margin-bottom:8px}.app .ov-h h3{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ov-h .ico{flex:none;width:28px;height:28px}
 .app .ov-1{position:relative;display:flex;align-items:flex-end;align-items:last baseline;gap:10px;aspect-ratio:16/10;padding:12px;border-radius:var(--r3);overflow:hidden;background:#151517;box-shadow:var(--art);color:#fff}.ov-1 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ov-1:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(0,0,0,.86))}.ov-1>:not(img){position:relative;z-index:1}.ov-1 b{font-size:40px;line-height:.8}.app .ov-1 .nm{flex:1;min-width:0;font-size:16px;line-height:1.15}
 .app .ov-l{display:flex;align-items:center;gap:10px;height:40px;border-top:1px solid var(--sep)}.app .ov-1+.ov-l{border:0}.ov-l b{flex:none;width:18px;text-align:center;font-size:18px;line-height:1}.app .ov-l .nm{flex:1;min-width:0;font-size:14px;line-height:1.2}
 .app .ov-r{display:flex;align-items:center;gap:12px;min-height:84px;padding:10px 0;border-bottom:1px solid var(--sep)}.ov-r .ico{flex:none;width:44px;height:44px}.ov-r .ph{flex:none;width:104px;height:62px;border-radius:var(--r2);object-fit:cover;background:var(--ctl);box-shadow:var(--art)}.ov-r .cp{flex:1;min-width:0}.app .ov-r .nm{font-size:17px;line-height:1.25}.app .ov-r .sb{font-size:13px;line-height:17px;margin-top:2px}.app .ov-r .sb{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ov-r i{display:inline-block;width:16px;font-style:normal}
 @media(max-width:1180px) and (min-width:761px){.ov-b{grid-template-columns:minmax(0,1fr)}.ov-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}.ov-c>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}.app .ov-c a:nth-child(2){border:0}}@media(max-width:1300px) and (min-width:761px){.app .ov-c a{gap:8px}.ov-v{max-width:78px;text-align:right;text-wrap:balance}}@media(max-width:900px) and (min-width:761px){.ov-r .ph{width:80px}.ov-c img{width:72px;height:42px}}
 @media(max-width:760px){.app .one .ov-c{margin-top:32px}.ov-c>div{flex-direction:row;gap:12px;margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}.ov-c>div::-webkit-scrollbar{display:none}.app .ov-c a{flex:0 0 236px;display:block;max-height:none;padding:0 0 12px;border:0;border-radius:var(--r4);overflow:hidden;background:var(--grp)}.ov-c img{display:block;width:100%;height:112px;margin-bottom:10px;border-radius:0;box-shadow:none}.ov-c .cp,.ov-v{display:block;padding:0 12px}.ov-v{margin-top:2px}}
-@media(max-width:1780px) and (min-width:761px){.ten-h .picks{gap:2px}.app .ten-h .picks :is(button,.f){flex:1 0 56px;max-width:78px;font-size:11px;letter-spacing:-.03em}.ten-h .picks .ico{width:42px;height:42px}}
+
 @media(max-width:760px){.one>.hd{gap:8px}}
 .one>.hd h1{white-space:nowrap}@media(max-width:350px){.app .one>.hd h1{font-size:24px}}
 /* ---------- Home's splash on computers: the picture fills the right up to its top corner, and melts away to the left and the bottom ---------- */
@@ -896,7 +884,8 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .app .ten .tens>:not([aria-pressed=true],.fam),.app .ten-h .seg{background-color:color-mix(in srgb,var(--ink) 8%,var(--win));-webkit-backdrop-filter:none;backdrop-filter:none}.film::backdrop{background:#000}}
 /* on paper: the page itself, all of it, in black on white. On screen it scrolls in a box, which would print only what's showing */
 @media print{html,body,.app,.app .pane,.app .body{display:block;height:auto;overflow:visible;background:none}html .app,[data-theme] .app{--win:#fff;--grp:#fff;--ctl:transparent;--ink:#000;--dim:#444;--sep:#ccc;--accink:#0058b0;color-scheme:light}.app :is(.side,.glows,.top,.tabs,.live,.wall,.skip,.foot-note),.small-print aside{display:none}.app .body{padding:0}.app .page:not(.ab){padding:0;max-width:none}.app .legal .you{margin-top:0}.small-print{display:block}.cine,.zero{height:620px;break-inside:avoid}.cdb{break-inside:avoid}.legal :is(summary,.hd){break-after:avoid}.haze.floor{display:none}.slides .cdb .c{transform:none!important}.ab .rg,.ab .n5 li{opacity:1!important}.ab{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-/* Browsers without color-mix() (Safari before 16.2, Chrome before 111): plain surfaces in place of the glass, so words can always be read */
+
+@@/* Browsers without color-mix() (Safari before 16.2, Chrome before 111): plain surfaces in place of the glass, so words can always be read */
 @supports not (color:color-mix(in srgb,red,red)){.app,.app .rl{--ring:3px solid var(--acc)}
 .app,[data-theme=light] .app{--glass:var(--menu)}.app .side{background:var(--side)}.app .pane>.tabs{--dim:var(--ink);background:var(--win)}html .app .top:has(*):before{background:var(--win)}
 .app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
@@ -906,3 +895,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 @supports not selector(:has(a)){.app{--hd:64px;height:100vh}.ten{--rung:clamp(56px,calc((100vh - 228px)/10),96px);min-height:100vh}.ten-p{height:100vh}.ps{position:relative}
 .top:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--win)}.app:not(.down) .top.over:before{opacity:0}
 @media(max-width:760px){.app{--hd:calc(var(--sa) + 112px)}.app:not(.down) .top.over{--ink:#fff;--accink:#fff;--ctl2:rgba(255,255,255,.22);color:#fff}}}
+
+@@||||||| base@@
+
+@@
