@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.49';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.50';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -501,7 +501,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
 ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending titles">${heroes.map((t, i) => `<button type="button" ${act('dot', i)} aria-pressed="${i === hi}" aria-label="${esc(t.title)}"><i></i></button>`).join('')}${less.matches ? '' : `<button type="button" ${act('pause')} aria-label="${off ? 'Play' : 'Pause'}" title="${off ? 'Play' : 'Pause'}">${off ? I.play : I.pause}</button>`}</div>` : ''}</section>`;
   }
 
-  // ---------- the Chart Bulletin: Home's charts, called like a race. Every word of it is from the charts (mv: places moved in a day, top: days at No. 1) and each title's own story ----------
+  // ---------- the Chart Bulletin: Home's charts, told with a bit of cheek (never race commentary: the owner's word on it). Every word of it is from the charts (mv: places moved in a day, top: days at No. 1) and each title's own story ----------
   const NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'], nth = (n) => NTH[n] || `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'}`, inWords = (n) => ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || num(n);
   // the one sentence that says what it's about: the first that can stand by itself, or its tagline
   function gist(t) {
@@ -510,25 +510,31 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   }
   // a long name that comes in capitals would be shouting in a sentence
   const calmly = (x) => x.length < 12 || x !== x.toUpperCase() ? x : x.toLowerCase().replace(/(^|[^\p{L}’])(\p{L}+)/gu, (m, a, w, i) => i && /^(a|an|and|at|for|in|of|on|or|the|to)$/.test(w) ? m : a + w[0].toUpperCase() + w.slice(1));
+  // nothing cheeky beside what may be somebody's real tragedy: these get a plain line. A comedy or a fantasy isn't one
+  const GRIM = /\b(murder|kill|rap(e|ist)\b|abus|abduct|kidnap|suicid|terroris|massacre|genocid|holocaust|nazi|auschwitz|slave|cancer|terminal|traged|tragic|disaster|victim|grief|griev|traffick|groom(ed|ing)|paedophil|assault|cult\b|missing (girl|boy|child|woman)|true (crime|story)|real-life)/i;
+  const grave = (t) => GRIM.test(`${t.title} ${t.ov || ''}`) && !hallsIn(t.g || []).has('Comedy') && !hallsIn(t.g || []).has('Sci-Fi and Fantasy');
   function bulletin() {
-    const day = iso(made), said = (l, k) => l[[...`${day}${k}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % l.length], out = [], add = (x, line) => { if (x && line && !out.some((o) => o.t === x.t)) out.push({ t: x.t, line, n: x.n }); };
+    const day = iso(made), said = (l, k) => l[[...`${day}${k}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % l.length], out = [], plainly = (x) => `${calmly(x.t.title)} is at No. ${x.n}${x.at === x.n && x.mv === 'new' ? ', new to the Top 10' : ''}`,
+      add = (x, line) => { if (x && grave(x.t)) line = plainly(x); if (x && line && !out.some((o) => o.t === x.t)) out.push({ t: x.t, line, n: x.n }); };
     const field = (w) => {   // with some services off, the places are Home's own, and who passed whom is the UK chart's
       const uk = mine.length > 1 && new Map((ch.all?.[w] || []).map((x) => [x.k, x])), l = chart(lead(), w).filter((x) => x.t.bd).map((x) => uk ? { ...x, at: uk.get(x.k)?.n, mv: uk.get(x.k)?.mv, top: uk.get(x.k)?.top } : { ...x, at: x.n });
-      for (const x of l) x.was = typeof x.mv === 'number' && x.at ? x.at + x.mv : 0; const passed = (x) => x.was ? l.filter((y) => y.was && y.was < x.was && y.at > x.at).slice(0, 2).map((y) => calmly(y.t.title)) : []; return { l, passed };
+      for (const x of l) x.was = typeof x.mv === 'number' && x.at ? x.at + x.mv : 0; const passed = (x) => x.was ? l.filter((y) => y.was && y.was < x.was && y.at > x.at).slice(0, 2) : []; return { l, passed };
     };
-    const first = ({ l, passed }, films) => {
-      const x = l[0]; if (!x) return; const X = calmly(x.t.title), [Y] = passed(x), k = x.k;
-      const line = x.n !== 1 ? [`${X} is the best placed, in ${nth(x.n)}`] : x.at !== 1 ? [`${X} is out in front`] : x.top > 1 ? films ? [`nobody can catch ${X}`, `${X} leads for a ${nth(x.top)} day running`] : [`${X} leads for a ${nth(x.top)} day running`, `${X} makes it ${inWords(x.top)} days at No. 1`, `Nobody can catch ${X}, ${inWords(x.top)} days in the lead`] : x.mv === 'new' ? [`${X} storms straight in at No. 1`] : x.mv > 0 ? [Y ? `${X} overtakes ${Y} to take the lead` : `${X} takes the lead`] : [`${X} is out in front`];
-      add(x, films ? `And over in the films, ${said(line, k)}` : said(line, k));
+    const first = ({ l }, films) => {
+      const x = l[0]; if (!x) return; const X = calmly(x.t.title), Y = l.find((y) => y.was === 1 && y.at > 1 && !grave(y.t)), n = x.top > 1 ? inWords(x.top) : '';
+      const line = x.n !== 1 ? [`${X} is your best bet today, up in ${nth(x.n)}`] : x.at !== 1 ? [`${X} is top of your pile`]
+        : x.top > 1 ? films ? [`${X} won’t budge from No. 1`, `it’s ${X} again. Day ${n} and counting`] : [`${X} is still No. 1, ${n} days in. Somebody change the locks`, `Still ${X} at No. 1, ${n} days on. There are other shows, you know`, `${X} has had ${n} days at No. 1. It’s getting comfortable up there`]
+        : x.mv === 'new' ? [`${X} has only just got here and it’s already No. 1. Show-off`] : x.mv > 0 ? [Y ? `${X} has pinched No. 1 off ${calmly(Y.t.title)}. Awkward` : `${X} is the new No. 1. Try to look surprised`] : [`${X} is today’s No. 1. Nobody tell the others`];
+      add(x, `${films ? 'Over in films, ' : ''}${said(line, x.k)}`);
     };
     const a = field(kinds()[0]), one = a.l.length ? a : kinds()[1] ? field(kinds()[1]) : a, { l, passed } = one; first(one);
     const two = l.find((x) => x.n === 2), rest = l.filter((x) => x.n > 2);
-    if (two && l[0].n === 1) { const X = calmly(two.t.title); add(two, said(two.mv > 0 && passed(two).length ? [`${X} moves up to second, right behind the leader`] : two.mv === 'new' && two.at === 2 ? [`${X} comes in at No. 2, right behind the leader`] : two.mv < 0 && two.at === 2 ? [`${X} drops back to second`] : [`${X} is right on its tail in second`, `${X} is chasing hard in second`, `${X} is right behind, waiting for a slip`], two.k)); }
+    if (two && l[0].n === 1) { const X = calmly(two.t.title); add(two, said(two.mv > 0 && two.at === 2 ? [`${X} is up to second. Getting ideas, clearly`] : two.mv === 'new' && two.at === 2 ? [`${X} strolls straight in at No. 2, as if it owns the place`] : two.mv < 0 && two.at === 2 ? [`${X} slips to second and is being very brave about it`] : [`${X} is second. So close, and yet`, `${X} is second, and pretending to be fine with it`, `${X} is in second, giving No. 1 the side-eye`], two.k)); }
     const up = rest.filter((x) => x.mv > 0 && passed(x).length).sort((x, y) => y.mv - x.mv || x.n - y.n)[0], fresh1 = rest.find((x) => x.mv === 'new'), down = rest.filter((x) => x.mv < -2).sort((x, y) => x.mv - y.mv)[0];
-    if (up) { const X = calmly(up.t.title), who = passed(up).join(' and '); add(up, said([`${X} overtakes ${who} to grab ${nth(up.n)}`, `${X} charges past ${who} into ${nth(up.n)}`, `${X} slips past ${who} to take ${nth(up.n)}`], up.k)); }
-    if (fresh1) add(fresh1, said([`${calmly(fresh1.t.title)} joins the race at No. ${fresh1.n}`, `${calmly(fresh1.t.title)} is into the Top 10 at No. ${fresh1.n}`], fresh1.k));
-    if (down && out.length < 4) add(down, `${calmly(down.t.title)} loses ground, back to ${nth(down.n)}`);
-    if (out.length < 4 && rest[0]) add(rest[0], `${calmly(rest[0].t.title)} ${rest[0].mv === 0 ? 'holds' : 'is in'} ${nth(rest[0].n)}`); out.sort((x, y) => x.n - y.n);
+    if (up) { const X = calmly(up.t.title), who = passed(up).filter((y) => !grave(y.t)).map((y) => calmly(y.t.title)).join(' and '), n = nth(up.n); add(up, said(!who ? [`${X} is up to ${n}. Somebody’s feeling confident`] : [`${X} sneaks past ${who} into ${n}. Rude`, `${X} is up to ${n}. ${who} would rather not talk about it`, `${X} helps itself to ${n}. Sorry, ${who}`], up.k)); }
+    if (fresh1) { const X = calmly(fresh1.t.title); add(fresh1, said([`${X} turns up at No. ${fresh1.n}. Budge up, everyone`, `Look who’s turned up at No. ${fresh1.n}. Hello, ${X}`], fresh1.k)); }
+    if (down && out.length < 4) add(down, `${calmly(down.t.title)} is down to ${nth(down.n)}. It’s had better days`);
+    if (out.length < 4 && rest[0]) add(rest[0], `${calmly(rest[0].t.title)} is ${nth(rest[0].n)}${rest[0].mv === 0 ? ' again, and perfectly happy there, thank you' : '. Very respectable'}`); out.sort((x, y) => x.n - y.n);
     if (one === a && kinds()[1]) first(field('movie'), true);
     return out;
   }
