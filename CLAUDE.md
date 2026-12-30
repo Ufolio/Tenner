@@ -340,3 +340,10 @@ adding to `CHARTS`, `sitemap.xml` and `check-live.mjs`. FlixPatrol's credit is i
 - Escape every outside value before it goes into HTML (`esc`). Email links point at https://tenner.stream only.
 - **What a page may load is listed in `site-worker/index.js`** (Content-Security-Policy). Anything from a new address (pictures, scripts, an API, a video player) has to be added there or browsers refuse it. No `onclick=` and the like: they never run.
 - Keep third-party GitHub Actions pinned to exact commits.
+
+## Instagram
+Tenner's own account is **tenner.stream** (the owner made it on 30 December 2026). `scripts/instagram.mjs` makes the day's post from what the live
+site is showing: the Chart Bulletin's headline, then the full Top 10 Shows, and a caption in the bulletin's own words. It makes nothing if the charts
+are old or short. `scripts/instagram-post.mjs` sends it; without `--post` it's a rehearsal and nothing goes public. The workflow is
+`.github/workflows/instagram.yml` on main; its key is the secret `INSTAGRAM_TOKEN` (it doesn't run out). Pictures are words only: never studios'
+artwork, and FlixPatrol credited on the picture and in the caption. One post a day.
