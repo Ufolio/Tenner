@@ -1,0 +1,26 @@
+# One look at FlixPatrol through Tenner's own script. Temporary: this branch is deleted afterwards
+name: FlixPatrol check
+on: { push: { branches: [flix-check] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444   # v5.0.0
+        with: { node-version: 24 }
+      - env: { FLIXPATROL_API_KEY: '${{ secrets.FLIXPATROL_API_KEY }}' }
+        run: |
+          cat > "$RUNNER_TEMP/look.mjs" <<'END'
+          import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
+          const { buildFlix } = await import(pathToFileURL(process.cwd() + '/scripts/flixpatrol.mjs'));
+          const was = JSON.parse(fs.readFileSync('site/data/flixpatrol.json')), n = was.calls.t, old = was.charts.netflix; delete was.charts.netflix; delete was.tried.netflix;
+          for (const k of Object.keys(was.tried)) was.tried[k] = new Date().toISOString();
+          const seen = [], get = async (u, o) => { const t = Date.now(), r = await fetch(u, o); seen.push(`${r.status} in ${Date.now() - t} ms`); return r; };
+          const d = await buildFlix(was, process.env.FLIXPATROL_API_KEY, { get }), c = d.charts.netflix;
+          console.log('ANSWERS', seen.join(', '), '| calls', d.calls.t - n, '| error', d.err || 'none');
+          console.log('NETFLIX', JSON.stringify(c?.at), (c?.tv || []).length, 'shows', (c?.movie || []).length, 'films | same as this morning:', JSON.stringify(c?.tv) === JSON.stringify(old.tv), JSON.stringify(c?.movie) === JSON.stringify(old.movie));
+          END
+          node "$RUNNER_TEMP/look.mjs"
