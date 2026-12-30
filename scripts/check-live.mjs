@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 const SITE = 'https://tenner.stream', RUNS = 'https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml';
+// GitHub's own answers
+const h = process.env.GITHUB_TOKEN ? { headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {}, get = async (u) => { const r = await fetch(u, h); if (r.status === 401 || r.status === 403) return JSON.parse(execFileSync('gh', ['api', u.replace('https://api.github.com/', '')], { encoding: 'utf8' })); /* refused here: GitHub's own tool may still get through */ if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
 const said = [], here = new AsyncLocalStorage(), ok = (good, what, waits = false) => { said.push({ good, what, waits, of: here.getStore() }); return good; };   // waits: it's only wrong because something already said is
 const text = async (u) => { const r = await fetch(`${u}${u.includes('?') ? '&' : '?'}x=${Date.now()}`, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`${u.startsWith(`${SITE}/`) ? u.slice(SITE.length + 1) || 'the front page' : new URL(u).hostname} couldn’t be read (${r.status})`); return r.text(); };
 const json = async (u) => JSON.parse(await text(u)), data = (n) => json(`${SITE}/data/${n}.json`), hours = (t) => (Date.now() - Date.parse(t)) / 36e5, many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, age = (h) => !(h < 1e5) ? 'no time' : h < 1 ? many(Math.max(0, Math.round(h * 60)), 'minute') : h < 48 ? many(Math.round(h), 'hour') : many(Math.round(h / 24), 'day');
@@ -110,9 +112,12 @@ await Promise.all([
     ok(key.some((x) => /p=\w/.test(x)) && back.length && send.length, 'Resend’s records are there, so Tenner’s emails can be sent');
   }),
   part('hourly job', async () => {   // a failure or two is let through (a late chart fails by itself above): a run gives way when an update is pushed at the same moment, and the next puts it right
-    const h = process.env.GITHUB_TOKEN ? { headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {}, get = async (u) => { const r = await fetch(u, h); if (r.status === 401 || r.status === 403) return JSON.parse(execFileSync('gh', ['api', u.replace('https://api.github.com/', '')], { encoding: 'utf8' })); /* refused here: GitHub's own tool may still get through */ if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
     const [w, r] = await Promise.all([get(RUNS), get(`${RUNS}/runs?per_page=5&status=completed`)]);
     ok(w.state === 'active', `hourly job is ${w.state}`); fresh('the hourly job’s last run', r.workflow_runs[0].created_at, 3); ok(r.workflow_runs.slice(0, 3).some((x) => x.conclusion === 'success'), `its last run: ${r.workflow_runs.map((x) => x.conclusion).join(', ')}`);
+  }),
+  part('Instagram', async () => {   // it's tried several times from 5pm; only the evening's last tries fail out loud
+    const at = RUNS.replace('charts.yml', 'instagram.yml'), [w, r] = await Promise.all([get(at), get(`${at}/runs?per_page=1&status=completed&event=schedule`)]), x = r.workflow_runs[0];
+    ok(w.state === 'active', `the daily Instagram post is ${w.state}`); if (x || Date.now() > Date.parse('2027-01-01')) { fresh('the Instagram post’s last try', x?.created_at, 27); ok(x?.conclusion === 'success', `the daily Instagram post went up (its last try: ${x?.conclusion || 'none'})`); }
   }),
 ]);
 // everything made from TMDB is old when the charts are, so it's said once, with why
@@ -123,7 +128,7 @@ if (stuck) { for (const x of said) if (!x.good && FROM.has(x.of)) x.waits = true
 // the same words can't say both that it's right and that it's wrong
 const WRONG = [[/^charts are real, not sample data/, 'the charts are made-up sample data'], [/^share page for the No\. 1 show/, 'the share page for the No. 1 show is missing'], [/goes out with no tracking and no cookies added/, 'has tracking or a cookie added to it'], [/is locked down, and its own scripts are allowed/, 'isn’t locked down, or its own scripts are blocked'],
   [/^the page and the server are on the same version/, 'the page and the server are on different versions'], [/^styles from another version are never kept/, 'styles from another version are being kept'], [/^all \d+ scripts are there/, 'some of the site’s scripts are missing'], [/still opens Tenner$/, 'doesn’t open Tenner'], [/^trailer pictures come through/, 'trailer pictures aren’t coming through from YouTube'],
-  [/^the search and accounts service answers/, 'the search and accounts service isn’t working, so nobody can search or sign in'], [/^the Staff Portal turns strangers away/, 'the Staff Portal didn’t turn a stranger away'], [/^email to tenner.stream goes to iCloud/, 'email to tenner.stream isn’t set up to reach iCloud'], [/^one SPF record/, 'tenner.stream doesn’t have exactly one SPF record, so its emails may go to junk'],
+  [/^the daily Instagram post went up/, 'the daily Instagram post didn’t go up'], [/^the search and accounts service answers/, 'the search and accounts service isn’t working, so nobody can search or sign in'], [/^the Staff Portal turns strangers away/, 'the Staff Portal didn’t turn a stranger away'], [/^email to tenner.stream goes to iCloud/, 'email to tenner.stream isn’t set up to reach iCloud'], [/^one SPF record/, 'tenner.stream doesn’t have exactly one SPF record, so its emails may go to junk'],
   [/^Resend’s records are there, so Tenner’s emails can be sent/, 'Resend’s records are missing, so Tenner’s emails may not be sent'], [/shows its notice$/, 'isn’t showing its notice'], [/^it was sent \(/, 'the weekly health email wasn’t sent (the last to go was '], [/^it’s a recent week/, 'Netflix hasn’t given a newer week'], [/^every service is in it, except/, 'the full catalogue has hardly anything from'], [/^0 shows and films the UK/, 'no shows or films the UK']];
 for (const x of said) if (!x.good) for (const [right, wrong] of WRONG) x.what = x.what.replace(right, wrong);
 const bad = said.filter((x) => !x.good && !x.waits); for (const x of said) console.log(`${x.good ? '  ok ' : x.waits ? 'wait ' : 'FAIL '} ${x.what}`);

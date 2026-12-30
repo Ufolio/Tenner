@@ -349,4 +349,6 @@ Tenner's own account is **tenner.stream** (the owner made it on 30 December 2026
 site is showing: the Chart Bulletin's headline, then the full Top 10 Shows, and a caption in the bulletin's own words. It makes nothing if the charts
 are old or short. `scripts/instagram-post.mjs` sends it; without `--post` it's a rehearsal and nothing goes public. The workflow is
 `.github/workflows/instagram.yml` on main; its key is the secret `INSTAGRAM_TOKEN` (it doesn't run out). Pictures are words only: never studios'
-artwork, and FlixPatrol credited on the picture and in the caption. One post a day.
+artwork, and FlixPatrol credited on the picture and in the caption. One post a day, at about 5pm UK time (on
+a schedule since 31 December 2026; FlixPatrol said yes on the 30th). FlixPatrol's terms: showing its data for free is fine, reselling it isn't, and Tenner mustn't become mainly a Top 10 charts site, so describe
+Tenner as finding something to watch. Mix in other posts.
