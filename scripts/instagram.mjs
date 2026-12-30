@@ -17,9 +17,16 @@ const lines = await page.$$eval('.bul li b', (l) => l.map((x) => x.textContent.t
 const bold = await page.$$eval('.bul li b', (l) => l.map((x) => [...x.childNodes].map((n) => [n.textContent, n.nodeName === 'STRONG'])));   // the same lines, with the shows' names marked
 const story = await page.$eval('.bul li small', (x) => x.textContent.trim()).catch(() => '');   // what No. 1 is about
 await page.goto(`${SITE}/top10`); await page.waitForSelector('.ten-l', { timeout: 30000 }).catch(() => stop('the Top 10 isn’t showing'));
-const ten = await page.$$eval('.ten-l button', (l) => l.map((x) => { const t = x.innerText.split('\n').map((v) => v.trim()).filter(Boolean); return { n: +t[0], t: t[1], m: t[3] || '' }; }));
+// a long name that comes in capitals would be shouting (as calmly() in tenner.js)
+const calmly = (x) => x.length < 12 || x !== x.toUpperCase() ? x : x.toLowerCase().replace(/(^|[^\p{L}’])(\p{L}+)/gu, (m, a, w, i) => i && /^(a|an|and|at|for|in|of|on|or|the|to)$/.test(w) ? m : a + w[0].toUpperCase() + w.slice(1));
+const chart = async () => (await page.$$eval('.ten-l button', (l) => l.map((x) => { const t = x.innerText.split('\n').map((v) => v.trim()).filter(Boolean); return { n: +t[0], t: t[1] || '', m: t[3] || '' }; }))).map((x) => ({ ...x, t: calmly(x.t) }));
+const full = (l) => l.length === 10 && l.every((x, i) => x.n === i + 1 && x.t), ten = await chart();
 const source = await page.evaluate(() => document.querySelector('.body')?.innerText.match(/Updated .*/)?.[0] || '');
-if (ten.length !== 10 || ten.some((x, i) => x.n !== i + 1 || !x.t)) stop('the chart isn’t a full ten');
+if (!full(ten)) stop('the chart isn’t a full ten');
+// the films, on a picture of their own. If they can't be read the shows still go out
+let films = [];
+try { await page.click('button[data-a=show][data-v=movie]'); await page.waitForFunction((was) => document.querySelector('button[data-a=show][data-v=movie]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.ten-l button').length && !document.querySelector('.ten-l').innerText.includes(was), ten[1].t, { timeout: 15000 }); await page.waitForTimeout(1500); films = await chart(); } catch { /* said below */ }
+if (!full(films)) { films = []; console.log('::warning title=Instagram::The films chart couldn’t be read, so today’s post is the shows alone'); }
 if (lines.length < 2) stop('the bulletin has too little to say');
 if (!/Updated (just now|\d+ minutes?|[1-3] hours?|an hour)/i.test(source)) stop(`the charts are old (${source || 'no time given'})`);
 
@@ -36,9 +43,10 @@ const css = `@font-face{font-family:I;font-weight:100 900;src:url(${data('site/f
 const blob = ([x, y, w, h, c]) => `<i style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:${c}"></i>`;
 const glow = (h) => `<div class="glow" style="height:${h}px">${[[-10, -14, 62, 62, '#f0254f'], [30, -26, 58, 58, '#ff8a1c'], [66, -6, 56, 56, '#c82f8f'], [-16, 34, 60, 60, '#5a1fd0'], [34, 40, 70, 60, '#0838c9']].map(blob).join('')}</div>`;
 const sheet = (h, cls, inside) => `<style>${css}</style>${glow(h)}<div class="in ${cls}"><div class="top"><img src="${data('site/icon-512.png', 'image/png')}" alt="">Tenner<span>${day}</span></div>${inside}<div class="ft">tenner.stream<small>${/FlixPatrol/.test(source) ? 'Includes chart data from FlixPatrol' : ''}</small></div></div>`;
+const listed = (name, l) => sheet(560, 'list', `<h1>${name}</h1>${l.map((x) => `<div class="r"><b>${x.n}</b><span>${esc(x.t)}</span><em class="${/▲/.test(x.m) ? 'up' : /▼/.test(x.m) ? 'dn' : ''}">${esc(x.m.replace(/([▲▼])\s*/, '$1 '))}</em></div>`).join('')}`);
 const slides = [
   sheet(760, '', `<div class="say"><b>Chart Bulletin</b><h1>${esc(lines[0])}</h1>${story ? `<p class="story">${esc(story)}</p>` : ''}<div class="also">${bold.slice(1, 3).map((x) => `<p>${x.map(([t, b]) => b ? `<strong>${esc(t)}</strong>` : esc(t)).join('')}</p>`).join('')}</div></div>`),
-  sheet(560, 'list', `<h1>Top 10 Shows in the UK</h1>${ten.map((x) => `<div class="r"><b>${x.n}</b><span>${esc(x.t)}</span><em class="${/▲/.test(x.m) ? 'up' : /▼/.test(x.m) ? 'dn' : ''}">${esc(x.m.replace(/([▲▼])\s*/, '$1 '))}</em></div>`).join('')}`),
+  listed('Top 10 Shows in the UK', ten), ...films.length ? [listed('Top 10 Films in the UK', films)] : [],
 ];
 mkdirSync(out, { recursive: true }); await page.goto('about:blank'); await page.setViewportSize({ width: 1080, height: 1350 });
 for (const [i, html] of slides.entries()) {
@@ -47,8 +55,9 @@ for (const [i, html] of slides.entries()) {
   await page.evaluate(() => { const box = document.querySelector('.say'), h = box?.querySelector('h1'); if (!h) return; const over = () => box.scrollHeight > box.clientHeight || h.scrollWidth > h.clientWidth || [...box.children].reduce((a, x) => a + x.offsetHeight, 102) > 890;
     for (let s = 88; s > 64 && over(); s -= 4) h.style.fontSize = `${s}px`; if (over()) box.querySelector('.also p + p')?.remove(); });
   if (await page.evaluate(() => { const l = [...document.querySelectorAll('.also,.r')].at(-1), f = document.querySelector('.ft'); return l && l.getBoundingClientRect().bottom > f.getBoundingClientRect().top - 24; })) stop(`picture ${i + 1} has more words than fit`);
+  await page.evaluate(() => { for (const x of document.querySelectorAll('.r span')) for (let s = 38; s > 27 && x.scrollWidth > x.clientWidth; s--) x.style.fontSize = `${s}px`; });
   await page.screenshot({ path: `${out}/${i + 1}.jpg`, type: 'jpeg', quality: 94 });
 }
 await browser.close();
-const caption = [[lines[0], story].filter(Boolean).join(' '), lines.slice(1, 4).join('\n'), 'Swipe for the full Top 10. What’s your No. 1?', `The UK’s streaming charts, updated every day: tenner.stream${/FlixPatrol/.test(source) ? '\nIncludes chart data from FlixPatrol.' : ''}`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n').replace(/\u00a0/g, ' ');
+const FILM = /^Over in films, /, caption = [[lines[0], story].filter(Boolean).join(' '), [...lines.slice(1).filter((x) => !FILM.test(x)).slice(0, 3), ...lines.filter((x) => FILM.test(x))].join('\n'), films.length ? 'Swipe for the Top 10 shows and films. What’s your No. 1?' : 'Swipe for the full Top 10. What’s your No. 1?', `The UK’s streaming charts, updated every day: tenner.stream${/FlixPatrol/.test(source) ? '\nIncludes chart data from FlixPatrol.' : ''}`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n').replace(/\u00a0/g, ' ');
 writeFileSync(`${out}/caption.txt`, caption); console.log(caption);
