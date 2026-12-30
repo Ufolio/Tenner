@@ -17,7 +17,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://image.tmdb.org">
-  <link rel="preconnect" href="https://tenner-api.danseacroft.workers.dev" crossorigin>
+  <link rel="preconnect" href="https://api.tenner.stream" crossorigin>
   <script>/* Apple devices draw Tenner in their own San Francisco, so Inter is fetched early only everywhere else */
   if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))["inter-latin"].forEach(function(f){var l=document.createElement("link");l.rel="preload";l.as="font";l.type="font/woff2";l.crossOrigin="";l.href="fonts/"+f+".woff2";document.head.appendChild(l)});</script>
 
@@ -46,7 +46,7 @@
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
   <style>@view-transition{navigation:auto}</style><script>/* coming from another of Tenner's pages, that one stays up until this one is drawn. Any other way in, what's here shows as it arrives */
   if(document.referrer.indexOf(location.origin+"/")===0){var x=document.createElement("link");x.rel="expect";x.href="#drawn";x.blocking="render";document.head.appendChild(x)}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.99.33">
+  <link rel="stylesheet" href="tenner.css?v=3.99.34">
 </head>
 <body>
   <div class="app" id="app">
@@ -63,13 +63,13 @@
   <script>/* Home's shape, until it's drawn */
   if(!location.search&&!location.hash)document.getElementById("main").innerHTML='<main class="home" data-k="home"><section class="hero gh"></section></main>'</script>
   <noscript><p style="padding:24px">Tenner needs JavaScript to show the UK’s Top 10s.</p></noscript>
-  <script src="links.js?v=3.99.33"></script>
-  <script src="store.js?v=3.99.33"></script>
-  <script src="frame.js?v=3.99.33"></script>
+  <script src="links.js?v=3.99.34"></script>
+  <script src="store.js?v=3.99.34"></script>
+  <script src="frame.js?v=3.99.34"></script>
   <script>/* the menu goes up now, before the page's own script is here */
   try{if(!location.search&&!document.querySelector(".side").innerHTML)document.querySelector(".side").innerHTML=tnFrame.side((location.hash.slice(1)||"home").split("/")[0].replace(/^collections?$/,"browse"))}catch(e){}</script>
-  <script src="search.js?v=3.99.33"></script>
-  <script src="tenner.js?v=3.99.33"></script>
+  <script src="search.js?v=3.99.34"></script>
+  <script src="tenner.js?v=3.99.34"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

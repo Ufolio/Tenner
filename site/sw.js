@@ -4,9 +4,9 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.99.33', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-3.99.34', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
-const APIS = 'https://tenner-api.danseacroft.workers.dev';
+const APIS = 'https://api.tenner.stream';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
 const DATA = ['trending', 'featured', 'titles', 'new', 'prices', 'cinema', 'honours', 'trakt', 'picks', 'collections', 'browse', 'browse-more'].map((n) => `data/${n}.json`);

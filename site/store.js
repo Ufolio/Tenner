@@ -3,7 +3,7 @@
 // (worker/src/auth.js), so nobody loses anything: never change one without the other. frame.js (every page's frame)
 // and account.js read the same things.
 (() => {
-  const API = 'https://tenner-api.danseacroft.workers.dev';
+  const API = 'https://api.tenner.stream';
   const mem = {};   // a browser that won't keep anything: choices last until the page is closed
   const get = (k) => { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } };
   const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { try { localStorage.length; } catch { mem[k] = v; } return false; } };

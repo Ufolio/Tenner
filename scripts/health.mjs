@@ -63,7 +63,7 @@ async function gather(now) {
     get('https://api.watchmode.com/v1/status/', { 'X-API-Key': process.env.WATCHMODE_API_KEY || '' }).then((d) => (d.quota > 0 ? [d.quotaUsed, d.quota] : null)).catch(() => null),
     keep(() => get('https://rdap.org/domain/tenner.stream', { accept: 'application/rdap+json' })).then((d) => Math.floor((Date.parse(d.events.find((x) => /expir/i.test(x.eventAction)).eventDate) - now) / 864e5)).catch(() => 0),
     Promise.all([runs(''), runs('&status=failure')]).catch(() => null),
-    get('https://tenner-api.danseacroft.workers.dev/status', { origin: SITE }).then((d) => d.ran).catch(() => ''),
+    get('https://api.tenner.stream/status', { origin: SITE }).then((d) => d.ran).catch(() => ''),
   ]);
   const all = read('all'), fp = read('flixpatrol'), fpd = Object.values(fp.charts || {}).map((c) => c.date).sort();
   return { now, fails, passed, credits, days, runs: ran, accounts, trending: read('trending').generatedAt, uk: Object.keys(read('uk').days || {}).sort().at(-1), trakt: read('trakt').generatedAt, netflix: read('netflix-status').week, flix: fp.on ? { last: fpd.at(-1), n: fpd.length, calls: fp.calls?.t || 0 } : null,
