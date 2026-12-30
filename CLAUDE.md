@@ -57,8 +57,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Blend, never cut off.** Artwork and backgrounds melt into the page with soft masks and fades. No straight hard
   edges where an image or panel stops. Hero artwork runs the full width beside the sidebar. The one
   sharp edge is the sidebar's own hairline, as in Apple Music (the owner's choice). Scroll boxes fade at their edges.
-- **Rounded and concentric.** Corners echo their container (a card's corner inside a sheet is a little tighter than the
-  sheet's). No square corners on cards, tiles or hovers, and no boxy hover states.
+- **Rounded and concentric.** Every corner is the same 8px (`--r`). No square corners on cards, tiles or hovers, and no boxy hover states.
 - **Fluid motion.** Spring easing, things that grow and glide rather than snap. Prefer native, off-main-thread motion
   (CSS transitions, View Transitions, scroll-driven animations). Only when Settings → Animations is on, and never when
   the device asks for Reduce Motion. Motion must never pull content away from an edge (e.g. a top image leaving a gap).
@@ -88,7 +87,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Services at the top** (Home and New, the owner's rule; Top 10 is on its own): the real app icons (`svc/`), one or several at once, and every page reorganises around them.
 - **The logo:** Aurora After Dark (the owner's choice, 28 December 2026): a white 10 on deep red, orange, purple and blue. `favicon.svg` is the drawing; the PNGs, `favicon.ico`, `og.jpg` and the one-colour `badge-96.png` are made from it. If it changes, raise the `?v=2` on them (pages, manifest, `fetch-data.mjs`), or browsers keep the old one.
 - **The splash:** a big picture of a trending title that melts into the toolbar and page, with the title's own logo.
-- **Quiet controls:** small corners (8px controls and pictures, 12px boxes and popups), one blue for the main action, grey for the
+- **Quiet controls:** one corner everywhere, 8px (`--r`), one blue for the main action, grey for the
   rest, no gradients, glows, frosted cards or decoration. Grouped boxes with hairlines, the way System Settings does it.
 - **Tenner is dark only** (the owner's choice, 29 December 2026): the page is black (`#000`), every page and bar included; only the sidebar, boxes and buttons are tinted. There is no Day mode and no code for one: don't add light styles. (Printing is still black on white, and emails follow the reader's own mail app.)
 - **Colours and sizes** are the tokens at the top of `tenner.css`; use those, never one-off values. Controls are 32px on
@@ -105,9 +104,9 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
   add a setting there and it appears in both.
 - **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.
 - **One design language, and it is Apple's** (the owner's standing rule). Every page looks like part of the same app: check any change against Apple's Human Interface Guidelines and the shared parts already in `tenner.css` before adding a style, and never bring in another look. Use the installed design skills (`design:design-system`, `design:design-critique`, `design:accessibility-review`) to check work.
-- **Switches between a few choices** (`seg()`: Shows or Films, Just Me or Family) are capsules with a small icon beside each word and a grey capsule round the one that's on (the owner's design). A new choice needs its icon in `CHO`.
+- **Switches between a few choices** (`seg()`: Shows or Films, Just Me or Family) have a small icon beside each word and a flat grey piece behind the one that's on (the owner's design). The room round the choices makes a switch 38px tall (42 on phones, 44 on tablets, `--sw`), and buttons and menus in the same row match it. A new choice needs its icon in `CHO`.
 - **Lists of titles on the other pages** (About, Legal, Contact, Account) come from `tnFrame.charts()`, which keeps to U and PG in Family Mode. Never read `trending.json` straight.
-- **Type and corners come from one scale:** `--t1` page title, `--t2` section title, `--t3` card title, weight 700; corners `--r1` 4px small pictures in lists, `--r2` 8px controls and small pictures in rows, `--r3` 12px posters, wide pictures and menus, `--r4` 16px cards and Peek, `--r5` 22px a sheet on a phone. The whole set, with spacing and heights, is written at the top of `tenner.css`.
+- **Type and corners come from one scale:** `--t1` page title, `--t2` section title, `--t3` card title, weight 700; every corner is `--r`, 8px, the same as the drop-down menus (the owner's rule: buttons, menus, switches, posters, cards, popups and sheets alike); `--r1`, 4px, only for a small picture in a list or a label. Round stays round: profile pictures, iOS switches and the phone's bar.
 - **Every button is one size** (`.btn`: 108 wide and 32 tall; 40 tall on touch tablets; 100 by 36 on phones, where an invisible margin keeps 44px to tap). Labels stay short enough to fit; the full wording goes in `aria-label`.
 - **Rows in a box don't highlight on hover** (the owner asked for it out). Only the switch, tick or button inside responds.
 - **What You've Watched** (`tally()`): what you've watched in numbers, favourite genres and services, for everyone, signed in or not. It

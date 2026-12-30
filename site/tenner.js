@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.59';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.60';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -386,7 +386,7 @@
   const cardOf = (t, o = {}) => t ? `<a class="card" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${ps(t, CARD, o.n)}<span class="cap"><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${marks(t, '', o.on, 1)}<span>${esc(breaks((o.sub ?? (t.soon ? when(t.soon) : '')) || t.g[0] || W[t.type]))}</span></span></span></span></a>` : '';
   const move = (m) => !P.moves || !m ? '' : m === 'new' ? '<span class="mv">New</span>' : `<span class="mv ${m > 0 ? 'up' : 'dn'}" role="img" aria-label="${m > 0 ? 'Up' : 'Down'} ${Math.abs(m)}" title="${m > 0 ? 'Up' : 'Down'} ${Math.abs(m)}"><i>${m > 0 ? '▲' : '▼'}</i>${Math.abs(m)}</span>`;
   const row = (t, o = {}) => `<a class="li" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${o.n ? `<span class="no">${o.n}</span>` : ''}${ps(t, 'w154')}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${o.sub || `<span>${esc([o.n ? '' : W[t.type], t.g[0], t.year].filter(Boolean).join(', '))}</span>`}</span></span><span class="rt">${move(o.mv)}${!o.n && P.ratings !== false && t.r ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</span></a>`;
-  // the switches between a few choices: a capsule, a small picture beside each word, and a grey one round the choice that's on (the owner's design)
+  // the switches between a few choices: a small picture beside each word, and a flat grey piece behind the choice that's on (the owner's design)
   const cho = (p) => `<svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`, CHO = {
     '': '<rect x="2" y="6.500" width="14" height="9" rx="2"/><path d="M4 4h10M6 1.800h6"/>', tv: '<rect x="1.800" y="3" width="14.400" height="9.800" rx="2"/><path d="M6 15.800h6"/>',
     movie: '<rect x="2" y="2.800" width="14" height="12.400" rx="2"/><path d="M5.600 2.800v12.400M12.400 2.800v12.400M2 9h3.600M12.400 9H16"/>', posters: '<rect x="2.500" y="2.500" width="5" height="5" rx="1.300"/><rect x="10.500" y="2.500" width="5" height="5" rx="1.300"/><rect x="2.500" y="10.500" width="5" height="5" rx="1.300"/><rect x="10.500" y="10.500" width="5" height="5" rx="1.300"/>',
