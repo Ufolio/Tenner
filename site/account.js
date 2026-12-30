@@ -89,15 +89,15 @@
     hold.classList.toggle('same', shown === name); hold.classList.toggle('turn', shown !== name && name !== 'me' && !!hold.querySelector('.way')); const same = shown === name; shown = name; hold.innerHTML = html;
     for (const [id, v] of typed) if (v && $('#' + id)) $('#' + id).value = v; if (same && at) (hold.querySelector(at) || main).focus({ preventScroll: true });
   };
-  const data = (n) => fetch(`data/${n}.json`).then((r) => r.ok ? r.json() : null).catch(() => null);
-  data('trending').then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20); if (l.length) $('.wall').outerHTML = wall(l); });
+  const trending = () => window.tnFrame.charts().catch(() => null);
+  trending().then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20); if (l.length) $('.wall').outerHTML = wall(l); });
 
   // ---------- signed out ----------
   // the picture behind signing in: today's trending titles, one melting into the next. A sharp screen gets the original (4K, for most), and a
   // title whose picture is too small for a big window is passed over. The first shows at a lighter size, then sharpens
   let lit = false, typedAt = 0; addEventListener('input', () => { typedAt = Date.now(); });
   const scene = async () => {
-    if (lit) return; lit = true; const d = await data('trending'), of = (k) => (d?.overall?.[k] || []).filter((x) => /\/[\w-]+\.(jpg|png)$/.test(x.backdrop || '')), [m, v] = [of('movie'), of('tv')], l = [];
+    if (lit) return; lit = true; const d = await trending(), of = (k) => (d?.overall?.[k] || []).filter((x) => /\/[\w-]+\.(jpg|png)$/.test(x.backdrop || '')), [m, v] = [of('movie'), of('tv')], l = [];
     for (let i = 0; i < 10; i++) for (const x of [m[i], v[i]]) if (x && !l.some((y) => y.title === x.title)) l.push(x); if (!l.length) { lit = false; return; }
     const lite = navigator.connection?.saveData, big = innerWidth > 760, sharp = big && !lite && innerWidth * devicePixelRatio > 2000, still = window.tnFrame.still, e = $('.scene');
     const get = async (x, size) => { const i = new Image(); i.alt = ''; i.src = `https://image.tmdb.org/t/p/${size}${x.backdrop.match(/\/[\w-]+\.(?:jpg|png)$/)[0]}`; await i.decode().catch(() => {}); return i.naturalWidth ? i : null; }, usual = lite ? 'w1280' : 'w1920_and_h1080_multi_faces';

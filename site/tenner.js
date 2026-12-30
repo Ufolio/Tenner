@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.57';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.58';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -171,8 +171,8 @@
   const asked = new Map();
   function ask(path) {
     const was = asked.get(path); if (was && !was.old) return was.d;
-    const e = { d: was?.d, old: 0 }; asked.set(path, e);   // d: undefined on its way, null it couldn't answer (old: time to ask again, and it says so till there's an answer), gone: there's no such thing
-    reach(path).then((d) => { if (!d || typeof d !== 'object') throw 0; got(path, tidy(d)); e.d = d; }).catch((err) => { e.d = null; e.gone = err === 404; if (!e.gone) setTimeout(() => { e.old = 1; }, 15e3); }).then(draw);
+    const e = { d: was?.d, old: 0, n: (was?.n || 0) + 1 }; asked.set(path, e);   // d: undefined on its way, null it couldn't answer (old: time to ask again, and it says so till there's an answer), gone: there's no such thing
+    reach(path).then((d) => { if (!d || typeof d !== 'object') throw 0; got(path, tidy(d)); e.d = d; }).catch((err) => { e.d = null; e.gone = err === 404; if (!e.gone) setTimeout(() => { e.old = 1; if (e.n < 5 && !document.hidden && [s.face, s.view === 'title' && s.id].some((k) => k && path.endsWith(`/${k}`))) draw(); }, 15e3); }).then(draw);
     return e.d;
   }
   const lostLink = (path, n, page = n) => asked.get(path)?.gone ? none(`${n} Not Found`, 'It may have changed since that link was made.', `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`, 1) : none(`This ${page} Didn’t Load`, 'Check your connection, then try again.', btn('retry', 'Try Again'), 1);
@@ -212,7 +212,7 @@
   const touch = matchMedia('(hover: none)');
   let under = '', shown = null;   // shown: the address of the page itself. A person opens over it, and it stays just as it was
   // the charts have addresses of their own (tenner.stream/netflix, and /top10 for the UK's: site-worker/index.js), which here count as #top10/netflix and #top10
-  const urlOf = () => { const p = location.pathname.split('/').pop(); return location.search + location.hash || (p === 'top10' ? '#top10' : NAME[p] ? `#top10/${p}` : ''); };
+  const urlOf = () => { const p = location.pathname.split('/').pop(), q = new URLSearchParams(location.search), chart = p === 'top10' || NAME[p]; return (chart && !q.get('t') && !q.get('p') ? '' : location.search) + location.hash || (p === 'top10' ? '#top10' : NAME[p] ? `#top10/${p}` : ''); };
   const addr = (to) => { const m = /^#top10(?:\/(\w+))?$/.exec(to); return base() + (!m ? to : !m[1] ? 'top10' : NAME[m[1]] ? m[1] : to); };
   // reads the address. True if only the popup changed, and the page beneath it is the one already there
   let routed = 0; function route() { routed = Date.now();
@@ -251,13 +251,14 @@
   const land = (at, nth) => { if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected && !body.contains(document.activeElement)) return; ((l) => l[nth] || l[0] || body)(linksTo(at)).focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) }); };   // (no keyboard's ring for a finger)
   // the order and score picked belong to their page: a collection starts In Order whatever Browse is on, and Back or a reload brings each page's own back
   const regenre = () => { if (!s.hall) s.genre = history.state?.genre || ''; };   // a genre belongs to the page it was picked on: another page starts without one, and Back brings it back
+  let found = null;   // what a search on Browse has found, for Pick for Me
   let onBrowse = ['pop', '0']; const repick = () => { if (/^(browse|collection)$/.test(s.view)) [s.sort, s.min] = history.state?.pick || (s.view === 'browse' ? onBrowse : ['pop', '0']); };
   const base = () => location.pathname.replace(/[^/]*$/, '');
   function go(to, y = 0) {   // to: '#new', '?t=m603', ''
     place(); goal = 0; const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet && !s.cine) under = location.href;
     if (!s.face) shown = on;   // what you've typed or picked since is part of the page
     if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, show: s.show, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', addr(to));
-    const was = s.view, same = route() || !!s.cine; if (!s.sheet && !same) { if (!s.hall) s.genre = ''; repick(); arm(); opening = !y && s.view !== was; } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); if (to === on) place(); }
+    const was = s.view, same = route() || !!s.cine; if (!s.sheet && !same) { if (!s.hall) s.genre = ''; repick(); arm(); opening = !y && s.view !== was; } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); place(); }
   }
   const came = history.length > 1 && document.referrer.startsWith(`${location.origin}/list`);   // worked out as the page opens: a new tab has nothing behind it
   const back = () => { if (history.state?.n || came) history.back(); else if (s.view === 'browse' && s.genre) { s.genre = ''; go('#browse'); } else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : s.view === 'collection' ? '#collections' : ''); };
@@ -290,7 +291,7 @@
   const seen = (k) => !!seenMap[k]?.[0];
   // Family Mode: only titles rated U or PG, anywhere on Tenner. One without a UK rating stays hidden. Kept on this device
   let locked = st.get('tenner-lock') === '1';
-  addEventListener('storage', (e) => { if (e.key === 'tenner-lock') { locked = e.newValue === '1'; pics.clear(); draw(); } });   // another window's lock
+  addEventListener('storage', (e) => { if (e.key === 'tenner-motion') draw(); if (e.key === 'tenner-lock') { locked = e.newValue === '1'; pics.clear(); draw(); } });   // another window's lock
   const fits = (t) => !locked || t.c === 'U' || t.c === 'PG';
   const allowed = (t) => t && t.img && !hiddenMap[t.k]?.[0] && !(P.no18 && (t.c === '18' || (!t.c && (t.far || !data.titles)))) && fits(t);   // (18s hidden: a far title nobody has rated might be one)
   const okAny = (t) => allowed(t) && (!s.kind || t.type === s.kind) && inGenre(t);
@@ -330,22 +331,27 @@
   }
   const outBy = (t) => { const d = t.date || String(t.year || ''); return d > built ? '' : d; };   // (one that isn't out yet, or whose date can't be right as it's streaming, goes last)
   const bySort = (l) => l.slice().sort({ top: (a, b) => fair(b) - fair(a), new: (a, b) => { const x = outBy(a), y = outBy(b); return x < y ? 1 : x > y ? -1 : 0; }, az: (a, b) => (names ||= new Intl.Collator('en-GB', { ignorePunctuation: true, numeric: true })).compare(foldName(a.title), foldName(b.title)) }[s.sort]);
+  // [season, episode] with the episode counted from its season's start: a few long shows are numbered right through (One Piece's 1,180th)
+  const fit = (sz, p) => { const n = sz[p[0] - 1]; if (!n || p[1] <= n) return p; const e = p[1] - sz.slice(0, p[0] - 1).reduce((a, b) => a + b, 0); return [p[0], e > 0 && e <= n ? e : n]; };
   function nextUp(t) {
-    const p = prog[t.k]; if (!p) return null; const sz = t.sz || [];
+    const sz = t.sz || [], p = prog[t.k] && fit(sz, prog[t.k]); if (!p) return null;
     if (sz[p[0] - 1] && p[1] < sz[p[0] - 1]) return [p[0], p[1] + 1];
     return sz.length ? (p[0] < sz.length && (!t.info?.lo || t.info.nx || p[0] < t.info.lo[0]) ? [p[0] + 1, 1] : null) : [p[0], p[1] + 1];   // (a season that's only been announced isn't next)
   }
   const snOf = (t, i) => t.info?.sn?.[i - 1] || i;   // a season's own number, from its place in the list: some shows skip a few
+  const outSz = (t) => t.sz?.length && !t.soon ? t.sz.slice(0, lastOut(t)?.[0]) : t.sz;   // its seasons so far: one that's only been announced isn't counted
   // the last episode that's out: the one before the next, or lo (its place in sz), or else the end of the last season with a date
   function lastOut(t) {
     const sz = t.sz || [], nx = t.info?.nx, past = nx && nx[2] - (nx[0] > today()); if (!sz.length) return null;
-    if (nx) return past ? [nx[1], past] : nx[1] > 1 ? [nx[1] - 1, sz[nx[1] - 2] || 1] : null;
-    if (t.info?.lo) return t.info.lo; let n = sz.length; const of = asked.get(`/more/${t.k}`)?.d?.seasons || [];
+    if (nx) return past ? fit(sz, [nx[1], past]) : nx[1] > 1 ? [nx[1] - 1, sz[nx[1] - 2] || 1] : null;
+    if (t.info?.lo) return fit(sz, t.info.lo); let n = sz.length; const of = asked.get(`/more/${t.k}`)?.d?.seasons || [];
     while (n > 1) { const v = of.find((x) => x.n === snOf(t, n)); if (!v || (v.date && v.date <= today())) break; n--; } return [n, sz[n - 1]];
   }
-  const at = (p) => p ? p[0] * 1e4 + p[1] : 0, before = {};   // before: how far you were in a show before it was marked as watched
+  const at = (p) => p ? p[0] * 1e4 + p[1] : 0;
+  // how far you were in a show before it was marked as watched, kept on this device: taking the mark off puts it back
+  const before = () => st.obj('tenner-place'), setBefore = (k, p) => st.put('tenner-place', JSON.stringify(Object.fromEntries([...Object.entries(before()).filter(([x]) => x !== k), ...p === undefined ? [] : [[k, p || null]]].slice(-300))));
   // a show that's watched but stays on the Watchlist is watched to the last episode out, so its next one brings it back to Up Next
-  const catchUp = (t) => { const p = prog[t.k], e = t.type === 'tv' && lastOut(t); if (!e) return; if (at(e) > at(p)) { before[t.k] = p; st.progress.set(t.k, e); } else if (!(t.k in before)) before[t.k] = p; };
+  const catchUp = (t) => { const p = prog[t.k], e = t.type === 'tv' && lastOut(t); if (!e) return; if (at(e) > at(p)) { setBefore(t.k, p); st.progress.set(t.k, e); } else if (!(t.k in before())) setBefore(t.k, p); };
   const rests = (t) => keptSet.has(t.k) && !nextUp(t) && !waits(t);   // watched, kept, and nothing of it to watch or wait for yet
   const poster = (t) => t.img ? `${IMG}w342${t.img}` : null;
   const asSaved = (t) => ({ k: t.k, type: t.type, title: t.title, year: t.year, poster: poster(t) });
@@ -400,7 +406,7 @@
   // what's left of a title, in minutes, and how much of it you've seen. A length Tenner doesn't know yet is a usual one, as in What You've Watched
   function toGo(t) {
     if (t.type === 'movie') return { m: t.rt || 110, pc: 0 };
-    const p = prog[t.k], sz = t.sz || [], nx = t.info?.nx, all = nx && nx[1] <= sz.length ? sz.slice(0, nx[1] - 1).reduce((a, b) => a + b, 0) + nx[2] - (nx[0] > today()) : !nx && t.info?.lo ? sz.slice(0, t.info.lo[0] - 1).reduce((a, b) => a + b, 0) + Math.min(t.info.lo[1], sz[t.info.lo[0] - 1] || t.info.lo[1]) : sz.reduce((a, b) => a + b, 0), done = p ? sz.slice(0, p[0] - 1).reduce((a, b) => a + b, 0) + p[1] : 0;
+    const sz = t.sz || [], p = prog[t.k] && fit(sz, prog[t.k]), to = ([a, b]) => sz.slice(0, a - 1).reduce((x, y) => x + y, 0) + b, end = lastOut(t), all = end ? to(end) : t.info?.nx ? 0 : sz.reduce((x, y) => x + y, 0), done = p ? to(p) : 0;
     return { m: Math.max(0, (all || done + 1) - done) * (t.rt || 45), pc: all ? Math.min(1, done / all) : 0 };
   }
   function queue(l) {
@@ -551,7 +557,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   const lightUp = (l, n) => l.forEach((x, i) => { x.className = i === n ? 'on' : i === (n + 1) % l.length ? 'nx' : ''; if (i === n) x.firstChild.setAttribute('aria-current', 'true'); else x.firstChild.removeAttribute('aria-current'); });
   function bulFit() {   // measured once for each day's words and each width
     const el = $('.bul', body), ol = el && $('ol', el), id = ol ? innerWidth + ol.textContent : ''; if (!ol || id === bulFor) return; bulFor = id;
-    const l = [...ol.children]; bulH = 0; l.forEach((x, i) => { lightUp(l, i); bulH = Math.max(bulH, Math.ceil(ol.getBoundingClientRect().height)); }); lightUp(l, s.bul); el.style.setProperty('--h', `${bulH}px`);
+    const l = [...ol.children]; bulH = 0; el.style.setProperty('--h', '0px'); l.forEach((x, i) => { lightUp(l, i); bulH = Math.max(bulH, Math.ceil(ol.getBoundingClientRect().height)); }); lightUp(l, s.bul); el.style.setProperty('--h', `${bulH}px`);
   }
   function bulTo(n, dir = 0, by = 0) {   // dir: the way it was flicked (-1 back, 1 on); by: whether a person did it, who gets longer before it moves on again
     const el = $('.bul', body), l = el ? [...el.querySelectorAll('li')] : []; if (!l[n] || n === s.bul) return; bulArm(by ? 2 : 1); el.querySelectorAll('.bdots button').forEach((x, i) => x.setAttribute('aria-pressed', i === n));
@@ -564,7 +570,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     pic.decode().catch(() => {}).then(() => { if (s.bul !== n || !el.isConnected || pics.at(-1).dataset.k === pic.dataset.k) return; pics.at(-1).after(pic); const gone = () => pics.forEach((x) => x.remove()); if (calm()) gone(); else pic.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 800, easing: 'ease' }).finished.then(gone, gone); });
   }
   function bulTurn() {
-    const el = s.view === 'home' && !(s.sheet || s.filt || s.face || s.still || s.menu || calm() || document.hidden) && $('.bul', body); if (!el || el.matches(':hover') && !touch.matches || el.contains(document.activeElement)) return;
+    const el = s.view === 'home' && !(s.sheet || s.filt || s.face || s.still || s.menu || calm() || document.hidden) && $('.bul', body); if (!el || el.matches(':hover') && !touch.matches || $(':focus-visible', el) || fl?.on) return;
     const r = el.getBoundingClientRect(); const on = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) > r.height * .6, was = bulOn; bulOn = on; if (on && was) bulTo((s.bul + 1) % el.querySelectorAll('li').length);   // (not the moment you scroll to it)
   }
   const bulArm = (n = 1) => { clearTimeout(bulT); bulT = setTimeout(() => { bulArm(); bulTurn(); }, n * 1e4); }; bulArm();
@@ -800,7 +806,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // the day today's charts are from: today, unless Tenner's been offline, or its hourly job stopped, for more than a day
   const madeOn = () => made && Date.now() - made > DAY ? iso(made) : today(), asOf = () => { const d = low(madeOn()); return /^\d/.test(d) ? `on ${d}` : d; }, dayOn = (d) => d || madeOn() !== today() ? `, ${when(d || madeOn())}` : ' Today';   // (dayOn: the end of a heading)
   const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${low(s.day)}` : `Updated ${ago(made)}`;
-  const bare = (k, w) => { const on = onAt(k), l = rawOf(k, w).map((x) => T.get(x.k)).filter((t) => t?.img), nothing = none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? 'for this day' : 'right now'}.`); return !l.length ? nothing : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w].toLowerCase()} in this chart is marked as watched.`, btn('unseen', 'Show Watched')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Family Mode is on, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Turn Off')) : '' : P.no18 && !settledData ? '' : nothing; };
+  const bare = (k, w) => { const on = onAt(k), l = rawOf(k, w).map((x) => T.get(x.k)).filter((t) => t?.img), nothing = none(`No ${W[w]}s to Show`, `There’s no chart ${on} ${s.day ? /^\d/.test(s.day) ? 'for this day' : 'for this week' : 'right now'}.`); return !l.length ? nothing : s.unseen && l.some(allowed) ? none('You’ve Watched Them All', `Every ${W[w].toLowerCase()} in this chart is marked as watched.`, btn('unseen', 'Show Watched')) : locked ? settledData ? none(`No ${W[w]}s Rated U or PG`, `Family Mode is on, and nothing in the chart ${on} is rated U or PG.`, btn('lock', 'Turn Off')) : '' : P.no18 && !settledData ? '' : nothing; };
   function dice() {
     const { k, w } = tenOf(), l = listOf(k, w), free = l.filter((x) => !seen(x.k) && x.k !== tenIs), x = free[Math.floor(Math.random() * free.length)]; if (!x) { say('Nothing left to pick from'); return; }
     if (small.matches) { go(`?t=${x.k}`); say(`How about ${x.t.title}?`); return; }
@@ -823,7 +829,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     l.forEach((x, i) => { const y = 520 + i * 76; g.textAlign = 'center'; text(String(x.n), 100, y - 2, `700 42px ${sans}`); g.textAlign = 'left'; text(x.t.title, 172, y - 4, `600 36px ${sans}`, '#fff', 844); });
     text(`tenner.stream${flixed(k, w) ? `. ${both(k) ? 'Services’ Top 10s' : 'Chart'} from FlixPatrol${both(k) ? '' : oursIn(k, w).replace(', to make ten', '')}` : k !== 'netflix' && flixed('all', w) ? '. Worked out with FlixPatrol' : ''}`, 64, 1300, `500 ${(oursIn(k, w).match(/No\./g) || []).length > 1 ? 24 : 28}px ${sans}`, 'rgba(255,255,255,.7)');
     const blob = await new Promise((yes) => c.toBlob(yes, 'image/png')), file = new File([blob], 'tenner-top-10.png', { type: 'image/png' }), src = URL.createObjectURL(blob), able = !!navigator.canShare?.({ files: [file] });
-    if ($('dialog[open]') || at() !== was) { URL.revokeObjectURL(src); return; }   // a double click asks twice, and a slow picture can come after you've moved on
+    if ($('dialog[open]:not(.bye)') || at() !== was) { URL.revokeObjectURL(src); return; }   // a double click asks twice, and a slow picture can come after you've moved on
     const d = document.createElement('dialog'); d.className = 'film card-out'; d.setAttribute('aria-label', 'Share this chart');
     d.innerHTML = `<img src="${src}" alt="A picture of the Top 10"><div><button type="button" class="btn" data-x="done">Done</button><a class="btn${able ? '' : ' pri'}" href="${src}" download="tenner-top-10.png">Save Picture</a>${able ? '<button type="button" class="btn pri" data-x="share">Share</button>' : ''}</div>`;
     const shut = window.tnFrame.soft(d); d.addEventListener('close', () => URL.revokeObjectURL(src)); d.addEventListener('click', (e) => { const x = e.target.dataset.x; if (x === 'share') navigator.share({ files: [file] }).catch(() => {}); else if (x) shut(); }); popup(d);
@@ -876,7 +882,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     if (t?.k !== tenIs) { tenWas = tenIs; tenIs = t?.k || ''; }
     const go = t && watch(t, k), more = t && (!t.ov || !t.c) ? ask(`/title/${t.k}`) : null;
     const name = t && nameOf(t), won = t ? [x.own ? [I.top10, 'Tenner’s Pick', `To make ten ${where(k)}`] : [I.top10, `No. ${x.n} ${s.day === 'week' ? 'This Week' : s.day ? 'That Day' : when(madeOn())}`, where(k)], ...wins(t.k)].slice(0, 3) : [];
-    const facts = t ? [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean) : [];
+    const facts = t ? [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(outSz(t).length, 'season') : '', t.r && P.ratings !== false ? `★ ${t.r.toFixed(1)}` : ''].filter(Boolean) : [];
     return `<main class="ten${roomy.matches ? ' roomy' : ''}" data-k="ten"><div class="ten-p" aria-hidden="true"><div>${t ? [tenWas, tenIs].filter((v, i, a) => v && a.indexOf(v) === i).map((v) => backdrop(T.get(v))).join('') : ''}</div></div>
 <div class="ten-h"><h1>${NAME[k] ? im(ico(k), 'ico') : ''}<span>${tenName(k, w)}</span></h1>${roomy.matches ? news(k, w) : ''}</div>${roomy.matches ? '' : `<div class="ten-b">${news(k, w)}${tools()}</div>`}
 ${t ? `<div class="ten-g"><section class="ten-l${P.moves && l.some((x) => x.mv) ? ' mvs' : ''}"${k === 'all' ? '' : ' data-one'} aria-label="${tenName(k, w)}"><i class="ten-on" style="--i:${at}"></i>${l.map(({ t: v, n, mv }, i) => `<button type="button" data-k="n${n}" ${act('spot', v.k)} aria-pressed="${i === at}"><b>${n}</b><span class="ten-i">${v.bd || v.img ? im(v.bd ? `${IMG}w300${v.bd}` : `${IMG}w342${v.img}`) : ''}</span><span class="cp"><span class="nm">${esc(v.title)}</span><span class="sb">${esc([v.g[0], v.year].filter(Boolean).join(', '))}</span></span>${marks(v, 'also', k)}${move(mv)}</button>`).join('')}<p class="dim src">${offToo(k)}${stamp()}${byFlix(k, w)}</p></section>
@@ -1037,7 +1043,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2>Everything That Fits</h2></d
       if (!q) l = sorted(l); else { if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min); if (s.sort !== 'pop') l = bySort(l); }
       // opened by its link, a search waits up to four seconds for what goes above it (the banner, people and collections), not to be pushed down by them
       whole ||= !q || (loadedAt && Date.now() - loadedAt > 4e3) || (((settledData && setsAt > 1) || lost.has('collections')) && (q.length < 2 || asked.get(`/people?q=${encodeURIComponent(words)}`)?.d !== undefined)); if (!whole) { loadSets(); l = []; clearTimeout(wholeAt); wholeAt = setTimeout(draw, 4100); }
-      const cut = l.slice(0, s.max), pic = hallPic();
+      found = q ? l : null; const cut = l.slice(0, s.max), pic = hallPic();
       const lucky = btn('lucky', 'Pick for Me'), tools = `${pop('min', s.min, SCORES, 'Score')}${pop('sort', s.sort, SORTS(), 'Sort by')}${seg('as', s.as, [['posters', 'Posters'], ['list', 'List']], 'View as')}`;
       const got = cut.length ? (s.as === 'list' ? `<div class="box">${cut.map((t) => row(t)).join('')}</div>` : `<div class="grid">${cut.map((t) => cardOf(t, { sub: q ? [W[t.type], t.year].filter(Boolean).join(', ') : undefined })).join('')}</div>`) + (l.length > s.max ? '<div class="end-mark" aria-hidden="true"></div>' : '') : !whole ? ghosts() : busy ? '' : filling() ? ghosts() : failed ? none('Search Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : noneFit(q ? `Check the spelling${narrowed() ? ', or clear the filters' : ', or try fewer words'}.` : undefined);
       const n = busy && !l.length ? 'Searching…' : (!whole || failed || filling()) && !l.length ? '' : `${many(l.length, 'title')}${mine.length && !q ? ` on ${list(order().map((k) => NAME[k]))}` : ''}`;
@@ -1104,7 +1110,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       const wat = [...(lit ? own : []), ...plain, ...f.map((p) => wh(p, either(p, t.soon ? `From ${low(t.soon)}` : 'Subscription'))), ...(lit ? [] : own), ...fr.map((p) => wh(p, either(p, /free/i.test(p[0]) || !S.some((v) => v[1] === brand(p[0])) ? 'Free' : 'Subscription'))), ...payL.slice(0, 5).map((p) => wh(p.p, p.how))].join('');
       const chs = ['all', ...S.map((v) => v[0])].map((c) => { const n = numOf(c, t); return !n ? '' : `<div class="li">${c === 'all' ? '<img class="ico" src="icon-96.png" alt="">' : im(ico(c), 'ico')}<span class="cp">${c === 'all' ? 'All UK services' : NAME[c]}</span><span class="rt">No. ${n}</span></div>`; }).join('');
       const meta = [W[t.type], t.g.slice(0, small.matches && t.g.join(', ').length > winWide() / 9 ? 2 : 4).join(', '),   // (three long ones leave Show alone on a phone's first line)
-        t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : '', t.r && P.ratings !== false ? `${t.r.toFixed(1)} on TMDB` : ''].filter(Boolean);
+        t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(outSz(t).length, 'season') : '', t.r && P.ratings !== false ? `${t.r.toFixed(1)} on TMDB` : ''].filter(Boolean);
       const like = (x?.like || []).map((v) => T.get(v.k)).filter(allowed), more = like.length ? like : x === undefined ? [] : [...T.values()].filter((v) => allowed(v) && v.s.length && v.k !== k && v.type === t.type && v.g[0] && v.g[0] === t.g[0]).sort((a, b) => b.pop - a.pop).slice(0, 14);
       const cast = castOf(cr);
       const inf = x?.info || {}, rel = x && t.type === 'movie' && cameOut(t, inf.released), out = rel && rel > today() && t.soon || rel, first = inf.first > today() && t.soon || (t.info?.us ? inf.first : ukDay(inf.first, t.info));   // the UK's day, as it says everywhere else
@@ -1166,7 +1172,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
   const preparePeek = (k) => { const t = T.get(k); if (!t) return; if (!t.ov || !t.bd) ask(`/title/${k}`); if (t.bd || t.img) new Image().src = `${IMG}${t.bd ? 'w780' : 'w342'}${t.bd || t.img}`; };
   function peekOf(k) {
     const t = T.get(k), needs = !t.ov || !t.bd, more = needs ? ask(`/title/${k}`) : null, w = watch(t), won = wins(k)[0], pic = t.bd || t.img;
-    const facts = [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(t.sz.length, 'season') : ''].filter(Boolean);
+    const facts = [t.g[0] || W[t.type], t.year, t.type === 'movie' ? (t.rt ? mins(t.rt) : '') : t.sz?.length ? many(outSz(t).length, 'season') : ''].filter(Boolean);
     const place = topPlace(t);
     const news = t.soon ? [I.new, `${when(t.soon)} ${onIt(best(t))}`] : place ? [I.top10, `No. ${place[0]} ${place[1] === 'all' ? 'in the UK' : onIt(place[1])} ${asOf()}`] : null;
     return `<div class="pk-a">${pic ? im(`${IMG}${t.bd ? 'w780' : 'w342'}${pic}`) : ''}</div><div class="pk-b"><h3>${esc(t.title)}</h3><p class="dim">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}${t.c ? `<span class="age">${esc(t.c)}</span>` : ''}${t.r && P.ratings !== false ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</p>
@@ -1217,7 +1223,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
       t.soon && t.soon > today() && ((n) => ({ name: 'Countdown', big: n, say: n === 1 ? 'Day to go' : 'Days to go' }))(Math.round((Date.parse(t.soon) - Date.parse(today())) / DAY)),
       place && { name: 'Chart', big: `No. ${place[0]}`, say: place[1] === 'all' ? `In the UK ${asOf()}` : `${OnIt(place[1])} ${asOf()}`, ic: place[1] },
       t.r && P.ratings !== false && { name: 'Rating', big: t.r.toFixed(1), stars: t.r },
-      t.type === 'tv' ? t.sz?.length && { name: t.sz.length === 1 ? 'Season' : 'Seasons', big: t.sz.length, say: ((n) => t.soon && n === 1 ? 'The first' : many(n, 'episode'))(t.sz.reduce((a, b) => a + b, 0)) } : t.rt && { name: 'Length', big: hm(t.rt), say: !w?.href ? (t.rt < 60 ? 'Under an hour' : `${t.rt} minutes`) : `Now until ${new Date(Math.ceil(Date.now() / 3e5) * 3e5 + t.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` },
+      t.type === 'tv' ? t.sz?.length && ((sz) => ({ name: sz.length === 1 ? 'Season' : 'Seasons', big: sz.length, say: ((n) => t.soon && n === 1 ? 'The first' : many(n, 'episode'))(sz.reduce((a, b) => a + b, 0)) }))(outSz(t)) : t.rt && { name: 'Length', big: hm(t.rt), say: !w?.href ? (t.rt < 60 ? 'Under an hour' : `${t.rt} minutes`) : `Now until ${new Date(Math.ceil(Date.now() / 3e5) * 3e5 + t.rt * 6e4).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` },
       t.type === 'tv' && t.rt && { name: 'Length', big: hm(t.rt), say: 'An episode' }, t.c && { name: 'Age', big: t.c, say: 'UK rating' },
       ways.length > 1 && { name: 'Where to Watch', big: (wat.match(/class="li/g) || []).length, svcs: ways }, t.year && { name: ahead ? 'Year' : t.type === 'tv' ? 'First Shown' : 'Released', big: t.year, say: ahead ? ((n) => n > 1 ? `In ${n} years` : n > 0 ? 'New next year' : 'New this year')(t.year - today().slice(0, 4)) : ((n) => n < 1 ? 'This year' : n < 2 ? 'Last year' : n + ' years ago')(today().slice(0, 4) - t.year) }].filter(Boolean).slice(0, 6);
     // the rest of what TMDB knows about it, asked for afresh each time a page opens
@@ -1291,7 +1297,7 @@ ${all}</div>`;
   function myTenner() {
     let eps = 0, m = 0, lot = 20; const films = st.seen.list().filter((x) => x.k[0] === 'm'), genres = {}, on = {};
     const add = (k, w) => { const t = T.get(k); for (const g of t?.g || []) genres[g] = (genres[g] || 0) + w; for (const v of t?.s || []) on[v] = (on[v] || 0) + w; };
-    for (const [k, p] of Object.entries(prog)) { if (!Array.isArray(p)) continue; if (settledData && !T.get(k)?.sz?.length && (asked.get(`/title/${k}`)?.old ?? 1) && lot-- > 0) ask(`/title/${k}`); const t = T.get(k), n = (t?.sz || []).slice(0, p[0] - 1).reduce((a, b) => a + b, 0) + p[1]; eps += n; m += n * (t?.rt || 45); if (!seen(k)) add(k, 3); }
+    for (const [k, p] of Object.entries(prog)) { if (!Array.isArray(p)) continue; if (settledData && !T.get(k)?.sz?.length && (asked.get(`/title/${k}`)?.old ?? 1) && lot-- > 0) ask(`/title/${k}`); const t = T.get(k), at = fit(t?.sz || [], p), n = (t?.sz || []).slice(0, at[0] - 1).reduce((a, b) => a + b, 0) + at[1]; eps += n; m += n * (t?.rt || 45); if (!seen(k)) add(k, 3); }
     for (const x of films) m += T.get(x.k)?.rt || 110;
     st.seen.list().forEach((x) => add(x.k, 3)); Object.entries(st.stars.map()).forEach(([k, v]) => v?.[0] && add(k, 2)); st.saved.all().forEach((x) => add(x.k, 1));
     const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -1658,7 +1664,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     show(v) { pour(() => { s.show = v; s.spot = ''; now(); toTop(); place(); }, v === 'movie' ? 1 : -1); },
     resync: () => st.account.sync(), lock() { const own = document.activeElement?.matches('.fam'); locked = !locked; st.put('tenner-lock', locked ? '1' : null); pics.clear(); anew(); if (own) body.focus({ preventScroll: true }); say(locked ? 'Family Mode is on. Showing U and PG only' : 'Family Mode is off. Showing every rating'); },
     unseen() { s.unseen = !s.unseen; st.put('tenner-top-unseen', s.unseen ? '1' : null); draw(); }, dice, chartCard, pickOut(k) { s.spot = k; now(); }, open10: (k) => go(`?t=${k}`),
-    undo() { const l = s.undo; if (!l) return; setMine(l); anew(); say('Put back'); },
+    undo() { const l = s.undo; if (!l) return; if (typeof l === 'function') { l(); return; } setMine(l); anew(); say('Put back'); },
     filter() { place(); history.pushState({ ...history.state, n: layerN = (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
     genre(v) { s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { if (!s.filt || A.off) return; A.off = 1; addEventListener('popstate', () => { A.off = 0; setTimeout(v === 'dice' ? dice : chartCard); }, { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
@@ -1672,16 +1678,16 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); unspin(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
-    lucky() { const l = everything().filter((t) => !seen(t.k) && (t.v ?? 300) >= 100 && (t.r || 0) >= Math.max(6, +s.min)), t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); else say('Nothing to pick from. Try fewer filters'); },
-    menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + 200 > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); }, more() { s.more = !s.more; draw(); }, full(id) { s.full = s.full.includes(id) ? s.full.replace(id, '') : s.full + id; draw(); }, fold(n) { const b = $(`[data-k="s${n}"] [aria-expanded]`, body); const l = $('.level:not(.held)', body); if (l) s.held = [$('[data-k=cast]', l) || l.firstElementChild.lastElementChild, l.lastElementChild.lastElementChild].map((e) => e?.offsetHeight || 0);   // the boxes beside and under it keep the size they were stretched to
+    lucky() { const from = (s.q && found ? found : everything()).filter((t) => !seen(t.k)), good = from.filter((t) => (t.v ?? 300) >= 100 && (t.r || 0) >= Math.max(6, +s.min)), l = good.length || !s.q ? good : from, t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); else say('Nothing to pick from. Try fewer filters'); },
+    menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + (small.matches ? 264 : 200) > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); }, more() { s.more = !s.more; draw(); }, full(id) { s.full = s.full.includes(id) ? s.full.replace(id, '') : s.full + id; draw(); }, fold(n) { const b = $(`[data-k="s${n}"] [aria-expanded]`, body); const l = $('.level:not(.held)', body); if (l) s.held = [$('[data-k=cast]', l) || l.firstElementChild.lastElementChild, l.lastElementChild.lastElementChild].map((e) => e?.offsetHeight || 0);   // the boxes beside and under it keep the size they were stretched to
       s.season = b?.getAttribute('aria-expanded') === 'true' ? 0 : +n; window.tnFrame.fold(b?.closest('.fold-s'), () => { now(); return $('.eps-l', body); }); },
     seenKeep: (k) => A.seen(k, null, 1),
     seen(k, _, keep) { const t = T.get(k), had = prog[k], y = !seen(k), took = !y && Math.abs((st.obj('tenner-sync').removed?.[k] || 0) - (seenMap[k]?.[1] || 0)) < 2000; if (!st.seen.set(asSaved(t), y ? 1 : 0)) { s.menu = ''; say(fullOf(st.seen)); return; } const stays = savedSet.has(k) && (keep === 1 || P.seenoff === false), off = y && savedSet.has(k) && !stays;
       const r = off || (took && !savedSet.has(k)) ? st.saved.toggle(asSaved(t)) : 0; if (y && stays && keep === 1) st.saved.keep(k); if (y) catchUp(t);
-      if (!y) { if (had && `${had}` === `${lastOut(t)}`) st.progress.set(k, before[k] || null); delete before[k]; }   // not watched after all: back to how far you were
+      if (!y) { const b = before(); if (k in b) { if (had && `${had}` === `${lastOut(t)}`) st.progress.set(k, b[k]); setBefore(k); } }   // not watched after all: back to how far you were
       s.menu = ''; say(r === null ? keepOf(r) : off ? 'Marked as watched, and off your Watchlist' : y && stays ? 'Marked as watched, and still on your Watchlist' : y ? 'Marked as watched' : took ? 'Back on your Watchlist' : 'Marked as not watched'); toMenu(); },
     star(k) { const y = st.stars.toggle(k); s.menu = ''; say(y === null ? FULL : y ? 'We’ll suggest more like this' : 'Removed'); },
-    hide(k) { const y = !st.hidden.has(k), done = st.hidden.set(asSaved(T.get(k)), y ? 1 : 0); s.menu = ''; say(!done ? fullOf(st.hidden) : y ? 'Hidden everywhere on Tenner' : 'Showing again'); toMenu(); },
+    hide(k) { const y = !st.hidden.has(k), done = st.hidden.set(asSaved(T.get(k)), y ? 1 : 0); s.menu = ''; say(!done ? fullOf(st.hidden) : y ? 'Hidden everywhere on Tenner' : 'Showing again', done && y ? () => A.hide(k) : null); toMenu(); },
     share(k) { const t = T.get(k); s.menu = ''; draw(); share({ title: t.title, url: `https://tenner.stream/${data.titles?.items?.[k] ? `t/${k}/` : `?t=${k}`}` }); },
     async shareList() {
       if (!st.account.token()) { say('Sign in to share your Watchlist as a link'); return; }
@@ -1790,7 +1796,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     const g = fl; if (!g || e.pointerId !== g.id) return; fl = null; if (!g.on) return; dragged = Date.now(); const x = g.li.style.transform; g.li.style.transform = g.li.style.opacity = '';
     if (e.type === 'pointerup' && Math.abs(g.d) > 36) flick(g.d < 0 ? 1 : -1); else if (!calm()) g.li.animate([{ transform: x || 'none' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
   };
-  body.addEventListener('pointerdown', (e) => { const el = e.pointerType === 'touch' && e.isPrimary && e.target.closest('.bul'); fl = el ? { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, li: $('.on', el) } : null; });
+  body.addEventListener('pointerdown', (e) => { if (fl?.on) return; const el = e.pointerType === 'touch' && e.isPrimary && e.target.closest('.bul'); fl = el ? { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, li: $('.on', el) } : null; });
   body.addEventListener('pointermove', (e) => {
     const g = fl; if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
     if (!g.on) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return; if (Math.abs(dy) > Math.abs(dx)) { fl = null; return; } g.on = true; }
@@ -1892,7 +1898,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     take: (d) => { got('/search', tidy(d)); return d.results.map((x) => T.get(x?.k)).filter(Boolean); },
     sets: () => [...setOf.values()].map((c) => ({ id: c.id, in: c.in, of: c.of, k: c.k, name: c.name, get pic() { return setPic(c); }, get n() { return full > 1 ? c.k.filter((k) => T.get(k)?.s.length && allowed(T.get(k))).length : locked || P.no18 ? 0 : c.k.length; } })),   // (one with nothing you'd be shown stays off)
     tabs: () => [['hot', 'Trending', [...Array(10).keys()].flatMap((i) => ['tv', 'movie'].map((w) => T.get(ch.all?.[w]?.[i]?.k)))], ['new', 'New This Week', fresh.filter((x) => x.date <= today()).sort((a, b) => a.date < b.date ? 1 : -1).map((x) => T.get(x.k))], ['gone', 'Leaving Soon', leaving.map((x) => T.get(x.k))]],
-    all(q, kind) { s.kind = W[kind] ? kind : ''; s.genre = ''; s.hall = false; go(`#q=${encodeURIComponent(cut80(q))}`); },
+    all(q, kind) { s.kind = W[kind] ? kind : ''; s.genre = ''; s.hall = false; st.put('tenner-kind', s.kind || 'both'); go(`#q=${encodeURIComponent(cut80(q))}`); if (s.min !== '0' || s.sort !== 'pop') { s.min = '0'; s.sort = 'pop'; place(); draw(); } },   // (all of what the search found: a score or an order picked on Browse earlier would hide some)
   };
   route(); regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; rowsGoal = history.state?.rows; if (s.view === 'home' && !goal && !document.referrer.startsWith(location.origin)) draw(); else now(); arm();   // (Home's shape is up already: its first drawing waits a moment, so a slower computer isn't held up twice over)
   shared(); loadAll();

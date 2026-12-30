@@ -914,5 +914,5 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 /* phones: Tenner's Instagram, pinned above the bar while the page moves behind it. Notes come up above it. (Computers have it in the menu) */
 .app .ig{display:none}
 @media(max-width:760px){.app:not(.way-in) .ig{display:inline-flex;width:auto;padding:0 18px;gap:8px;position:absolute;z-index:4;left:50%;bottom:calc(var(--tb) + 8px);transform:translateX(-50%);background:color-mix(in srgb,var(--menu) 62%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),0 8px 28px rgba(0,0,0,.36)}
-.app .pane .toast{bottom:calc(var(--tb) + 56px)}.app .body{scroll-padding-bottom:calc(var(--tb) + 56px)}.app .body>.page{padding-bottom:64px}}
+.app:not(.decked) .pane .toast{bottom:calc(var(--tb) + 56px)}.app:not(.way-in) .body{scroll-padding-bottom:calc(var(--tb) + 56px)}.app:not(.way-in,.decked) .body{padding-bottom:calc(var(--tb) + 32px)}}
 @media(max-width:760px) and (prefers-reduced-transparency:reduce){.app:not(.way-in) .ig{background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}}@media print{.app:not(.way-in) .ig{display:none}}

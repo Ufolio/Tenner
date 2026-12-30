@@ -62,7 +62,7 @@
   const lot = $('.nall .n'); let titles = 32000; const count = (n) => { lot.textContent = n.toLocaleString('en-GB'); };
   fetch('data/count.json').then((r) => r.json()).then((d) => { if (d.n >= 1000) { titles = Math.floor(d.n / 1000) * 1000; if (!going.has(lot)) count(titles); } }).catch(() => {});
   const unpack = (i) => Promise.race([i.decode(), new Promise((_, no) => setTimeout(no, 6000))]).catch(() => {});
-  fetch('data/trending.json').then((r) => r.json()).then((d) => {
+  window.tnFrame.charts().then((d) => {
     made = Date.parse(d.generatedAt) || 0; dial();
     const p = aboutPics(d); top(p);
     $('.nall').insertAdjacentHTML('afterbegin', window.tnFrame.wall(p.many));   // more posters, drifting behind the biggest number

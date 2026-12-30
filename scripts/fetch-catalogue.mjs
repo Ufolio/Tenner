@@ -114,8 +114,8 @@ await pool(unsure.map((x) => async () => {
 }), BUSY);
 console.log(`${twice.size} films rated more than once, ${aged} of ${unsure.length} asked about`);
 for (const k of Object.keys(films)) if (!all.has(k)) delete films[k]; for (const x of twice) if (films[x.k] && !behind(x, films[x.k][0])) x.c = films[x.k][0] || x.c;
-// (the 2: asked since a crime drama marked U or PG stopped being believed, 29 December 2026)
-const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filter((x) => !had[x.k] || had[x.k].length < 4 || today - had[x.k][1] > 60 || (had[x.k][3] !== 2 && /^(U|PG)$/.test(had[x.k][0]))).sort((a, b) => (had[a.k]?.[1] || 0) - (had[b.k]?.[1] || 0) || b.p - a.p);
+// (the 2: asked since a crime drama marked U or PG stopped being believed, and a whole series' length was no longer taken for one episode's, 29 December 2026)
+const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filter((x) => !had[x.k] || had[x.k].length < 4 || today - had[x.k][1] > 60 || (had[x.k][3] !== 2 && (/^(U|PG)$/.test(had[x.k][0]) || had[x.k][2] > 100))).sort((a, b) => (had[a.k]?.[1] || 0) - (had[b.k]?.[1] || 0) || b.p - a.p);
 let asked = 0;
 await pool(due.map((x) => async () => {
   if (secs() > 270) return;
@@ -181,8 +181,8 @@ for (const o of OCCASIONS) if (show || Object.values(on).flat().some((x) => x.id
 // what's turned up on a service since last time. Only a real arrival counts: not one that left and came back within a month (TMDB's lists
 // flicker), nor an old title that has just had its fifth rating; and a service that gains hundreds at once is a slip, not news
 const day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter((x) => (x.s & ~(before.get(x.k) || 0)) && !(left[x.k] && today - left[x.k] < 30) && (x.v >= 30 || x.d >= ymd(60))) : [];
-// (nor is a service Tenner has only just added, or that TMDB has given another number, as Amazon's HBO Max and Paramount+ were on 29 December 2026: that day's can come out of here after 12 January. Nor one that grows by a tenth in a day)
-const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || (old.pi && [...ids[v.key]].some((id) => !old.pi[old.sk.indexOf(v.key)]?.includes(id))) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d, on]) => Date.now() - Date.parse(d) < 14 * 864e5 && !(d === '2026-12-29' && /^(hbomax|paramount)$/.test(on))).map(([k, d, on]) => [k, [d, on]]));
+// (nor is a service Tenner has only just added, or that TMDB has given another number, as Amazon's HBO Max and Paramount+ were on 29 December 2026: that day's, and the first two days', when titles that had been there for years came up as new, can come out of here after 12 January. Nor one that grows by a tenth in a day)
+const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || (old.pi && [...ids[v.key]].some((id) => !old.pi[old.sk.indexOf(v.key)]?.includes(id))) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d, on]) => Date.now() - Date.parse(d) < 14 * 864e5 && d > '2026-12-27' && !(d === '2026-12-29' && /^(hbomax|paramount)$/.test(on))).map(([k, d, on]) => [k, [d, on]]));
 for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= [day, SERVICES.filter((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit).map((v) => v.key)];   // and which services it's new to
 for (const [k, d] of Object.entries(left)) if (today - d >= 30) delete left[k]; for (const [k, s] of before) if (s & ~(all.get(k)?.s || 0)) left[k] = today;
 const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filter(([k]) => byKey.has(k)), some = [...new Set([...Object.values(rows).flat(), ...news.map(([k]) => byKey.get(k))])];

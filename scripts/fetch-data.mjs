@@ -747,7 +747,7 @@ async function weeksAre(k, x, from) {
   const [mine, ...theirs] = await Promise.all([k.slice(1), ...rivals.map((y) => y.id)].map((id) => tmdb(`/tv/${id}`)));
   return ownNetflix(mine) && !theirs.some(ownNetflix);
 }
-const NAMES_V = 2;   // bump when the matching changes, so the next run goes through Netflix's file again
+const NAMES_V = 3;   // bump when the matching changes, so the next run goes through Netflix's file again
 export async function buildHonours(items, named, life, prev) {
   const old = prev?.v === 1 ? prev : null, out = {}, keys = Object.keys(items); let nfAt = old?.names === NAMES_V ? old.nfAt || 0 : 0, weeks = null, awardsAt = old?.awardsAt || old?.generatedAt || new Date().toISOString(), failed = 0; const wd = {};
   if (hoursAgo(nfAt) > 20) try { weeks = readNetflixWeeks(await getText(NETFLIX_TSV)); if (Object.keys(weeks).length < 200) throw new Error('hardly any UK titles in it'); nfAt = Date.now(); } catch (err) { weeks = null; failed++; warn('Honours', `Netflix's chart history not read (${err.message}); keeping the last`); }
@@ -755,14 +755,14 @@ export async function buildHonours(items, named, life, prev) {
   try { if (due.length) await wikidataAwards(due, items, wd, old?.items); awardsAt = new Date().toISOString(); } catch (err) { failed++; warn('Honours', `Wikidata didn't answer (${err.message}); keeping the last awards`); }
   const theirs = {};   // k -> its line in Netflix's file: only for a title that's on Netflix and was already out by then
   if (weeks) await pool(keys.map((k) => async () => {
-    const x = named[k], hit = x && (items[k].f || []).some((p) => [8, 175, 1796].includes(p)) ? weeks[`${k[0] === 'm' ? 'movie' : 'tv'} ${norm(x.title)}`] : null; if (!hit || (x.year && x.year > hit.from)) return;
+    const nm = named[k] && (named[k].nm || old?.items?.[k]?.nm), x = nm ? { ...named[k], title: nm } : named[k], hit = x && (items[k].f || []).some((p) => [8, 175, 1796].includes(p)) ? weeks[`${k[0] === 'm' ? 'movie' : 'tv'} ${norm(x.title)}`] : null; if (!hit || (x.year && x.year > hit.from)) return;
     try { if (await weeksAre(k, x, hit.from)) theirs[k] = hit; } catch { const was = old?.items?.[k]; if (was?.w) theirs[k] = was; }
   }));
   for (const k of keys) {
-    const was = old?.items?.[k] || {}, e = { at: wd[k] ? Date.now() : was.at, aw: wd[k] || was.aw, n: was.n, w: was.w };
+    const was = old?.items?.[k] || {}, e = { at: wd[k] ? Date.now() : was.at, aw: wd[k] || was.aw, n: was.n, w: was.w, nm: named[k]?.nm || was.nm };   // nm: what Netflix calls it, when that isn't its name here (Dr. Seuss' The Grinch)
     if (weeks) [e.n, e.w] = theirs[k] ? [theirs[k].n, theirs[k].w] : [];
     const top = Object.entries(life?.[k]?.w || {}).sort((a, b) => (b[0] === 'all') - (a[0] === 'all') || b[1][0] - a[1][0])[0]; if (top && top[1][0] > 1) e.o = [top[1][0], top[0]];
-    if (!e.aw?.length) delete e.aw; if (!e.n) delete e.n; if (!e.w) delete e.w; if (!e.at) delete e.at;
+    if (!e.aw?.length) delete e.aw; if (!e.n) delete e.n; if (!e.w) delete e.w; if (!e.nm) delete e.nm; if (!e.at) delete e.at;
     if (Object.keys(e).length) out[k] = e;
   }
   return { v: 1, names: NAMES_V, generatedAt: new Date().toISOString(), nfAt, awardsAt, failed, items: out };
@@ -787,6 +787,8 @@ export function really(it, x, here) {   // here: the service has it already. it.
   if (bought && it.type === 'movie' && x.la && gap(date, x.la) > 60) return '';
   // a film opening in UK cinemas instead (INK, Netflix's in America), and Paramount+'s American specials, unless it's here already
   if (it.type === 'movie' && !here && ((x.cn && gap(date, x.cn) < 7 && gap(date, x.cn) > -120) || (it.service === 'paramount' && !it.original))) return '';
+  // nor is a film HBO only bought said to be out before it's listed here: a day after America's is a guess until then
+  if (it.type === 'movie' && !here && it.service === 'hbomax' && !it.original && gap(new Date().toISOString().slice(0, 10), date) >= 0) return '';
   if (it.type === 'movie') return !x.la ? '' : x.la > date ? soon(x.la) : here && it.original && gap(date, x.la) > 60 || (!here && gap(new Date().toISOString().slice(0, 10), date) > 3) ? '' : date;
   const next = x.nx && (!it.season || x.nx[1] === it.season) ? x.nx : null;
   if (next) return next[2] === 1 ? soon(next[0] > from ? next[0] : date) : x.la && x.la[1] === next[1] && gap(date, x.la[0]) > 6 ? '' : date;   // back after a break isn't a new season
@@ -1463,6 +1465,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const named = {};
         for (const x of catalogue?.items || []) named[`${x.t[0]}${x.i}`] = { title: x.n, year: +String(x.d || '').slice(0, 4) || null };
         for (const l of [...data.services, data.overall]) for (const t of ['tv', 'movie']) for (const it of l?.[t] || []) { const k = key(t, it.id); if (k) named[k] = { title: it.title, year: it.year }; }
+        const own = await liveCopy('netflix-status.json'); for (const t of ['tv', 'movie']) for (const it of own?.[t] || []) { const x = named[key(t, it.id)]; if (x && it.title && norm(it.title) !== norm(x.title)) x.nm = it.title; }
         const hon = await buildHonours(titles.items, named, (await liveCopy('history.json'))?.life, await liveCopy('honours.json'));
         await write('honours.json', hon);
         console.log(`Honours: ${Object.values(hon.items).filter((x) => x.aw).length} titles with awards, ${Object.values(hon.items).filter((x) => x.n).length} with weeks at No. 1`);

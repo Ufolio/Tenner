@@ -79,18 +79,18 @@
     const T = new Map(), get = (n) => fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }).then((r) => r.ok ? r.json() : null).catch(() => null), day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), today = day.format(new Date()), l = (x) => Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [];
     const put = (k, x) => { const t = T.get(k); if (!t) T.set(k, { k, type: k[0] === 'm' ? 'movie' : 'tv', s: [], ...x }); else for (const f in x) if (x[f] && !(Array.isArray(x[f]) ? t[f]?.length : t[f])) t[f] = x[f]; return T.get(k); };
     const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: curl(String(x.title || '')), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
-    let sets = [], hot = [], fresh = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid;
+    let sets = [], hot = [], fresh = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid, rated = null;   // rated: the titles whose UK rating has been looked for (when it matters)
     const rules = () => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } };   // (read again now and then, not for every title)
     const self = {
       size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets, ready: () => ready, busy: () => began === 2 && !full,   // busy: every title is still on its way
-      ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && ['18', 'R18', '', undefined].includes(t.c)) && (!lock || t.c === 'U' || t.c === 'PG'); },
+      ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && (t.c ? /^R?18$/.test(t.c) : !rated?.has(t.k))) && (!lock || t.c === 'U' || t.c === 'PG'); },
       take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: curl(String(x.title || '')), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
       tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
       start() {
         if (began) return; began = 1;
         const top = get('trending').then((d) => { const o = d?.overall || {}; for (const s of l(d?.services)) for (const w of ['tv', 'movie']) for (const x of l(s[w])) if (x.id) { const t = card({ ...x, type: w }); if (!t.s.includes(s.key)) t.s = [...t.s, s.key]; } hot = [...Array(10).keys()].flatMap((i) => [['tv', l(o.tv)[i]], ['movie', l(o.movie)[i]]]).filter(([, x]) => x?.id).map(([type, x]) => card({ ...x, type })); find.fresh(); });
         const out = get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
-        Promise.all([top, out]).then(async () => { rules(); if (lock || no18) for (const [k, x] of Object.entries((await get('titles'))?.items || {})) if (T.has(k)) T.get(k).c ||= x?.c; }).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
+        Promise.all([top, out]).then(async () => { rules(); if (lock || no18) { const all = Object.entries((await get('titles'))?.items || {}); rated = new Set(all.map(([k]) => k)); for (const [k, x] of all) if (T.has(k)) T.get(k).c ||= x?.c; } }).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
         get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, in: g.id, of: c.of, k: c.k, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? c.k.filter((k) => self.ok(T.get(k))).length : lock || no18 ? 0 : c.k.length; } }))); find.fresh(); });
       },
       again() { if (!full) { began = 0; ready = false; self.start(); } },
@@ -98,7 +98,7 @@
         if (began > 1) return; began = 2; get('all').then(async (d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n) || !Array.isArray(d.ck) || !Array.isArray(d.sk)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
           const on = new Map(); let at = performance.now();
           for (let i = 0; i < n; i++) { if (i % 64 === 63 && performance.now() - at > 8) { await new Promise((r) => setTimeout(r)); at = performance.now(); }   // a little at a time, so typing never sticks
-            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: curl(String(d.n[i] || '')), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; t.v = +d.v?.[i] || 0; sameName(t.title); } full = true; find.fresh(); });
+            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: curl(String(d.n[i] || '')), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; t.v = +d.v?.[i] || 0; t.r ||= (+d.r?.[i] || 0) / 10; sameName(t.title); } full = true; find.fresh(); });
       },
       all: (q) => { location.href = `./#q=${encodeURIComponent(q)}`; },
     };
@@ -207,6 +207,7 @@
     app.append(el); pane = el.firstChild; box = pane.querySelector('.fi-r'); row = pane.querySelector('.fi-t'); rim = pane.querySelector('.rim path'); const inp = pane.querySelector('input'), all = () => { if (q.trim()) { const k = row.querySelector('[aria-pressed=true]')?.dataset.t; went = true; if (held) keep(); src.all([...q.trim()].slice(0, 80).join(''), k); done(); } };
     inp.addEventListener('input', () => { q = inp.value; clearTimeout(typing); typing = setTimeout(() => { settled = q; mark(); show(); }, 220); show(); });
     inp.addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) return;   // still choosing characters (Safari only says so with 229)
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); leave(); return; }   // (the browser's own would only empty the box)
       if (e.key === 'Enter') { e.preventDefault(); all(); } else if (e.key === 'ArrowDown') { e.preventDefault(); box.querySelector('a')?.focus(); } });
     box.addEventListener('keydown', (e) => { const a = e.target.closest('.sk'), by = small.matches ? 3 : 1, l = [...box.querySelectorAll('a')], i = l.indexOf(a), to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: small.matches ? i + by : i, ArrowUp: small.matches ? i - by : -1 }[e.key]; if (i < 0 || to === undefined) return; e.preventDefault(); if (to < 0) inp.focus(); else l[to]?.focus(); });
     box.addEventListener('click', (e) => { if (e.target.closest('.none .btn')) { asked.clear(); src.again(); inp.focus(); show(); } });

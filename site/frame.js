@@ -84,19 +84,27 @@
   function aboutPics(d = {}) {
     const art = (u, size) => { const m = /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[\w-]+\.(?:jpg|png|webp))$/.exec(u || ''); return m && `https://image.tmdb.org/t/p/${size}${m[1]}`; };
     const shows = d.overall?.tv || [], wide = (d.overall?.movie || []).concat(shows).map((x) => art(x.backdrop, 'w1280')).filter(Boolean);
-    const one = shows.find((x) => art(x.backdrop, 'w300'));   // the UK's No. 1 show, inside About's big 1
-    return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
+    const one = shows.find((x) => art(x.backdrop, 'w300')), top = d.first || shows[0];   // the UK's No. 1 show, inside About's big 1
+    return { one: one === top ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
+  }
+  // the charts, for the pages of their own: with Family Mode on, only what's rated U or PG
+  const locked = () => window.tnStore?.get('tenner-lock') === '1';
+  async function charts(o) {
+    const get = (n) => fetch(`data/${n}.json`, o).then((r) => { if (!r.ok) throw 0; return r.json(); }), d = await get('trending'); if (!locked()) return d;
+    const c = (await get('titles')).items || {}, only = (x) => ({ ...x, ...Object.fromEntries(['tv', 'movie'].map((k) => [k, (x?.[k] || []).filter((t) => /^(U|PG)$/.test(c[k[0] + t.id]?.c))])) });
+    const on = (d.services || []).map(only), all = (k) => [...new Map([only(d.overall), ...on].flatMap((x) => x[k]).map((x) => [x.id, x])).values()];   // (few of the ten are: each service's own fill it up)
+    return { ...d, first: d.overall?.tv?.[0], overall: { tv: all('tv'), movie: all('movie') }, services: on };
   }
   // on phones, which don't have the menu, Tenner's Instagram is pinned above the bar on every page
   document.querySelector('.tabs[aria-label="Pages"]')?.insertAdjacentHTML('beforebegin', `<a class="btn ig" href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>`);
-  window.tnFrame = { back, ico, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
+  window.tnFrame = { back, ico, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
     if (lite() || document.hidden) return;
     try {
-      const p = aboutPics(await (await fetch('data/trending.json', { cache: 'force-cache' })).json());
+      const p = aboutPics(await charts({ cache: 'force-cache' }));
       fetch(src.replace('frame.js', 'about.js'), { priority: 'low' }).catch(() => {});
       const todo = [p.screen, p.haze, ...p.posters, p.big].filter(Boolean);
       const next = () => { const u = todo.shift(); if (!u) return; const i = new Image(); i.fetchPriority = 'low'; if (u === p.haze) i.crossOrigin = 'anonymous'; i.onload = i.onerror = next; i.src = u; };
@@ -264,6 +272,7 @@
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A shared list is drawn again without what it hides
   app.addEventListener('click', (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (page === 'list') location.reload(); });
-  addEventListener('storage', (e) => { if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); if (page === 'list') location.reload(); });
+  const was = locked(); if (page === 'list') addEventListener('pageshow', (e) => { if (e.persisted && was !== locked()) location.reload(); });   // back here after it was changed on another page
+  addEventListener('storage', (e) => { if (e.key === 'tenner-motion') app.classList.toggle('still', still()); if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); if (page === 'list') location.reload(); });
   for (const n of ['tn:account', 'tn:saved', 'tn:marks', 'tn:prefs']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
 })();

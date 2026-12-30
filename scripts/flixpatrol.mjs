@@ -37,7 +37,7 @@ export function readRows(list, co, uk, today) {
 export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn = console.warn, late = 0 } = {}) {
   const today = ukDate(now), ago = (n) => ukDate(now - n * 864e5), old = was?.v === V ? was : {}, out = { v: V, generatedAt: new Date(now).toISOString(), on: !!key, ids: { ...old.ids }, calls: { ...was?.calls }, tried: { ...old.tried }, charts: { ...old.charts }, auth: old.auth };
   if (!key) return out;
-  if (out.calls.d !== today) { out.calls.d = today; out.calls.n = 0; } if (out.calls.m !== today.slice(0, 7)) { out.calls.m = today.slice(0, 7); out.calls.t = 0; }
+  if (out.calls.d !== today) { out.calls.d = today; out.calls.n = 0; out.calls.s = {}; } if (out.calls.m !== today.slice(0, 7)) { out.calls.m = today.slice(0, 7); out.calls.t = 0; }
   const left = () => out.calls.n < A_DAY && out.calls.t < A_MONTH && !(late && Date.now() > late);
   const auths = { plain: `Basic ${key}`, coded: `Basic ${Buffer.from(`${key}:`).toString('base64')}` };
   const ask = async (url) => {
@@ -63,17 +63,20 @@ export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn 
       if (!c?.id) throw new Error('it has no United Kingdom'); out.ids.uk = c.id;
     }
     for (const k of due) {
-      const [id, name] = CO[k]; out.tried[k] = new Date(now).toISOString();
+      const [id, name] = CO[k], before = out.tried[k], held = out.charts[k]?.at?.tv === today && out.charts[k].at.movie === today; out.tried[k] = new Date(now).toISOString();
+      // a correction that didn't come through is asked for again next hour, twice at most in a day
+      const slip = () => { const n = (out.calls.s ||= {})[k] || 0; if (held && n < 2) { out.calls.s[k] = n + 1; out.tried[k] = before; } };
       try {
         if (out.ids[k] !== id) { const c = open(await ask(`${API}/companies/${id}`)); if (!name.test(String(c.name).trim())) { out.ids[k] = 0; throw new Error(`its number is for ${String(c.name).slice(0, 40)}`); } out.ids[k] = id; }
         const c = out.charts[k], rows = []; let next = url('top10s', { 'company[eq]': id, 'country[eq]': out.ids.uk, 'date[type][eq]': 1, 'date[from][gte]': c?.date >= ago(2) ? ago(1) : ago(3) });
         for (let page = 0; next && page < 3; page++) { const j = await ask(next); if (!Array.isArray(j.data)) throw new Error(`an answer it can’t read: ${shapeOf(j).slice(0, 600)}`); rows.push(...j.data); const n = j.links?.next; next = typeof n === 'string' && n.startsWith(`${API}/`) && n !== next ? n : null; }
         const got = readRows(rows, id, out.ids.uk, today);
-        if (!got.date) { if (rows.length) throw new Error(`no whole chart in ${rows.length} rows (${got.odd.slice(0, 300)}): ${shapeOf(rows[0]).slice(0, 600)}`); said.push(`${k} nothing`); continue; }
+        if (!got.date) { if (rows.length) throw new Error(`no whole chart in ${rows.length} rows (${got.odd.slice(0, 300)}): ${shapeOf(rows[0]).slice(0, 600)}`); slip(); said.push(`${k} nothing`); continue; }
         if (got.odd) console.log(`FlixPatrol, ${k}: no whole list of ${got.at.tv ? 'films' : 'shows'}. ${got.odd.slice(0, 700)}`);
-        for (const kind of ['tv', 'movie']) if (c?.at?.[kind] > (got.at[kind] || '')) { got[kind] = c[kind]; got.at[kind] = c.at[kind]; }   // (a list that's late keeps the last one)
+        let short = false; for (const kind of ['tv', 'movie']) if (c?.at?.[kind] > (got.at[kind] || '') || (c?.at?.[kind] === got.at[kind] && c?.[kind]?.length > got[kind].length)) { got[kind] = c[kind]; got.at[kind] = c.at[kind]; short = true; }   // (a list that's late, or comes back shorter, keeps the last one)
+        if (short) slip();
         got.date = [got.at.tv, got.at.movie].filter(Boolean).sort().at(-1); out.charts[k] = got; said.push(`${k} ${got.date}`);
-      } catch (err) { if (err.stop) throw err; warn('FlixPatrol', `${k}: ${err.message}`); }
+      } catch (err) { slip(); if (err.stop) throw err; warn('FlixPatrol', `${k}: ${err.message}`); }
     }
   } catch (err) { out.err = String(err.message).slice(0, 200); warn('FlixPatrol', `${out.err}, so the last charts are kept, and Tenner’s own way of ranking stands in for any that are too old`); }
   for (const [k, c] of Object.entries(out.charts)) if (c.date < ago(14)) delete out.charts[k];
