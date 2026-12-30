@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.50';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.51';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -522,19 +522,19 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     };
     const first = ({ l }, films) => {
       const x = l[0]; if (!x) return; const X = calmly(x.t.title), Y = l.find((y) => y.was === 1 && y.at > 1 && !grave(y.t)), n = x.top > 1 ? inWords(x.top) : '';
-      const line = x.n !== 1 ? [`${X} is your best bet today, up in ${nth(x.n)}`] : x.at !== 1 ? [`${X} is top of your pile`]
-        : x.top > 1 ? films ? [`${X} won’t budge from No. 1`, `it’s ${X} again. Day ${n} and counting`] : [`${X} is still No. 1, ${n} days in. Somebody change the locks`, `Still ${X} at No. 1, ${n} days on. There are other shows, you know`, `${X} has had ${n} days at No. 1. It’s getting comfortable up there`]
-        : x.mv === 'new' ? [`${X} has only just got here and it’s already No. 1. Show-off`] : x.mv > 0 ? [Y ? `${X} has pinched No. 1 off ${calmly(Y.t.title)}. Awkward` : `${X} is the new No. 1. Try to look surprised`] : [`${X} is today’s No. 1. Nobody tell the others`];
+      const line = x.n !== 1 ? [`${X} is your best bet today, up in ${nth(x.n)} place`] : x.at !== 1 ? [`${X} is top of your pile`]
+        : x.top > 1 ? films ? [`${X} won’t budge from No. 1`, `it’s ${X} again. That’s ${n} days at No. 1 now`] : [`${X} is still No. 1, ${n} days in. Somebody change the locks`, `Still ${X} at No. 1, ${n} days on. There are other shows, you know`, `${X} has had ${n} days at No. 1. It’s getting comfortable up there`]
+        : x.mv === 'new' ? [`${X} has only just got here and it’s already No. 1. What a show-off`] : x.mv > 0 ? [Y ? `${X} has pinched No. 1 off ${calmly(Y.t.title)}. How awkward` : `${X} is the new No. 1. Try to look surprised`] : [`${X} is today’s No. 1. Nobody tell the others`];
       add(x, `${films ? 'Over in films, ' : ''}${said(line, x.k)}`);
     };
     const a = field(kinds()[0]), one = a.l.length ? a : kinds()[1] ? field(kinds()[1]) : a, { l, passed } = one; first(one);
     const two = l.find((x) => x.n === 2), rest = l.filter((x) => x.n > 2);
-    if (two && l[0].n === 1) { const X = calmly(two.t.title); add(two, said(two.mv > 0 && two.at === 2 ? [`${X} is up to second. Getting ideas, clearly`] : two.mv === 'new' && two.at === 2 ? [`${X} strolls straight in at No. 2, as if it owns the place`] : two.mv < 0 && two.at === 2 ? [`${X} slips to second and is being very brave about it`] : [`${X} is second. So close, and yet`, `${X} is second, and pretending to be fine with it`, `${X} is in second, giving No. 1 the side-eye`], two.k)); }
+    if (two && l[0].n === 1) { const X = calmly(two.t.title); add(two, said(two.mv > 0 && two.at === 2 ? [`${X} is up to second place. It’s clearly getting ideas`] : two.mv === 'new' && two.at === 2 ? [`${X} strolls straight in at No. 2, as if it owns the place`] : two.mv < 0 && two.at === 2 ? [`${X} slips to second place and is being very brave about it`] : [`${X} is second, and not at all bitter about it`, `${X} is second, and pretending to be fine with it`, `${X} is in second place, giving No. 1 the side-eye`], two.k)); }
     const up = rest.filter((x) => x.mv > 0 && passed(x).length).sort((x, y) => y.mv - x.mv || x.n - y.n)[0], fresh1 = rest.find((x) => x.mv === 'new'), down = rest.filter((x) => x.mv < -2).sort((x, y) => x.mv - y.mv)[0];
-    if (up) { const X = calmly(up.t.title), who = passed(up).filter((y) => !grave(y.t)).map((y) => calmly(y.t.title)).join(' and '), n = nth(up.n); add(up, said(!who ? [`${X} is up to ${n}. Somebody’s feeling confident`] : [`${X} sneaks past ${who} into ${n}. Rude`, `${X} is up to ${n}. ${who} would rather not talk about it`, `${X} helps itself to ${n}. Sorry, ${who}`], up.k)); }
+    if (up) { const X = calmly(up.t.title), who = passed(up).filter((y) => !grave(y.t)).map((y) => calmly(y.t.title)).join(' and '), n = nth(up.n); add(up, said(!who ? [`${X} is up to ${n} place. Somebody’s feeling confident`] : [`${X} sneaks past ${who} into ${n} place. How rude`, `${X} is up to ${n} place. ${who} would rather not talk about it`, `${X} helps itself to ${n} place. Sorry, ${who}`], up.k)); }
     if (fresh1) { const X = calmly(fresh1.t.title); add(fresh1, said([`${X} turns up at No. ${fresh1.n}. Budge up, everyone`, `Look who’s turned up at No. ${fresh1.n}. Hello, ${X}`], fresh1.k)); }
-    if (down && out.length < 4) add(down, `${calmly(down.t.title)} is down to ${nth(down.n)}. It’s had better days`);
-    if (out.length < 4 && rest[0]) add(rest[0], `${calmly(rest[0].t.title)} is ${nth(rest[0].n)}${rest[0].mv === 0 ? ' again, and perfectly happy there, thank you' : '. Very respectable'}`); out.sort((x, y) => x.n - y.n);
+    if (down && out.length < 4) add(down, `${calmly(down.t.title)} is down to ${nth(down.n)} place. It’s had better days`);
+    if (out.length < 4 && rest[0]) add(rest[0], `${calmly(rest[0].t.title)} is ${nth(rest[0].n)}${rest[0].mv === 0 ? ' again, and perfectly happy there, thank you' : ', and there’s nothing wrong with that'}`); out.sort((x, y) => x.n - y.n);
     if (one === a && kinds()[1]) first(field('movie'), true);
     return out;
   }

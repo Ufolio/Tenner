@@ -14,6 +14,7 @@ const browser = await chromium.launch({ proxy, channel: process.env.CHROME || un
 // what the site says today
 await page.goto(`${SITE}/`); await page.waitForSelector('.bul li', { timeout: 30000 }).catch(() => stop('the bulletin isn’t on Home'));
 const lines = await page.$$eval('.bul li b', (l) => l.map((x) => x.textContent.trim()).filter(Boolean));
+const story = await page.$eval('.bul li small', (x) => x.textContent.trim()).catch(() => '');   // what No. 1 is about
 await page.goto(`${SITE}/top10`); await page.waitForSelector('.ten-l', { timeout: 30000 }).catch(() => stop('the Top 10 isn’t showing'));
 const ten = await page.$$eval('.ten-l button', (l) => l.map((x) => { const t = x.innerText.split('\n').map((v) => v.trim()).filter(Boolean); return { n: +t[0], t: t[1], m: t[3] || '' }; }));
 const source = await page.evaluate(() => document.querySelector('.body')?.innerText.match(/Updated .*/)?.[0] || '');
@@ -28,23 +29,24 @@ const css = `@font-face{font-family:I;font-weight:100 900;src:url(${data('site/f
 .in{position:absolute;inset:0;padding:72px;display:flex;flex-direction:column}.top{display:flex;align-items:center;gap:20px;font-weight:600;font-size:34px}.top img{width:72px}.top span{margin-left:auto;font-weight:400;font-size:28px;opacity:.85}
 .ft{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:32px}.ft small{font-weight:400;font-size:24px;color:#a1a1a8}
 .say{height:900px;margin-top:130px;display:flex;flex-direction:column;justify-content:center}.say b{font-size:30px;font-weight:600;opacity:.9}h1{font-weight:700;letter-spacing:-.03em;text-wrap:balance}.say h1{font-size:88px;line-height:1.06;margin-top:18px}
-.also{margin-top:60px;display:grid;gap:30px;font-weight:600;font-size:42px;line-height:1.28;letter-spacing:-.015em;color:#a1a1a8;text-wrap:pretty}
+.story{margin-top:32px;font-size:36px;line-height:1.36;text-wrap:pretty;color:#e8e8ed}.also{margin-top:52px;display:grid;gap:30px;font-weight:600;font-size:42px;line-height:1.28;letter-spacing:-.015em;color:#a1a1a8;text-wrap:pretty}
 .list h1{font-size:66px;letter-spacing:-.025em;margin:40px 0 14px}.r{display:flex;align-items:center;height:89px}.r+.r{border-top:1px solid rgba(255,255,255,.13)}.r b{font:600 62px/1 P,serif;font-variant-numeric:lining-nums;width:112px;flex:none}.r span{font-weight:600;font-size:38px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r em{margin-left:auto;padding-left:24px;font-style:normal;font-size:28px;white-space:nowrap;color:#a1a1a8}.r .up{color:#34c759}.r .dn{color:#ff5e55}`;
 const blob = ([x, y, w, h, c]) => `<i style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:${c}"></i>`;
 const glow = (h) => `<div class="glow" style="height:${h}px">${[[-10, -14, 62, 62, '#f0254f'], [30, -26, 58, 58, '#ff8a1c'], [66, -6, 56, 56, '#c82f8f'], [-16, 34, 60, 60, '#5a1fd0'], [34, 40, 70, 60, '#0838c9']].map(blob).join('')}</div>`;
 const sheet = (h, cls, inside) => `<style>${css}</style>${glow(h)}<div class="in ${cls}"><div class="top"><img src="${data('site/icon-512.png', 'image/png')}" alt="">Tenner<span>${day}</span></div>${inside}<div class="ft">tenner.stream<small>${/FlixPatrol/.test(source) ? 'Includes chart data from FlixPatrol' : ''}</small></div></div>`;
 const slides = [
-  sheet(760, '', `<div class="say"><b>Chart Bulletin</b><h1>${esc(lines[0])}</h1><div class="also">${lines.slice(1, 3).map((x) => `<p>${esc(x)}</p>`).join('')}</div></div>`),
+  sheet(760, '', `<div class="say"><b>Chart Bulletin</b><h1>${esc(lines[0])}</h1>${story ? `<p class="story">${esc(story)}</p>` : ''}<div class="also">${lines.slice(1, 3).map((x) => `<p>${esc(x)}</p>`).join('')}</div></div>`),
   sheet(560, 'list', `<h1>Top 10 Shows in the UK</h1>${ten.map((x) => `<div class="r"><b>${x.n}</b><span>${esc(x.t)}</span><em class="${/▲/.test(x.m) ? 'up' : /▼/.test(x.m) ? 'dn' : ''}">${esc(x.m.replace(/([▲▼])\s*/, '$1 '))}</em></div>`).join('')}`),
 ];
 mkdirSync(out, { recursive: true }); await page.goto('about:blank'); await page.setViewportSize({ width: 1080, height: 1350 });
 for (const [i, html] of slides.entries()) {
   await page.setContent(html); await page.evaluate(() => document.fonts.ready);
-  // long titles: the headline comes down in size until everything has room
-  await page.evaluate(() => { const box = document.querySelector('.say'), h = box?.querySelector('h1'); for (let s = 88; h && s > 56 && (box.scrollHeight > box.clientHeight || h.scrollWidth > h.clientWidth || [...box.children].reduce((a, x) => a + x.offsetHeight, 78) > 880); s -= 4) h.style.fontSize = `${s}px`; });
+  // long titles: the headline comes down in size until everything has room, then the last line goes
+  await page.evaluate(() => { const box = document.querySelector('.say'), h = box?.querySelector('h1'); if (!h) return; const over = () => box.scrollHeight > box.clientHeight || h.scrollWidth > h.clientWidth || [...box.children].reduce((a, x) => a + x.offsetHeight, 102) > 890;
+    for (let s = 88; s > 64 && over(); s -= 4) h.style.fontSize = `${s}px`; if (over()) box.querySelector('.also p + p')?.remove(); });
   if (await page.evaluate(() => { const l = [...document.querySelectorAll('.also,.r')].at(-1), f = document.querySelector('.ft'); return l && l.getBoundingClientRect().bottom > f.getBoundingClientRect().top - 24; })) stop(`picture ${i + 1} has more words than fit`);
   await page.screenshot({ path: `${out}/${i + 1}.jpg`, type: 'jpeg', quality: 94 });
 }
 await browser.close();
-const caption = [lines.slice(0, 4).join('\n'), 'Swipe for the full Top 10. What’s your No. 1?', `The UK’s streaming charts, updated every day: tenner.stream${/FlixPatrol/.test(source) ? '\nIncludes chart data from FlixPatrol.' : ''}`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n');
+const caption = [[lines[0], story].filter(Boolean).join(' '), lines.slice(1, 4).join('\n'), 'Swipe for the full Top 10. What’s your No. 1?', `The UK’s streaming charts, updated every day: tenner.stream${/FlixPatrol/.test(source) ? '\nIncludes chart data from FlixPatrol.' : ''}`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n');
 writeFileSync(`${out}/caption.txt`, caption); console.log(caption);

@@ -52,7 +52,7 @@
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
   <style>@view-transition{navigation:auto}</style><script>/* coming from another of Tenner's pages, that one stays up until this one is drawn. Any other way in, what's here shows as it arrives */
   if(document.referrer.indexOf(location.origin+"/")===0){var x=document.createElement("link");x.rel="expect";x.href="#drawn";x.blocking="render";document.head.appendChild(x)}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.99.50">
+  <link rel="stylesheet" href="tenner.css?v=3.99.51">
 </head>
 <body>
   <div class="app" id="app">
@@ -69,13 +69,13 @@
   <script>/* Home's shape, until it's drawn */
   if(tnHome)document.getElementById("main").innerHTML='<main class="home" data-k="home"><section class="hero gh"></section></main>',tnEarly()</script>
   <noscript><p style="padding:24px">Tenner needs JavaScript to show the UK’s Top 10s.</p></noscript>
-  <script src="links.js?v=3.99.50"></script>
-  <script src="store.js?v=3.99.50"></script>
-  <script src="frame.js?v=3.99.50"></script>
+  <script src="links.js?v=3.99.51"></script>
+  <script src="store.js?v=3.99.51"></script>
+  <script src="frame.js?v=3.99.51"></script>
   <script>/* the menu goes up now, before the page's own script is here */
   try{if(!location.search&&!document.querySelector(".side").innerHTML)document.querySelector(".side").innerHTML=tnFrame.side((location.hash.slice(1)||"home").split("/")[0].replace(/^collections?$/,"browse"))}catch(e){}</script>
-  <script src="search.js?v=3.99.50"></script>
-  <script src="tenner.js?v=3.99.50"></script>
+  <script src="search.js?v=3.99.51"></script>
+  <script src="tenner.js?v=3.99.51"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>
