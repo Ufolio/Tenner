@@ -63,6 +63,11 @@ jobs:
         env: { INSTAGRAM_TOKEN: '${{ secrets.INSTAGRAM_TOKEN }}', BASE: '${{ steps.put.outputs.base }}', GO: "${{ inputs.replace && '--replace' || (inputs.post || github.event_name == 'schedule') && '--post' || '' }}" }
         run: node scripts/instagram-post.mjs "$RUNNER_TEMP/post" "$BASE" $GO
 
+      # the daily check (check-live.mjs) looks for this step by name, as a try that fails quietly still counts as a good run
+      - name: Today's post is up
+        if: steps.send.outcome == 'success' && github.event_name == 'schedule'
+        run: echo "It's on Instagram"
+
       - name: Did it work?
         if: steps.gate.outputs.go == 'yes' && steps.send.outcome != 'success'
         run: |
