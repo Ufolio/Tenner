@@ -1,0 +1,39 @@
+# Tenner's own Instagram. For now it only looks: it checks that the key works and which account it belongs to. It can't post.
+name: Instagram
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  look:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Does the key work?
+        env: { INSTAGRAM_TOKEN: '${{ secrets.INSTAGRAM_TOKEN }}' }
+        run: |
+          node --input-type=module -e '
+            const key = (process.env.INSTAGRAM_TOKEN || "").trim();
+            if (!key) { console.log("::error::INSTAGRAM_TOKEN is missing from the repository secrets"); process.exit(1); }
+            console.log("key starts", key.slice(0, 2), "and is", key.length > 100 ? "long enough" : "short: " + key.length);
+            const ask = async (host, path) => {
+              const r = await fetch(`https://${host}/${path}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20000) }).catch((e) => null);
+              const d = r && await r.json().catch(() => null);
+              // the log is public: only which fields came back, the account name and the reason for a no
+              const shape = (x) => Array.isArray(x) ? `[${x.length}: ${x[0] ? shape(x[0]) : ""}]` : x && typeof x === "object" ? `{${Object.entries(x).map(([k, v]) => k + (v && typeof v === "object" ? ":" + shape(v) : k === "username" || k === "permission" || k === "status" || k === "account_type" ? "=" + v : "")).join(", ")}}` : typeof x;
+              console.log(host, path.replace(/\d{6,}/g, "ID"), r?.status, d?.error ? `no: ${d.error.code} ${String(d.error.message).replace(/\d{6,}/g, "ID").slice(0, 220)}` : shape(d));
+              return d;
+            };
+            await ask("graph.instagram.com", "me?fields=user_id,username,account_type");
+            await ask("graph.facebook.com", "me?fields=id");
+            await ask("graph.facebook.com", "me/permissions");
+            await ask("graph.facebook.com", "me/assigned_instagram_accounts?fields=id,username");
+            await ask("graph.facebook.com", "me/instagram_accounts?fields=id,username");
+            await ask("graph.facebook.com", "me/accounts?fields=instagram_business_account{id,username}");
+            const b = await ask("graph.facebook.com", "me?fields=client_business_id");
+            const id = b?.client_business_id;
+            if (id) for (const e of ["owned_instagram_accounts", "instagram_accounts", "instagram_business_accounts", "client_instagram_accounts"]) await ask("graph.facebook.com", `${id}/${e}?fields=id,username`);
+          '
