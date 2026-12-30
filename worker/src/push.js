@@ -64,6 +64,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
     const entry = { sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, watch, ...(acct ? { al: acct.al } : {}) }, same = ['sub', 'watch', 'al'].every((k) => JSON.stringify(old?.[k]) === JSON.stringify(entry[k]));
     if (!same && env.DB && await alertsFull(env, caller(req))) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
     if (!same) await env.PUSH.put(id, JSON.stringify({ ...entry, seen: old?.seen || [], at: Date.now() }));
+    if (env.DB) await linkAlerts(req, env, id).catch(() => {});   // (a save on another device at that moment may have found nothing kept yet, and let it go)
     if (env.DB && req.headers.get('authorization') && !await stillLinked(env, id)) return json({ error: 'Signed out' }, 401, cors);
     return json({ ok: true }, 200, cors);
   }

@@ -16,7 +16,7 @@
 // Only Tenner's own pages may call it (CORS), and answers are cached at Cloudflare's edge, so popular searches and
 // titles barely touch TMDB: searches for a day, titles for six hours.
 import { ukNext, usual } from '../../scripts/uk-day.mjs';
-import { ageOf, wideOf } from '../../scripts/title.mjs';
+import { ageOf, openOn, wideOf } from '../../scripts/title.mjs';
 import { mailPage } from '../../scripts/mail.mjs';
 import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
 import { feedback, noteSent, authRoute, photoGet, caller, over, sweep, post } from './auth.js';
@@ -127,28 +127,34 @@ async function answer(req, env, ctx) {
   }
 
   // the edge cache, keyed on the request without its origin
-  const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v9' : 'v8'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
+  const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v10' : 'v9'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
+  const last = new Request(key.url.replace('/tenner-cache/', '/tenner-last/'));
   let hit = await cache.match(key);
   if (!hit) {
-    const r = await fromTmdb(env, path, params);
-    if (!r.ok) return json({ error: `TMDB ${r.status}` }, r.status === 404 ? 404 : 502, cors);
-    const raw = await r.json(); let body = shape(raw);
-    if (fix) body = await fix(body).catch(() => body);
+    const r = await fromTmdb(env, path, params).catch(() => null), raw = r?.ok ? await r.json().catch(() => null) : null;
+    if (r?.status === 404) return json({ error: 'TMDB 404' }, 404, cors);
+    if (!raw) {   // TMDB is down: the last good answer, up to a week old, is better than none
+      const was = await cache.match(last); if (!was) return json({ error: `TMDB ${r?.status || 'didn’t answer'}` }, 502, cors);
+      return new Response(was.body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60', ...cors } });
+    }
+    let body = shape(raw);
+    if (fix) body = await fix(body).catch(() => ({ ...body, poor: true }));
     if (links && body.items) await addLinks(body, raw.imdb_id || raw.external_ids?.imdb_id);   // the title's own page on each service, from Wikidata
-    hit = new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${ttl}` } });
-    ctx.waitUntil(cache.put(key, hit.clone()));
+    const { poor, ...good } = body, text = JSON.stringify(good);   // poor: part of it didn't come (a spelling, its links), so it's asked for again in five minutes
+    hit = new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${poor ? 300 : ttl}` } });
+    ctx.waitUntil(Promise.all([cache.put(key, hit.clone()), cache.put(last, new Response(text, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=604800' } }))]));
   }
   const out = new Response(hit.body, hit);
   for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
   return out;
 }
 
-// TMDB turns some away when it's busy (429), and takes the same question a moment later: it's asked up to twice more
+// TMDB turns some away when it's busy (429) or has a hiccup, and takes the same question a moment later: it's asked up to twice more (once, if it didn't answer at all)
 async function fromTmdb(env, path, params) {
   for (let i = 0; ; i++) {
-    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
-    if (r.status !== 429 || i === 2) return r;
-    await r.body?.cancel(); await new Promise((done) => setTimeout(done, 400 + 600 * i));
+    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(i ? 5000 : 8000) }).catch((e) => { if (i) throw e; });
+    if (r && ((r.status !== 429 && r.status < 500) || i === 2)) return r;
+    await r?.body?.cancel(); await new Promise((done) => setTimeout(done, 400 + 600 * i));
   }
 }
 const tmdb = (env, path, params) => fromTmdb(env, path, params).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -187,7 +193,7 @@ function titleShape(d, type, k) {
     en: type === 'tv' && /Ended|Canceled/.test(d.status || '') ? 1 : undefined,
     at: Date.now(), rt: runtime || undefined, se: type === 'tv' ? d.number_of_seasons || undefined : undefined, c: ageOf(d, type) || undefined,
     g: (d.genres || []).map((g) => g.name).slice(0, 3), tl: d.tagline || undefined,
-    f: ids(gb.flatrate), fr: ids([...(gb.free || []), ...(gb.ads || [])]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logoOf(d),
+    f: ids(gb.flatrate), fr: ids(openOn(gb)[1]), re: ids(gb.rent), bu: ids(gb.buy), tr: trailer, lg: logoOf(d),
   }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
   return {
     logo: `${IMG}/w154`, providers, items: { [k]: item },
@@ -274,8 +280,8 @@ async function addLinks(body, imdb) {
         pv: v('pv2') || v('pv'), hb: v('hb'), ap: v('atm') ? `movie/${v('atm')}` : v('ats') ? `show/${v('ats')}` : undefined };
       for (const [n, x] of Object.entries(got)) if (x && !ln[n] && LN_OK[n].test(x)) ln[n] = x;
     }
-    if (Object.keys(ln).length) body.items[k].ln = ln;
-  } catch { /* no links: the sheet uses each service's search */ }
+    if (Object.keys(ln).length) body.items[k].ln = ln; else if (!r.ok) body.poor = true;
+  } catch { body.poor = true; }   // no links: the page uses each service's search
 }
 
 // ---------- people ----------

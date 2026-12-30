@@ -45,7 +45,7 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .nav{display:flex;flex-direction:column;gap:1px}
 .app .nav :is(a,.out,.fam-m){display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:var(--r2);width:100%}
 .app a{color:inherit;text-decoration:none;cursor:default}
-.nav svg{color:var(--accink)}
+.nav svg{color:var(--accink)}.nav svg[width="22"]{margin:-2px}
 .app .nav :is(a,.fam-m){position:relative}.fam-m .sw{margin-right:-2px}.app .fam-t{padding:8px 12px;white-space:nowrap;pointer-events:none}@media(hover:hover){.app .nav .fam-m:hover{background:var(--ctl)}}
 .nav .ct{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}.side .nav .ct{color:inherit;opacity:.8}
 .foot{margin-top:auto}

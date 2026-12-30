@@ -399,9 +399,10 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const email = normEmail(body.email), key = str(body.key);
       // emails cost money and patience: a few a day for one connection, and for one address one a minute and three an hour
       const mayMail = async () => !!env.RESEND_API_KEY && !await tooMuchMail(env, req);
+      if (email && env.RESEND_API_KEY && /^(forgot|resend)$/.test(mm[1]) && await tooMuchMail(env, req)) return fail(SLOW, 429);   // (it's about the connection, so it says nothing of who has an account)
       if (mm[1] === 'forgot') {
         const row = email && await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ?').bind(email).first();
-        if (email && await mayMail() && !await over(env, `m1:${email}`, 1, 60e3) && !await over(env, `m3:${email}`, 3, 36e5) && row) {
+        if (email && env.RESEND_API_KEY && !await over(env, `m1:${email}`, 1, 60e3) && !await over(env, `m3:${email}`, 3, 36e5) && row) {
           const t = rand(32);   // (only while the address is still that account's)
           await env.DB.prepare('INSERT INTO resets (token, user_id, expires) SELECT ?, user_id, ? FROM passwords WHERE user_id = ? AND email = ?').bind(await hashToken(t), now() + 36e5, row.user_id, email).run();
           ctx.waitUntil(post(env, email, 'Reset your Tenner password', resetMail(`${SITE}/account.html#reset=${t}&e=${encodeURIComponent(email)}`)).catch(() => {}));
@@ -429,13 +430,13 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         if (next === wait) { await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').bind(v.user_id, here?.id === v.user_id ? here.token : '').run(); await dropAlerts(env, v.user_id, here?.id === v.user_id ? here.token : ''); }   // a new password: other devices sign in again
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(v.user_id).first();
         if (!u) return fail('That account has been deleted', 404);
-        const token = await newSession(env, v.user_id, req); if (here?.id === v.user_id) { await alertsTable(env); await env.DB.batch([env.DB.prepare('UPDATE pushses SET token = ? WHERE token = ?').bind(await hashToken(token), here.token), env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(here.token)]); }   // (this device has a new one)
+        const token = here?.id === v.user_id && (await env.DB.prepare('UPDATE sessions SET created = ?1, seen = ?1 WHERE token = ?2').bind(now(), here.token).run()).meta.changes ? bearer(req) : await newSession(env, v.user_id, req);   // (this device keeps the one it has: ended, its other requests just then would sign it out)
         if (told) await tell(env, ctx, v.user_id, told, 'email address');
         return ok({ token, user: publicUser(u), verified: v.email });
       }
       if (mm[1] === 'resend') {
         const row = email && await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ?').bind(email).first();
-        if (email && await mayMail() && row && !await isVerified(env, email, row.user_id)) ctx.waitUntil(sendVerify(env, row.user_id, email).catch(() => {}));
+        if (email && env.RESEND_API_KEY && row && !await isVerified(env, email, row.user_id)) ctx.waitUntil(sendVerify(env, row.user_id, email).catch(() => {}));
         return ok({ ok: true });
       }
       if (mm[1] === 'reset') {
@@ -655,7 +656,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     if (err instanceof Bad) return fail(err.message, err.status);
     if (/UNIQUE constraint/.test(err.message || '')) return fail('Busy. Try again in a moment', 409);   // the same thing twice at once: the other one got there first
     // our own messages are for reading; anything the database or the code says isn't
-    if (/^(D1_|SQLITE|CBOR)|JSON|undefined|null|not a function|Invalid|base64|atob/i.test(err.message || '') || err instanceof TypeError || err instanceof SyntaxError || err instanceof RangeError) { console.log(p, err.message); return fail('Something went wrong. Try again', 500); }
+    if (/^(D1_|KV |SQLITE|CBOR|Network connection lost|internal error)|JSON|undefined|null|not a function|Invalid|base64|atob/i.test(err.message || '') || err instanceof TypeError || err instanceof SyntaxError || err instanceof RangeError) { console.log(p, err.message); return fail('Something went wrong. Try again', 500); }
     return fail(err.message || 'Something went wrong');
   }
 }
