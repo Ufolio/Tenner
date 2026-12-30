@@ -21,6 +21,7 @@
     bell: svg('<path d="M9 2.500c2.700 0 4.200 2 4.200 4.600 0 2.800 1.300 3.500 1.300 5.200h-11c0-1.700 1.300-2.400 1.300-5.200C4.800 4.500 6.300 2.500 9 2.500zM7.500 15h3"/>'), data: svg('<path d="M9 2.500v8M5.800 7.500L9 10.700l3.200-3.200M3 12v3h12v-3"/>'), key: svg('<circle cx="7" cy="5.200" r="2.800"/><path d="M1.800 15c.3-3 2.400-4.800 5.200-4.800 1 0 1.900.2 2.700.7"/><circle cx="13.500" cy="9.800" r="2"/><path d="M13.500 11.800v4.400M13.500 14.300h1.600"/>'), x: svg('<path d="M5 5l8 8M13 5l-8 8"/>', 16),
     heart: svg('<path d="M9 15S2.500 11.300 2.500 6.900A3.400 3.400 0 0 1 9 5.500a3.400 3.400 0 0 1 6.500 1.400C15.500 11.300 9 15 9 15z"/>', 16), cup: svg('<path d="M5.500 2.500h7v5a3.500 3.500 0 0 1-7 0zM5.500 4H3v1.200a2.500 2.500 0 0 0 2.700 2.500M12.500 4H15v1.200a2.500 2.500 0 0 1-2.700 2.500M9 11v4M6 15.500h6"/>', 20),
     family: svg('<circle cx="6.500" cy="5.300" r="2.600"/><path d="M1.800 15.200c.2-3.600 1.900-5.300 4.700-5.300 1.200 0 2.200.3 3 .9"/><circle cx="12.900" cy="9.600" r="1.800"/><path d="M9.600 15.200c.2-2.100 1.400-3.200 3.300-3.200s3.100 1.100 3.300 3.200"/>'),
+    insta: svg('<rect x="2.500" y="2.500" width="13" height="13" rx="3.800"/><circle cx="9" cy="9" r="3.100"/><path d="M12.600 5.400v.01"/>'),
     eye: svg('<path d="M1.800 9S4.400 4 9 4s7.200 5 7.200 5-2.600 5-7.200 5S1.800 9 1.800 9z"/><circle cx="9" cy="9" r="2.200"/>'), shut: svg('<path d="M1.800 9S4.400 4 9 4s7.200 5 7.200 5-2.600 5-7.200 5S1.800 9 1.800 9z"/><circle cx="9" cy="9" r="2.200"/><path d="M3 15.500L15 2.500"/>'),
     tick: svg('<path d="M4 9.500l3.500 3.500L14 5.500"/>', 14), plus: svg('<path d="M9 3.500v11M3.500 9h11"/>', 14),
     more: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.400"/><circle cx="8" cy="8" r="1.400"/><circle cx="13" cy="8" r="1.400"/></svg>',
@@ -64,7 +65,8 @@
     return `<div class="sums">${[[m.films, m.films === 1 ? 'film watched' : 'films watched'], [m.eps, m.eps === 1 ? 'episode watched' : 'episodes watched'], [m.hours, m.hours === 1 ? 'hour watched' : 'hours watched'], [m.saved, 'on your Watchlist']].map(([n, w]) => `<div><b>${(+n || 0).toLocaleString('en-GB')}</b><span class="dim">${w}</span></div>`).join('')}</div>${m.genres.length ? `<div class="favs">${bars('Favourite Genres', m.genres, (g) => `<span class="cp">${esc(g.replace(' & ', ' and '))}</span>`)}${bars('Where You Watch Most', m.on, service)}</div>` : '<p class="dim">Mark what you’ve watched, or tick off episodes, and your favourites build up here.</p>'}`;
   };
   const family = () => { const on = window.tnStore?.get('tenner-lock') === '1'; return `<button type="button" class="fam-m" role="switch" aria-checked="${on}" data-a="lock" data-v="" aria-describedby="fam-tip">${I.family}<span>Family Mode</span><span class="sw"></span></button>`; };
-  const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}<a href="about.html"${/^(about|contact)$/.test(now) ? ' aria-current="page"' : ''}>${I.about}About</a>${family()}`;
+  const INSTA = 'https://www.instagram.com/tenner.stream/';   // Tenner's own account
+  const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}<a href="about.html"${/^(about|contact)$/.test(now) ? ' aria-current="page"' : ''}>${I.about}About</a><a href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>${family()}`;
   const nav = (now) => { const c = count(); return pages().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join(''); };
   // the buttons at the end of a named line say what they're for: Remove isn't enough when it's one of three. n is the line's name, b its buttons
   const named = (n, b) => b.replace(/>([^<>]+)<\/button>/g, (m, l) => { const w = l.replace('…', ''); n = n.replace(/<[^>]*>/g, ''); return ` aria-label="${n.toLowerCase().startsWith(w.toLowerCase()) ? n : `${w}: ${n}`}"${m}`; });
@@ -86,7 +88,7 @@
     return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
-  window.tnFrame = { back, ico, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
+  window.tnFrame = { INSTA, back, ico, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {

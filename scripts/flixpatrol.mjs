@@ -1,6 +1,6 @@
 // FlixPatrol's daily UK Top 10s, by service: what's really being watched, from the services' own Top 10s. Paid for (their Start plan),
 // and shown with their permission as long as they're credited with a link, so every chart from here says so on the site.
-// The plan allows about 1,000 calls a month, so each service is asked for a few times a day until that day's chart is in, and never past
+// The plan allows about 1,000 calls a month, so each service is asked for a few times a day until that day's chart is in, two or three times more as it's put right, and never past
 // the caps below (every six hours is four times a day for six services, inside the 29, so a chart that comes late in the day is still found). The answers are kept in data/flixpatrol.json. Whatever's missing, late or odd, Tenner's own way of ranking stands in.
 const API = 'https://api.flixpatrol.com/v2', V = 2, A_DAY = 29, A_MONTH = 900;   // (29 a day is under the 900 in the longest month, so there's always some left for its last days)
 // their number for each service, checked against its name before it's trusted
@@ -52,7 +52,11 @@ export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn 
     throw Object.assign(new Error('it didn’t accept the key'), { stop: 1 });
   };
   const url = (path, q = {}) => `${API}/${path}?${new URLSearchParams(q)}`, said = [];
-  const due = Object.keys(CO).filter((k) => { const c = out.charts[k], since = (now - (Date.parse(out.tried[k]) || 0)) / 3600e3; return c?.at?.tv === today && c.at.movie === today ? false : since >= (c ? 6 : out.ids[k] === 0 ? 168 : out.ids[k] ? 24 : 3) - .2; });
+  // the day's chart is put right after it first comes out: most by mid-morning, and Netflix's, a first draft until then, twice in the
+  // afternoon. So a chart that's in is asked for again once after each of these times (UTC)
+  const settled = (k) => Math.max(0, ...[10.75, ...(k === 'netflix' ? [14.75] : []), 16.75].map((h) => Date.parse(new Date(now).toISOString().slice(0, 10)) + h * 3600e3).filter((t) => t <= now));
+  const early = now % 864e5 < 5.75 * 3600e3;   // the day's charts aren't out yet
+  const due = Object.keys(CO).filter((k) => { const c = out.charts[k], since = (now - (Date.parse(out.tried[k]) || 0)) / 3600e3; return c?.at?.tv === today && c.at.movie === today ? (Date.parse(out.tried[k]) || 0) < settled(k) : c && early ? false : since >= (c ? 6 : out.ids[k] === 0 ? 168 : out.ids[k] ? 24 : 3) - .2; });
   if (due.length) try {
     if (!out.ids.uk) {
       const l = (await ask(url('countries', { 'code[eq]': 'GB' }))).data, c = (Array.isArray(l) ? l : []).map(open).find((x) => x.code === 'GB' || x.name === 'United Kingdom');
