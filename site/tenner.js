@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.34';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.35';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -360,7 +360,8 @@
 
   // ---------- pieces ----------
   const im = (src, cls = '') => `<img ${cls ? `class="${cls}" ` : ''}src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
-  const ps = (t, w = 'w342', n = 0) => `<span class="ps">${t.img ? im(IMG + w + t.img) : `<b>${esc(t.title)}</b>`}${n ? `<span class="rk">${n}</span>` : ''}</span>`;
+  const oneX = devicePixelRatio <= 1.1 && screen.width <= 2100, CARD = oneX ? 'w185' : 'w342', WIDE = oneX ? 'w500' : 'w780';   // the sizes posters and wide cards are fetched at: smaller on an ordinary screen, which can't show any more
+  const ps = (t, w = CARD, n = 0) => `<span class="ps">${t.img ? im(IMG + w + t.img) : `<b>${esc(t.title)}</b>`}${n ? `<span class="rk">${n}</span>` : ''}</span>`;
   const badge = (t, on) => { const k = t.s.includes(on) ? on : best(t); return k ? im(ico(k), 'ico') : ''; };
   // every service it's on, your own first (or on: the one its words name)
   const everyOn = (t, on) => { const own = order(); return [...nowAt(t)].sort((a, b) => (b === on) - (a === on) || own.includes(b) - own.includes(a) || S.findIndex((x) => x[0] === a) - S.findIndex((x) => x[0] === b)); };
@@ -370,7 +371,7 @@
   const act = (a, v) => `data-a="${a}"${v === undefined ? '' : ` data-v="${esc(v)}"`}`;
   const breaks = (x) => String(x).replace(/^(\S+) (?=\S+ )/, '$1\u00a0').replace('Sci-', 'Sci-\u2060').replace('Documentary', 'Docu\u00admentary');   // words on a small card: they break where they read best, never mid-word
   // o.on: the service its date is for, so no other's icon stands beside it
-  const cardOf = (t, o = {}) => t ? `<a class="card" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${ps(t, 'w342', o.n)}<span class="cap"><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${marks(t, '', o.on, 1)}<span>${esc(breaks((o.sub ?? (t.soon ? when(t.soon) : '')) || t.g[0] || W[t.type]))}</span></span></span></span></a>` : '';
+  const cardOf = (t, o = {}) => t ? `<a class="card" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${ps(t, CARD, o.n)}<span class="cap"><span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${marks(t, '', o.on, 1)}<span>${esc(breaks((o.sub ?? (t.soon ? when(t.soon) : '')) || t.g[0] || W[t.type]))}</span></span></span></span></a>` : '';
   const move = (m) => !P.moves || !m ? '' : m === 'new' ? '<span class="mv">New</span>' : `<span class="mv ${m > 0 ? 'up' : 'dn'}" role="img" aria-label="${m > 0 ? 'Up' : 'Down'} ${Math.abs(m)}" title="${m > 0 ? 'Up' : 'Down'} ${Math.abs(m)}"><i>${m > 0 ? '▲' : '▼'}</i>${Math.abs(m)}</span>`;
   const row = (t, o = {}) => `<a class="li" data-k="${esc(t.k)}" href="?t=${esc(t.k)}" ${act('go', '?t=' + t.k)}>${o.n ? `<span class="no">${o.n}</span>` : ''}${ps(t, 'w154')}<span class="cp"><span class="nm">${esc(t.title)}</span><span class="sb">${o.sub || `<span>${esc([o.n ? '' : W[t.type], t.g[0], t.year].filter(Boolean).join(', '))}</span>`}</span></span><span class="rt">${move(o.mv)}${!o.n && P.ratings !== false && t.r ? `<span>★ ${t.r.toFixed(1)}</span>` : ''}</span></a>`;
   const seg = (a, now, arr, label) => `<div class="seg" role="group" aria-label="${label}">${arr.map(([v, n]) => `<button type="button" ${act(a, v)} aria-pressed="${now === v}">${n}</button>`).join('')}</div>`;
@@ -517,7 +518,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     return (pinned() && week.find((x) => x.k === PIN.k)) || top || arrived().find((x) => x.t.bd);
   }
   const chip = (d) => `<span class="dchip"><b>${+d.slice(8)}</b>${MONTH.format(new Date(d + 'T12:00Z'))}</span>`;
-  const landed = (x) => `<a class="lnd" data-k="${esc(x.k)}" href="?t=${esc(x.k)}" ${act('go', '?t=' + x.k)}>${x.t.bd || x.t.img ? im(`${IMG}w780${x.t.bd || x.t.img}`) : ''}<span class="cp"><b>${esc(x.t.title)}</b><span>${marks(x.t, '', x.on, 1)}<span>${esc([when(x.date), x.season > 1 ? `Season ${x.season}` : x.t.g[0]].filter(Boolean).join(', '))}</span></span></span></a>`;
+  const landed = (x) => `<a class="lnd" data-k="${esc(x.k)}" href="?t=${esc(x.k)}" ${act('go', '?t=' + x.k)}>${x.t.bd || x.t.img ? im(`${IMG}${WIDE}${x.t.bd || x.t.img}`) : ''}<span class="cp"><b>${esc(x.t.title)}</b><span>${marks(x.t, '', x.on, 1)}<span>${esc([when(x.date), x.season > 1 ? `Season ${x.season}` : x.t.g[0]].filter(Boolean).join(', '))}</span></span></span></a>`;
   const dated = (x) => `<div class="due">${cardOf(x.t, { on: x.on, sub: x.season > (x.gone ? 0 : 1) ? `Season ${x.season}` : x.t.g[0] || W[x.t.type] })}${chip(x.date)}</div>`;
   // one row that See All opens out into every title
   const opens = (id, name, l, face) => { if (!l.length) return ''; const all = s.whole.includes(id), more = `<button type="button" class="link" ${act('whole', id)} aria-expanded="${all}" aria-label="${all ? 'Show Less' : 'See All'}: ${name}">${all ? 'Show Less' : 'See All'}</button>`;
@@ -1333,7 +1334,7 @@ ${all}</div>`;
     return out.length ? out : null;
   };
   const app = $('#app'), side = $('.side'), topEl = $('.top'), body = $('.body'), tabs = $('.tabs'), glows = $('.glows'), live = $('.live');
-  let queued = 0, drawnFor = '';
+  let queued = 0, drawnFor = '', drawnAt = 0;
   const draw = () => { if (!queued) { queued = 1; const run = () => { if (queued) { queued = 0; paintAll(); } }; if (document.hidden) setTimeout(run); else { requestAnimationFrame(run); } } };
   const now = () => { queued = 0; paintAll(); };
   // from one of a phone's charts to the next, moving as the search area does: titles in both charts glide to
@@ -1435,7 +1436,8 @@ ${all}</div>`;
     const tx = !calm() && drawnFor !== 'title' && layOn === s.view && $('.hero .tx:not(.bye)', body), off = tx && getComputedStyle(tx).opacity, main = body.firstElementChild;
     const moved = s.view === 'watchlist' && drawnFor === s.view && !calm() ? flow('.qr,.grid>.card,.due', true) : null;
     paint(body, sound(() => V[s.view](h))); opening = false;
-    if (body.firstElementChild !== main) body.querySelectorAll('.hero .bg,.hero .tx,.hero .lg,.hero .tx .on,.page>.shelf').forEach((x) => x.getAnimations().forEach((a) => a.finish()));   // a new page fades in whole: what's on it already doesn't fade again by itself
+    drawnAt ||= performance.now();
+    if (body.firstElementChild !== main || performance.now() - drawnAt < 700) body.querySelectorAll('.hero .bg,.hero .tx,.hero .lg,.hero .tx .on,.page>.shelf').forEach((x) => x.getAnimations().forEach((a) => a.finish()));   // a new page fades in whole: what's on it already doesn't fade again by itself. Nor does a visit's first, over its placeholder: Home's picture is up as soon as it's here
     if (f && !f.isConnected) ((f.dataset.a && $(`[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v || '')}"]`, body)) || body).focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) });   // what you were on was drawn again
     moved?.();
     if (off && !tx.isConnected && main.isConnected && $('.hero', main)) {   // the splash's old words fade as the new ones come
@@ -1570,7 +1572,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
       kind: () => s.cine.endsWith('soon') ? 'soon' : 'hot', from: () => history.state?.reel || '', at: (k) => { if (s.cine) try { history.replaceState({ ...history.state, reel: k, genre: s.genre }, ''); } catch {} }, stamp: () => [loadedAt, settledData, !data.titles, !data.new, mine, locked, s.kind, s.genre].join('|'),
       empty: () => settledData && (!data.titles || (s.cine.endsWith('soon') && !data.new)) ? none('Tenner Couldn’t Load', 'Check your connection, then try again.', btn('reload', 'Try Again')) : settledData ? none('No Trailers Here', locked ? 'Family Mode only shows titles rated U or PG, and none here has a trailer yet.' : inWay() ? `Nothing with a trailer fits ${inWay()}.` : 'Nothing here has a trailer yet.', wayOut()) : '<div class="gh"></div>' }));
   });
-  const trailerOf = (t) => `<a class="lnd trl" data-k="${esc(t.k)}" href="#trailers" ${act('reel', t.k)} aria-label="Play the trailer for ${esc(t.title)}">${im(`${IMG}w780${t.bd}`)}<i class="pl">${I.play}</i><span class="cp"><b>${esc(t.title)}</b><span>${marks(t, '', placed(t)[1])}<span>${esc(claim(t))}</span></span></span></a>`;
+  const trailerOf = (t) => `<a class="lnd trl" data-k="${esc(t.k)}" href="#trailers" ${act('reel', t.k)} aria-label="Play the trailer for ${esc(t.title)}">${im(`${IMG}${WIDE}${t.bd}`)}<i class="pl">${I.play}</i><span class="cp"><b>${esc(t.title)}</b><span>${marks(t, '', placed(t)[1])}<span>${esc(claim(t))}</span></span></span></a>`;
   const A = {
     reel(k) { go('#trailers'); history.replaceState({ ...history.state, reel: k }, ''); }, reelOf(v) { history.replaceState({ ...history.state, reel: '' }, '', `${base()}#trailers${v === 'soon' ? '/soon' : ''}`); route(); draw(); },
     pin: (v) => say(v), short(v) { s.time = 90; s.mode = 'time'; s.who = 'me'; go(v); }, go: (v) => go(v), back, mate(id) { if (id === s.face) return; history.replaceState({ ...history.state, py: 0 }, '', `${base()}?p=${id}`); route(); draw(); },   // in place, so closing still closes

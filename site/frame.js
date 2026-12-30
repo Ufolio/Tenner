@@ -5,7 +5,8 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // outside words in the site's own quotes and apostrophes: ’90s, ‘’Allo ’Allo!’, 5′11″
   const curl = (s) => /['"]/.test(s) ? s.replace(/''/g, '"').replace(/(\d)'(\s?\d{1,2})"/g, '$1′$2″').replace(/(^|[\s([{—–/‘'-])"/g, '$1“').replace(/"/g, '”').replace(/(^|[^\p{L}\d])'(?=(\d0s|til|tis|twas|em|cause|allo|ave|bout|n)(?![\p{L}\d])|\d\d(?!['\p{L}\d]|[^']*\S'(?![\p{L}\d])))/giu, '$1’').replace(/(^|[\s([{—–/“-])'(?=\S)/g, '$1‘').replace(/'/g, '’') : s;
-  const UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), XMAS = () => { const [, m, d] = UK.format(new Date(Date.now() + 6e4)).split('-').map(Number); return m === 12 && d <= 26; };   // Christmas goes at 23:59 on Boxing Day, UK time, and is back on 1 December
+  let xAt, xmas;   // (worked out once a minute)
+  const UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), XMAS = () => { const t = Math.floor(Date.now() / 6e4); if (t !== xAt) { const [, m, d] = UK.format(new Date((t + 1) * 6e4)).split('-').map(Number); xAt = t; xmas = m === 12 && d <= 26; } return xmas; };   // Christmas goes at 23:59 on Boxing Day, UK time, and is back on 1 December
   const svg = (p, z = 18) => `<svg width="${z}" height="${z}" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const GRID = '<rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.500"/><rect x="10" y="2.500" width="5.500" height="5.500" rx="1.500"/><rect x="2.500" y="10" width="5.500" height="5.500" rx="1.500"/><rect x="10" y="10" width="5.500" height="5.500" rx="1.500"/>';
   const I = {
