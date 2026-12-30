@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.37';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.38';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -211,9 +211,12 @@
   const small = matchMedia('(max-width: 760px)');   // a phone: Settings is a sheet over the page you're on
   const touch = matchMedia('(hover: none)');
   let under = '', shown = null;   // shown: the address of the page itself. A person opens over it, and it stays just as it was
-  const urlOf = () => location.search + location.hash;
+  // the charts have addresses of their own (tenner.stream/netflix, and /top10 for the UK's: site-worker/index.js), which here count as #top10/netflix and #top10
+  const urlOf = () => { const p = location.pathname.split('/').pop(); return location.search + location.hash || (p === 'top10' ? '#top10' : NAME[p] ? `#top10/${p}` : ''); };
+  const addr = (to) => { const m = /^#top10(?:\/(\w+))?$/.exec(to); return base() + (!m ? to : !m[1] ? 'top10' : NAME[m[1]] ? m[1] : to); };
   // reads the address. True if only the popup changed, and the page beneath it is the one already there
   let routed = 0; function route() { routed = Date.now();
+    { const a = addr(urlOf()); if (a !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', a); }   // (an old link, or one that opened from a chart's page)
     const who = new URLSearchParams(location.search).get('p'), was = s.face; s.face = /^\d{1,9}$/.test(who || '') ? who : '';
     if (s.face) s.more = false; const at = s.face ? String(history.state?.on || '') : urlOf(); if (at === shown && (s.face || was)) { s.sheet = false; s.menu = ''; return true; }
     shown = at; const cut = at.indexOf('#'), t = new URLSearchParams(cut < 0 ? at : at.slice(0, cut)).get('t'); let h = cut < 0 ? '' : at.slice(cut + 1); if (h.startsWith('q=')) h = h.replace(/\+/g, ' ');   // (a real plus comes as %2B)
@@ -234,7 +237,7 @@
     if (h === 'discover') { s.view = 'tonight'; s.mode = 'deck'; return; }
     if (/^top10(\/|$)/.test(h)) { if (s.view !== 'top10') s.show = history.state?.show || s.show; else history.replaceState({ ...history.state, show: s.show }, ''); }   // Shows or Films: Back or a reload brings back what the page was on, and from chart to chart it carries over
     if (h.startsWith('top10/')) {
-      const [, v, w] = h.split('/'), k = S.some(([x]) => x === v) ? v : 'all'; if (w) { s.show = w === 'films' ? 'movie' : 'tv'; s.spot = s.day = ''; history.replaceState({ ...history.state, show: s.show }, '', `${base()}#top10/${v}`); shown = urlOf(); }   // Home's See All says which, in a new tab too
+      const [, v, w] = h.split('/'), k = S.some(([x]) => x === v) ? v : 'all'; if (w) { s.show = w === 'films' ? 'movie' : 'tv'; s.spot = s.day = ''; history.replaceState({ ...history.state, show: s.show }, '', addr(`#top10/${v}`)); shown = urlOf(); }   // Home's See All says which, in a new tab too
       if (k !== s.svc) s.spot = ''; s.view = 'top10'; s.svc = k; return;
     }
     if (h === 'top10') s.svc = '';
@@ -253,7 +256,7 @@
   function go(to, y = 0) {   // to: '#new', '?t=m603', ''
     place(); goal = 0; const from = history.state?.n || 0, on = s.face ? history.state?.on || '' : urlOf(); if (!s.sheet && !s.cine) under = location.href;
     if (!s.face) shown = on;   // what you've typed or picked since is part of the page
-    if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, show: s.show, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', base() + to);
+    if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, show: s.show, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', addr(to));
     const was = s.view, same = route() || !!s.cine; if (!s.sheet && !same) { if (!s.hall) s.genre = ''; repick(); arm(); opening = !y && s.view !== was; } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); if (to === on) place(); }
   }
   const came = history.length > 1 && document.referrer.startsWith(`${location.origin}/list`);   // worked out as the page opens: a new tab has nothing behind it
@@ -383,7 +386,7 @@
   const watchBtn = (w) => w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : '';   // w: what watch() gives, or nothing if there's no way to
   const sw = (a, v, name, onn, note) => `<button type="button" class="li" role="switch" aria-checked="${!!onn}" ${act(a, v)}><span class="cp">${name}${note ? `<span class="dim nt">${note}</span>` : ''}</span><span class="sw"></span></button>`;
   const none = (h, p, b = '', top = 0) => `<div class="none"><h2${top ? ' role="heading" aria-level="1"' : ''}>${h}</h2>${p ? `<p class="dim">${p}</p>` : ''}${b}</div>`;
-  const shelf = (name, items, o = {}) => items.length ? `<section class="shelf ${o.c || ''}${o.line || name.length > 18 ? ' tall' : ''}" data-k="${esc(o.id || name)}-${mine}"><div class="hd">${o.line ? `<div class="ttl"><h2>${esc(name)}</h2>${o.line}</div>` : `<h2>${esc(name)}</h2>`}<div class="r"><div class="arr">${btn('left', I.prev, { c: 'sq', al: 'Scroll back', say: `Scroll back: ${name}` })}${btn('right', I.next, { c: 'sq', al: 'Scroll forward', say: `Scroll forward: ${name}` })}</div>${o.all ? `<a class="link" href="${o.all}" ${act(o.do || 'go', o.all)} aria-label="${esc(`${o.see || 'See All'}: ${o.say || name}`)}">${o.see || 'See All'}</a>` : ''}${o.more || ''}</div></div><div class="row">${items.join('')}</div></section>` : '';
+  const shelf = (name, items, o = {}) => items.length ? `<section class="shelf ${o.c || ''}${o.line || name.length > 18 ? ' tall' : ''}" data-k="${esc(o.id || name)}-${mine}"><div class="hd">${o.line ? `<div class="ttl"><h2>${esc(name)}</h2>${o.line}</div>` : `<h2>${esc(name)}</h2>`}<div class="r"><div class="arr">${btn('left', I.prev, { c: 'sq', al: 'Scroll back', say: `Scroll back: ${name}` })}${btn('right', I.next, { c: 'sq', al: 'Scroll forward', say: `Scroll forward: ${name}` })}</div>${o.all ? `<a class="link" href="${o.all.replace(/^#top10\/(\w+)\/shows$/, (m, k) => k === 'all' ? 'top10' : k)}" ${act(o.do || 'go', o.all)} aria-label="${esc(`${o.see || 'See All'}: ${o.say || name}`)}">${o.see || 'See All'}</a>` : ''}${o.more || ''}</div></div><div class="row">${items.join('')}</div></section>` : '';
   const splashWait = `<main class="home" data-k="wait"><section class="hero gh"></section><div class="page" aria-hidden="true">${[1, 2].map(() => `<section class="shelf"><div class="hd"><span class="gh" style="width:130px;height:18px"></span></div><div class="row">${'<span class="card"><span class="ps gh"></span></span>'.repeat(9)}</div></section>`).join('')}</div></main>`;
 
   // ---------- the Watchlist on computers: how long it'll take, then what's next, in the order you've put it ----------
@@ -1365,7 +1368,7 @@ ${all}</div>`;
   function toChart(v) {   // from one chart to another, on the same page
     if (!s.svc) { go(`#top10/${v}`); history.replaceState({ ...history.state, top: 1 }, ''); return; }
     if (v === 'all' && history.state?.top) { history.back(); return; }   // back where it started, not another copy of it
-    const l = ['all', ...SVCS()], way = l.indexOf(v) < l.indexOf(tenKey()) ? -1 : 1; pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', `${base()}#top10/${v}`); shown = urlOf(); now(); toTop(); }, way);
+    const l = ['all', ...SVCS()], way = l.indexOf(v) < l.indexOf(tenKey()) ? -1 : 1; pour(() => { s.svc = v; s.spot = ''; history.replaceState(history.state, '', addr(`#top10/${v}`)); shown = urlOf(); now(); toTop(); }, way);
   }
   // A page's headline glides up into the strip as you scroll, shrinking as it goes, and back down to its place. The words you see are
   // the strip's own (.tt), put in their place at every scroll (Safari's scroll timelines lose their place as a page grows, and left them
@@ -1450,7 +1453,7 @@ ${all}</div>`;
     paint(tabs, tabsOf(tab)); tuck();
     toastIt();
     if (peekAt) { if (peekAt.a.isConnected && T.get(peekAt.k)) { paint(peekEl, sound(() => peekOf(peekAt.k), () => '')); keep(); } else peekHide(); }
-    sheet.paint(); whos.paint(); mateSeen(); filt.paint(); if (s.cine) theReel().then((r) => { if (s.cine) r.show(); }, () => {}); else cine?.hide(); const t = s.cine ? 'Trailer Reel' : s.sheet ? 'Settings' : s.face ? asked.get(`/person/${s.face}`)?.d?.name : s.view === 'title' ? fits(T.get(s.id) || {}) && T.get(s.id)?.title : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : s.hall && s.genre ? s.genre : s.view === 'collections' ? 'Collections' : s.view === 'collection' ? setOf.get(s.set)?.name : s.q ? `Results for ${s.q}` : s.view === 'top10' && s.svc ? tenName(tenKey(), s.show || s.kind || 'tv') : pages().find(([k]) => k === s.view)?.[1];
+    sheet.paint(); whos.paint(); mateSeen(); filt.paint(); if (s.cine) theReel().then((r) => { if (s.cine) r.show(); }, () => {}); else cine?.hide(); const t = s.cine ? 'Trailer Reel' : s.sheet ? 'Settings' : s.face ? asked.get(`/person/${s.face}`)?.d?.name : s.view === 'title' ? fits(T.get(s.id) || {}) && T.get(s.id)?.title : s.view === 'home' ? '' : s.view === 'settings' ? 'Settings' : s.hall && s.genre ? s.genre : s.view === 'collections' ? 'Collections' : s.view === 'collection' ? setOf.get(s.set)?.name : s.q ? `Results for ${s.q}` : s.view === 'top10' ? `${tenName(tenKey(), s.show || s.kind || 'tv')}${tenKey() === 'all' ? '' : ' in the UK'}` : pages().find(([k]) => k === s.view)?.[1];
     const name = t || (/^(title|collection)$/.test(s.view) && $('.none h2', body)?.textContent);   // (a link to something that's gone says so)
     document.title = name ? `${name} · Tenner` : 'Tenner: The UK’s Top 10 Shows and Films';
     if (!rest) watchEnd(); inRow();

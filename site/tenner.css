@@ -890,3 +890,5 @@ html .app .notch{background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,v
 @media(max-width:760px){.app .pop{height:44px;margin-block:-4px!important;border-block:4px solid transparent;border-radius:8px/12px;background-clip:padding-box}}
 @media(max-width:300px){.lock .dim{display:none}.find{overflow:hidden}}   /* (a phone zoomed right in) */
 @media(prefers-reduced-transparency:reduce){.tt.capt b:before{background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* a chart as the server writes it, for search engines and anyone without JavaScript (site-worker/index.js) */
+.js .plain{display:none}.plain{padding:88px var(--m) 40px;max-width:760px}.plain ol{padding-left:24px;margin:8px 0 24px}.plain li{margin:12px 0}.plain nav{display:flex;flex-wrap:wrap;gap:8px 16px}

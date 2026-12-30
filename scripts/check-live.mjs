@@ -25,6 +25,11 @@ await Promise.all([
     ok(got === want, `site is serving ${got} (this version is ${want})`);
     ok(!/@@|<{7}|>{7}|\|{7}/.test(await text(`${SITE}/tenner.css`)), 'nothing stray in the stylesheet');   // a browser drops the whole rule after it
   }),
+  part('chart pages', async () => {   // each chart's own address, with today's ten written in for Google
+    const l = ['top10', 'netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'free'], map = await text(`${SITE}/sitemap.xml`);
+    const bad = (await Promise.all(l.map(async (k) => { const t = await text(`${SITE}/${k}`).catch(() => ''); return t.includes(`rel="canonical" href="${SITE}/${k}"`) && (t.match(/<li><a href="\/\?t=/g) || []).length > 9 && !/noindex/.test(t) && map.includes(`${SITE}/${k}<`) ? '' : k; }))).filter(Boolean);
+    ok(!bad.length, bad.length ? `chart pages without their chart, or missing: ${bad.join(', ')}` : `all ${l.length} chart pages have today’s chart written in`);
+  }),
   part('how fast it opens', async () => {   // by weight, as a time swings with the computer it's taken on. What's fetched before Home is drawn, then the rest of a first visit; both squeezed, as they travel
     const kb = async (l) => (await Promise.all(l.map(async (f) => gzipSync(await text(`${SITE}/${f}`)).length))).reduce((a, b) => a + b, 0) / 1024;
     const [first, rest] = await Promise.all([kb(['', 'tenner.css', ...['tenner', 'store', 'frame', 'search', 'links'].map((f) => `${f}.js`), ...['trending', 'featured', 'browse'].map((f) => `data/${f}.json`)]), kb(['browse-more', 'titles', 'new', 'picks', 'honours', 'trakt', 'cinema', 'prices'].map((f) => `data/${f}.json`))]);

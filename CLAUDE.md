@@ -235,6 +235,12 @@ Run `node scripts/check-live.mjs` once the push is out, and `node scripts/check-
 (`charts.yml` on `main`) is on and succeeding, and that every chart and data file is fresh and full. Anything that FAILs gets fixed
 before the update is called done. A new data file or automatic job gets a line in that script.
 
+## Being found: each chart has its own address
+`tenner.stream/top10`, `/netflix`, `/disney`, `/prime`, `/hbomax`, `/paramount`, `/appletv`, `/now`, `/discovery`, `/free` (`CHARTS` in `site-worker/index.js`). Google ignores what's after a #,
+so the server sends the usual page with that chart's name, description and today's ten written into it (`.plain`, hidden once scripts run), from `trending.json`, as the page itself reads. In
+`tenner.js` these count as `#top10/netflix` and so on: `urlOf` reads them, `addr` writes them, and old # links turn into them. Still one Top 10 page: nothing looks different. A new service needs
+adding to `CHARTS`, `sitemap.xml` and `check-live.mjs`. FlixPatrol's credit is in the written version too.
+
 ## If an update goes wrong: undo it
 - **The site:** `bash scripts/undo.sh 3.99.34 3.99.38` (the update to go back to, then a new, higher version number). It makes a commit on top of
   what's live with that update's code and today's charts; check it, then `git push origin HEAD:live-site`. Live in a few minutes. Never force-push

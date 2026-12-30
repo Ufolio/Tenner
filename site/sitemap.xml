@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://tenner.stream/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://tenner.stream/top10</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/netflix</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/disney</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/prime</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/hbomax</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/paramount</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/appletv</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/now</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/discovery</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/free</loc><changefreq>daily</changefreq></url>
   <url><loc>https://tenner.stream/about.html</loc></url>
   <url><loc>https://tenner.stream/contact.html</loc></url>
   <url><loc>https://tenner.stream/legal.html</loc></url>
