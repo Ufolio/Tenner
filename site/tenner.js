@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.56';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.57';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -545,17 +545,18 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   function bul() {
     const l = s.genre ? [] : bulletin(); if (l.length < 2) return ''; const n = s.bul %= l.length, off = s.still || calm(), d = new Date(`${iso(made)}T12:00Z`);
     return `<section class="bul" data-k="bul" aria-label="Chart Bulletin"${bulH ? ` style="--h:${bulH}px"` : ''}>${bulPic(l[n].t)}<div class="bsay"><div class="bhd"><h2>Chart Bulletin</h2><span>${mine.length === 1 ? `${NAME[mine[0]]}, ` : ''}${WEEKDAY.format(d)} ${DATE.format(d)}</span></div>
-<ol>${l.map(({ t, line }, i) => `<li data-k="bl-${i}" class="${i === n ? 'on' : i === (n + 1) % l.length ? 'nx' : ''}"><a href="?t=${t.k}" ${act('bul', i)} data-bd="${esc(t.k)}"${i === n ? ' aria-current="true"' : ''}><b>${told(line)}.</b><small>${esc(gist(t))}</small></a></li>`).join('')}</ol></div>${less.matches ? '' : btn('pause', off ? I.play : I.pause, { c: 'sq', al: off ? 'Play' : 'Pause' })}</section>`;
+<ol>${l.map(({ t, line }, i) => `<li data-k="bl-${i}" class="${i === n ? 'on' : i === (n + 1) % l.length ? 'nx' : ''}"><a href="?t=${t.k}" ${act('bul', i)} data-bd="${esc(t.k)}"${i === n ? ' aria-current="true"' : ''}><b>${told(line)}.</b><small>${esc(gist(t))}</small></a></li>`).join('')}</ol></div>${small.matches ? `<div class="bdots" role="group" aria-label="Bulletins">${l.map((_, i) => `<button type="button" ${act('blt', i)} aria-pressed="${i === n}" aria-label="Bulletin ${i + 1} of ${l.length}"><i></i></button>`).join('')}</div>` : ''}<div class="bgo">${small.matches ? '' : btn('flick', I.prev, { v: -1, c: 'sq', al: 'Previous bulletin' })}${less.matches ? '' : btn('pause', off ? I.play : I.pause, { c: 'sq', al: off ? 'Play' : 'Pause' })}${small.matches ? '' : btn('flick', I.next, { v: 1, c: 'sq', al: 'Next bulletin' })}</div></section>`;
   }
-  const midway = (l) => { l = l.filter(Boolean); l.splice(Math.ceil(l.length / 2), 0, bul()); return l; };   // the owner's place for it: halfway down Home, to break the rows up
+  const midway = (l) => { l = l.filter(Boolean); l.splice(Math.max(2, Math.ceil(l.length / 2) - 1), 0, bul()); return l; };   // the owner's place for it: a row above halfway down Home, to break the rows up
   const lightUp = (l, n) => l.forEach((x, i) => { x.className = i === n ? 'on' : i === (n + 1) % l.length ? 'nx' : ''; if (i === n) x.firstChild.setAttribute('aria-current', 'true'); else x.firstChild.removeAttribute('aria-current'); });
   function bulFit() {   // measured once for each day's words and each width
     const el = $('.bul', body), ol = el && $('ol', el), id = ol ? innerWidth + ol.textContent : ''; if (!ol || id === bulFor) return; bulFor = id;
     const l = [...ol.children]; bulH = 0; l.forEach((x, i) => { lightUp(l, i); bulH = Math.max(bulH, Math.ceil(ol.getBoundingClientRect().height)); }); lightUp(l, s.bul); el.style.setProperty('--h', `${bulH}px`);
   }
-  function bulTo(n) {
-    const el = $('.bul', body), l = el ? [...el.querySelectorAll('li')] : []; if (!l[n] || n === s.bul) return; bulArm();
-    const at = () => l.map((x) => x.getClientRects().length ? x.firstChild.firstChild.getBoundingClientRect() : null), was = !calm() && at(), old = s.bul; s.bul = n; lightUp(l, n);
+  function bulTo(n, dir = 0, by = 0) {   // dir: the way it was flicked (-1 back, 1 on); by: whether a person did it, who gets longer before it moves on again
+    const el = $('.bul', body), l = el ? [...el.querySelectorAll('li')] : []; if (!l[n] || n === s.bul) return; bulArm(by ? 2 : 1); el.querySelectorAll('.bdots button').forEach((x, i) => x.setAttribute('aria-pressed', i === n));
+    const slide = dir && small.matches, at = () => l.map((x) => x.getClientRects().length ? x.firstChild.firstChild.getBoundingClientRect() : null), was = !calm() && !slide && at(), old = s.bul; s.bul = n; lightUp(l, n);
+    if (slide && !calm()) l[n].animate([{ opacity: 0, transform: `translateX(${dir * 56}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
     if (was) { const is = at(), o = { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' };
       l.forEach((x, i) => { const a = was[i], b = is[i], w = x.firstChild.firstChild; if (!b) return; if (!a) { x.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], o); return; } const z = i === n ? .72 : i === old ? 1.3 : 1; if (a.top !== b.top || z !== 1) w.animate([{ transform: `translateY(${a.top - b.top}px) scale(${z})`, ...z !== 1 && { opacity: .35 } }, { transform: 'none' }], o); });
       l[n].firstChild.lastChild.animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1 }], { duration: 700 }); }
@@ -566,7 +567,8 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     const el = s.view === 'home' && !(s.sheet || s.filt || s.face || s.still || s.menu || calm() || document.hidden) && $('.bul', body); if (!el || el.matches(':hover') && !touch.matches || el.contains(document.activeElement)) return;
     const r = el.getBoundingClientRect(); const on = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) > r.height * .6, was = bulOn; bulOn = on; if (on && was) bulTo((s.bul + 1) % el.querySelectorAll('li').length);   // (not the moment you scroll to it)
   }
-  const bulArm = () => { clearInterval(bulT); bulT = setInterval(bulTurn, 6500); }; bulArm();
+  const bulArm = (n = 1) => { clearTimeout(bulT); bulT = setTimeout(() => { bulArm(); bulTurn(); }, n * 1e4); }; bulArm();
+  const flick = (d) => { const n = $('.bul', body)?.querySelectorAll('li').length; if (n) bulTo((s.bul + d + n) % n, d, 1); };
 
   // the title in the spotlight, on Tonight and Browse. Its X puts it away on this device until there's another
   const bandId = (t) => `${t.k} ${PIN.from}`;
@@ -1666,7 +1668,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     kind(v) { s.kind = v; st.put('tenner-kind', v || 'both'); refilter(); }, clear() { const was = narrowed(); s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.min = '0'; if (s.hall || !was) go('#browse'); refilter(); place(); },
     noBand(v, el) { const t = leads(), key = el.matches(':focus-visible'); if (!t) return; s.noBand = t.k; st.put('tenner-band-off', bandId(t)); const then = !calm() && flow('.page>[data-k]', true); now(); if (then) then(); if (key) $('.page :is(a,button,input)', body)?.focus(); },
     whole(v) { s.whole = s.whole.includes(v) ? s.whole.replace(v, '') : s.whole + v; now(); $(`[data-a=whole][data-v="${v}"]`, body)?.focus({ preventScroll: true }); },
-    bul(v, el) { if (+v === s.bul) go(el.getAttribute('href')); else bulTo(+v); }, dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
+    bul(v, el) { if (+v === s.bul) go(el.getAttribute('href')); else bulTo(+v, 0, 1); }, blt: (v) => bulTo(+v, Math.sign(+v - s.bul), 1), flick: (v) => flick(+v), dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); unspin(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
@@ -1718,7 +1720,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   const slide = (e, d) => { const r = $('.row', e.closest('.shelf')); r.scrollBy({ left: d * r.clientWidth * .8, behavior: calm() ? 'auto' : 'smooth' }); };
   app.addEventListener('click', (e) => {
     if (e.detail > 1 && Date.now() - routed < 450) { e.preventDefault(); return; }
-    if (Date.now() - dragged < 250 && e.target.closest('.dc,.hero')) { e.preventDefault(); return; }   // the end of a throw or a swipe, or the splash has just turned: not a tap on what's there now
+    if (Date.now() - dragged < 250 && e.target.closest('.dc,.hero,.bul')) { e.preventDefault(); return; }   // the end of a throw or a swipe, or the splash has just turned: not a tap on what's there now
     if (e.target.closest('.skip')) { e.preventDefault(); body.focus(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
     e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
@@ -1783,6 +1785,18 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     if (!d || lift?.id) return; e.preventDefault(); const r = h.closest('.qr'); hold(r); const to = lift.i + d; if (to < 0 || to >= lift.l.length) { settle(); return; }
     shift(to); setDown(); r.scrollIntoView({ block: 'nearest' });
   });
+  // flick the Chart Bulletin to the next one, or back: the words follow the finger
+  let fl = null; const flEnd = (e) => {
+    const g = fl; if (!g || e.pointerId !== g.id) return; fl = null; if (!g.on) return; dragged = Date.now(); const x = g.li.style.transform; g.li.style.transform = g.li.style.opacity = '';
+    if (e.type === 'pointerup' && Math.abs(g.d) > 36) flick(g.d < 0 ? 1 : -1); else if (!calm()) g.li.animate([{ transform: x || 'none' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  };
+  body.addEventListener('pointerdown', (e) => { const el = e.pointerType === 'touch' && e.isPrimary && e.target.closest('.bul'); fl = el ? { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, li: $('.on', el) } : null; });
+  body.addEventListener('pointermove', (e) => {
+    const g = fl; if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.on) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return; if (Math.abs(dy) > Math.abs(dx)) { fl = null; return; } g.on = true; }
+    g.d = dx; if (!calm()) { g.li.style.transform = `translateX(${dx * .6}px)`; g.li.style.opacity = Math.max(.25, 1 - Math.abs(dx) / 260); }
+  });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, flEnd);
   // on a phone: swipe the splash to the next title, and the header folds to the services while you scroll down
   let swipe = null, lastY = 0;
   app.addEventListener('pointerdown', (e) => { if (swipe) return; swipe = e.pointerType === 'touch' && e.isPrimary && heroes.length > 1 && e.target.closest('.hero') ? { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, l: [] } : null; });
