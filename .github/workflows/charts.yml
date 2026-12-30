@@ -91,6 +91,7 @@ jobs:
       # doesn't grow by hundreds of commits a month. The lease means a change pushed meanwhile is never overwritten:
       # this run publishes nothing, and the next one starts from that change.
       - name: Publish the charts
+        id: publish
         if: steps.gate.outputs.go == 'yes'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
@@ -112,14 +113,15 @@ jobs:
           # refused: if somebody's change went up meanwhile, that's fine and the next run starts from it. Anything else is a fault
           now=$(git ls-remote origin refs/heads/live-site | cut -f1)
           [ -n "$now" ] && [ "$now" != "$was" ] || exit 1
+          echo "refused=yes" >> "$GITHUB_OUTPUT"
           echo "::warning title=Not published this time::The site was changed while this ran. The next run carries on from there"
           END
           bash "$RUNNER_TEMP/publish.sh"
 
       # FlixPatrol allows so many calls a month, and the script keeps count in this file. If anything above failed, the count is
-      # still saved (only that, on top of what's live), or a day of failures would forget it and spend the month's calls
+      # still saved (only that, on top of what's live), and when an update went up meanwhile and the charts weren't published, or a day of failures would forget it and spend the month's calls
       - name: Keep count of FlixPatrol's calls
-        if: (failure() || cancelled()) && steps.gate.outputs.go == 'yes'
+        if: (failure() || cancelled() || steps.publish.outputs.refused == 'yes') && steps.gate.outputs.go == 'yes'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh auth setup-git
@@ -195,9 +197,10 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444   # v5.0.0
         with: { node-version: 24 }
       - name: Does everything look right?
+        id: look
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          (unset GH_TOKEN; npm install --prefix "$RUNNER_TEMP/kit" --ignore-scripts --no-audit --no-fund --silent playwright-core@1.63.0) || { echo "::warning::The browser kit didn’t install, so nothing was looked at"; exit 0; }
+          (unset GH_TOKEN; npm install --prefix "$RUNNER_TEMP/kit" --ignore-scripts --no-audit --no-fund --silent playwright-core@1.63.0) || { echo "kit=no" >> "$GITHUB_OUTPUT"; echo "::warning::The browser kit didn’t install, so nothing was looked at"; exit 0; }
           for i in 1 2; do
             sleep $((i * 90))   # the update is still going out
             (unset GH_TOKEN; NODE_PATH="$RUNNER_TEMP/kit/node_modules" CHROME="$(command -v google-chrome)" node scripts/check-look.mjs) && exit 0
@@ -205,6 +208,15 @@ jobs:
           told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?status=failure&created=%3E%3D$(date -u -d '12 hours ago' +%FT%TZ)" --jq '.workflow_runs[].id' | while read -r id; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.conclusion == "failure").name'; done | grep -cx 'Does everything look right?') || told=0
           [ "${told:-0}" = 0 ] || { echo "::warning title=Something still looks wrong::Already said in the last twelve hours: see the lines marked FAIL"; exit 0; }
           echo "::error title=Something looks wrong on Tenner::See the lines marked FAIL"; exit 1
+
+      # one run without the browser kit is nothing; a fourth in twelve hours means nobody's looking, which is said once
+      - name: Nothing could be looked at
+        if: steps.look.outputs.kit == 'no'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          l=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?per_page=60&created=%3E%3D$(date -u -d '12 hours ago' +%FT%TZ)" --jq '.workflow_runs[].id' | while read -r id; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.name == "Nothing could be looked at").conclusion'; done) || exit 0
+          [ "$(echo "$l" | grep -cx success)" -ge 3 ] && ! echo "$l" | grep -qx failure || exit 0
+          echo "::error title=Nobody is looking at the pages::The browser kit hasn’t installed for hours, so the hourly look isn’t happening"; exit 1
 
   # GitHub pauses scheduled workflows after 60 days without a commit; re-enabling it every run keeps it going
   awake:

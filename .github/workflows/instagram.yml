@@ -65,7 +65,7 @@ jobs:
 
       # the daily check (check-live.mjs) looks for this step by name, as a try that fails quietly still counts as a good run
       - name: Today's post is up
-        if: steps.send.outcome == 'success' && github.event_name == 'schedule'
+        if: steps.send.outcome == 'success' && (github.event_name == 'schedule' || inputs.post || inputs.replace)
         run: echo "It's on Instagram"
 
       - name: Did it work?
