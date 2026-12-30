@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.53';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.54';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -958,7 +958,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         shelf('Hidden Gems', gems.map((t) => cardOf(t))),
         shelf('Under 90 Minutes', short.map((t) => cardOf(t, { sub: mins(t.rt) })), { all: '#tonight', do: 'short' }),
         shelf('Classic Films', pickOf('classics', had).map((t) => cardOf(t, { sub: t.year }))),
-      ]).join('')}<p class="dim credit">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${Object.keys(flix).length ? `, services’ Top 10s from ${FLIXA('streaming')}` : ''}.</p>${small.matches ? `<a class="btn insta" href="${window.tnFrame.INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>` : ''}</div></main>`;
+      ]).join('')}<p class="dim credit">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${Object.keys(flix).length ? `, services’ Top 10s from ${FLIXA('streaming')}` : ''}.</p></div></main>`;
     },
     new() {
       if (!data.new) return wait('New', 'new', splashWait);
@@ -1313,7 +1313,7 @@ ${all}</div>`;
       titles: `${sw('lock', '', 'Family Mode', locked, 'U and PG only')}${sw('trailers', '', 'Play trailers in Tenner', P.trailers !== 'youtube', 'Off opens them on YouTube')}${sw('pref', 'spoil', 'Spoiler shield', P.spoil, 'Blurs episodes you haven’t reached')}${sw('pref', 'no18', 'Hide titles rated 18', P.no18)}${sw('pref', 'seenoff', 'Watched leaves the Watchlist', P.seenoff, 'Unless you choose to keep it')}`,
       alerts: `<button type="button" class="li" role="switch" aria-checked="${a === 'on'}" ${act('alerts')} ${['install', 'unsupported', 'blocked', ''].includes(a) || (a === 'off' && !u) ? 'disabled' : ''}><span class="cp">Watchlist alerts<span class="dim nt">${note}</span></span><span class="sw"></span></button>${u ? `${sw('pref', 'digest', 'Sunday email', P.digest, 'New episodes, arrivals and what’s leaving. Needs an email or Google on your account')}${sw('pref', 'alarr', 'Arrivals and new seasons', P.alarr)}${sw('pref', 'alep', 'New episodes', P.alep)}${sw('pref', 'alleave', 'Leaving soon', P.alleave)}${sw('pref', 'alprice', 'Cheaper to rent or buy', P.alprice)}<div class="li"><span class="cp">Quiet hours</span>${pop('quiet', P.quiet || 'off', [['off', 'Off'], ['21-9', '9pm to 9am'], ['22-7', '10pm to 7am'], ['23-8', '11pm to 8am']], 'Quiet hours')}</div>` : ''}`,
       data: u && `${hid ? line('Not Interested', `${many(hid, 'title')} hidden`, btn('unhide', 'Show Again')) : ''}${line('Move to another device', 'With a code or a link', btn('move', 'Move…'))}${line('Import', 'From Tenner, Letterboxd, IMDb, Trakt or Netflix', btn('import', 'Choose…'))}${line('Backup', 'Your Watchlist, progress, notes and settings', btn('export', 'Save File'))}${line('Sign out', 'Your account keeps your Watchlist. This device won’t', btn('leave', 'Sign Out'))}${line('Delete account', 'Removes everything for good', btn('part', 'Delete…', { c: 'red' }))}`,
-      foot: `<p class="dim foot-note">${small.matches ? '' : '<a href="contact.html">Contact</a>'}${small.matches ? `<a href="${window.tnFrame.INSTA}" target="_blank" rel="noopener">Instagram</a>` : ''}<a href="legal.html">Privacy and Terms</a><span>Tenner ${VER}</span></p>`,
+      foot: `<p class="dim foot-note">${small.matches ? '' : '<a href="contact.html">Contact</a>'}<a href="legal.html">Privacy and Terms</a><span>Tenner ${VER}</span></p>`,
     };
   }
   // a small Tenner that shows each choice as it's made
