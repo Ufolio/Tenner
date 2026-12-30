@@ -116,7 +116,8 @@ async function counts(env) {
 async function find(env, who, q) {
   q = q.trim().slice(0, 100); if (q.length < 2) return { people: [], more: false };
   if (await over(env, `sf:${who.id}`, 600, 36e5)) throw new Say('That’s a lot of searches. Wait a while, then try again', 429);
-  const like = q.toLowerCase(), l = await all(env.DB.prepare(`${ROW} WHERE (instr(lower(u.name), ?2) OR instr(lower(p.email), ?2) OR instr(lower(u.email), ?2)) ORDER BY u.name COLLATE NOCASE, u.id LIMIT 11`).bind(now(), like));
+  const like = q.toLowerCase(), caps = like.replace(/(^|[^\p{L}\p{M}])(\p{L})/gu, (m, a, b) => a + (b > '\x7f' ? b.toUpperCase() : b)), l =   // (the database only makes plain letters small: É stays É)
+    await all(env.DB.prepare(`${ROW} WHERE (instr(lower(u.name), ?2) OR instr(lower(u.name), ?3) OR instr(lower(p.email), ?2) OR instr(lower(u.email), ?2)) ORDER BY u.name COLLATE NOCASE, u.id LIMIT 11`).bind(now(), like, caps));
   // an email that's banned though its account has gone: it can still be lifted
   const left = !l.length && /^\S+@\S+\.\S+$/.test(q) && await env.DB.prepare('SELECT 1 FROM bans WHERE id = ?').bind(await banId('email', q)).first();
   return { people: l.slice(0, 10).map(person), more: l.length > 10, ...(left ? { banned: q } : {}) };
