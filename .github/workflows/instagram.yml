@@ -1,39 +1,44 @@
-# Tenner's own Instagram. For now it only looks: it checks that the key works and which account it belongs to. It can't post.
+# Tenner's daily Instagram post. By hand only for now, and a rehearsal unless "post" is ticked: Instagram takes the pictures in and checks
+# them, and nothing goes public. (This file sits on main; the scripts are on live-site.)
 name: Instagram
 
 on:
   workflow_dispatch:
+    inputs:
+      post: { description: 'Really post it', type: boolean, default: false }
 
-permissions: {}
+permissions:
+  contents: write   # for the branch the pictures are kept on, where Instagram fetches them from: only that step is given it
 
 jobs:
-  look:
+  post:
     if: github.ref == 'refs/heads/main'
+    concurrency: { group: instagram, cancel-in-progress: false }
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Does the key work?
-        env: { INSTAGRAM_TOKEN: '${{ secrets.INSTAGRAM_TOKEN }}' }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with: { ref: live-site, persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444   # v5.0.0
+        with: { node-version: 24 }
+
+      - name: Make the pictures and the caption
+        env: { CHROME: chrome }   # the one GitHub's machines come with
         run: |
-          node --input-type=module -e '
-            const key = (process.env.INSTAGRAM_TOKEN || "").trim();
-            if (!key) { console.log("::error::INSTAGRAM_TOKEN is missing from the repository secrets"); process.exit(1); }
-            console.log("key starts", key.slice(0, 2), "and is", key.length > 100 ? "long enough" : "short: " + key.length);
-            const ask = async (host, path) => {
-              const r = await fetch(`https://${host}/${path}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20000) }).catch((e) => null);
-              const d = r && await r.json().catch(() => null);
-              // the log is public: only which fields came back, the account name and the reason for a no
-              const shape = (x) => Array.isArray(x) ? `[${x.length}: ${x[0] ? shape(x[0]) : ""}]` : x && typeof x === "object" ? `{${Object.entries(x).map(([k, v]) => k + (v && typeof v === "object" ? ":" + shape(v) : k === "username" || k === "permission" || k === "status" || k === "account_type" ? "=" + v : "")).join(", ")}}` : typeof x;
-              console.log(host, path.replace(/\d{6,}/g, "ID"), r?.status, d?.error ? `no: ${d.error.code} ${String(d.error.message).replace(/\d{6,}/g, "ID").slice(0, 220)}` : shape(d));
-              return d;
-            };
-            await ask("graph.instagram.com", "me?fields=user_id,username,account_type");
-            await ask("graph.facebook.com", "me?fields=id");
-            await ask("graph.facebook.com", "me/permissions");
-            await ask("graph.facebook.com", "me/assigned_instagram_accounts?fields=id,username");
-            await ask("graph.facebook.com", "me/instagram_accounts?fields=id,username");
-            await ask("graph.facebook.com", "me/accounts?fields=instagram_business_account{id,username}");
-            const b = await ask("graph.facebook.com", "me?fields=client_business_id");
-            const id = b?.client_business_id;
-            if (id) for (const e of ["owned_instagram_accounts", "instagram_accounts", "instagram_business_accounts", "client_instagram_accounts"]) await ask("graph.facebook.com", `${id}/${e}?fields=id,username`);
-          '
+          npm install --no-save --no-package-lock --ignore-scripts --silent playwright-core@1.66.1
+          node scripts/instagram.mjs "$RUNNER_TEMP/post"
+
+      # one commit on a branch of its own, replaced each day, so the repository doesn't grow
+      - name: Put the pictures where Instagram can fetch them
+        id: put
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd "$RUNNER_TEMP/post"; gh auth setup-git; git init -q
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add . && git commit -qm "Today's Instagram pictures"
+          git push -q --force "https://github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/instagram-pictures
+          echo "base=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Send it to Instagram
+        env: { INSTAGRAM_TOKEN: '${{ secrets.INSTAGRAM_TOKEN }}', BASE: '${{ steps.put.outputs.base }}', GO: "${{ inputs.post && '--post' || '' }}" }
+        run: node scripts/instagram-post.mjs "$RUNNER_TEMP/post" "$BASE" $GO
