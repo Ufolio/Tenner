@@ -39,15 +39,16 @@ async function wikiGuess(q, fetcher) {
   try {
     const p = new URLSearchParams({ action: 'query', list: 'search', srsearch: q, srinfo: 'suggestion', srprop: '', srlimit: '3', srnamespace: '0', format: 'json' });
     const r = await fetcher(`https://en.wikipedia.org/w/api.php?${p}`, { headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(2500) });
-    if (!r.ok) return { fix: null, names: [] };
+    if (!r.ok) return { fix: null, names: [], failed: true };
     const d = await r.json(), fix = d.query?.searchinfo?.suggestion || null;
     const names = (d.query?.search || []).map((h) => String(h.title || '').replace(/\s*\([^)]*\)\s*$/, '').trim()).filter(Boolean);
     return { fix, names };
   } catch {
-    return { fix: null, names: [] };
+    return { fix: null, names: [], failed: true };
   }
 }
 // when nothing TMDB found covers the whole search, try better spellings and its longest words
+// (poor: somebody it asked didn't answer, so this isn't kept for long)
 export async function smarter(body, q, ask, fetcher = fetch) {
   const name = (x) => x.title || x.name || '', id = (x) => x.k || x.id, list = body?.results || [];
   if (list.some((x) => fits(name(x), q) === 1)) return body;
@@ -56,9 +57,9 @@ export async function smarter(body, q, ask, fetcher = fetch) {
   const tries = [];
   for (const g of [wiki.fix, ...wiki.names].filter(Boolean)) if (fold(g) !== fold(q) && !tries.some(([t]) => fold(t) === fold(g))) tries.push([g, need]);
   if (qw.length > 1) for (const w of qw.filter((w2) => w2.length > 3).sort((a, b) => b.length - a.length).slice(0, 2)) tries.push([w, 1]);
-  if (!tries.length) return body;
+  if (!tries.length) return wiki.failed ? { ...body, poor: true } : body;
   const answers = await Promise.all(tries.slice(0, 5).map(([t]) => ask(t).catch(() => null)));
-  const seen = new Set(), found = [];
+  const poor = wiki.failed || answers.some((a) => !a) ? { poor: true } : {}, seen = new Set(), found = [];
   answers.forEach((a, n) => (a?.results || []).forEach((x, i) => {
     const f = fits(name(x), q);
     if (f >= tries[n][1] && f > 0 && !seen.has(id(x))) {
@@ -66,8 +67,8 @@ export async function smarter(body, q, ask, fetcher = fetch) {
       found.push([x, f, n, i]);
     }
   }));
-  if (!found.length) return body;
+  if (!found.length) return { ...body, ...poor };
   found.sort((a, b) => b[1] - a[1] || a[2] - b[2] || a[3] - b[3]);
   const best = found.map(([x]) => x), keep = best.concat(list.filter((x) => !seen.has(id(x)))).slice(0, Math.max(20, list.length));
-  return { ...body, results: keep };
+  return { ...body, results: keep, ...poor };
 }
