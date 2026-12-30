@@ -85,7 +85,7 @@
     const art = (u, size) => { const m = /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[\w-]+\.(?:jpg|png|webp))$/.exec(u || ''); return m && `https://image.tmdb.org/t/p/${size}${m[1]}`; };
     const shows = d.overall?.tv || [], wide = (d.overall?.movie || []).concat(shows).map((x) => art(x.backdrop, 'w1280')).filter(Boolean);
     const one = shows.find((x) => art(x.backdrop, 'w300')), top = d.first || shows[0];   // the UK's No. 1 show, inside About's big 1
-    return { one: one === top ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
+    return { one: one?.id === top?.id ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
   // the charts, for the pages of their own: with Family Mode on, only what's rated U or PG

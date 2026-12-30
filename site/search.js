@@ -81,16 +81,17 @@
     const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: curl(String(x.title || '')), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
     let sets = [], hot = [], fresh = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid, rated = null;   // rated: the titles whose UK rating has been looked for (when it matters)
     const rules = () => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } };   // (read again now and then, not for every title)
+    const rate = async () => { asOf = 0; rules(); if (rated || !(lock || no18)) return; const all = Object.entries((await get('titles'))?.items || {}); if (!all.length) return; rated = new Set(all.map(([k]) => k)); for (const [k, x] of all) if (T.has(k)) T.get(k).c ||= x?.c; };
     const self = {
       size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets, ready: () => ready, busy: () => began === 2 && !full,   // busy: every title is still on its way
       ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && (t.c ? /^R?18$/.test(t.c) : !rated?.has(t.k))) && (!lock || t.c === 'U' || t.c === 'PG'); },
       take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: curl(String(x.title || '')), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
       tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
       start() {
-        if (began) return; began = 1;
+        if (began) { if (ready) rate().then(find.fresh, () => {}); return; } began = 1;   // (Family Mode may have been turned on since)
         const top = get('trending').then((d) => { const o = d?.overall || {}; for (const s of l(d?.services)) for (const w of ['tv', 'movie']) for (const x of l(s[w])) if (x.id) { const t = card({ ...x, type: w }); if (!t.s.includes(s.key)) t.s = [...t.s, s.key]; } hot = [...Array(10).keys()].flatMap((i) => [['tv', l(o.tv)[i]], ['movie', l(o.movie)[i]]]).filter(([, x]) => x?.id).map(([type, x]) => card({ ...x, type })); find.fresh(); });
         const out = get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
-        Promise.all([top, out]).then(async () => { rules(); if (lock || no18) { const all = Object.entries((await get('titles'))?.items || {}); rated = new Set(all.map(([k]) => k)); for (const [k, x] of all) if (T.has(k)) T.get(k).c ||= x?.c; } }).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
+        Promise.all([top, out]).then(rate).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
         get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, in: g.id, of: c.of, k: c.k, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? c.k.filter((k) => self.ok(T.get(k))).length : lock || no18 ? 0 : c.k.length; } }))); find.fresh(); });
       },
       again() { if (!full) { began = 0; ready = false; self.start(); } },
@@ -100,7 +101,7 @@
           for (let i = 0; i < n; i++) { if (i % 64 === 63 && performance.now() - at > 8) { await new Promise((r) => setTimeout(r)); at = performance.now(); }   // a little at a time, so typing never sticks
             const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: curl(String(d.n[i] || '')), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; t.v = +d.v?.[i] || 0; t.r ||= (+d.r?.[i] || 0) / 10; sameName(t.title); } full = true; find.fresh(); });
       },
-      all: (q) => { location.href = `./#q=${encodeURIComponent(q)}`; },
+      all: (q, k) => { st.put('tenner-kind', k === 'tv' || k === 'movie' ? k : 'both'); location.href = `./#q=${encodeURIComponent(q)}`; },
     };
     return self;
   }
