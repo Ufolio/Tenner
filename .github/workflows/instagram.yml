@@ -1,8 +1,12 @@
-# Tenner's daily Instagram post. By hand only for now, and a rehearsal unless "post" is ticked: Instagram takes the pictures in and checks
-# them, and nothing goes public. (This file sits on main; the scripts are on live-site.)
+# Tenner's daily Instagram post, at about 5pm UK time, every day. GitHub is asked several times, as it runs late or skips some: the first try
+# that works posts, and the rest find today's post is up and stop. A try that fails before 7pm says so quietly, as there's another to come.
+# By hand it's a rehearsal unless "post" is ticked: Instagram takes the pictures in and checks them, and nothing goes public.
+# (This file sits on main; the scripts are on live-site.)
 name: Instagram
 
 on:
+  schedule:
+    - cron: '4,34 16-19 * * *'   # UTC: the first step waits for 5pm in London, summer and winter
   workflow_dispatch:
     inputs:
       post: { description: 'Really post it', type: boolean, default: false }
@@ -17,12 +21,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+      - name: Is it time?
+        id: gate
+        run: |
+          h=$(TZ=Europe/London date +%-H); [ "$GITHUB_EVENT_NAME" != schedule ] || { [ "$h" -ge 17 ] && [ "$h" -le 22 ]; } && go=yes || go=no
+          echo "go=$go" >> "$GITHUB_OUTPUT"; echo "last=$([ "$GITHUB_EVENT_NAME" != schedule ] || [ "$h" -ge 19 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.go == 'yes'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
         with: { ref: live-site, persist-credentials: false }
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444   # v5.0.0
+      - if: steps.gate.outputs.go == 'yes'
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444   # v5.0.0
         with: { node-version: 24 }
 
       - name: Make the pictures and the caption
+        id: make
+        if: steps.gate.outputs.go == 'yes'
+        continue-on-error: true
         env: { CHROME: chrome }   # the one GitHub's machines come with
         run: |
           npm install --no-save --no-package-lock --ignore-scripts --silent playwright-core@1.66.1
@@ -31,6 +45,8 @@ jobs:
       # one commit on a branch of its own, replaced each day, so the repository doesn't grow
       - name: Put the pictures where Instagram can fetch them
         id: put
+        if: steps.make.outcome == 'success'
+        continue-on-error: true
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cd "$RUNNER_TEMP/post"; gh auth setup-git; git init -q
@@ -40,5 +56,14 @@ jobs:
           echo "base=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Send it to Instagram
-        env: { INSTAGRAM_TOKEN: '${{ secrets.INSTAGRAM_TOKEN }}', BASE: '${{ steps.put.outputs.base }}', GO: "${{ inputs.post && '--post' || '' }}" }
+        id: send
+        if: steps.put.outcome == 'success'
+        continue-on-error: true
+        env: { INSTAGRAM_TOKEN: '${{ secrets.INSTAGRAM_TOKEN }}', BASE: '${{ steps.put.outputs.base }}', GO: "${{ (inputs.post || github.event_name == 'schedule') && '--post' || '' }}" }
         run: node scripts/instagram-post.mjs "$RUNNER_TEMP/post" "$BASE" $GO
+
+      - name: Did it work?
+        if: steps.gate.outputs.go == 'yes' && steps.send.outcome != 'success'
+        run: |
+          [ '${{ steps.gate.outputs.last }}' = yes ] || { echo "::warning title=Instagram::That try didn't work; there's another soon"; exit 0; }
+          echo "::error title=Instagram::Today's post hasn't gone up: see the step above"; exit 1
