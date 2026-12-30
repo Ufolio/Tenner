@@ -146,7 +146,7 @@ export function merge(a = {}, b = {}) {
   for (const [k, t] of Object.entries(b.removed || {})) if (!(removed[k] >= t)) removed[k] = t;
   const byK = new Map();
   for (const x of [...(a.watchlist || []), ...(b.watchlist || [])]) if (x?.k && (!byK.has(x.k) || (x.at || 0) > (byK.get(x.k).at || 0))) byK.set(x.k, x);
-  const watchlist = [...byK.values()].filter((x) => !(removed[x.k] >= (x.at || 0))).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 500);
+  const watchlist = [...byK.values()].filter((x) => !(removed[x.k] >= (x.at || 0))).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 600);   // (a list holds 500: two devices each filling it at once lose nothing)
   const cut = now() - 200 * 864e5; for (const k of Object.keys(removed)) if (removed[k] < cut) delete removed[k];
   const progress = {}, pat = {};
   for (const k of new Set([...Object.keys(a.progress || {}), ...Object.keys(b.progress || {}), ...Object.keys(a.pat || {}), ...Object.keys(b.pat || {})])) {
