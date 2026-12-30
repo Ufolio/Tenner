@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       post: { description: 'Really post it', type: boolean, default: false }
+      replace: { description: "Take today's post down and put a new one up", type: boolean, default: false }
 
 permissions:
   contents: write   # for the branch the pictures are kept on, where Instagram fetches them from: only that step is given it
@@ -59,7 +60,7 @@ jobs:
         id: send
         if: steps.put.outcome == 'success'
         continue-on-error: true
-        env: { INSTAGRAM_TOKEN: '${{ secrets.INSTAGRAM_TOKEN }}', BASE: '${{ steps.put.outputs.base }}', GO: "${{ (inputs.post || github.event_name == 'schedule') && '--post' || '' }}" }
+        env: { INSTAGRAM_TOKEN: '${{ secrets.INSTAGRAM_TOKEN }}', BASE: '${{ steps.put.outputs.base }}', GO: "${{ inputs.replace && '--replace' || (inputs.post || github.event_name == 'schedule') && '--post' || '' }}" }
         run: node scripts/instagram-post.mjs "$RUNNER_TEMP/post" "$BASE" $GO
 
       - name: Did it work?
