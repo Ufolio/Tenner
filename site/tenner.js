@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.40';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.41';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1457,14 +1457,14 @@ ${all}</div>`;
   }
   function tuck() {
     headsUp();
-    const h = glider() ? $('h1', body) : null, w = h && [...topEl.querySelectorAll('.tt:not(.se)')].find((x) => x.offsetParent), words = h?.textContent, ten = s.view === 'top10', id = w ? [innerWidth, words, calm(), h.offsetTop, h.offsetParent?.offsetTop, ten && app.style.getPropertyValue('--notch')].join() : '';
+    const h = glider() ? $('h1', body) : null, w = h && [...topEl.querySelectorAll('.tt:not(.se)')].find((x) => x.offsetParent), words = h?.textContent, ten = s.view === 'top10', id = w ? [innerWidth, words, calm(), h.offsetTop, h.offsetParent?.offsetTop, ten && topEl.style.getPropertyValue('--notch')].join() : '';
     if (id === tucked && w === tuckOf?.w && h === tuckOf?.h && (!w || (w.style.fontSize && w.textContent === words))) { tuckAt ? tuckAt() : headsAt(); return; }   // (a redraw can wash its size and its words off)
     tuckAt = null; tucked = id; tuckOf = w ? { w, h } : null; const f = w && getComputedStyle(h), size = w && parseFloat(f.fontSize); let plain1 = w && (calm() || h.offsetHeight > size * 1.8); app.classList.toggle('glides', !!w && !plain1); if (!w) { headsAt(); return; }   // (a long name goes under as it is, and a small one comes up)
     const cut = ten ? words.indexOf(' ', 4) : -1; w.innerHTML = cut > 0 ? `<b>${esc(words.slice(0, cut))}</b><i>${esc(words.slice(cut))}</i>` : esc(words); w.classList.toggle('capt', ten);   // Top 10: only those words go up, beside the notch, on glass of their own
     Object.assign(w.style, { fontSize: f.fontSize, fontFamily: f.fontFamily, fontWeight: f.fontWeight, letterSpacing: f.letterSpacing, left: '', maxWidth: '' });
     const at = (e) => { let x = 0, y = 0; for (; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; }, a = at(h), z = at(topEl), x = a[0] - z[0], y = a[1] - z[1];   // (where it belongs, whatever's still fading in)
     const mob = small.matches && $('.mob', topEl), bk = mob && $('.bk', mob), word = bk && $('span', bk), tail = $('i', w), wide = tail ? $('b', w).offsetWidth : w.offsetWidth;
-    const end = mob ? [...mob.querySelectorAll('.btn:not(.bk)')].find((b) => b.offsetWidth)?.offsetLeft ?? mob.offsetWidth : ten ? (topEl.offsetWidth - parseFloat(app.style.getPropertyValue('--notch') || 0) - 48) / 2 - 12 : $('.end', topEl).offsetLeft;
+    const end = mob ? [...mob.querySelectorAll('.btn:not(.bk)')].find((b) => b.offsetWidth)?.offsetLeft ?? mob.offsetWidth : ten ? (topEl.offsetWidth - parseFloat(topEl.style.getPropertyValue('--notch') || 0) - 48) / 2 - 12 : $('.end', topEl).offsetLeft;
     if (word) w.style.left = `${word.getBoundingClientRect().left - mob.getBoundingClientRect().left}px`;   // a collection's name takes the word Back's place, beside its arrow
     let room = end - w.offsetLeft - 8; const tight = mob && !bk && size * room / wide < 17; if (tight) { w.style.left = '16px'; room = end - 24; }   // no room beside the logo: in its place
     const k = Math.max(13, Math.min(mob ? 21 : 24, size, size * room / wide)) / size, far = Math.max(24, y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2), dx = x - w.offsetLeft, dy = y + h.offsetHeight / 2 - w.offsetTop - w.offsetHeight / 2;
@@ -1481,7 +1481,7 @@ ${all}</div>`;
     tuckAt();
   }
   addEventListener('resize', () => { if (tuckOf || heads) tuck(); bulFit(); }); document.fonts?.ready.then(() => { tucked = ''; tuck(); });
-  let strip = null, stripX = 0, notchIn = null; const notchFits = new ResizeObserver(([e]) => { if (e.target.isConnected) { app.style.setProperty('--notch', `${Math.ceil(e.contentRect.width)}px`); tuck(); } });   // (its width can only flow from one number to another)
+  let strip = null, stripX = 0, notchIn = null; const notchFits = new ResizeObserver(([e]) => { if (e.target.isConnected) { topEl.style.setProperty('--notch', `${Math.ceil(e.contentRect.width)}px`); tuck(); } });   // (its width can only flow from one number to another)
   function paintAll() {
     window.tnFind.fresh(); if (lift) return;   // a row's being moved: settle() draws once it's down
     if (!s.menu) menuOff(); remember(); const h = pickHeroes(), home = s.view === 'home' && !!h, one = s.view === 'top10' && !!s.svc && (s.svc !== 'all' || !!history.state?.n),   /* one chart, with Back */ deep = s.view === 'title', tab = ((v) => v.startsWith('collection') ? 'browse' : v)(deep ? history.state?.tab || 'home' : s.view);
