@@ -235,6 +235,14 @@ Run `node scripts/check-live.mjs` once the push is out, and `node scripts/check-
 (`charts.yml` on `main`) is on and succeeding, and that every chart and data file is fresh and full. Anything that FAILs gets fixed
 before the update is called done. A new data file or automatic job gets a line in that script.
 
+## If an update goes wrong: undo it
+- **The site:** `bash scripts/undo.sh 3.99.34 3.99.38` (the update to go back to, then a new, higher version number). It makes a commit on top of
+  what's live with that update's code and today's charts; check it, then `git push origin HEAD:live-site`. Live in a few minutes. Never force-push
+  an old commit back: the charts would go back too, and browsers would keep the wrong files. Rehearsed 30 December 2026.
+- **Quicker, for the owner:** Cloudflare, Workers & Pages, `tenner-site`, Deployments, pick the last good one, Rollback. The next chart update puts
+  the new code back, so follow it with the above.
+- **Accounts and search:** the same Rollback on `tenner-api`. It changes the code only, never anybody's account.
+
 ## Runs by itself (keep it that way)
 - **FlixPatrol** (`scripts/flixpatrol.mjs`, secret `FLIXPATROL_API_KEY`, paid monthly by the owner): services' own daily UK Top 10s, used as they come for each service's chart, in place of Tenner's ranking, and the biggest part of the All UK chart (`rankUK`; the owner's choice, as more reliable). Shown with their permission **as long as they're credited with a link wherever a chart appears** (`byFlix()` in `tenner.js`, on the charts Tenner works out too, as a place in theirs lifts a title there; the share picture, Home's foot, About, Legal): never remove it. About 1,000 calls a month: capped at 29 a day and 900 a month in the script, so don't call it from anywhere else. A list over three days old, not whole, or missing falls back to Tenner's ranking (Netflix's to its own weekly Top 10, kept in `netflix-status.json`). `data/flixpatrol.json` holds the lists and the calls used; `check-live.mjs` and the health email watch both. No UK list there for NOW, Discovery+, Tubi or the free channels.
 - **The UK's order** (`buildUK`, `rankUK` in `fetch-data.mjs`): TMDB's popularity is worldwide, so the charts are ranked six parts by what the UK looked up on Wikipedia over the last three days (`data/uk.json`, one gentle request a day, matched to titles by Wikidata) to four of TMDB's popularity, plus a nudge for a place in Netflix's official UK Top 10 (kept small: only Netflix publishes one, and more filled the chart with Netflix). No UK figures: TMDB's order. Netflix's own chart stays Netflix's. TMDB's own order is kept as `world` in `trending.json`: Charts Worldwide, under the UK chart on Top 10. Places from before the change (`uk` in `history.json`) aren't compared.

@@ -6,6 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 const SITE = 'https://tenner.stream', RUNS = 'https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml';
 const said = [], here = new AsyncLocalStorage(), ok = (good, what, waits = false) => { said.push({ good, what, waits, of: here.getStore() }); return good; };   // waits: it's only wrong because something already said is
 const text = async (u) => { const r = await fetch(`${u}${u.includes('?') ? '&' : '?'}x=${Date.now()}`, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`${u.startsWith(`${SITE}/`) ? u.slice(SITE.length + 1) || 'the front page' : new URL(u).hostname} couldn’t be read (${r.status})`); return r.text(); };
@@ -23,6 +24,12 @@ await Promise.all([
     let got = ''; for (let i = 0; i < 12 && got !== want; i++) { if (i) await new Promise((r) => setTimeout(r, 5000)); got = (await text(`${SITE}/`)).match(/tenner\.js\?v=([\d.]+)/)?.[1]; }
     ok(got === want, `site is serving ${got} (this version is ${want})`);
     ok(!/@@|<{7}|>{7}|\|{7}/.test(await text(`${SITE}/tenner.css`)), 'nothing stray in the stylesheet');   // a browser drops the whole rule after it
+  }),
+  part('how fast it opens', async () => {   // by weight, as a time swings with the computer it's taken on. What's fetched before Home is drawn, then the rest of a first visit; both squeezed, as they travel
+    const kb = async (l) => (await Promise.all(l.map(async (f) => gzipSync(await text(`${SITE}/${f}`)).length))).reduce((a, b) => a + b, 0) / 1024;
+    const [first, rest] = await Promise.all([kb(['', 'tenner.css', ...['tenner', 'store', 'frame', 'search', 'links'].map((f) => `${f}.js`), ...['trending', 'featured', 'browse'].map((f) => `data/${f}.json`)]), kb(['browse-more', 'titles', 'new', 'picks', 'honours', 'trakt', 'cinema', 'prices'].map((f) => `data/${f}.json`))]);
+    ok(first < 450 && rest < 800, `Home opens with ${Math.round(first)} KB (up to 450), and fetches ${Math.round(rest)} KB after (up to 800)`);
+    const big = (await Promise.all(['tenner.js', 'tenner.css', 'data/browse.json'].map(async (f) => [f, (await fetch(`${SITE}/${f}`, { signal: AbortSignal.timeout(30000) })).headers.get('content-encoding')]))).filter((x) => !x[1]); ok(!big.length, big.length ? `sent at full size, not squeezed: ${big.map((x) => x[0]).join(', ')}` : 'files are squeezed before they’re sent');   // (not the pages: no-transform keeps Cloudflare's trackers off them, and its squeezing. They're under 12 KB)
   }),
   part('nothing added', async () => {   // Cloudflare adds its analytics and a cookie-setting bot check to pages not marked no-transform
     for (const p of ['/', '/about', '/contact', '/legal.html', '/account']) {

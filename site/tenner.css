@@ -886,3 +886,7 @@ html .app .notch{background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,v
 .ten.roomy .ten-h{min-height:calc(var(--hd) + 68px)}.roomy .news{margin-right:-12px}@media(max-width:1100px){.app .side>.bk svg{width:18px;height:18px}}@media(min-width:1101px) and (pointer:coarse){.app .side>.bk{top:12px}}
 @media(min-width:761px) and (max-width:960px) and (min-height:1000px){.ten-g{gap:24px}.app .ten-l .nm{-webkit-line-clamp:3}.app .ten-l .sb{white-space:normal}}
 .fcs{isolation:isolate}.app .set>.foot-note{max-width:none}.app .foot-note{align-items:center}.level>div>[data-k=ch]>.li{flex:none!important}.app .ab .box{padding-inline:20px}.app .whos .box .li,.app .legal .ticks li{min-height:48px}.app .rl-h .btn.sq{border-radius:50%}.app .faq [open]>summary:after{transform:translateY(-3px) rotate(45deg)}
+/* a phone's drop-down menus: 44px to tap, 36 to look at, as the buttons are (a menu can't have the :after they use) */
+@media(max-width:760px){.app .pop{height:44px;margin-block:-4px!important;border-block:4px solid transparent;border-radius:8px/12px;background-clip:padding-box}}
+@media(max-width:300px){.lock .dim{display:none}.find{overflow:hidden}}   /* (a phone zoomed right in) */
+@media(prefers-reduced-transparency:reduce){.tt.capt b:before{background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}}

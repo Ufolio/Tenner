@@ -34,10 +34,12 @@
   <meta name="twitter:card" content="summary_large_image">
 
   <!-- the charts start downloading now, alongside the scripts, rather than once they've all run (tenner.js asks for these same addresses) -->
-  <script>/* and is shown the moment it's here, in Home's empty shape, before Tenner's own scripts have run. Not when what's on this device might rule it out: titles you've hidden, 18s off, or a page you're coming back to */
-  function tnEarly(){try{var g=document.querySelector('.home:not(.deep)>.hero.gh:empty');if(!g||!window.tnPic||location.hash||history.state||(localStorage.getItem("tenner-hidden")||"{}")!=="{}"||/"no18":true/.test(localStorage.getItem("tenner-settings")))return;g.innerHTML='<div class="art" aria-hidden="true"><div class="bg"></div><div class="shade"></div></div>';g.querySelector(".bg").style.backgroundImage="url("+tnPic+")";g.className="hero"}catch(e){}}</script>
+  <script>/* and is shown the moment it's here, in Home's empty shape, before Tenner's own scripts have run. Not when what's been chosen on this device might rule it out (tnNo), or it's a page you're coming back to; and it's taken down if you choose such a thing while the charts are still on their way */
+  function tnNo(){var L=function(k){return localStorage.getItem("tenner-"+k)||""};return L("services")||L("lock")==="1"||/^(tv|movie)$/.test(L("kind"))||(L("hidden")||"{}")!=="{}"||/"no18":true/.test(L("settings"))}
+  function tnEarly(){try{var g=document.querySelector(".home:not(.deep)>.hero");if(!g)return;if(location.hash||history.state||tnNo()){if(g.querySelector(".early")){g.innerHTML="";g.className="hero gh"}return}
+  if(!window.tnPic||!g.matches(".gh:empty"))return;g.innerHTML='<div class="art early" aria-hidden="true"><div class="bg"></div><div class="shade"></div></div>';g.querySelector(".bg").style.backgroundImage="url("+tnPic+")";g.className="hero"}catch(e){}}</script>
   <script>/* Home's big picture sets off as soon as the file that names it is here, not once every script has run (tenner.js takes that file from here) */
-  try{if(!location.search&&!location.hash&&!localStorage.getItem("tenner-services")&&localStorage.getItem("tenner-lock")!=="1")window.tnLead=fetch("data/featured.json",window.AbortSignal&&AbortSignal.timeout?{signal:AbortSignal.timeout(6e4)}:{}).then(function(r){return r.ok?r.json():null}).then(function(d){var l=d&&d.items||[],t=d&&d.lead?l.find(function(x){return x.id==d.lead}):l[Math.floor(Math.random()*8)],b=t&&t.backdrop,i=new Image;if(b)window.tnFirst=(t.type==="tv"?"t":"m")+t.id;if(b){i.fetchPriority="high";i.onload=function(){window.tnPic=i.src;tnEarly()};i.src=innerWidth*Math.min(devicePixelRatio||1,2)>1500&&!(navigator.connection&&navigator.connection.saveData)?b.replace("/w1280/","/w1920_and_h1080_multi_faces/"):b}return d}).catch(function(){})}catch(e){}</script>
+  try{if(!location.search&&!location.hash&&!tnNo())window.tnLead=fetch("data/featured.json",window.AbortSignal&&AbortSignal.timeout?{signal:AbortSignal.timeout(6e4)}:{}).then(function(r){return r.ok?r.json():null}).then(function(d){var l=d&&d.items||[],t=d&&d.lead?l.find(function(x){return x.id==d.lead}):l[Math.floor(Math.random()*8)],b=t&&t.backdrop,i=new Image;if(b)window.tnFirst=(t.type==="tv"?"t":"m")+t.id;if(b){i.fetchPriority="high";i.onload=function(){window.tnPic=i.src;tnEarly()};i.src=innerWidth*Math.min(devicePixelRatio||1,2)>1500&&!(navigator.connection&&navigator.connection.saveData)?b.replace("/w1280/","/w1920_and_h1080_multi_faces/"):b}return d}).catch(function(){})}catch(e){}</script>
   <link rel="preload" href="data/trending.json" as="fetch" crossorigin>
   <link rel="preload" href="data/featured.json" as="fetch" crossorigin>
   <link rel="preload" href="data/browse.json" as="fetch" crossorigin fetchpriority="low">
@@ -48,7 +50,7 @@
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
   <style>@view-transition{navigation:auto}</style><script>/* coming from another of Tenner's pages, that one stays up until this one is drawn. Any other way in, what's here shows as it arrives */
   if(document.referrer.indexOf(location.origin+"/")===0){var x=document.createElement("link");x.rel="expect";x.href="#drawn";x.blocking="render";document.head.appendChild(x)}</script>
-  <link rel="stylesheet" href="tenner.css?v=3.99.36">
+  <link rel="stylesheet" href="tenner.css?v=3.99.37">
 </head>
 <body>
   <div class="app" id="app">
@@ -65,13 +67,13 @@
   <script>/* Home's shape, until it's drawn */
   if(!location.search&&!location.hash)document.getElementById("main").innerHTML='<main class="home" data-k="home"><section class="hero gh"></section></main>',tnEarly()</script>
   <noscript><p style="padding:24px">Tenner needs JavaScript to show the UK’s Top 10s.</p></noscript>
-  <script src="links.js?v=3.99.36"></script>
-  <script src="store.js?v=3.99.36"></script>
-  <script src="frame.js?v=3.99.36"></script>
+  <script src="links.js?v=3.99.37"></script>
+  <script src="store.js?v=3.99.37"></script>
+  <script src="frame.js?v=3.99.37"></script>
   <script>/* the menu goes up now, before the page's own script is here */
   try{if(!location.search&&!document.querySelector(".side").innerHTML)document.querySelector(".side").innerHTML=tnFrame.side((location.hash.slice(1)||"home").split("/")[0].replace(/^collections?$/,"browse"))}catch(e){}</script>
-  <script src="search.js?v=3.99.36"></script>
-  <script src="tenner.js?v=3.99.36"></script>
+  <script src="search.js?v=3.99.37"></script>
+  <script src="tenner.js?v=3.99.37"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

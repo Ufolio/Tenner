@@ -134,7 +134,7 @@ window.tnReel = (x) => {
       drawn = x.stamp(); if (x.live.parentNode !== el) el.append(x.live);
     },
     hide() {
-      if (!open) return; open = false; clearTimeout(rest); drop(); seatOf.classList.remove('on'); x.home(); window.tnFrame.bye(el); closing = setTimeout(() => { el.close(); el.classList.remove('bye'); bg.textContent = ''; put(reel, ''); }, x.calm() ? 0 : 220);
+      if (!open) return; open = false; clearTimeout(rest); drop(); seatOf.classList.remove('on'); x.home(); window.tnFrame.bye(el); closing = setTimeout(() => { el.close(); if (document.activeElement === document.body || el.contains(document.activeElement)) app.querySelector('.body')?.focus({ preventScroll: true }); el.classList.remove('bye'); bg.textContent = ''; put(reel, ''); }, x.calm() ? 0 : 220);
     },
   };
 };

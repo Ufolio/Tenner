@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.36';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.37';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -24,7 +24,7 @@
   const landOf = (c) => (/^[A-Z]{2}$/.test(c) ? (LANDS ||= new Intl.DisplayNames(['en-GB'], { type: 'region' })).of(c) : c).replace(/ SAR China$/, '').replace('Türkiye', 'Turkey');   // (where TMDB has only its code)
   const plus = (n) => iso(Date.parse(`${today()}T12:00Z`) + n * DAY);
   const loose = (d) => /^(?!20[1-9])\d{4}-01-01$/.test(d);   // before 2010, nine in ten of TMDB's 1 Januarys only mean the year
-  const when = (d) => { if (isNaN(Date.parse(d + 'T12:00Z'))) return ''; if (loose(d)) return d.slice(0, 4); const n = Math.round((Date.parse(d) - Date.parse(today())) / DAY), x = new Date(d + 'T12:00:00Z'), far = x.getUTCFullYear() !== +today().slice(0, 4) && Math.abs(n) > 180; return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : (n > 1 && n < 7 ? WEEKDAY : far ? DATED : DATE).format(x); };
+  const when = (d) => { if (isNaN(Date.parse(d + 'T12:00Z'))) return ''; if (loose(d)) return d.slice(0, 4); const n = Math.round((Date.parse(d) - Date.parse(today())) / DAY), x = new Date(d + 'T12:00:00Z'), far = n > 180 || (n < -180 && x.getUTCFullYear() !== +today().slice(0, 4));   /* (in January, "15 December" alone would be the one just gone) */ return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : (n > 1 && n < 7 ? WEEKDAY : far ? DATED : DATE).format(x); };
   const low = (d) => when(d).replace(/^(To|Ye)/, (m) => m.toLowerCase());   // the same in the middle of a sentence
   const dateOf = (d) => DATED.format(new Date(d + 'T12:00Z'));   // the whole date, year and all
   const mins = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h && `${num(h)} hr`, r && `${r} min`].filter(Boolean).join(' '); };
@@ -81,7 +81,7 @@
       for (const g of each(trending.gaps, (x) => x)) if (g.on && T.has(g.k)) T.get(g.k).ch = g.on;   // the free channel it's on, while TMDB hasn't said
       ch.all = { tv: row(trending.overall?.tv, 'tv'), movie: row(trending.overall?.movie, 'movie') }; ch.world = { tv: row(trending.world?.tv, 'tv'), movie: row(trending.world?.movie, 'movie') };
     }
-    if (featured) feat = each(featured.items, (x) => { const t = chartItem(x); if (t) { (x.on || []).forEach((s) => on(t, s)); if (x.lg) put(t.k, { lg: file(x.lg) }); } return t?.k; });
+    if (featured) feat = each(featured.items, (x) => { const t = chartItem(x); if (t) { t.bd = file(x.backdrop) || t.bd; (x.on || []).forEach((s) => on(t, s)); if (x.lg) put(t.k, { lg: file(x.lg) }); } return t?.k; });
     if (data.new) {
       const day = today(), week = plus(-7); fresh = [];
       each(data.new.items, (x) => {   // (New This Week is the last seven days, however old the list is)
@@ -467,7 +467,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
     const one = mine.length && kinds().flatMap((w) => chart(lead(), w)).find((x) => x.t.bd && x.t.ov)?.t; if (one && one !== top) { const l = [...out.values()].filter((t) => t !== one); l.splice(top ? 1 : 0, 0, one); out.clear(); for (const t of l) out.set(t.k, t); }   // yours start with your No. 1: the first of your charts with a picture and a story to show
     const was = heroes[s.hero]?.k, had = top ? heroes[0] === top : !one || heroes.includes(one); heroes = [...out.values()].filter((t) => t.bd && (t.ov || t === pin)).slice(0, 8);
     const at = heroes.findIndex((t) => t.k === was); if (!had) s.hero = 0; else if (at >= 0) s.hero = at; else if (heroes.length) s.hero %= heroes.length;
-    if (window.tnFirst && heroes.length) { const n = heroes.findIndex((t) => t.k === window.tnFirst); window.tnFirst = ''; if (!top && n >= 0) s.hero = n; }   // the one index.html has already sent for
+    if (window.tnFirst && heroes.length) { const n = heroes.findIndex((t) => t.k === window.tnFirst); window.tnFirst = ''; if (!top && n >= 0 && at < 0) s.hero = n; }   // the one index.html has already sent for, unless one's up already
     hi = Math.min(s.hero, Math.max(0, heroes.length - 1));
     const h = s.view === 'home' && !homeLost() ? heroes[hi] : null;
     if (!h && !/^(new|browse)$/.test(s.view)) layOn = ''; return h;
@@ -1067,7 +1067,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
   }
   // its achievements, pinned on its picture between laurels, as on a film's poster. A tap says the rest
   const LAUREL = '<svg class="lau" viewBox="0 0 32 52" aria-hidden="true"><path d="M20.8 48.7q.4 -6 -6.2 -7.9q.2 6.8 6.2 7.9zM20.8 48.7q-4.4 -2.5 -8.3 1.8q5.3 2.4 8.3 -1.8zM13.6 44.2q2.3 -5.2 -2.9 -9q-2 6.1 2.9 9zM13.6 44.2q-3.1 -3.7 -8 -1.1q3.9 3.8 8 1.1zM8.4 37.5q3.7 -3.9 .3 -9q-3.8 4.8 -.3 9zM8.4 37.5q-1.6 -4.3 -6.8 -3.6q2.3 4.7 6.8 3.6zM5.7 29.4q4.6 -2.3 3.2 -7.9q-4.9 3.1 -3.2 7.9zM5.7 29.4q0 -4.3 -4.8 -5.4q.5 4.9 4.8 5.4zM6 20.9q4.8 -.5 5.4 -5.9q-5.3 1.1 -5.4 5.9zM6 20.9q1.4 -3.9 -2.5 -6.3q-1.1 4.5 2.5 6.3zM9.2 13q4.4 1.1 6.6 -3.5q-5.1 -.7 -6.6 3.5zM9.2 13q2.4 -3 -.2 -6.4q-2.4 3.6 .2 6.4zM14.9 6.7q3.5 2.3 6.9 -1q-4.2 -2.2 -6.9 1z"/></svg>';
-  const pins = (l) => l.length ? `<div class="pins" data-k="pins" role="group" aria-label="Achievements">${l.map(([, a, b, big, sub]) => `<button type="button" class="pin" ${act('pin', [a, b].filter(Boolean).join(': '))} title="${esc(b || a)}" aria-label="${esc([a, b].filter(Boolean).join('. '))}">${LAUREL}<span><b${/[a-z]{6}/i.test(big) || big.length > 7 ? ' class="sm2"' : ''}>${esc(big)}</b><i>${esc(sub)}</i></span>${LAUREL}</button>`).join('')}</div>` : '';
+  const pins = (l) => l.length ? `<div class="pins" data-k="pins" role="group" aria-label="Achievements">${l.map(([, a, b, big, sub]) => `<button type="button" class="pin" ${act('pin', [a, b].filter(Boolean).join(': '))} title="${esc(b || a)}" aria-label="${esc([`${big} ${sub}`, a, b].filter(Boolean).join('. '))}">${LAUREL}<span><b${/[a-z]{6}/i.test(big) || big.length > 7 ? ' class="sm2"' : ''}>${esc(big)}</b><i>${esc(sub)}</i></span>${LAUREL}</button>`).join('')}</div>` : '';
   // each season folds away, and all of them start closed
   // when a season came out: New's own UK date if it's there, else its first episode's. Only the year, if that's all there is
   function outOn(t, no, n) {
@@ -1425,7 +1425,7 @@ ${all}</div>`;
     if (small.matches) {   // what shows through a phone's bars
       const lit = home ? layers(h.k) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map(({ k, id }) => `<div class="glow" data-k="${id}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     }
-    else { const on = app.style.getPropertyValue('--wash'); const p = home ? h : lit() || (!on && heroes[hi]); if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!app.style.getPropertyValue('--wash')); }
+    else { const on = glows.style.getPropertyValue('--wash'); const p = home ? h : lit() || (!on && heroes[hi]); if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!glows.style.getPropertyValue('--wash')); }
     paint(side, sideOf(tab, deep || one || s.view === 'collection' || (s.view === 'browse' && s.genre && !s.q.trim())));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && asked.get(`/title/${s.id}`)?.d === undefined) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && !!data.trending && !((locked || P.no18) && settledData && !data.titles)) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'browse' && (!!data.browse || !(s.genre || s.q || lost.has('browse')))) || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
@@ -1463,11 +1463,12 @@ ${all}</div>`;
   }
   // Settings on phones, and a person anywhere, open over the page: real dialogs, so what's beneath can't be reached.
   // Escape, a click outside, going Back or (on phones) pulling down by the top closes them. `box` is the part that moves
+  const toPage = () => body.focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) });   // the keyboard's place, when what it was on has gone
   function layer(name, on, html, inner) {
     let left = 0; const leave = () => { if (Date.now() - left > 400) { left = Date.now(); back(); } };   // a double click, or Escape twice, is still one step back
     const el = document.createElement('dialog'); el.className = name; el.tabIndex = -1; el.innerHTML = '<div class="sh"></div>'; app.append(el);
     const pane = el.firstChild, box = inner ? pane : el; let shutting = 0, pull = null;
-    const done = () => { shutting = 0; app.append(peekEl); el.close(); el.classList.remove('bye'); box.style.transform = ''; };
+    const done = () => { shutting = 0; app.append(peekEl); el.close(); if (el.contains(document.activeElement)) toPage(); el.classList.remove('bye'); box.style.transform = ''; };
     el.addEventListener('cancel', (e) => { if (e.target === el) { e.preventDefault(); leave(); } });
     el.addEventListener('close', (e) => { if (e.target !== el) return; if (live.parentNode === el) { liveTo(liveAt); app.append(peekEl); } if (on()) leave(); });
     el.addEventListener('click', (e) => { if (e.target.closest('[data-a=back]')) { e.preventDefault(); e.stopPropagation(); leave(); } else if (e.target === el && Date.now() - dragged > 250) leave(); });
@@ -1522,7 +1523,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   let tt = 0;
   const heed = () => st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });   // whether this device's alerts are on: Remind Me and what saving says depend on it
   const toMenu = () => { if (s.view !== 'title') return; now(); $('[data-a=menu]', body)?.focus({ preventScroll: true }); };   // the choice you made has gone with its menu
-  const toastIt = () => { if (!s.toast) live.classList.remove('kept'); paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}${s.undo ? `<button type="button" class="und" ${act('undo')}>Undo</button>` : ''}</div>` : ''); };   // (going again, it's drawn by itself: the page under it may be scrolling)
+  const toastIt = () => { const had = live.contains(document.activeElement); if (!s.toast) live.classList.remove('kept'); paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}${s.undo ? `<button type="button" class="und" ${act('undo')}>Undo</button>` : ''}</div>` : ''); if (had && !live.contains(document.activeElement)) toPage(); };   // (going again, it's drawn by itself: the page under it may be scrolling)
   const say = (m, undo = null) => { clearTimeout(tt); s.toast = m; s.undo = undo; s.bye = false; draw(); tt = setTimeout(() => { s.bye = true; toastIt(); tt = setTimeout(() => { s.toast = ''; s.undo = null; s.bye = false; toastIt(); }, 240); }, undo ? 8000 : 2600); };
   // Browse's genres on a phone: the chosen one's in sight on a page opened by a link or with Back, and again if the row's order changes as more titles arrive
   const inRow = () => { const p = small.matches && s.view === 'browse' && s.genre && $('.gen', body), b = p && $('[aria-pressed=true]', p), id = b && s.genre + b.offsetLeft; if (!b || p._id === id) return; p._id = id;

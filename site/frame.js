@@ -116,7 +116,7 @@
   // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
   // the picture behind a computer's frosted sidebar: the splash on Home now, and every other page keeps the last one
-  const wash = window.tnFrame.wash = (p) => { const a = document.querySelector('.app'), to = /^\/[\w-]+\.(jpg|png)$/.test(p || '') && `url("https://image.tmdb.org/t/p/w300${p}")`; if (!to || a.style.getPropertyValue('--wash') === to) return; a.style.setProperty('--wash', to); a.querySelector('.glows').classList.add('on'); try { sessionStorage.setItem('tenner-wash', p); } catch { /* storage off */ } };
+  const wash = window.tnFrame.wash = (p) => { const a = document.querySelector('.glows'), to = /^\/[\w-]+\.(jpg|png)$/.test(p || '') && `url("https://image.tmdb.org/t/p/w300${p}")`; if (!to || a.style.getPropertyValue('--wash') === to) return; a.style.setProperty('--wash', to); a.classList.add('on'); try { sessionStorage.setItem('tenner-wash', p); } catch { /* storage off */ } };
   try { wash(sessionStorage.getItem('tenner-wash')); } catch { /* storage off */ }
   // the lit button's pill flows to the one you pick, wherever buttons stand in a group: it reaches for its new place before it lets go of the old one, then
   // springs back to size. The pill is the button's own :before, so at rest there's nothing to keep in step. Between two lines of buttons it goes straight over
