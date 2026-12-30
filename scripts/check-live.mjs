@@ -115,9 +115,11 @@ await Promise.all([
     const [w, r] = await Promise.all([get(RUNS), get(`${RUNS}/runs?per_page=5&status=completed`)]);
     ok(w.state === 'active', `hourly job is ${w.state}`); fresh('the hourly job’s last run', r.workflow_runs[0].created_at, 3); ok(r.workflow_runs.slice(0, 3).some((x) => x.conclusion === 'success'), `its last run: ${r.workflow_runs.map((x) => x.conclusion).join(', ')}`);
   }),
-  part('Instagram', async () => {   // it's tried several times from 5pm; only the evening's last tries fail out loud
-    const at = RUNS.replace('charts.yml', 'instagram.yml'), [w, r] = await Promise.all([get(at), get(`${at}/runs?per_page=1&status=completed&event=schedule`)]), x = r.workflow_runs[0];
-    ok(w.state === 'active', `the daily Instagram post is ${w.state}`); if (x || Date.now() > Date.parse('2027-01-01')) { fresh('the Instagram post’s last try', x?.created_at, 27); ok(x?.conclusion === 'success', `the daily Instagram post went up (its last try: ${x?.conclusion || 'none'})`); }
+  part('Instagram', async () => {   // tried several times from 5pm. A try that fails early says so quietly and still counts as a good run, so the step that only runs once the post is up is what's looked for
+    const at = RUNS.replace('charts.yml', 'instagram.yml'), w = await get(at); ok(w.state === 'active', `the daily Instagram post is ${w.state}`); if (Date.now() < Date.parse('2027-01-01')) return;   // (the first one is due on 31 December)
+    const l = (await get(`${at}/runs?per_page=30&event=schedule&created=%3E%3D${new Date(Date.now() - 27 * 36e5).toISOString().slice(0, 19)}Z`)).workflow_runs; let up = false;
+    for (const x of l) if (!up && x.conclusion === 'success') up = (await get(`${RUNS.split('/workflows/')[0]}/runs/${x.id}/jobs`)).jobs.some((j) => j.steps?.some((s) => s.name === 'Today\'s post is up' && s.conclusion === 'success'));
+    ok(up, up ? 'the daily Instagram post went up' : `no Instagram post has gone up in 27 hours (${l.length} tries)`);
   }),
 ]);
 // everything made from TMDB is old when the charts are, so it's said once, with why
