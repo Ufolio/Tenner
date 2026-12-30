@@ -589,7 +589,7 @@ export function addMovement(data, prev, now = new Date()) {
       // (Netflix can list two seasons of a show: its second place is compared with its second place before)
       if (before) { const k = keyOf(it), nth = list.slice(0, i).filter((x) => keyOf(x) === k).length, was = before.map((x, j) => (x === k ? j : -1)).filter((j) => j >= 0)[nth] ?? -1; it.mv = was < 0 ? 'new' : was - i; }   // positive: up
       if (i === 0) {   // (a run longer than the days kept is counted on from here: h.top[chart] = [title, days, the last of them])
-        const k = keyOf(it), long = Object.keys(h.days).length >= 30 && daysAtTop(h, c, k) >= 30, was = h.top[c]; let n = daysAtTop(h, c, k);
+        const k = keyOf(it), long = Object.keys(h.days).length >= 28 && daysAtTop(h, c, k) >= 28, was = h.top[c]; let n = daysAtTop(h, c, k);
         if (long) { if (was?.[0] === k) n = Math.max(n, was[1] + (was[2] === day ? 0 : 1)); h.top[c] = [k, n, day]; }
         else if (was && (was[0] === k || age(was[2]) > 60)) delete h.top[c];
         if (n > 1) it.top = n;
