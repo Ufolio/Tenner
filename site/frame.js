@@ -54,7 +54,7 @@
   // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
   const me = (small, now) => {
     const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? '<a class="btn in-now" href="account.html?in">Sign In</a>' : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
-    const name = u.name || 'Account', face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc(name.trim()[0]?.toUpperCase() || '?')}</span>`;
+    const name = u.name || 'Account', face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...name.trim()][0]?.toUpperCase() || '?')}</span>`;
     return small ? `<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a><button type="button" class="sign-in out" data-out>${I.out}Sign Out</button>`;
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
@@ -98,7 +98,7 @@
   }
   // on phones, which don't have the menu, Tenner's Instagram is pinned above the bar on every page
   document.querySelector('.tabs[aria-label="Pages"]')?.insertAdjacentHTML('beforebegin', `<a class="btn ig" href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>`);
-  window.tnFrame = { back, ico, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics, charts };
+  window.tnFrame = { back, ico, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, me, wall, tally, named, still, aboutPics, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -270,9 +270,10 @@
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
-  // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A shared list is drawn again without what it hides
-  app.addEventListener('click', (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (page === 'list') location.reload(); });
-  const was = locked(); if (page === 'list') addEventListener('pageshow', (e) => { if (e.persisted && was !== locked()) location.reload(); });   // back here after it was changed on another page
-  addEventListener('storage', (e) => { if (e.key === 'tenner-motion') app.classList.toggle('still', still()); if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); if (page === 'list') location.reload(); });
+  // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A page with titles on it, and nothing you could be typing, is drawn again without what it hides
+  const shows = /^(list|about|settings)$/.test(page);
+  app.addEventListener('click', (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (shows) location.reload(); });
+  const was = locked(); if (shows) addEventListener('pageshow', (e) => { if (e.persisted && was !== locked()) location.reload(); });   // back here after it was changed on another page
+  addEventListener('storage', (e) => { if (e.key === 'tenner-motion') app.classList.toggle('still', still()); if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); if (shows) location.reload(); });
   for (const n of ['tn:account', 'tn:saved', 'tn:marks', 'tn:prefs']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
 })();

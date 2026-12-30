@@ -5,21 +5,21 @@ window.tnTransfer = (say) => {
   const { API, saved, progress, services, prefs, stars, account, obj } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';
   const KEYS = ['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'free'], many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
   const good = (k) => typeof k === 'string' && /^[mt]\d{1,9}$/.test(k), spot = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n > 0 && n < 1000);
-  const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
+  const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '') || String(s || '').toLowerCase().trim();   // (a name in another alphabet stays as it is: two of them aren't the same)
   // the newest state is read again just before saving, so nothing you add meanwhile is lost
   const add = (list) => { const all = saved.all(), had = new Set(all.map((x) => x.k)), l = list.filter((x) => !had.has(x.k) && had.add(x.k)), fit = l.slice(0, Math.max(0, saved.MAX - all.length)), t = Date.now(), off = obj('tenner-sync').removed || {}; if (fit.length && !saved.set([...fit.map((x, i) => ({ ...x, at: Math.max(t - i, (+off[x.k] || 0) + 1) })), ...all])) return [0, l.length]; return [fit.length, l.length - fit.length]; };   // (a millisecond apart, so they stay in order; and always after it was last taken off)
   const item = (k, title, year, poster) => ({ k, type: k[0] === 'm' ? 'movie' : 'tv', title: String(title || '').slice(0, 200), year: +year || null, poster: /^https:\/\/image\.tmdb\.org\//.test(poster || '') ? poster : null, at: Date.now() });
   function rest(p, s) { const n = progress.fill(Object.fromEntries(Object.entries(p && typeof p === 'object' ? p : {}).filter(([k, v]) => good(k) && k[0] === 't' && spot(v)).slice(0, 1500))), l = KEYS.filter((k) => Array.isArray(s) && s.includes(k)); if (l.length && !services.get().length) services.set(l); return n; }
 
-  let cut = 0;   // lookups that got no answer: not the same as not found
-  async function find({ k, imdb, title, year, type }) {
-    const j = async (u, n = 0) => { const r = await fetch(API + u).catch(() => null); if (r?.status === 429 && n < 8) { await new Promise((y) => setTimeout(y, 1e4)); return j(u, n + 1); } if (!r?.ok && r?.status !== 404) cut++; return r?.ok ? r.json().catch(() => null) : null; };   // asked too fast: wait, then carry on
+  async function find({ k, imdb, title, year, type }) {   // null: not found. 0: something got no answer, so it can't say
+    let cut = false;
+    const j = async (u, n = 0) => { const r = await fetch(API + u).catch(() => null); if (r?.status === 429 && n < 8) { await new Promise((y) => setTimeout(y, 1e4)); return j(u, n + 1); } if (!r?.ok && r?.status !== 404) cut = true; return r?.ok ? r.json().catch(() => null) : null; };   // asked too fast: wait, then carry on
     if (good(k)) { const x = await j(`/title/${k}`); return { k, title, year, poster: x?.info?.poster }; }   // (known already: just its picture)
     if (/^tt\d{1,10}$/.test(imdb || '')) { const x = await j(`/find/${imdb}`); if (x?.k) return x; }
-    if (!title) return null;
+    if (!title) return cut ? 0 : null;
     const l = ((await j(`/search?q=${encodeURIComponent([...String(title)].slice(0, 80).join(''))}`))?.results || []).filter((x) => !type || x.type === type), same = l.filter((x) => fold(x.title) === fold(title)), near = (x) => year && x.year && Math.abs(x.year - year) <= 1;
     const like = (x) => { const [a, b] = [fold(x.title), fold(title)]; return a.includes(b) || b.includes(a); };   // never just whatever came first
-    const x = same.find(near) || same[0] || l.find((x) => like(x) && (!year || near(x))); return x && { ...x, poster: x.poster ? IMG + x.poster : null };
+    const x = same.find(near) || same[0] || l.find((x) => like(x) && (!year || near(x))); return !x ? cut ? 0 : null : { ...x, poster: x.poster ? IMG + x.poster : null };
   }
   function csv(t) {
     const rows = []; let row = [], c = '', q = false;
@@ -45,12 +45,13 @@ window.tnTransfer = (say) => {
   }
   const idOf = (x) => x.k || x.imdb || `${x.type}|${fold(x.title)}|${x.year || ''}`, done = new Set();   // done: matched already, so a long file's next 1,000 are new ones
   async function bring(from, list) {
-    const each = [...new Map(list.map((x) => [idOf(x), x])).values()].filter((x, _, l) => l.length <= 1000 || !done.has(idOf(x))), watched = window.tnStore.seen, had = new Set(list.some((x) => x.seen) ? watched.list().map((x) => `${fold(x.title)}|${x.year || ''}`) : []), fresh = each.filter((x) => !(x.seen && !x.love && had.has(`${fold(x.title)}|${x.year || ''}`))), l = fresh.slice(0, 1000), found = [], off = new Set(); let room = watched.MAX - Object.keys(watched.map()).length, over = 0; let n = 0, loved = 0, lost = 0, saw = 0; cut = 0; const q = [...l], who = account.token(), left = () => account.token() !== who; say(`Matching ${many(l.length, 'title')} from ${from}…`);
-    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) && x.love && !x.seen ? x : await find(x); if (left()) return; if (++n % 10 === 0) say(`Matching ${n.toLocaleString('en-GB')} of ${many(l.length, 'title')} from ${from}…`); if (r?.k) done.add(idOf(x)); if (!r?.k) lost++; else if (x.love || x.seen) { if (x.love && !stars.has(r.k)) { stars.toggle(r.k); loved++; } if (x.seen && !watched.has(r.k)) { if (room-- <= 0) over++; else if (watched.set(item(r.k, r.title || x.title, r.year || x.year, r.poster), 1)) { saw++; off.add(r.k); } } } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
+    const each = [...new Map(list.map((x) => [idOf(x), x])).values()].filter((x, _, l) => l.length <= 1000 || !done.has(idOf(x))), watched = window.tnStore.seen, had = new Set(list.some((x) => x.seen) ? watched.list().map((x) => `${fold(x.title)}|${x.year || ''}`) : []), fresh = each.filter((x) => !(x.seen && !x.love && had.has(`${fold(x.title)}|${x.year || ''}`))), l = fresh.slice(0, 1000), found = [], off = new Set(); let room = watched.MAX - Object.keys(watched.map()).length, over = 0; let n = 0, lost = 0, cut = 0, saw = 0; const hearts = new Set(), q = [...l], who = account.token(), left = () => account.token() !== who; say(`Matching ${many(l.length, 'title')} from ${from}…`);
+    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) && x.love && !x.seen ? x : await find(x); if (left()) return; if (++n % 10 === 0) say(`Matching ${n.toLocaleString('en-GB')} of ${many(l.length, 'title')} from ${from}…`); if (r?.k) done.add(idOf(x)); if (r === 0) cut++; else if (!r?.k) lost++; else if (x.love || x.seen) { if (x.love) hearts.add(r.k); if (x.seen && !watched.has(r.k)) { if (room-- <= 0) over++; else if (watched.set(item(r.k, r.title || x.title, r.year || x.year, r.poster), 1)) { saw++; off.add(r.k); } } } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
     if (left()) return;   // signed out meanwhile: nothing more is kept here
+    const loved = stars.add([...hearts]);
     if (off.size && prefs.get().seenoff !== false) saved.set(saved.all().filter((x) => !off.has(x.k)));
-    if (cut && l.length && lost === l.length) { say('That didn’t load. Check your connection'); return; }
-    const [a, full] = add(found), p = [a && `${a} added to your Watchlist`, saw && `${saw} marked as watched`, loved && `${loved} loved`, full && `${full} didn’t fit (${saved.MAX} is the most)`, over && `${over} watched didn’t fit (${watched.MAX.toLocaleString('en-GB')} is the most)`, lost && `${lost} not found`, fresh.length > l.length && `${(fresh.length - l.length).toLocaleString('en-GB')} still to come: choose the file again for the next 1,000`].filter(Boolean);
+    if (cut && cut === l.length) { say('That didn’t load. Check your connection'); return; }
+    const [a, full] = add(found), p = [a && `${a} added to your Watchlist`, saw && `${saw} marked as watched`, loved && `${loved} loved`, full && `${full} didn’t fit (${saved.MAX} is the most)`, over && `${over} watched didn’t fit (${watched.MAX.toLocaleString('en-GB')} is the most)`, lost && `${lost} not found`, cut && `${cut} didn’t load: choose the file again for ${cut === 1 ? 'it' : 'those'}`, fresh.length > l.length && `${(fresh.length - l.length).toLocaleString('en-GB')} still to come: choose the file again for the next 1,000`].filter(Boolean);
     say(p.length ? `${from}: ${p.join(', ')}` : `Nothing new from ${from}`);
   }
 

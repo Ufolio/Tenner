@@ -19,7 +19,7 @@
   const left = (p) => p.until ? `Ends ${day(p.until, { day: 'numeric', month: 'long' })}` : 'Until you lift it';
 
   // ---------- pieces ----------
-  const face = (p, c = '') => `<span class="av ${c}" style="--h:${+(p.hue ?? 210) || 0}" aria-hidden="true">${esc((p.name || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
+  const face = (p, c = '') => `<span class="av ${c}" style="--h:${+(p.hue ?? 210) || 0}" aria-hidden="true">${esc([...(p.name || '?').trim()][0]?.toUpperCase() || '?')}</span>`;
   const mark = (p) => `<span class="st k-${p.kind || 'fine'}">${p.kind ? KIND[p.kind][0] : 'Active'}</span>`;
   const row = (p, sub) => `<a class="prs" href="#a/${esc(p.id)}" ${s.id === p.id ? 'aria-current="true"' : ''}>${face(p)}<span class="cp"><span class="nm">${esc(p.name || 'No name')}</span><span class="sub">${esc(sub || p.email || 'No email')}</span></span>${p.kind ? mark(p) : ''}</a>`;
   const li = (n, d, r = '') => `<div class="li"><span class="cp">${n}${d ? `<span class="dim nt">${d}</span>` : ''}</span>${r}</div>`;

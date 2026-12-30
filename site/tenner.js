@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.61';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.62';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1320,7 +1320,7 @@ ${all}</div>`;
     const note = { on: 'On for this device', off: 'When something you’ve saved arrives or returns', out: 'Sign in to be told when something you’ve saved arrives or returns', install: 'Add Tenner to your Home Screen (Share, then Add to Home Screen), then turn them on there', unsupported: 'This browser can’t show notifications from websites', blocked: 'Blocked in this browser’s settings' }[a === 'off' && !u ? 'out' : a] || '';
     const line = (n, d, b) => `<div class="li"><span class="cp">${n}<span class="dim nt">${d}</span></span>${window.tnFrame.named(n, b)}</div>`;
     return {
-      face: u ? (url(u.picture) ? `<img class="av big" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av big" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc((u.name || '?').trim()[0]?.toUpperCase() || '?')}</span>`) : `<span class="av big">${I.user}</span>`,
+      face: u ? (url(u.picture) ? `<img class="av big" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av big" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...(u.name || '?').trim()][0]?.toUpperCase() || '?')}</span>`) : `<span class="av big">${I.user}</span>`,
       name: u ? esc(u.name || 'Your Account') : 'Settings',
       why: u ? 'Your Watchlist is on every device you sign in on.' : 'Sign in to keep your Watchlist on every device. Free.',
       go: `<a class="btn ${u ? '' : 'pri'}" href="account.html${u ? '' : '?in'}">${u ? 'Manage' : 'Sign In'}</a>`,

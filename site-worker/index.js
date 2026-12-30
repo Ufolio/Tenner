@@ -3,7 +3,7 @@
 // the accounts service, and its old address, which older profile photos and pages still open use
 const API = 'https://api.tenner.stream https://tenner-api.danseacroft.workers.dev';
 const GOOGLE = 'https://accounts.google.com/gsi/';   // Google's button is on the account page only
-const VERSION = '3.99.61';   // the same as the pages' own (?v=)
+const VERSION = '3.99.62';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen

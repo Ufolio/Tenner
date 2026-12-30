@@ -94,7 +94,7 @@
         Promise.all([top, out]).then(rate).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
         get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, in: g.id, of: c.of, k: c.k, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? c.k.filter((k) => self.ok(T.get(k))).length : lock || no18 ? 0 : c.k.length; } }))); find.fresh(); });
       },
-      again() { if (!full) { began = 0; ready = false; self.start(); } },
+      again() { began = 0; ready = false; self.start(); if (full) began = 2; },
       more() {
         if (began > 1) return; began = 2; get('all').then(async (d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n) || !Array.isArray(d.ck) || !Array.isArray(d.sk)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
           const on = new Map(); let at = performance.now();

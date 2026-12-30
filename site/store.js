@@ -65,6 +65,7 @@
   const seen = marks('tenner-seen', 3000), hidden = marks('tenner-hidden'), notes = marks('tenner-notes');
   const stars = {
     map: () => obj('tenner-stars'), has: (k) => !!obj('tenner-stars')[k]?.[0],
+    add(l) { const m = stars.map(), n = l.filter((k) => !m[k]?.[0]); for (const k of n) m[k] = [1, stamp(m[k]?.[1])]; if (!n.length || !put('tenner-stars', JSON.stringify(m))) return 0; say('tn:saved'); return n.length; },   // many at once, from an import
     toggle(k) {
       const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
       for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
