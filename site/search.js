@@ -218,6 +218,7 @@
     box.addEventListener('scroll', arrows, { passive: true }); box.addEventListener('touchmove', () => inp.blur(), { passive: true });   // the keyboard makes room as you scroll
     box.addEventListener('wheel', (e) => { if (small.matches || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || box.scrollWidth <= box.clientWidth) return; e.preventDefault(); box.scrollLeft += e.deltaY; }, { passive: false });
     box.addEventListener('load', (e) => { e.target.dataset.ok = ''; }, true); box.addEventListener('error', (e) => { const i = e.target, p = i.closest?.('.ps'); if (p) p.innerHTML = `<b>${esc(p.nextElementSibling?.textContent || '')}</b>`; }, true);
+    el.addEventListener('mousedown', (e) => { if (e.target === el) e.preventDefault(); });   // (a double click on the box's second press lands out here, and mustn't take the typing with it)
     let out = false; el.addEventListener('pointerdown', (e) => { out = e.target === el; }); el.addEventListener('click', (e) => { if (e.target === el && out && e.detail < 2) leave(); else if (e.target.closest('.sk[href]') && !(e.metaKey || e.ctrlKey || e.shiftKey)) { went = true; keep(); setTimeout(done); } });
     el.addEventListener('cancel', (e) => { e.preventDefault(); leave(); }); el.addEventListener('close', () => { if (!el.open) end(); });   // (closed by something else, such as the card for a locked account)
     addEventListener('resize', () => { if (el.open) show(); }); small.addEventListener('change', () => { if (el.open) { row._h = ''; show(); } });   // (a phone's buttons sit elsewhere)

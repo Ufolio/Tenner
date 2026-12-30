@@ -579,7 +579,7 @@ export function addMovement(data, prev, now = new Date()) {
   // the name, year and poster of everything in those days, so an earlier chart can still be shown (ten.json)
   h.names ||= {}; for (const list of Object.values(charts)) for (const it of list) h.names[keyOf(it)] = [it.title, it.year || null, it.poster ? `/${it.poster.split('/').pop()}` : null];
   const kept = new Set(Object.values(h.days).flatMap((d) => Object.values(d).flat())); for (const k of Object.keys(h.names)) if (!kept.has(k)) delete h.names[k];
-  trackLife(h, day);
+  trackLife(h, day); h.top ||= {};
   // the reference: nearest to 24 hours ago, or the oldest at least 3 hours old
   const past = Object.keys(h.hours).filter((k) => age(k) >= 3).sort();
   for (const [c, list] of Object.entries(charts)) {
@@ -588,7 +588,12 @@ export function addMovement(data, prev, now = new Date()) {
       delete it.mv; delete it.top;
       // (Netflix can list two seasons of a show: its second place is compared with its second place before)
       if (before) { const k = keyOf(it), nth = list.slice(0, i).filter((x) => keyOf(x) === k).length, was = before.map((x, j) => (x === k ? j : -1)).filter((j) => j >= 0)[nth] ?? -1; it.mv = was < 0 ? 'new' : was - i; }   // positive: up
-      if (i === 0) { const n = daysAtTop(h, c, keyOf(it)); if (n > 1) it.top = n; }
+      if (i === 0) {   // (a run longer than the days kept is counted on from here: h.top[chart] = [title, days, the last of them])
+        const k = keyOf(it), long = Object.keys(h.days).length >= 30 && daysAtTop(h, c, k) >= 30, was = h.top[c]; let n = daysAtTop(h, c, k);
+        if (long) { if (was?.[0] === k) n = Math.max(n, was[1] + (was[2] === day ? 0 : 1)); h.top[c] = [k, n, day]; }
+        else if (was && (was[0] === k || age(was[2]) > 60)) delete h.top[c];
+        if (n > 1) it.top = n;
+      }
     });
   }
   return h;
@@ -839,6 +844,12 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
       bd: newKeys.has(k) || wideOf(d) !== (d.backdrop_path || '') ? wideOf(d) || undefined : undefined,
     }).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
   }
+  // an hour when TMDB answers but leaves out where things stream isn't them all leaving: what was known stays
+  const asked = fetched.filter(([k, d]) => d?.id && old?.items?.[k]).map(([k]) => [items[k], old.items[k]]), on = (x) => !!(x.f || x.fr), had = asked.filter(([, o]) => on(o)).length;
+  if (had >= 50 && asked.filter(([n]) => on(n)).length < had / 2) {
+    warn('Where to watch', 'TMDB left out most services this hour, so what was known stays');
+    for (const [n, o] of asked) for (const x of ['f', 'fr', 're', 'bu']) if (o[x]) n[x] = o[x]; else delete n[x];
+  }
   // everything else we still want and already had carries over untouched
   for (const k of want) if (!items[k] && old?.items?.[k]) items[k] = old.items[k];
   // keep only the services something still uses
@@ -898,9 +909,9 @@ export async function buildNew() {
     .sort((a, b) => a.date.localeCompare(b.date));
 
   if (!items.length) throw new Error('Watchmode listed nothing new');   // never a real answer, so the last list carries on
-  if (realNew(prev) && hoursOld(prev) < 72 && items.length < prev.items.length / 3) throw new Error(`only ${items.length} titles, where there were ${prev.items.length}`);
+  if (realNew(prev) && hoursOld(prev) < 72 && (prev.all ? releases.length < prev.all * .6 : items.length < prev.items.length / 3)) throw new Error(`only ${releases.length} releases, where there were ${prev.all || prev.items.length}`);
   leavingAt = prev?.leavingAt || new Date().toISOString(); const leaving = await buildLeaving(key, prev?.leaving);
-  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', ahead: AHEAD, items, leaving, leavingAt };
+  return { generatedAt: new Date().toISOString(), note: 'Release dates are mostly US dates from Watchmode.', ahead: AHEAD, all: releases.length, items, leaving, leavingAt };
 }
 
 // Leaving soon: Watchmode's calendar of titles about to leave a service (the free plan shows the next ten). The dates

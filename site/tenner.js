@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.63';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.64';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -276,7 +276,7 @@
     land(history.state?.at, history.state?.nth); const box = $('[data-i=q]', body); if (box && box.value !== s.q) box.value = s.q;   // (it's left alone while it's being typed in)
   });
   roomy.addEventListener('change', () => draw());
-  small.addEventListener('change', () => { if (location.hash === '#settings') { under = ''; route(); } draw(); });
+  small.addEventListener('change', () => { document.querySelectorAll('dialog.ask[open]:not(:has(.btn:disabled))').forEach((d) => d.shut?.()); if (location.hash === '#settings') { under = ''; route(); } draw(); });
 
   // ---------- which titles count ----------
   // the genres: TMDB files shows and films differently ("Science Fiction", "Sci-Fi and Fantasy"), so ones that belong together share a name
@@ -810,8 +810,10 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     if (both(k)) return SVCS().some((x) => flixed(x, w)); const is = !!flix[k]?.of.includes(w), since = data.ten?.from?.[`${k}:${w}`];
     return s.day === 'week' ? is || gap(since, today()) < 7 : s.day && s.day < since ? !is : is;
   };
+  // This Week, when a service's chart went over to FlixPatrol, or back, part of the way through it: whose the other days were
+  const partOf = (k, w) => { const since = data.ten?.from?.[`${k}:${w}`]; if (both(k) || s.day !== 'week' || !since || gap(since, today()) > 5) return ''; const is = flix[k]?.of.includes(w), ours = k === 'netflix' ? 'Netflix’s own weekly one' : 'worked out by Tenner'; return ` ${is ? 'since' : 'until'} ${low(since)}, and ${ours} ${is ? 'before that' : 'since'}`; };
   const oursIn = (k, w) => { const l = rawOf(k, w).filter((x) => x.own).map((x) => `No. ${x.n}`); return l.length ? `. ${l.join(' and ')} ${l.length > 1 ? 'are' : 'is'} Tenner’s own pick, to make ten` : ''; };
-  const byFlix = (k, w) => flixed(k, w) ? `. ${both(k) ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from ${FLIXA(FLIXES[k] || 'streaming')}${both(k) || s.day ? '' : `, ${low(flix[k].at?.[w] || flix[k].date)}`}${both(k) ? '' : oursIn(k, w)}` : both(k) ? '' : k === 'netflix' && (s.day || data.trending.services.find((x) => x.key === k)?.official) ? `. Netflix’s own weekly Top 10${oursIn(k, w)}` : `. Worked out by Tenner ${flixed('all', w) ? `with ${FLIXA('streaming')} and` : 'from'} what’s popular in the UK`;   // a service with no Top 10 of its own: a place in another's lifts a title there too (rankUK)
+  const byFlix = (k, w) => flixed(k, w) ? `. ${both(k) ? 'Services’ Top 10s' : `${NAME[k]}’s Top 10`} from ${FLIXA(FLIXES[k] || 'streaming')}${both(k) || s.day ? '' : `, ${low(flix[k].at?.[w] || flix[k].date)}`}${both(k) ? '' : partOf(k, w) + oursIn(k, w)}` : both(k) ? '' : k === 'netflix' && (s.day || data.trending.services.find((x) => x.key === k)?.official) ? `. Netflix’s own weekly Top 10${oursIn(k, w)}` : `. Worked out by Tenner ${flixed('all', w) ? `with ${FLIXA('streaming')} and` : 'from'} what’s popular in the UK`;   // a service with no Top 10 of its own: a place in another's lifts a title there too (rankUK)
   // the day today's charts are from: today, unless Tenner's been offline, or its hourly job stopped, for more than a day
   const madeOn = () => made && Date.now() - made > DAY ? iso(made) : today(), asOf = () => { const d = low(madeOn()); return /^\d/.test(d) ? `on ${d}` : d; }, dayOn = (d) => d || madeOn() !== today() ? `, ${when(d || madeOn())}` : ' Today';   // (dayOn: the end of a heading)
   const stamp = () => s.day === 'week' ? 'The last seven days together' : s.day ? `The chart from ${low(s.day)}` : `Updated ${ago(made)}`;
@@ -836,7 +838,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     const sub = `400 30px ${sans}`, day = s.day === 'week' ? 'This week' : dateOf(s.day || madeOn());
     text(day, 64, 424, sub, 'rgba(255,255,255,.8)');
     l.forEach((x, i) => { const y = 520 + i * 76; g.textAlign = 'center'; text(String(x.n), 100, y - 2, `700 42px ${sans}`); g.textAlign = 'left'; text(x.t.title, 172, y - 4, `600 36px ${sans}`, '#fff', 844); });
-    text(`tenner.stream${flixed(k, w) ? `. ${both(k) ? 'Services’ Top 10s' : 'Chart'} from FlixPatrol${both(k) ? '' : oursIn(k, w).replace(', to make ten', '')}` : k !== 'netflix' && flixed('all', w) ? '. Worked out with FlixPatrol' : ''}`, 64, 1300, `500 ${(oursIn(k, w).match(/No\./g) || []).length > 1 ? 24 : 28}px ${sans}`, 'rgba(255,255,255,.7)');
+    text(`tenner.stream${flixed(k, w) ? `. ${both(k) ? 'Services’ Top 10s' : 'Chart'} from ${partOf(k, w) ? `${k === 'netflix' ? 'Netflix' : 'Tenner'} and ` : ''}FlixPatrol${both(k) ? '' : oursIn(k, w).replace(', to make ten', '')}` : k !== 'netflix' && flixed('all', w) ? '. Worked out with FlixPatrol' : ''}`, 64, 1300, `500 ${(oursIn(k, w).match(/No\./g) || []).length > 1 ? 24 : 28}px ${sans}`, 'rgba(255,255,255,.7)');
     const blob = await new Promise((yes) => c.toBlob(yes, 'image/png')), file = new File([blob], 'tenner-top-10.png', { type: 'image/png' }), src = URL.createObjectURL(blob), able = !!navigator.canShare?.({ files: [file] });
     if ($('dialog[open]:not(.bye)') || at() !== was) { URL.revokeObjectURL(src); return; }   // a double click asks twice, and a slow picture can come after you've moved on
     const d = document.createElement('dialog'); d.className = 'film card-out'; d.setAttribute('aria-label', 'Share this chart');
@@ -1501,7 +1503,8 @@ ${all}</div>`;
       else { w.style.opacity = ''; w.style.scale = 1 + (k - 1) * part(y, Math.max(0, far - 140), far); w.style.translate = `${dx * left}px ${dy * left}px`; }
       if (tail) { tail.style.opacity = plain1 ? 0 : 1 - gone; w.style.setProperty('--in', up); }
       if (name) name.style = !gone ? '' : tight || word ? `opacity:${1 - gone}` : `color:color-mix(in srgb,var(--ink) ${100 - gone * 100}%,transparent)`;
-      const off = headsAt(at); if (off) { w.style.opacity = (plain1 ? up : 1) * (1 - off); if (!calm()) w.style.translate = `${dx * left}px ${dy * left - 32 * off}px`; }
+      const off = headsAt(at); if (name && (tight || word)) name.style.opacity = off ? 0 : 1 - gone;   // (the logo doesn't come back while a heading takes the name's place)
+      if (off) { w.style.opacity = (plain1 ? up : 1) * (1 - off); if (!calm()) w.style.translate = `${dx * left}px ${dy * left - 32 * off}px`; }
     };
     tuckAt();
   }

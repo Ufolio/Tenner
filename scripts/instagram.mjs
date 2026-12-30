@@ -25,7 +25,7 @@ const source = await page.evaluate(() => document.querySelector('.body')?.innerT
 if (!full(ten)) stop('the chart isn’t a full ten');
 // the films, on a picture of their own. If they can't be read the shows still go out
 let films = [];
-try { await page.click('button[data-a=show][data-v=movie]'); await page.waitForFunction((was) => document.querySelector('button[data-a=show][data-v=movie]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.ten-l button').length && !document.querySelector('.ten-l').innerText.includes(was), ten[1].t, { timeout: 15000 }); await page.waitForTimeout(1500); films = await chart(); } catch { /* said below */ }
+try { const was = await page.evaluate(() => document.querySelector('.ten-l').innerText); await page.click('button[data-a=show][data-v=movie]'); await page.waitForFunction((was) => document.querySelector('button[data-a=show][data-v=movie]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.ten-l button').length && document.querySelector('.ten-l').innerText !== was, was, { timeout: 15000 }); await page.waitForTimeout(1500); films = await chart(); } catch { /* said below */ }
 if (!full(films)) { films = []; console.log('::warning title=Instagram::The films chart couldn’t be read, so today’s post is the shows alone'); }
 if (lines.length < 2) stop('the bulletin has too little to say');
 if (!/Updated (just now|\d+ minutes?|[1-3] hours?|an hour)/i.test(source)) stop(`the charts are old (${source || 'no time given'})`);
