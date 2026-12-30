@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.39';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.40';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -533,13 +533,14 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     return out;
   }
   // it moves on by itself while it's on the screen. Its height is its tallest line's (bulH), so nothing under it ever moves
-  let bulH = 0, bulFor = '', bulT = 0;
+  let bulH = 0, bulFor = '', bulT = 0, bulOn = false;
   const bulPic = (t) => `<img class="bpic" data-k="bp-${t.k}" src="${esc(`${IMG}${small.matches ? 'w780' : 'w1280'}${t.bd}`)}" alt="" loading="lazy" decoding="async">`;
   function bul() {
     const l = s.genre ? [] : bulletin(); if (l.length < 2) return ''; const n = s.bul %= l.length, off = s.still || calm(), d = new Date(`${iso(made)}T12:00Z`);
     return `<section class="bul" data-k="bul" aria-label="Chart Bulletin"${bulH ? ` style="--h:${bulH}px"` : ''}>${bulPic(l[n].t)}<div class="bsay"><div class="bhd"><h2>Chart Bulletin</h2><span>${mine.length === 1 ? `${NAME[mine[0]]}, ` : ''}${WEEKDAY.format(d)} ${DATE.format(d)}</span></div>
 <ol>${l.map(({ t, line }, i) => `<li data-k="bl-${i}" class="${i === n ? 'on' : i === (n + 1) % l.length ? 'nx' : ''}"><a href="?t=${t.k}" ${act('bul', i)} data-bd="${esc(t.k)}"${i === n ? ' aria-current="true"' : ''}><b>${esc(line)}.</b><small>${esc(gist(t))}</small></a></li>`).join('')}</ol></div>${less.matches ? '' : btn('pause', off ? I.play : I.pause, { c: 'sq', al: off ? 'Play' : 'Pause' })}</section>`;
   }
+  const midway = (l) => { l = l.filter(Boolean); l.splice(Math.ceil(l.length / 2), 0, bul()); return l; };   // the owner's place for it: halfway down Home, to break the rows up
   const lightUp = (l, n) => l.forEach((x, i) => { x.className = i === n ? 'on' : i === (n + 1) % l.length ? 'nx' : ''; if (i === n) x.firstChild.setAttribute('aria-current', 'true'); else x.firstChild.removeAttribute('aria-current'); });
   function bulFit() {   // measured once for each day's words and each width
     const el = $('.bul', body), ol = el && $('ol', el), id = ol ? innerWidth + ol.textContent : ''; if (!ol || id === bulFor) return; bulFor = id;
@@ -556,7 +557,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   }
   function bulTurn() {
     const el = s.view === 'home' && !(s.sheet || s.filt || s.face || s.still || s.menu || calm() || document.hidden) && $('.bul', body); if (!el || el.matches(':hover') && !touch.matches || el.contains(document.activeElement)) return;
-    const r = el.getBoundingClientRect(); if (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) > r.height * .6) bulTo((s.bul + 1) % el.querySelectorAll('li').length);
+    const r = el.getBoundingClientRect(); const on = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) > r.height * .6, was = bulOn; bulOn = on; if (on && was) bulTo((s.bul + 1) % el.querySelectorAll('li').length);   // (not the moment you scroll to it)
   }
   const bulArm = () => { clearInterval(bulT); bulT = setInterval(bulTurn, 6500); }; bulArm();
 
@@ -936,8 +937,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       const recent = arrived().filter((x) => !small.matches || x.t.bd).slice(0, 18), next = coming().slice(0, 18), gone = leaving.filter(yours).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => ok(x.t)), series = leads() && PIN.with.length ? few([PIN.k, ...PIN.with].map((k) => T.get(k)).filter((t) => t && ok(t))) : [];
       const had = new Set([up, ...kinds().map((w) => chart(lead(), w)), recent, next, gone, series].flat().map((x) => x.k)), now = each(today3[today()], (x) => (x.id !== 'christmas' || XMAS()) && { ...x, l: pickOf(x.id, had) }).filter((x) => x.l.length), xmas = XMAS() && !now.length ? pl.filter((t) => t.xm && !had.has(t.k)).sort((a, b) => b.pop - a.pop).slice(0, 18) : []; xmas.forEach((t) => had.add(t.k));   // had: what's on the page so far, so nothing suggested is there already
       const [rise, love, more, you] = picked(pl, had), gems = pickOf('gems', had), short = pickOf('short', had);
-      return `<main class="home" data-k="home">${h ? hero(h) : '<h1 class="sr">Home</h1>'}<div class="page">${[
-        bul(),
+      return `<main class="home" data-k="home">${h ? hero(h) : '<h1 class="sr">Home</h1>'}<div class="page">${midway([
         s.kind === 'movie' ? '' : shelf('Up Next', up.map((t) => { const [a, b] = nextUp(t); return cardOf(t, { sub: `Season ${snOf(t, a)}, Episode ${b}` }); }), { all: '#watchlist' }),
         ...chartShelf(lead()),
         shelf('New This Week', recent.map((x) => small.matches ? landed(x) : cardOf(x.t, { on: x.on, ...x.season > 1 && { sub: `Season ${x.season}` } })), { all: '#new' }),
@@ -951,7 +951,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
         shelf('Hidden Gems', gems.map((t) => cardOf(t))),
         shelf('Under 90 Minutes', short.map((t) => cardOf(t, { sub: mins(t.rt) })), { all: '#tonight', do: 'short' }),
         shelf('Classic Films', pickOf('classics', had).map((t) => cardOf(t, { sub: t.year }))),
-      ].join('')}<p class="dim credit">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${Object.keys(flix).length ? `, services’ Top 10s from ${FLIXA('streaming')}` : ''}.</p></div></main>`;
+      ]).join('')}<p class="dim credit">${made ? `Charts updated ${ago(made)}. ` : ''}Data from TMDB, JustWatch and Wikipedia${Object.keys(flix).length ? `, services’ Top 10s from ${FLIXA('streaming')}` : ''}.</p></div></main>`;
     },
     new() {
       if (!data.new) return wait('New', 'new', splashWait);
@@ -1388,7 +1388,7 @@ ${all}</div>`;
     const P = '</section><div class="page">', p = was.indexOf(P), y = html.indexOf(P), top = p > 0 && y > 0 && was.startsWith('<main class="home" data-k="home"><section class="hero"') && html.startsWith('<main class="home" data-k="home"><section class="hero"') && was.slice(p) === html.slice(y) && !rest && $('.home>.hero', el);
     el._h = html; tpl.innerHTML = top ? html.slice(html.indexOf('<section'), y) : html; const late = el === body && opening ? below(tpl.content) : null; if (el === body) rest = late;
     if (top) patch(top, tpl.content.firstChild); else kids(el, tpl.content); hereNow(el);
-    if (late) requestAnimationFrame(() => setTimeout(() => { if (rest !== late) return; rest = null; for (const [at, f] of late) at(el)?.append(f); hereNow(el); setTimeout(watchEnd, 500); }));
+    if (late) requestAnimationFrame(() => setTimeout(() => { if (rest !== late) return; rest = null; for (const [at, f] of late) at(el)?.append(f); hereNow(el); bulFit(); setTimeout(watchEnd, 500); }));
   }
   const hereNow = (el) => el.querySelectorAll('img:not([data-ok])').forEach((i) => { if (i.complete && i.naturalWidth) i.dataset.ok = ''; });
   // a page you've just opened, or picked other services for, shows its first screens at once, and the rows further down go on in the next frame. If it's drawn again before then, that puts them on
