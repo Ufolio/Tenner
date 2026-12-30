@@ -6,7 +6,10 @@
   // outside words in the site's own quotes and apostrophes: ’90s, ‘’Allo ’Allo!’, 5′11″
   const curl = (s) => /['"]/.test(s) ? s.replace(/''/g, '"').replace(/(\d)'(\s?\d{1,2})"/g, '$1′$2″').replace(/(^|[\s([{—–/‘'-])"/g, '$1“').replace(/"/g, '”').replace(/(^|[^\p{L}\d])'(?=(\d0s|til|tis|twas|em|cause|allo|ave|bout|n)(?![\p{L}\d])|\d\d(?!['\p{L}\d]|[^']*\S'(?![\p{L}\d])))/giu, '$1’').replace(/(^|[\s([{—–/“-])'(?=\S)/g, '$1‘').replace(/'/g, '’') : s;
   let xAt, xmas;   // (worked out once a minute)
-  const UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), XMAS = () => { const t = Math.floor(Date.now() / 6e4); if (t !== xAt) { const [, m, d] = UK.format(new Date((t + 1) * 6e4)).split('-').map(Number); xAt = t; xmas = m === 12 && d <= 26; } return xmas; };   // Christmas goes at 23:59 on Boxing Day, UK time, and is back on 1 December
+  // the day it is in the UK, 2026-12-25: an hour on from Greenwich between the last Sundays of March and October. (The browser's own date tools take
+  // a slower computer a tenth of a second to get ready, so nothing on the way to the first page asks for them)
+  const ukDate = (d) => { const t = +new Date(d), y = new Date(t).getUTCFullYear(), last = (m) => { const e = Date.UTC(y, m, 31, 1); return e - new Date(e).getUTCDay() * 864e5; }; return new Date(t >= last(2) && t < last(9) ? t + 36e5 : t).toISOString().slice(0, 10); };
+  const XMAS = () => { const t = Math.floor(Date.now() / 6e4); if (t !== xAt) { const [, m, d] = ukDate((t + 1) * 6e4).split('-').map(Number); xAt = t; xmas = m === 12 && d <= 26; } return xmas; };   // Christmas goes at 23:59 on Boxing Day, UK time, and is back on 1 December
   const svg = (p, z = 18) => `<svg width="${z}" height="${z}" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const GRID = '<rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.500"/><rect x="10" y="2.500" width="5.500" height="5.500" rx="1.500"/><rect x="2.500" y="10" width="5.500" height="5.500" rx="1.500"/><rect x="10" y="10" width="5.500" height="5.500" rx="1.500"/>';
   const I = {
@@ -83,7 +86,7 @@
     return { one: one === shows[0] ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
-  window.tnFrame = { back, esc, curl, I, hint: HINT, pages, XMAS, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
+  window.tnFrame = { back, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, me, wall, tally, named, still, lite, aboutPics };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {

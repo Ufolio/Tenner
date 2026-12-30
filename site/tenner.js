@@ -4,29 +4,32 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.35';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.36';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
   const file = (u) => { const m = /\/([\w.-]+\.(?:jpg|jpeg|png|webp|svg))$/i.exec(u || ''); return m ? '/' + m[1] : ''; };
   const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['free', 'Free to Watch']];
   const NAME = Object.fromEntries(S), FREE = new Set(['BBC iPlayer', 'ITVX', 'Channel 4', '5']), ico = (k) => `svc/${k}.${k === 'free' ? 'svg' : 'webp'}`;
-  const DAY = 864e5, UK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), iso = (d) => UK.format(new Date(d)), MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
+  const DAY = 864e5, iso = window.tnFrame?.ukDate;
   const untilOf = (ms) => [[Math.floor(ms / DAY), 'Day'], [Math.floor(ms / 36e5) % 24, 'Hour'], [Math.floor(ms / 6e4) % 60, 'Minute']].filter(([v], i) => i || v);   // for a countdown
   const UKNOW = () => Date.parse(new Date().toLocaleString('sv-SE', { timeZone: 'Europe/London' }).replace(' ', 'T') + 'Z');   // the UK's clock, as if it were UTC
   let minute = 0, day = '';   // asked thousands of times in one drawing, so it's worked out once a minute
   const today = () => { const m = Math.floor(Date.now() / 6e4); if (m !== minute) { minute = m; day = iso(m * 6e4); } return day; };
-  const [WEEKDAY, DATE, DATED] = [{ weekday: 'long' }, { day: 'numeric', month: 'long' }, { day: 'numeric', month: 'long', year: 'numeric' }].map((o) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }));
-  const LANDS = new Intl.DisplayNames(['en-GB'], { type: 'region' });
-  const landOf = (c) => (/^[A-Z]{2}$/.test(c) ? LANDS.of(c) : c).replace(/ SAR China$/, '').replace('Türkiye', 'Turkey');   // (where TMDB has only its code)
+  const MONTHS = 'January February March April May June July August September October November December'.split(' '), DAYS = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' ');   // (written out here, not asked of the browser: see ukDate in frame.js)
+  const as1 = (f) => ({ format: (x) => { if (isNaN(x)) throw new RangeError('not a date'); return f(x.getUTCDate(), MONTHS[x.getUTCMonth()], x.getUTCFullYear(), DAYS[x.getUTCDay()]); } });
+  const MONTH = as1((d, m) => m === 'September' ? 'Sept' : m.slice(0, 3)), WEEKDAY = as1((d, m, y, w) => w), DATE = as1((d, m) => `${d} ${m}`), DATED = as1((d, m, y) => `${d} ${m} ${y}`);
+  const num = (n) => n >= 0 && n < 1000 && n % 1 === 0 ? `${n}` : n.toLocaleString('en-GB');
+  let LANDS;
+  const landOf = (c) => (/^[A-Z]{2}$/.test(c) ? (LANDS ||= new Intl.DisplayNames(['en-GB'], { type: 'region' })).of(c) : c).replace(/ SAR China$/, '').replace('Türkiye', 'Turkey');   // (where TMDB has only its code)
   const plus = (n) => iso(Date.parse(`${today()}T12:00Z`) + n * DAY);
   const loose = (d) => /^(?!20[1-9])\d{4}-01-01$/.test(d);   // before 2010, nine in ten of TMDB's 1 Januarys only mean the year
   const when = (d) => { if (isNaN(Date.parse(d + 'T12:00Z'))) return ''; if (loose(d)) return d.slice(0, 4); const n = Math.round((Date.parse(d) - Date.parse(today())) / DAY), x = new Date(d + 'T12:00:00Z'), far = x.getUTCFullYear() !== +today().slice(0, 4) && Math.abs(n) > 180; return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : (n > 1 && n < 7 ? WEEKDAY : far ? DATED : DATE).format(x); };
   const low = (d) => when(d).replace(/^(To|Ye)/, (m) => m.toLowerCase());   // the same in the middle of a sentence
   const dateOf = (d) => DATED.format(new Date(d + 'T12:00Z'));   // the whole date, year and all
-  const mins = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h && `${h.toLocaleString('en-GB')} hr`, r && `${r} min`].filter(Boolean).join(' '); };
+  const mins = (m) => { const h = Math.floor(m / 60), r = m % 60; return [h && `${num(h)} hr`, r && `${r} min`].filter(Boolean).join(' '); };
   const list = (a) => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
-  const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
+  const many = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
 
   // ---------- the data ----------
   const T = new Map(), ch = {}, ranks = {};   // every title by key (m603, t1399); the charts: ch[service].tv / .movie
@@ -114,7 +117,7 @@
   async function loadAll() {
     loadedAt = Date.now(); const first = !made;
     const get = (l) => Promise.all(l.map((n) => load(n))), soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 1500, 'slow'))]);   // one slow file doesn't hold up the pages the others are for
-    const lead = get(['trending', 'featured', 'browse']); await soon(lead); sure(build); if (first && s.view === 'home') sure(() => { const h = pickHeroes(); if (h) fetchPic(h); }); opening = first && !goal && body.scrollTop < 24; draw();   // (its big picture sets off before the page is drawn)
+    const lead = get(['trending', 'featured', 'browse']); await soon(lead); await new Promise((r) => setTimeout(r)); sure(build); if (first && s.view === 'home') sure(() => { if (window.tnPic) here.add(window.tnPic); const h = pickHeroes(); if (h) fetchPic(h); }); opening = first && !goal && body.scrollTop < 24; draw();   // (its big picture sets off before the page is drawn)
     const rest = Promise.all([lead, get(['new', 'titles', 'browse-more', 'prices', 'cinema', 'honours', 'trakt', 'picks'])]);
     while (await soon(rest) === 'slow') if (Object.keys(inbox).length) { sure(build); draw(); }   // (what's come so far goes up while the slow ones are still on their way)
     // Home's big picture goes up before the rest is taken in, and that's done a piece at a time: a slower computer never stops for all of it at once
@@ -194,13 +197,13 @@
     const land = abroad.get(end); if (land) l.splice(latin(end) ? -1 : l.length, latin(end) ? 1 : 0, land); return l.join(', ');
   }
   const card = (x) => put(x.k, { title: x.title, year: +x.year || null, r: +x.rating || 0, img: file(x.poster), bd: file(x.bd || x.backdrop) });
-  const brand = (n) => window.tnLinks?.brand(n || '') || n || '';
+  const brands = new Map(), brand = (n) => { let b = brands.get(n); if (b === undefined) brands.set(n, b = window.tnLinks?.brand(n || '') || n || ''); return b; };   // (the same few services, asked for thousands of times)
 
   // ---------- where you are ----------
   let scrolledAt = 0; const STEP = 60;   // titles added at a time on a long page, well before you reach the end
   const s = { view: 'home', id: null, set: '', q: '', kind: ({ tv: 'tv', movie: 'movie' })[st.get('tenner-kind')] || '', genre: '', hero: Math.floor(Math.random() * 8), still: false, menu: '', toast: '', bye: false, mode: 'time', time: 120, who: 'me', min: '0', sort: 'pop', as: st.get('tenner-browse-view') === 'list' ? 'list' : 'posters', max: STEP, wl: 'todo', season: null, long: false, full: '', alerts: '', sheet: false, filt: false, face: '', tab: 'you', svc: '', show: '', day: '', unseen: st.get('tenner-top-unseen') === '1', whole: '', hall: false };
   // how Tonight was set, for this visit: signing in is a page of its own, and coming back from it would start again at Just Me
-  const TON = 'tenner-tonight'; try { const [m, n, w] = JSON.parse(sessionStorage.getItem(TON)); if (m === 'deck') s.mode = m; if (n >= 20 && n <= 200) s.time = +n; if (/^(two|fam)$/.test(w)) s.who = w; } catch {}
+  const TON = 'tenner-tonight'; try { const [m, n, w] = JSON.parse(sessionStorage.getItem(TON)) || []; if (m === 'deck') s.mode = m; if (n >= 20 && n <= 200) s.time = +n; if (/^(two|fam)$/.test(w)) s.who = w; } catch {}
 
   const HOME = () => s.view === 'home', LOGOS = () => HOME() || s.view === 'new', kindSeg = () => `${seg('kind', s.kind, [['', 'All'], ['tv', 'Shows'], ['movie', 'Films']], 'Shows or films')}${pop('genre', s.genre, [['', 'All Genres'], ...allGenres().map((g) => [g, g])], 'Genre')}`;
   const filtBtn = () => btn('filter', I.filter, { c: `sq flt-b${filtered() ? ' on' : ''}`, al: filtered() ? 'Filter, on' : 'Filter' });
@@ -317,13 +320,13 @@
   let allKey = '', allList = [], cutKey = '', cutList = [], nearKey = '', nearAs = '', near = [], counted = '';
   function everything() { const id = popId(s.genre) + full; if (id !== allKey) { allKey = id; allList = full < 2 ? popular() : [...popular(), ...far.filter((t) => t.far && ok(t))]; } return allList; }
   const fair = (t) => t.r ? (t.r * (t.v ?? 300) + 6.3 * 300) / ((t.v ?? 300) + 300) : 0;   // a score that needs plenty of people behind it before it can lead Top Rated
-  const names = new Intl.Collator('en-GB', { ignorePunctuation: true, numeric: true });
+  let names;
   function sorted(l) {   // kept until the list, the score or the order changes: it's thousands long, and drawn often
     const id = [allKey, s.min, s.sort].join('|'); if (id === cutKey) return cutList; cutKey = id;
     if (+s.min) l = l.filter((t) => (t.r || 0) >= +s.min && (t.v ?? 300) >= 50); return cutList = s.sort === 'pop' ? l : bySort(l);
   }
   const outBy = (t) => { const d = t.date || String(t.year || ''); return d > built ? '' : d; };   // (one that isn't out yet, or whose date can't be right as it's streaming, goes last)
-  const bySort = (l) => l.slice().sort({ top: (a, b) => fair(b) - fair(a), new: (a, b) => { const x = outBy(a), y = outBy(b); return x < y ? 1 : x > y ? -1 : 0; }, az: (a, b) => names.compare(foldName(a.title), foldName(b.title)) }[s.sort]);
+  const bySort = (l) => l.slice().sort({ top: (a, b) => fair(b) - fair(a), new: (a, b) => { const x = outBy(a), y = outBy(b); return x < y ? 1 : x > y ? -1 : 0; }, az: (a, b) => (names ||= new Intl.Collator('en-GB', { ignorePunctuation: true, numeric: true })).compare(foldName(a.title), foldName(b.title)) }[s.sort]);
   function nextUp(t) {
     const p = prog[t.k]; if (!p) return null; const sz = t.sz || [];
     if (sz[p[0] - 1] && p[1] < sz[p[0] - 1]) return [p[0], p[1] + 1];
@@ -434,7 +437,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
     if (!t.lg || t.lg.endsWith('.svg')) { e.v = 0; e.none = !t.lg; return e.p = Promise.resolve(); }
     const img = new Image(); img.crossOrigin = 'anonymous'; img.src = `${IMG}w500${t.lg}?logo`;   // an address of its own: the plain one may be kept in a form that can't be measured
     return e.p = Promise.race([img.decode(), new Promise((_, no) => setTimeout(no, 6000))]).then(() => {
-      const c = document.createElement('canvas'), w = c.width = 60, h = c.height = Math.max(1, Math.round(60 * img.naturalHeight / img.naturalWidth)), g = c.getContext('2d');
+      const c = document.createElement('canvas'), w = c.width = 60, h = c.height = Math.max(1, Math.round(60 * img.naturalHeight / img.naturalWidth)), g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let sum = 0, n = 0;
       for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { sum += .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]; n++; }
       const W0 = img.naturalWidth, H0 = img.naturalHeight, z = Math.min(392 / W0, 152 / H0, Math.sqrt(25000 / (W0 * H0)));
@@ -1334,7 +1337,7 @@ ${all}</div>`;
     return out.length ? out : null;
   };
   const app = $('#app'), side = $('.side'), topEl = $('.top'), body = $('.body'), tabs = $('.tabs'), glows = $('.glows'), live = $('.live');
-  let queued = 0, drawnFor = '', drawnAt = 0;
+  let queued = 0, drawnFor = '', picUp = false;
   const draw = () => { if (!queued) { queued = 1; const run = () => { if (queued) { queued = 0; paintAll(); } }; if (document.hidden) setTimeout(run); else { requestAnimationFrame(run); } } };
   const now = () => { queued = 0; paintAll(); };
   // from one of a phone's charts to the next, moving as the search area does: titles in both charts glide to
@@ -1433,11 +1436,12 @@ ${all}</div>`;
     const inside = $('.notch>div', topEl); if (inside && inside !== notchIn) { notchIn = inside; notchFits.disconnect(); notchFits.observe(notchIn); }
     const l = $('.svcs', topEl); if (l && l !== strip) { strip = l; if (stripX) l.scrollLeft = stripX; }   // back from a page without the services: they're where you left them
     const f = body.contains(document.activeElement) && document.activeElement !== body && document.activeElement;
-    const tx = !calm() && drawnFor !== 'title' && layOn === s.view && $('.hero .tx:not(.bye)', body), off = tx && getComputedStyle(tx).opacity, main = body.firstElementChild;
+    const tx = !calm() && drawnFor !== 'title' && layOn === s.view && $('.hero .tx:not(.bye)', body), off = tx && tx.dataset.k !== `tx-${h?.k}` && getComputedStyle(tx).opacity, main = body.firstElementChild;
     const moved = s.view === 'watchlist' && drawnFor === s.view && !calm() ? flow('.qr,.grid>.card,.due', true) : null;
     paint(body, sound(() => V[s.view](h))); opening = false;
-    drawnAt ||= performance.now();
-    if (body.firstElementChild !== main || performance.now() - drawnAt < 700) body.querySelectorAll('.hero .bg,.hero .tx,.hero .lg,.hero .tx .on,.page>.shelf').forEach((x) => x.getAnimations().forEach((a) => a.finish()));   // a new page fades in whole: what's on it already doesn't fade again by itself. Nor does a visit's first, over its placeholder: Home's picture is up as soon as it's here
+    if (s.view === 'home' && homeWaits()) window.tnEarly?.();   // (index.html: the big picture, if that's here before the charts)
+    const firstUp = !picUp && (picUp = !!$('.hero .bg', body));
+    if (body.firstElementChild !== main || firstUp) body.querySelectorAll('.hero .bg,.hero .tx,.hero .lg,.hero .tx .on,.page>.shelf').forEach((x) => x.getAnimations().forEach((a) => a.finish()));   // a new page fades in whole: what's on it already doesn't fade again by itself. Nor does a visit's first big picture: it's up as soon as it's here
     if (f && !f.isConnected) ((f.dataset.a && $(`[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v || '')}"]`, body)) || body).focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) });   // what you were on was drawn again
     moved?.();
     if (off && !tx.isConnected && main.isConnected && $('.hero', main)) {   // the splash's old words fade as the new ones come
@@ -1803,6 +1807,6 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     tabs: () => [['hot', 'Trending', [...Array(10).keys()].flatMap((i) => ['tv', 'movie'].map((w) => T.get(ch.all?.[w]?.[i]?.k)))], ['new', 'New This Week', fresh.filter((x) => x.date <= today()).sort((a, b) => a.date < b.date ? 1 : -1).map((x) => T.get(x.k))], ['gone', 'Leaving Soon', leaving.map((x) => T.get(x.k))]],
     all(q, kind) { s.kind = W[kind] ? kind : ''; s.genre = ''; s.hall = false; go(`#q=${encodeURIComponent(cut80(q))}`); },
   };
-  route(); regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; rowsGoal = history.state?.rows; now(); arm();
+  route(); regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; goal = history.state?.y || 0; rowsGoal = history.state?.rows; if (s.view === 'home' && !goal && !document.referrer.startsWith(location.origin)) draw(); else now(); arm();   // (Home's shape is up already: its first drawing waits a moment, so a slower computer isn't held up twice over)
   shared(); loadAll();
 })();
