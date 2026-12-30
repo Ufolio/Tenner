@@ -11,24 +11,25 @@
     .pic{position:absolute;left:0;right:0;top:calc(var(--up)*-1);height:calc(520px + var(--up))}.pic img{width:100%;height:100%;object-fit:cover;display:block;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
     header{position:absolute;z-index:3;top:var(--run,0px);left:0;right:0;height:60px;padding:0 16px;display:flex;align-items:center;gap:12px;font-weight:600}header img{width:28px;height:28px}
     main{position:relative;padding:calc(var(--run,0px) + 300px) 16px 160px}h1{font-size:40px;line-height:1.1;margin:0 0 8px;text-shadow:0 1px 12px #000}p{margin:0 0 20px;text-shadow:0 1px 8px #000}
-    nav{display:flex;gap:8px;margin-bottom:24px}nav a{flex:1;height:48px;display:grid;place-items:center;border-radius:12px;background:#2c2c2e;color:#fff;text-decoration:none;font-weight:600}nav a[aria-current]{background:#0071e3}
+    nav{display:flex;gap:8px;margin-bottom:24px}nav a{flex:1;font-size:15px;height:48px;display:grid;place-items:center;border-radius:12px;background:#2c2c2e;color:#fff;text-decoration:none;font-weight:600}nav a[aria-current]{background:#0071e3}
     ol{list-style:none;margin:0;padding:0}li{height:72px;display:flex;align-items:center;gap:16px;border-top:1px solid #2c2c2e}li b{font-size:24px;width:36px}li i{width:40px;height:56px;border-radius:6px}
     small{display:block;margin-top:24px;color:#a1a1a6}
     .t1,.t3{--run:64px}.t2{--up:160px}.t3 header{position:fixed;top:0}.t3 header:before{content:"";position:absolute;z-index:-1;inset:0;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);opacity:0;transition:opacity .25s}.t3.down header:before{opacity:1}
     .t1 .pic,.t3 .pic{height:584px}
+    .t4 .pic img{--m:linear-gradient(transparent,rgba(0,0,0,.12) 24px,rgba(0,0,0,.42) 60px,rgba(0,0,0,.8) 104px,#000 150px 60%,transparent);-webkit-mask-image:var(--m);mask-image:var(--m)}
   </style>
 </head>
 <body>
   <div class="pic"><img src="https://image.tmdb.org/t/p/w1280/xkKIruOg4NoADdPjJJrvfiJHRdZ.jpg" alt=""></div>
   <header><img src="icon-96.png?v=2" alt="">Tenner</header>
   <main>
-    <h1></h1><p>Does the picture reach behind the clock?</p>
-    <nav aria-label="Tests"><a href="notch.html?1">Test 1</a><a href="notch.html?2">Test 2</a><a href="notch.html?3">Test 3</a></nav>
+    <h1></h1><p></p>
+    <nav aria-label="Tests"><a href="notch.html?1">Test 1</a><a href="notch.html?2">Test 2</a><a href="notch.html?3">Test 3</a><a href="notch.html?4">Test 4</a></nav>
     <ol></ol><small></small>
   </main>
   <script>
-    const n = /^\?[123]$/.test(location.search) ? location.search[1] : '1', b = document.body, run = n === '2' ? 0 : 64;
-    b.className = 't' + n; document.querySelector('h1').textContent = 'Test ' + n; document.querySelectorAll('nav a')[n - 1].setAttribute('aria-current', 'page');
+    const n = /^\?[1-4]$/.test(location.search) ? location.search[1] : '1', b = document.body, run = n === '2' || n === '4' ? 0 : 64;
+    b.className = 't' + n; document.querySelector('h1').textContent = 'Test ' + n; document.querySelector('p').textContent = n === '4' ? 'The picture melts into black under the clock' : 'Does the picture reach behind the clock?'; document.querySelectorAll('nav a')[n - 1].setAttribute('aria-current', 'page');
     document.querySelector('ol').innerHTML = Array.from({ length: 24 }, (_, i) => `<li><b>${i + 1}</b><i style="background:hsl(${i * 47} 70% 45%)"></i>Something to scroll past</li>`).join('');
     history.scrollRestoration = 'manual'; const start = () => scrollTo(0, run); start(); addEventListener('load', start); addEventListener('pageshow', () => requestAnimationFrame(start));
     const told = () => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; b.append(e); const c = getComputedStyle(e); document.querySelector('small').textContent = `For Claude: screen ${screen.width}×${screen.height}, window ${innerWidth}×${innerHeight}, top ${c.paddingTop}, bottom ${c.paddingBottom}, Safari ${(navigator.userAgent.match(/Version\/([\d.]+)/) || [])[1] || '?'}`; e.remove(); };
