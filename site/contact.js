@@ -6,7 +6,8 @@
   // what each subject asks for, in the space you write in
   const ASK = { Question: 'What would you like to know?', Idea: 'What would make Tenner better?', Problem: 'What went wrong? The title or page, and whether you’re on a phone or a computer, helps us find it.', Account: 'What do you need help with? Never send us your password.' };
   let about = 'Question'; box.placeholder = ASK[about];
-  form.querySelector('.seg').addEventListener('click', (e) => { const t = e.target.closest('button'); if (!t) return; about = t.textContent; for (const x of t.parentNode.children) x.setAttribute('aria-pressed', x === t); box.placeholder = ASK[about]; });
+  form.querySelector('.seg').addEventListener('click', (e) => { const t = e.target.closest('button'); if (!t) return; about = t.textContent; history.replaceState({ about }, ''); for (const x of t.parentNode.children) x.setAttribute('aria-pressed', x === t); box.placeholder = ASK[about]; });
+  [...form.querySelectorAll('.seg button')].find((x) => x.textContent === history.state?.about)?.click();   // back here: the boxes keep their words, and this its choice
   const me = window.tnStore.account.user()?.name || ''; $('#cName').value = me; addEventListener('tn:account', () => { if (me && !window.tnStore.account.user() && $('#cName').value === me) $('#cName').value = ''; });
   // a line that needs something says so, until it's put right
   const wrong = (el, t) => { el.setAttribute('aria-invalid', 'true'); say.textContent = t; el.focus(); };

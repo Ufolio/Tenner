@@ -235,6 +235,11 @@ Run `node scripts/check-live.mjs` once the push is out, and `node scripts/check-
 (`charts.yml` on `main`) is on and succeeding, and that every chart and data file is fresh and full. Anything that FAILs gets fixed
 before the update is called done. A new data file or automatic job gets a line in that script.
 
+## Chart Bulletin (Home, the owner's idea, 30 December 2026)
+Home's charts called like a race, over the picture of the title being talked about (`bulletin()`, `bul()` in `tenner.js`; `.bul` in `tenner.css`). It writes itself in the page from what's already there: `mv` (places
+moved in about a day), `top` (days at No. 1) and one whole sentence of the title's own story (`gist()`, or its tagline). No new data file or job, and nothing that isn't in the charts may be said: "overtakes" only when the
+order of the two really swapped, "holds" only when it hasn't moved. With some services off it follows Home's own rows. It keeps one height (`bulFit`), so the page under it never moves. The splash's Pause and Reduce Motion stop it too.
+
 ## Being found: each chart has its own address
 `tenner.stream/top10`, `/netflix`, `/disney`, `/prime`, `/hbomax`, `/paramount`, `/appletv`, `/now`, `/discovery`, `/free` (`CHARTS` in `site-worker/index.js`). Google ignores what's after a #,
 so the server sends the usual page with that chart's name, description and today's ten written into it (`.plain`, hidden once scripts run), from `trending.json`, as the page itself reads. In

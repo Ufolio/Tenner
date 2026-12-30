@@ -56,9 +56,9 @@ display:flex;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transpare
 .tt.capt{top:28px;isolation:isolate}.tt b{position:relative}.tt.capt b:before{content:"";position:absolute;z-index:-1;inset:-.12em -.55em;border-radius:.6em;opacity:var(--in,0);background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 74%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}
 @media(max-width:760px){.mob{position:relative}.tt{left:50px;top:calc(var(--sa) + 22px)}}
 /* the notch: frosted glass hanging from the top edge, with an iPhone's shoulders (12px) and corners (20px). Its shape is a mask in six pieces, so it can be any width */
-.app .notch{pointer-events:auto;position:absolute;top:0;left:50%;width:calc(var(--notch,0px) + 48px);height:56px;transform:translateX(-50%);color:var(--ink);transition:width .5s cubic-bezier(.34,1.3,.5,1);animation:notch .5s var(--ease);
+.app .notch{pointer-events:auto;position:absolute;top:0;left:50%;width:calc(var(--notch,0px) + 48px);height:56px;transform:translateX(-50%);color:var(--ink);animation:notch .5s var(--ease);
 background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 54%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);
---m1:linear-gradient(#000 0 0) 50% 0/calc(100% - 63px) 100% no-repeat,linear-gradient(#000 0 0) 50% 0/calc(100% - 24px) calc(100% - 19.5px) no-repeat,radial-gradient(circle at 100% 0,#000 19.5px,transparent 20px) 12px 100%/20px 20px no-repeat,radial-gradient(circle at 0 0,#000 19.5px,transparent 20px) calc(100% - 12px) 100%/20px 20px no-repeat,radial-gradient(circle at 0 100%,transparent 11.5px,#000 12px) 0 0/12px 12px no-repeat,radial-gradient(circle at 100% 100%,transparent 11.5px,#000 12px) 100% 0/12px 12px no-repeat;-webkit-mask:var(--m1);mask:var(--m1)}
+--m1:linear-gradient(#000 0 0) 50% 0/calc(100% - 62px) 100% no-repeat,linear-gradient(#000 0 0) 50% 0/calc(100% - 24px) calc(100% - 19px) no-repeat,radial-gradient(circle at 20px 0,#000 19.5px,transparent 20px) 12px 100%/22px 20px no-repeat,radial-gradient(circle at 2px 0,#000 19.5px,transparent 20px) calc(100% - 12px) 100%/22px 20px no-repeat,radial-gradient(circle at 0 100%,transparent 11.5px,#000 12px) 0 0/14px 12px no-repeat,radial-gradient(circle at 100% 100%,transparent 11.5px,#000 12px) 100% 0/14px 12px no-repeat;-webkit-mask:var(--m1);mask:var(--m1)}
 .notch>div,.notch .tens{display:flex;align-items:center;gap:8px;margin:0}.notch>div{position:absolute;top:0;height:56px;left:50%;width:max-content;transform:translateX(-50%)}@keyframes notch{from{transform:translate(-50%,-100%)}}
 .top:has(.notch){pointer-events:none}.app .top:has(.notch):before{display:none}
 .tool{flex:none;height:64px;display:flex;align-items:center;gap:20px;padding:0 var(--m)}
@@ -75,9 +75,9 @@ background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 54%,tr
 /* off: small and grey, so its titles are plainly out */
 .svc img{transition:transform .35s cubic-bezier(.3,1.6,.5,1),filter .2s,opacity .2s}.svc[aria-pressed=false] img{transform:scale(.8);filter:grayscale(1);opacity:.5;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 45%,transparent)}
 @media(hover:hover){.svc[aria-pressed=false]:hover img{opacity:.75}}
-.app .svc.word{display:grid;place-items:center;width:auto;min-width:38px;padding:0 10px;font-size:14px;font-weight:600;background:var(--ctl2);color:var(--ink)}
+.app .svc.word{display:grid;place-items:center;padding:0;font-size:14px;font-weight:600;background:var(--ctl2);color:var(--ink)}
 .app .word[aria-pressed=true]{box-shadow:0 0 0 2px var(--win),0 0 0 4px var(--acc)}
-.end{margin-left:auto;display:flex;gap:12px;align-items:center}
+.end{margin-left:auto;display:flex;gap:8px;align-items:center}
 .seg{display:inline-flex;height:32px;padding:2px;border-radius:var(--r2);background:var(--ctl);flex:none}
 .app .seg button{padding:0 12px;border-radius:6px;white-space:nowrap;text-align:center}
 /* the lit button's pill, in every group of them. It flows to the one you pick: tnFrame, in frame.js */
@@ -709,7 +709,7 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 .ten-b{position:relative;display:flex;align-items:center;gap:24px;min-height:44px;margin-bottom:12px;padding:0 var(--m)}.news{flex:1;min-width:0;display:flex;gap:8px}.news>.dim{font-size:13px}
 .app .news button{display:flex;align-items:center;gap:10px;min-width:0;max-width:280px;height:44px;padding:0 12px 0 4px;border-radius:var(--r2);text-align:left}.news img{flex:none;width:26px;height:38px;object-fit:cover;border-radius:var(--r1);background:var(--ctl)}.news .cp{min-width:0}.news .nm{font-size:13px;line-height:18px}.news .sb{flex:none;font-size:12px}
 .tens{flex:none;display:flex;align-items:center;gap:8px;margin-left:auto}
-.app .tens .pop{width:auto;max-width:170px}.app .tens .btn{flex:none}.app .tens .btn:not(.sq){width:auto;padding:0 12px}.ten .tens>*{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.app .ten .tens>:not([aria-pressed=true]){background-color:color-mix(in srgb,var(--win) 62%,transparent)}.tens .btn:not(.sq) svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.app .tens .btn[aria-pressed=true]{background:var(--fill);color:#fff}
+.app .tens .pop{width:auto;max-width:170px}.app .tens .btn{flex:none}.app .tens .btn:not(.sq){width:auto;padding:0 12px}.ten .tens>*{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.app .ten .tens>:not([aria-pressed=true]){background-color:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 74%,transparent)}.app .ten .tens>.btn:not([aria-pressed=true]):hover{background-color:var(--ctl2)}.tens .btn:not(.sq) svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.app .tens .btn[aria-pressed=true]{background:var(--fill);color:#fff}
 /* a row's moves sit in a column of their own, so the services line up whether or not a title moved */
 .ten-l .also+.mv{flex:none;width:28px;margin-left:0;text-align:right}.ten-l.mvs .also:last-child{margin-right:44px}@media(max-width:1100px){.ten-l.mvs .also:last-child{margin-right:40px}}
 .trail{max-width:440px}.trail-h,.trail-f{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;align-items:baseline}.trail-h .nm{font-size:14px;font-weight:600}.trail .sb{font-size:12px}
@@ -892,3 +892,19 @@ html .app .notch{background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,v
 @media(prefers-reduced-transparency:reduce){.tt.capt b:before{background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* a chart as the server writes it, for search engines and anyone without JavaScript (site-worker/index.js) */
 .js .plain{display:none}.plain{padding:88px var(--m) 40px;max-width:760px}.plain ol{padding-left:24px;margin:8px 0 24px}.plain li{margin:12px 0}.plain nav{display:flex;flex-wrap:wrap;gap:8px 16px}
+/* every control's words are the same weight; a genre's whole name fits wherever the strip has the room; the phone's Search icon matches its neighbours */
+.app .seg button,.app .pop{font-weight:500}
+.app .top.slim .end .pop{width:auto;max-width:none}@media(min-width:960px) and (max-width:1100px),(min-width:1200px){.app .end .pop{width:auto;max-width:none}}
+.app .mob [data-find] svg{width:18px;height:18px}
+@media(min-width:761px) and (pointer:coarse){.app .notch,.app .notch>div{height:64px}}
+/* the Chart Bulletin on Home: the line being said is lit, over its title's picture. --h: the tallest it gets (bulFit) */
+.bul{position:relative;isolation:isolate;overflow:hidden;border-radius:var(--r4);background:#000;color:#fff;box-shadow:inset 0 0 0 1px var(--sep)}
+.bpic{position:absolute;z-index:-1;top:0;right:0;width:66%;height:100%;object-fit:cover;object-position:center 25%;-webkit-mask-image:var(--m);mask-image:var(--m);--m:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 30%,#000 62%)}
+.bsay{padding:24px;width:min(620px,64%);text-shadow:0 0 14px rgba(0,0,0,.6)}.bhd{display:flex;align-items:baseline;gap:8px;margin-bottom:20px}.app .bhd h2{font-size:15px;font-weight:600;white-space:nowrap}.bhd span{color:rgba(255,255,255,.66)}
+.bul ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}.bsay{min-height:calc(var(--h,0px) + 88px)}
+.bul a{display:block;border-radius:var(--r1)}.bul b{display:block;transform-origin:0 0;font-size:20px;line-height:1.28;font-weight:600;letter-spacing:-.018em;color:rgba(255,255,255,.5);text-wrap:balance}.bul small{display:none}
+.bul .on b{font-size:32px;line-height:1.16;letter-spacing:-.025em;color:#fff}.bul .on small{display:block;margin-top:8px;font-size:15px;line-height:1.45;color:rgba(255,255,255,.8);text-wrap:pretty}
+.app .bul .btn{position:absolute;right:16px;bottom:16px;background:var(--over)}
+@media(hover:hover){.bul li:not(.on) a:hover b{color:rgba(255,255,255,.8)}}
+@media(max-width:760px){.bpic{width:100%;height:270px;--m:linear-gradient(#000 40%,transparent)}.bsay{width:auto;padding:16px;min-height:calc(var(--h,0px) + 200px)}.bhd{margin-bottom:148px;height:20px;text-shadow:0 0 10px #000,0 1px 3px rgba(0,0,0,.7)}.app .bhd span{color:rgba(255,255,255,.86)}@media(max-width:375px){.bhd span{display:none}}
+.bul ol{gap:12px;min-height:var(--h,0)}.bul li:not(.on,.nx){display:none}.bul .nx{order:2;margin-top:auto;border-top:1px solid var(--sep)}.bul .nx a{padding:12px 0 0;min-height:44px}.bul .nx b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bul .on b{font-size:26px}.app .bul .btn{top:8px;right:8px;bottom:auto}}
