@@ -848,12 +848,12 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 /* Everything that opens over the page is the same frosted glass as the strip along the top (the owner's rule): sheets, popups, notices, menus and Peek.
    A dialog dims the page behind it; --un undoes that under the glass, so it's as bright as the strip */
 .app{--glass:color-mix(in srgb,var(--win) 48%,transparent);--dimmed:rgba(0,0,0,.45);--lift:1.82;--glasslink:#a9d2ff}
-.app :is(.ask,.sheet,.whos>.sh,.fi,.menu,.toast,.tip,.peek){--un:1;background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un));backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un))}
+.app :is(.ask,.sheet,.whos>.sh,.fi,.menu,.toast,.nudge,.tip,.peek){--un:1;background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un));backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un))}
 .app .menu,.app .menu button{color:var(--ink)}
 .app :is(.ask,.sheet,.whos>.sh,.fi){--un:var(--lift)}.app :is(.ask,.sheet,.whos,.seek)::backdrop{background:var(--dimmed)}
-.app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--accink:var(--glasslink);--dim:color-mix(in srgb,var(--ink) 74%,transparent);--grp:color-mix(in srgb,var(--ink) 7%,transparent)}
+.app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.nudge,.tip,.peek){--accink:var(--glasslink);--dim:color-mix(in srgb,var(--ink) 74%,transparent);--grp:color-mix(in srgb,var(--ink) 7%,transparent)}
 .app :is(.ask,.sheet,.whos>.sh){box-shadow:var(--rim),0 32px 96px rgba(0,0,0,.45)}
-@media(prefers-reduced-transparency:reduce){.app :is(.ask,.sheet,.whos>.sh,.fi,.menu,.toast,.tip,.peek,.notch){background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(prefers-reduced-transparency:reduce){.app :is(.ask,.sheet,.whos>.sh,.fi,.menu,.toast,.nudge,.tip,.peek,.notch){background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}
 /* and so are the buttons that sit on a picture */
 .app .hero .btn:not(.pri),.app .deep .hero:not(.bare) .ends .btn,.app .whos .sh-t .btn,.app .band>.btn{background:#2c2c2e;-webkit-backdrop-filter:none;backdrop-filter:none}.app .hero .btn:not(.pri):hover,.app .deep .hero:not(.bare) .ends .btn:hover,.app .whos .sh-t .btn:hover{background:#48484a}
 .app .ten .tens>:not([aria-pressed=true]){background-color:color-mix(in srgb,var(--ink) 8%,var(--win));-webkit-backdrop-filter:none;backdrop-filter:none}.film::backdrop{background:#000}}
@@ -863,7 +863,7 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 @supports not (color:color-mix(in srgb,red,red)){
 .app .notch{background:var(--menu)}.app,.app .rl{--ring:3px solid var(--acc)}
 .app{--glass:var(--menu)}.app .side{background:var(--side)}html .app .top:has(*):before{background:var(--win)}
-.app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
+.app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.nudge,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
 .app:not(.down) .over :is(.end .seg,.end .pop),.app .ten .tens>:not([aria-pressed=true]){background-color:var(--menu)}
 .ten-p>div{opacity:.24}}
 /* and without :has() (Chrome before 105, Firefox before 121) */
@@ -904,3 +904,7 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 @media(hover:hover){.bul li:not(.on) a:hover b{color:rgba(255,255,255,.8)}}
 @media(max-width:760px){.bpic{width:100%;height:270px;--m:linear-gradient(#000 40%,transparent)}.bsay{width:auto;padding:16px;min-height:calc(var(--h,0px) + 200px)}.bhd{margin-bottom:148px;height:20px;text-shadow:0 0 10px #000,0 1px 3px rgba(0,0,0,.7)}.app .bhd span{color:rgba(255,255,255,.86)}@media(max-width:375px){.bhd span{display:none}}
 .bul ol{gap:12px;min-height:var(--h,0)}.bul li:not(.on,.nx){display:none}.bul .nx{order:2;margin-top:auto;border-top:1px solid var(--sep)}.bul .nx a{padding:12px 0 0;min-height:44px}.bul .nx b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bul .on b{font-size:26px}.app .bul .btn{top:8px;right:8px;bottom:auto}}
+/* why you're at Sign In, over its picture on phones: laid out like one of the phone's own notifications */
+.app .nudge{position:absolute;z-index:20;top:calc(var(--sa) + 60px);left:16px;right:16px;display:flex;align-items:center;gap:12px;padding:12px 16px 12px 12px;border-radius:var(--r4);box-shadow:var(--rim),0 12px 40px rgba(0,0,0,.4);text-align:left;opacity:0;transform:translateY(-16px) scale(.96);transition:opacity .3s ease,transform .45s var(--ease)}.app .nudge.up{opacity:1;transform:none}
+.nudge i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--fill);color:#fff}.nudge span{font-size:14px;line-height:20px;text-wrap:balance}.nudge b{display:block;font-size:16px;font-weight:600}
+@media not (prefers-reduced-transparency:reduce){.app .nudge{background:color-mix(in srgb,var(--win) 60%,transparent)}}.app.still .nudge{transition:none}@media(prefers-reduced-motion:reduce){.app .nudge{transition:none}}

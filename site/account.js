@@ -81,7 +81,7 @@
     if (document.referrer.startsWith(location.origin + '/') && history.length > 1 && !/^{"take/.test(sessionStorage.getItem('tenner-want'))) history.back(); else location.replace('./');
   }
 
-  { const w = asked(); if (w && !A.token()) f.note = w.list ? 'Sign in to see your Watchlist' : w.take ? 'Sign in to bring your Watchlist to this device' : `Sign in to add ${w.save?.title || 'this'} to your Watchlist`; }
+  { const w = asked(); if (w && !A.token()) { if (innerWidth > 760) f.note = `Sign in to ${w.list ? 'see your Watchlist' : w.take ? 'bring your Watchlist to this device' : `add ${curl(w.save?.title || 'this')} to your Watchlist`}`; else nudge(w.save ? 'Add to Watchlist' : 'Watchlist', w.list ? 'access it' : w.take ? 'bring it here' : 'save this'); } }
   // the page is drawn inside `hold`, so the posters behind it keep drifting; it fades in only when it's a different page
   main.innerHTML = '<div class="scene"><div></div></div><div class="wall"></div><div class="hold"></div>'; const hold = $('.hold'); let shown = '';
   const putIn = (name, html) => {   // drawn again after every change: where you were, and a new password half typed, stay put
@@ -112,6 +112,13 @@
       if (next) { lay(l[at], next); next = null; } else { const k = (at + 1) % l.length, i = await get(l[k], sharp ? 'original' : usual); at = k; if (i && (!sharp || i.naturalWidth >= 1900)) next = i; } busy = false;
     }, 4500);   // (fetched on one beat and shown on the next: nine seconds each)
   };
+  // on phones, a note over the picture names the page you were after, as the bar's icons have no words, and says it needs signing in (the
+  // owner's idea). It goes by itself, or at a tap
+  function nudge(name, why) {
+    const e = document.createElement('button'), bye = () => { e.classList.remove('up'); setTimeout(() => e.remove(), 400); };
+    e.type = 'button'; e.className = 'nudge'; e.innerHTML = `<i>${window.tnFrame.ico('watchlist', 1)}</i><span role="status"></span>`; $('.app').append(e); e.addEventListener('click', bye); addEventListener('tn:in', bye);
+    setTimeout(() => { e.lastChild.innerHTML = `<b>${name}</b> You’ll need to sign\u00a0in to ${why}.`; e.classList.add('up'); setTimeout(bye, 7000); }, 400);
+  }
   const field = (id, type, auto, label, x = '') => `<div class="fl"><input class="in" id="${id}" type="${type}" autocomplete="${auto}" placeholder=" " ${x}><label for="${id}">${label}</label>${id === 'pw' ? `<button type="button" class="eye" data-a="peek" aria-pressed="false" aria-label="Show password" title="Show password">${I.eye}</button>` : ''}</div>`;
   function out() {
     const up = f.mode === 'up', set = f.mode === 'reset' || f.mode === 'confirm', now = f.mode === 'in' || f.mode === 'confirm', T = { in: ['Sign In', 'Your Watchlist and settings on every device.'], up: ['Create Account', 'Free, and it keeps every device in step.'], check: ['Check Your Inbox', f.fresh ? `We’ve sent a link to ${f.email}. Tap it to confirm your email and finish making your account.` : `${f.email} isn’t confirmed yet. Tap the link we emailed you, or have it sent again.`], confirm: ['Confirm Your Email', `Enter your Tenner password to confirm ${f.email}. If you didn’t ask for this, close this page and nothing changes.`], reset: ['Choose a New Password', 'Then you’re straight back in.'] }[f.mode];
