@@ -16,13 +16,13 @@ jobs:
           cat > "$RUNNER_TEMP/look.mjs" <<'END'
           import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
           const { buildFlix } = await import(pathToFileURL(process.cwd() + '/scripts/flixpatrol.mjs'));
-          const was = JSON.parse(fs.readFileSync('site/data/flixpatrol.json')), n = was.calls.t, old = was.charts.netflix; delete was.charts.netflix; delete was.tried.netflix;
+          const was = JSON.parse(fs.readFileSync('site/data/flixpatrol.json')), old = structuredClone(was.charts);
           for (const k of Object.keys(was.tried)) was.tried[k] = new Date().toISOString();
-          const seen = [], keep = [], get = async (u, o) => { const t = Date.now(), r = await fetch(u, o); seen.push(`${r.status} in ${Date.now() - t} ms`); const j = await r.clone().json(); keep.push(...j.data); return r; };
-          const d = await buildFlix(was, process.env.FLIXPATROL_API_KEY, { get }), c = d.charts.netflix;
-          console.log('ANSWERS', seen.join(', '), '| calls', d.calls.t - n, '| error', d.err || 'none');
-          { const x = keep[0]?.data || keep[0]; console.log('ROW', JSON.stringify(x).slice(0, 900)); console.log('STAMPS', [...new Set(keep.map((y) => { const z = y.data || y; return z.updatedAt || z.updated || '' }))].slice(0, 6).join(' ')); }
-          console.log('NETFLIX', JSON.stringify(c?.at), (c?.tv || []).length, 'shows', (c?.movie || []).length, 'films | same as this morning:', JSON.stringify(c?.tv) === JSON.stringify(old.tv), JSON.stringify(c?.movie) === JSON.stringify(old.movie));
-          for (const k of ['tv', 'movie']) { console.log('WAS', k, JSON.stringify(old[k])); console.log('NOW', k, JSON.stringify(c?.[k])); }
+          for (const k of Object.keys(old)) { delete was.charts[k]; delete was.tried[k]; }
+          const by = {}, get = async (u, o) => { const r = await fetch(u, o), j = await r.clone().json(); for (const y of j.data || []) { const z = y.data || y, k = `${z.company?.data?.id?.slice(4, 8)} ${z.date.from}`; ((by[k] ||= {})[String(z.updatedAt).slice(5, 16)] ||= []).push(z.ranking); } return r; };
+          const d = await buildFlix(was, process.env.FLIXPATROL_API_KEY, { get });
+          console.log('CLOCK', new Date().toISOString(), d.err || 'fine');
+          for (const [k, v] of Object.entries(by)) console.log('STAMP', k, Object.entries(v).sort().map(([t, l]) => `${t} (${l.length})`).join(', '));
+          for (const [k, c] of Object.entries(d.charts)) for (const t of ['tv', 'movie']) { const a = old[k][t].map((x) => x[1]), b = c[t].map((x) => x[1]); console.log('DIFF', k, t, c.at[t], JSON.stringify(a) === JSON.stringify(b) ? 'same' : `morning ${a.join('; ')} || now ${b.join('; ')}`); }
           END
           node "$RUNNER_TEMP/look.mjs"
