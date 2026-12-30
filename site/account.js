@@ -138,7 +138,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     const e = $('.msg'), s = $('.enter'); if (!e) { toast(m); return; }
     s.style.marginBottom = e.textContent = ''; const h = s.offsetHeight; e.textContent = m; if (innerWidth > 760) s.style.marginBottom = `${h - s.offsetHeight}px`;
   };
-  const mode = (m, x = {}) => { if (A.token() && (m === 'in' || m === 'up')) { f = { mode: 'in', email: '' }; draw(); return; } f = { email: $('#em')?.value.trim() || f.email, ...x, mode: m }; out(); ([...document.querySelectorAll('.in:not([readonly])')].find((e) => !e.value) || main).focus(); };
+  const mode = (m, x = {}) => { if (A.token() && (m === 'in' || m === 'up')) { f = { mode: 'in', email: '' }; draw(); return; } f = { email: $('#em')?.value.trim() || f.email, ...x, mode: m }; $('.nudge')?.remove(); out(); $('.body').scrollTop = 0; ([...document.querySelectorAll('.in:not([readonly])')].find((e) => !e.value) || main).focus({ preventScroll: true }); };
   main.addEventListener('submit', async (ev) => {
     ev.preventDefault(); const em = $('#em'), pw = $('#pw'), nm = $('#nm'), b = ev.target.querySelector('.pri');
     if (ev.target.id === 'pwForm') {
