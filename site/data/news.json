@@ -10,8 +10,8 @@
    "text": [
     "You’re seeing the next Tenner early, before it goes on the main site.",
     "Notifications: this bell is new. Everyone gets news about Tenner, and once you’re signed in it tells you when a new season has a date, when something you like lands on one of your services, and when someone signs in to your account.",
-    "Settling In: make a new account and pick three titles you love. Tenner uses them to choose what goes on your Home.",
-    "Signing up and signing in have a new look as well.",
+    "Settling In: on your Account page, press Choose beside Three You Love. Tenner uses your three to choose what goes on your Home.",
+    "Signing in has a new look as well.",
     "It’s your real account here, so whatever you save shows up on the main site too. Something not right? [Tell us](contact.html) and we’ll fix it."
    ],
    "buttons": [
@@ -30,7 +30,7 @@
    "id": "bell",
    "at": "2026-12-31T18:00:00Z",
    "title": "Meet Your Notifications",
-   "line": "News about Tenner lands here for everyone. Sign in, and it’ll look out for your shows as well."
+   "line": "News about Tenner lands here for everyone. Sign in, and it’ll look out for your shows as well, and titles you keep coming back to. You can turn any of that off in its settings."
   }
  ]
 }

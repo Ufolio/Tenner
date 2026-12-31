@@ -95,8 +95,8 @@ window.tnReel = (x) => {
   }, { passive: true });
   win.addEventListener('scrollend', done);
   // pulled down from the first one: that closes it
-  let pull = null; win.addEventListener('touchstart', (e) => { touching = true; going = -1; pull = i === 0 && win.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
-  const up = (e) => { touching = false; const d = pull === null ? 0 : e.changedTouches[0].clientY - pull; pull = null; if (e.type === 'touchend' && d > 100 && win.scrollTop <= 0) x.back(); else { clearTimeout(rest); rest = setTimeout(done, 160); } };
+  let pull = null; win.addEventListener('touchstart', (e) => { touching = true; going = -1; pull = i === 0 && win.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+  const up = (e) => { touching = false; const d = pull === null ? 0 : e.changedTouches[0].clientY - pull.clientY, over = pull && Math.abs(e.changedTouches[0].clientX - pull.clientX); pull = null; if (e.type === 'touchend' && d > 100 && d > over && win.scrollTop <= 0) x.back(); else { clearTimeout(rest); rest = setTimeout(done, 160); } };
   win.addEventListener('touchend', up); win.addEventListener('touchcancel', up);
   // one turn of a wheel, or one push on a trackpad, is one trailer, however long it glides on for
   let sum = 0, quiet = 0, held = 0, size = 0;

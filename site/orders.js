@@ -157,7 +157,7 @@ window.tnOrders = { asof: '2026-12-31', list: [
       "m263115|Logan|20170228|fnbjcRDYn6YviCcePDnGdyAkYsB|15",
       "m533535|Deadpool & Wolverine|20240724|8cdWjvZQUExUUTzyp4t6EDMubfO|15"]]] },
   { id: 'alien-and-predator-in-order', name: "Alien and Predator in Order", of: ['s8091', 's399', 's115762'], b: 'gZbcm1ADEXuxs1TsBVOBdk4heGI', f: '', eras: [
-    ["Hunting on Earth", "Vikings to the present day", [
+    ["Hunting Season", "Vikings to the present day", [
       "m1376434|Predator: Killer of Killers|20250605|2XDQa6EmFHSA37j1t0w88vpWqj9|18",
       "m766507|Prey|20220805|2FKjLRt7oK1bRRIrxgWmthbBdFh|15",
       "m106|Predator|19870612|k3mW4qfJo6SKqe6laRyNGnbB9n5|18",

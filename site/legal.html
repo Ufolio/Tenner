@@ -25,7 +25,7 @@
   addEventListener("DOMContentLoaded",function(){removeEventListener("error",heard,true);if(!bad)return;const again=function(){location.reload()};
     document.body.innerHTML='<main class="app" style="display:grid;place-content:center;min-height:100vh;padding:16px;text-align:center;font-family:system-ui,sans-serif"><div class="none" role="alert"><h1 style="font-size:24px;margin:0">Tenner Couldn’t Load</h1><p class="dim">Check your connection, then try again.</p><button type="button" class="btn">Try Again</button></div></main>';
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
-  <link rel="stylesheet" href="tenner.css?v=4.0.0-b13">
+  <link rel="stylesheet" href="tenner.css?v=4.0.0-b14">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -38,7 +38,7 @@
       <div class="you"><span class="av" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2l5.500 2v4.300c0 3.600-2.300 6.300-5.500 7.700-3.200-1.400-5.500-4.100-5.500-7.700V4zM6.500 9l1.800 1.800 3.300-3.500"/></svg></span><h1>Privacy and Terms</h1><p>What Tenner keeps, and what it doesn’t.</p></div>
       <div class="small-print">
         <div class="docs">
-        <section class="box faq" id="privacy"><div class="hd"><h2>Privacy Policy</h2><span class="r dim">Updated 29 December 2026</span></div>
+        <section class="box faq" id="privacy"><div class="hd"><h2>Privacy Policy</h2><span class="r dim">Updated 31 December 2026</span></div>
           <p class="lead dim">You can browse Tenner without telling us who you are. There are no adverts, no tracking and no analytics, and we never sell your information. If you make an account, we keep only what it needs to work, and you can delete it whenever you like.</p>
           <details><summary>Who We Are</summary><div class="tx">
             <p>Tenner is an independent website made in the UK, at tenner.stream. In this policy “we”, “us” and “Tenner” mean the person who runs it, who decides how your information is used (in data protection law, the “controller”).</p>
@@ -67,9 +67,9 @@
           </div></details>
           <details id="services"><summary>Who We Share It With</summary><div class="tx">
             <p>We don’t sell or rent your information, or share it for advertising. These companies handle some of it so Tenner can work:</p>
-            <ul class="rows"><li><strong><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare</a></strong><br>Delivers the site, runs our search, account and alert services, and stores account information. It sees your IP address, and may use it for security.</li><li><strong><a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend</a></strong><br>Sends our emails, and passes on messages from the Contact page. It handles the email and the address it goes to.</li><li><strong>Our email provider</strong><br>Holds the messages you send us and our replies.</li><li><strong><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google</a></strong><br>Only if you use Sign in with Google, play a trailer (YouTube), or have alerts on in a browser that uses Google’s notification service.</li><li><strong>Your browser’s notification service</strong><br>If alerts are on, Apple, Google, Microsoft or Mozilla delivers them. They can’t read them.</li></ul>
+            <ul class="rows"><li><strong><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare</a></strong><br>Delivers the site, runs our search, account and alert services, and stores account information. It sees your IP address, and may use it for security.</li><li><strong><a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend</a></strong><br>Sends our emails, and passes on messages from the Contact page. It handles the email and the address it goes to.</li><li><strong>Our email provider</strong><br>Holds the messages you send us and our replies.</li><li><strong><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google</a></strong><br>If you use Sign in with Google, play a trailer (YouTube), or have alerts on in a browser that uses Google’s notification service.</li><li><strong>Your browser’s notification service</strong><br>If alerts are on, Apple, Google, Microsoft or Mozilla delivers them. They can’t read them.</li></ul>
             <p>Your browser also loads things straight from these, which means they see your IP address and browser type, as any website does:</p>
-            <ul class="rows"><li><strong><a href="https://www.themoviedb.org/privacy-policy" target="_blank" rel="noopener">TMDB</a></strong><br>Posters, artwork and logos.</li><li><strong>YouTube</strong><br>Trailers, in its privacy-enhanced mode, and only once you press Trailer or open Trailer Reel.</li></ul>
+            <ul class="rows"><li><strong><a href="https://www.themoviedb.org/privacy-policy" target="_blank" rel="noopener">TMDB</a></strong><br>Posters, artwork and logos.</li><li><strong>Google</strong><br>Its sign-in button, on the sign-in page and on the Account page if Google isn’t linked.</li><li><strong>YouTube</strong><br>Trailers, in its privacy-enhanced mode, and only once you press Trailer or open Trailer Reel.</li></ul>
             <p>When you search or open a title, what you typed or opened is passed to TMDB, and sometimes to Wikipedia or Wikidata, to find the answer. Those requests come from us, with nothing that says who you are.</p>
             <p>Our charts come from other companies too (see <a href="#credits">Credits</a>). We send them nothing about you. GitHub runs the job that gathers the charts, and your browser never contacts it.</p>
             <p>We’d only share information beyond this if the law required it, to protect someone from harm, or if Tenner changed hands. If it changed hands, we’d tell account holders first.</p>
@@ -84,7 +84,7 @@
             <p>When that happens it’s protected by safeguards UK law recognises: the UK Extension to the EU–US Data Privacy Framework (the “UK–US data bridge”), or standard contract terms for moving personal data. Email us if you’d like to know more about them.</p>
           </div></details>
           <details><summary>How Long We Keep It</summary><div class="tx">
-            <ul class="rows"><li><strong>Your account and what’s in it</strong><br>Until you delete it.</li><li><strong>Your notifications</strong><br>120 days, or until you clear them.</li><li><strong>Titles you’ve looked at</strong><br>Six months after you last looked, or until you clear them. If you asked to be told about one, until you say otherwise.</li><li><strong>A sign-up that’s never confirmed or used</strong><br>About a month.</li><li><strong>A device you don’t use</strong><br>Signed out after six months.</li><li><strong>Links we email you</strong><br>Password reset: one hour. Confirming your email: one day.</li><li><strong>Counts that stop abuse</strong><br>About a day.</li><li><strong>A message waiting for you to confirm your email</strong><br>A day.</li><li><strong>Alerts</strong><br>Until you turn them off, or your browser tells us the address has stopped working.</li><li><strong>The record of staff actions</strong><br>A year, even if the account is deleted. It holds the account’s name, the action and the reason.</li><li><strong>A ban</strong><br>Until it’s lifted. We keep a scrambled copy of the email address or Google number, so it can’t be used to sign up again.</li><li><strong>Messages to us</strong><br>As long as we need them to deal with your question. Ask, and we’ll delete them sooner.</li><li><strong>Emails sent through Resend</strong><br>About 30 days in Resend’s own records.</li></ul>
+            <ul class="rows"><li><strong>Your account and what’s in it</strong><br>Until you delete it.</li><li><strong>Your notifications</strong><br>120 days. One you clear goes from your list straight away, but we keep a record of it until then so you aren’t told twice.</li><li><strong>Titles you’ve looked at</strong><br>Six months after you last looked, or until you clear them. If you asked to be told about one, or not to be, we keep that until you delete your account.</li><li><strong>A sign-up that’s never confirmed or used</strong><br>About a month.</li><li><strong>A device you don’t use</strong><br>Signed out after six months.</li><li><strong>Links we email you</strong><br>Password reset: one hour. Confirming your email: one day.</li><li><strong>Counts that stop abuse</strong><br>About a day.</li><li><strong>A message waiting for you to confirm your email</strong><br>A day.</li><li><strong>Alerts</strong><br>Until you turn them off, or your browser tells us the address has stopped working.</li><li><strong>The record of staff actions</strong><br>A year, even if the account is deleted. It holds the account’s name, the action and the reason.</li><li><strong>A ban</strong><br>Until it’s lifted. We keep a scrambled copy of the email address or Google number, so it can’t be used to sign up again.</li><li><strong>Messages to us</strong><br>As long as we need them to deal with your question. Ask, and we’ll delete them sooner.</li><li><strong>Emails sent through Resend</strong><br>About 30 days in Resend’s own records.</li></ul>
             <p>When you delete your account, everything in it goes from our live database straight away. Three things take longer: Cloudflare’s automatic backups can hold a copy for up to 30 days, a photo someone has already loaded can take up to a week to disappear, and scrambled sign-in codes are kept for up to six months so your other devices know to sign out.</p>
           </div></details>
           <details><summary>How We Protect It</summary><div class="tx">
@@ -115,20 +115,20 @@
             <p>We’ll update this page and the date at the top before we change how we use your information. If it’s an important change, we’ll also tell account holders by email or in Tenner.</p>
           </div></details>
         </section>
-        <section class="box faq" id="cookies"><div class="hd"><h2>Cookies</h2><span class="r dim">Updated 29 December 2026</span></div>
+        <section class="box faq" id="cookies"><div class="hd"><h2>Cookies</h2><span class="r dim">Updated 31 December 2026</span></div>
           <p class="lead dim">Tenner doesn’t set any cookies, so there’s nothing to accept or turn off.</p>
           <details><summary>What We Use Instead</summary><div class="tx">
             <p>Tenner keeps your choices, and your sign-in if you have an account, in your browser’s own storage. It’s there to give you what you asked for, never to follow you or show you adverts, and it can’t be read by other websites. The full list is under <a href="#device">What’s Kept on Your Device</a>.</p>
           </div></details>
           <details><summary>Cookies From Other Companies</summary><div class="tx">
-            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page while you’re signed out, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
+            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page while you’re signed out, or while Google isn’t linked to your account, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
             <p>We can’t read any of these. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s</a> and <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s</a> privacy policies.</p>
           </div></details>
           <details><summary>Turning Them Off</summary><div class="tx">
             <p>Your browser’s settings let you block or clear cookies and stored data. Tenner’s charts will still work, but it won’t remember your choices, and you’ll need to sign in again.</p>
           </div></details>
         </section>
-        <section class="box faq" id="terms"><div class="hd"><h2>Terms of Service</h2><span class="r dim">Updated 29 December 2026</span></div>
+        <section class="box faq" id="terms"><div class="hd"><h2>Terms of Service</h2><span class="r dim">Updated 31 December 2026</span></div>
           <p class="lead dim">Tenner is free and for your own personal use. We work hard to keep it right, but check a service’s own site before you pay for anything. Be fair to other people and to Tenner.</p>
           <details><summary>About These Terms</summary><div class="tx">
             <p>These terms are between you and the person who runs Tenner (“we”, “us”), an independent website made in the UK. They cover tenner.stream and our emails and alerts. You can reach us at <a href="mailto:support@tenner.stream">support@tenner.stream</a>.</p>
@@ -277,11 +277,11 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=4.0.0-b13"></script>
-  <script src="frame.js?v=4.0.0-b13"></script>
-  <script src="bell.js?v=4.0.0-b13"></script>
-  <script src="search.js?v=4.0.0-b13"></script>
-  <script src="legal.js?v=4.0.0-b13"></script>
+  <script src="store.js?v=4.0.0-b14"></script>
+  <script src="frame.js?v=4.0.0-b14"></script>
+  <script src="bell.js?v=4.0.0-b14"></script>
+  <script src="search.js?v=4.0.0-b14"></script>
+  <script src="legal.js?v=4.0.0-b14"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

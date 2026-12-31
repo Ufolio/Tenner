@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b13';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b14';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -124,7 +124,7 @@
     while (await soon(rest) === 'slow') if (Object.keys(inbox).length) { sure(build); draw(); }   // (what's come so far goes up while the slow ones are still on their way)
     // Home's big picture goes up before the rest is taken in, and that's done a piece at a time: a slower computer never stops for all of it at once
     if (first && s.view === 'home' && heroes[hi]) await Promise.race([fetchPic(heroes[hi]).wait.then(breath), new Promise((r) => setTimeout(r, 1200))]);
-    sure(build); await breath(); sure(readPicks); settledData = true; pics.clear(); for (const [k, e] of logos) if (e.bad) logos.delete(k); await breath(); opening = first && !goal && body.scrollTop < 24; draw(); warm();
+    sure(build); await breath(); sure(readPicks); settledData = true; pics.clear(); for (const [k, e] of logos) if (e.bad) logos.delete(k); await breath(); opening = first && !goal && body.scrollTop < 24; draw(); warm(); setTimeout(() => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/London' }), 2500);   // (the first date a browser writes takes it a moment: spent now, not on a tap)
     load('browse-more').then(() => { sure(build); draw(); });   // stories and wide pictures for popular titles: a big file, so it holds nothing up
   }
   // Everything streaming here (about 40,000 titles, data/all.json): asked for when Browse or search first opens. The ones the hourly
@@ -731,7 +731,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     const { eras, l, off } = steps(c), done = l.filter((x) => seen(x.k)).length, next = l.find((x) => !seen(x.k) && isOut(x)), t = next?.t, w = t && watch(t), more = t && nextUp(t); let n = 0;
     const say = !l.length ? '' : done === l.length ? (off || s.kind || s.genre || locked ? 'You’ve watched everything here.' : 'That’s all of them. Well done, you.') : done ? `${done} of ${l.length} watched.${next ? ` ${next.n} is next.` : ' You’re up to date.'}` : `${many(l.length, 'title')}, starting with ${l[0].n}.`;
     const way = `<p class="ln" role="status">${esc(say)}</p><div class="wo-b" aria-hidden="true"><i style="transform:scaleX(${l.length ? done / l.length : 0})"></i></div><div class="acts">${t ? watchBtn(w && { ...w, label: `${w.label}: ${next.n}`, face: w.face.replace('Watch Free', 'Watch').replace(/Watch$/, `<span class="wo-w">Watch ${esc(next.n)}</span>`) }) || `<a class="btn pri" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a>` : ''}${seg('ord', s.ord, [['story', 'Story Order'], ['release', 'Release Order']], 'Which order')}</div>`;
-    const step = (x) => { n++; const on = seen(x.k), is = x === next, out = isOut(x), sub = [is && 'Up next', is && more ? `Season ${snOf(t, more[0])}, Episode ${more[1]}` : `${W[x.t.type]}, ${x.d.slice(0, 4)}`, !out ? `out ${low(x.d)}` : !x.t.s.length && 'not streaming'].filter(Boolean).join(', ');
+    const step = (x) => { n++; const on = seen(x.k), is = x === next, out = isOut(x), sub = [is && 'Up next', is && more ? `Season ${snOf(t, more[0])}, Episode ${more[1]}` : `${W[x.t.type]}, ${x.d.slice(0, 4)}`, !out ? `out ${low(x.d)}` : full > 1 && !x.t.s.length && 'not streaming'].filter(Boolean).join(', ');
       return `<li class="wo-s${on ? ' done' : ''}${is ? ' next' : ''}" data-k="${x.k}"><span class="wo-l"><button type="button" class="wo-t" ${act('tick', x.k)} aria-pressed="${on}"${out ? '' : ' disabled'} aria-label="${esc(`${n}. Watched ${x.n}`)}" title="${on ? 'Mark as Not Watched' : 'Mark as Watched'}"><b>${n}</b>${I.tick}</button></span>${cardOf(x.t, { name: x.n, sub })}</li>`; };
     const list = eras.map((e, i) => `<section class="wo-e" data-k="era-${s.ord}-${i}"><div class="hd"><h2>${esc(e.name)}</h2></div><p class="dim">${esc(e.line)}</p><ol class="wo">${e.l.map(step).join('')}</ol></section>`).join('') || noneFit(off ? 'All of it’s on services you’ve switched off.' : `Nothing here fits ${inWay()}.`);
     const left = off && l.length ? `<p class="dim wo-o">${off === 1 ? 'One more is' : `${off} more are`} on services you’ve switched off.</p>` : '';
@@ -837,14 +837,15 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     Promise.allSettled(all).then(() => box.remove());
   }
   const RING = ['#ff453a', '#ff7a1a', '#ffd60a', '#30d158', '#22cfc3', '#2f9bff', '#7d7aff', '#d05cf5'];
-  let throwing = false, thrown = 0;
+  let throwing = false, thrown = 0, going = null;
   function toss(k, yes, from = '') {
     if (throwing || Date.now() - thrown < 350) return; thrown = Date.now(); const c = $('.dc.c0', body), done = () => { throwing = false; if (c) c.style.cssText = ''; if (yes && !savedSet.has(k) && !st.account.token()) { c?.getAnimations().forEach((a) => a.cancel()); save(k); draw(); return; }   // asked to sign in first: it's still there if they'd rather not
       st.swipes.set(k, yes); mixed = full > 1; if (yes && !savedSet.has(k)) save(k); draw(); };
     if (!c || c.dataset.k !== k || calm()) { done(); return; }
     throwing = true; c.style.transition = 'none'; c.style.setProperty(yes ? '--yes' : '--nope', 1); const d = yes ? 1 : -1; if (yes) party(c);
-    c.animate([{ transform: from || 'none', opacity: 1 }, { transform: `translate(${d * Math.min(innerWidth, 900) * .8}px,40px) rotate(${d * 24}deg)`, opacity: 0 }], { duration: 330, easing: 'cubic-bezier(.4,0,.7,.6)', fill: 'forwards' }).finished.then(done, done);
+    going = done; c.animate([{ transform: from || 'none', opacity: 1 }, { transform: `translate(${d * Math.min(innerWidth, 900) * .8}px,40px) rotate(${d * 24}deg)`, opacity: 0 }], { duration: 330, easing: 'cubic-bezier(.4,0,.7,.6)', fill: 'forwards' }).finished.then(() => going === done && done(), () => going === done && done());
   }
+  const landNow = () => { const f = going; if (!throwing || !f) return; going = null; $('.dc.c0', body)?.getAnimations().forEach((a) => a.cancel()); f(); now(); thrown = 0; };
   // Home's Top 10s, always The Top 10: switching a service off only hides its titles. The line underneath says where from, and what's been left out
   const naming = (l) => list(l.map((k) => k === 'free' ? 'the free channels' : NAME[k])), left = () => { const g = s.genre && (s.genre === 'Documentary' ? 'documentaries' : s.genre.toLowerCase()); return g ? `, ${g}${locked ? ' rated U or PG' : ' only'}` : locked ? ', rated U or PG' : ''; };
   function whence(k) {
@@ -1207,6 +1208,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2${locked && small.matches ? '
       if (setsAt < 2) return wait('Collection', 'collections', small.matches ? `<main class="page" data-k="wait"><div class="set big gh" aria-hidden="true"></div><p class="dim count-l">\u00a0</p>${ghosts()}</main>` : `<main class="home hallp" data-k="wait"><section class="hero gh"></section><div class="page"><section data-k="all"><div class="hd" aria-hidden="true"><span class="gh" style="width:130px;height:18px"></span></div>${ghosts()}</section></div></main>`);   // (its name comes with its picture, so there's no heading till then)
       const c = setOf.get(s.set); if (!c && /-in-order$/.test(s.set) && lost.has('orders')) return wait('Watch Order', 'orders');
       if (!c) return `<main class="page" data-k="set-none">${none('Collection Not Found', 'It may have changed since that link was made.', from, 1)}</main>`;
+      if (c.in === 'orders' && full < 2 && free4()) return orderPage(c);   // (its own file has all of it but where each one's on)
       if (full < 2 && (lost.has('all') || lost.has('browse'))) return wait('Collection', lost.has('all') ? 'all' : 'browse'); const here = full > 1, all = titlesIn(c); let l = +s.min ? all.filter((t) => (t.r || 0) >= +s.min) : all; if (s.sort !== 'pop') l = bySort(l);
       if (c.in === 'orders' && here) return orderPage(c);
       const dated = c.in === 'series' || c.in === 'awards';
@@ -1704,7 +1706,7 @@ ${all}</div>`;
     paint(side, sideOf(tab, deep || one || s.view === 'collection' || UNDER.test(s.view) || (s.view === 'browse' && s.genre && !s.q.trim())));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && asked.get(`/title/${s.id}`)?.d === undefined) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
     topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && (data.trending && !((locked || P.no18) && settledData && !data.titles) || !(lost.has('trending') || lost.has('titles')))) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'newon' && !!data.new) || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
-    const bar = !(s.view === 'settings' || deep), slim = !/^(home|new|top10|calendar)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar);   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
+    const bar = !(s.view === 'settings' || deep), slim = !/^(home|new|top10|calendar)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar); app.classList.toggle('notched', !small.matches && s.view === 'top10');   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
     app.classList.toggle('decked', s.view === 'tonight' && s.mode === 'deck');
     const ttl = '<span class="tt" aria-hidden="true"></span>', titled = `${glider() ? ttl : ''}${glider() && s.view !== 'top10' ? ttl.replace('tt', 'tt se').repeat(2) : ''}`;
     paint(topEl, `<div class="mob">${deep || one || s.view === 'collection' || UNDER.test(s.view) ? backOf : ''}${brandOf}${titled}${deep ? (it?.title ? endsOf(s.id) : '') : `${/^(home|new|calendar|settings)$/.test(s.view) ? '' : famOn() + (s.view === 'top10' ? '' : filtBtn())}${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${!bar ? '' : !small.matches && s.view === 'top10' ? notch() : `<div class="tool">${s.view === 'top10' ? `${which()}${showSeg()}${filtBtn()}` : !LOGOS() ? `${titled}<div class="end">${kindSeg()}</div>` : `<div class="svx" data-k="svx">${svcBar()}</div>`}${LOGOS() ? `<div class="end">${kindSeg()}</div>${famOn()}${filtBtn()}` : ''}</div>`}`);
@@ -1746,9 +1748,9 @@ ${all}</div>`;
     el.addEventListener('cancel', (e) => { if (e.target === el) { e.preventDefault(); leave(); } });
     el.addEventListener('close', (e) => { if (e.target !== el) return; if (live.parentNode === el) { liveTo(liveAt); app.append(peekEl); } if (on()) leave(); });
     el.addEventListener('click', (e) => { if (e.target.closest('[data-a=back]')) { e.preventDefault(); e.stopPropagation(); leave(); } else if (e.target === el && Date.now() - dragged > 250) leave(); });
-    el.addEventListener('pointerdown', (e) => { if (e.isPrimary && small.matches && e.target.closest('.sh-t') && !e.target.closest('button')) { const d = Math.max(0, new DOMMatrix(getComputedStyle(box).transform).m42); pull = { y: e.clientY - d, t: e.timeStamp, d, from: d }; box.style.animation = box.style.transition = 'none'; box.style.transform = `translateY(${d}px)`; try { el.setPointerCapture(e.pointerId); } catch {} } });
-    el.addEventListener('pointermove', (e) => { if (pull) { pull.d = Math.max(0, e.clientY - pull.y); box.style.transform = `translateY(${pull.d}px)`; } });
-    const letGo = (e) => { const g = pull; pull = null; if (!g) return; box.style.transition = ''; dragged = Date.now(); if (e.type === 'pointerup' && (g.d - g.from > 30 ? g.d > 110 || (g.d - g.from) / Math.max(1, e.timeStamp - g.t) > .5 : g.d > 110 && g.d - g.from > 10)) leave(); else box.style.transform = ''; };
+    el.addEventListener('pointerdown', (e) => { if (e.isPrimary && !shutting && small.matches && e.target.closest('.sh-t') && !e.target.closest('button')) { const d = Math.max(0, new DOMMatrix(getComputedStyle(box).transform).m42); pull = { id: e.pointerId, y: e.clientY - d, t: e.timeStamp, d, from: d }; box.style.animation = box.style.transition = 'none'; box.style.transform = `translateY(${d}px)`; try { el.setPointerCapture(e.pointerId); } catch {} } });
+    el.addEventListener('pointermove', (e) => { if (pull?.id === e.pointerId) { pull.d = Math.max(0, e.clientY - pull.y); box.style.transform = `translateY(${pull.d}px)`; } });
+    const letGo = (e) => { const g = pull; if (g?.id !== e.pointerId) return; pull = null; box.style.transition = ''; dragged = Date.now(); if (e.type === 'pointerup' && (g.d - g.from > 30 ? g.d > 110 || (g.d - g.from) / Math.max(1, e.timeStamp - g.t) > .5 : g.d > 110 && g.d - g.from > 10)) leave(); else box.style.transform = ''; };
     el.addEventListener('pointerup', letGo); el.addEventListener('pointercancel', letGo);
     return { el, paint() {
       if (on()) {
@@ -1887,13 +1889,13 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     noBand(v, el) { const t = leads(), key = el.matches(':focus-visible'); if (!t) return; s.noBand = t.k; st.put('tenner-band-off', bandId(t)); const then = !calm() && flow('.page>[data-k]', true); now(); if (then) then(); if (key) $('.page :is(a,button,input)', body)?.focus(); },
     whole(v) { s.whole = s.whole.includes(v) ? s.whole.replace(v, '') : s.whole + v; now(); $(`[data-a=whole][data-v="${v}"]`, body)?.focus({ preventScroll: true }); },
     bul(v, el) { if (+v === s.bul) go(el.getAttribute('href')); else bulTo(+v, 0, 1); }, blt: (v) => bulTo(+v, Math.sign(+v - s.bul), 1), flick: (v) => flick(+v), dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
-    day1(v) { s.cal = v; draw(); place(); if (small.matches) setTimeout(() => $('.cl-l', body)?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }), 30); },
+    day1(v) { s.cal = v; draw(); place(); if (small.matches) setTimeout(() => { const l = $('.cl-l', body)?.getBoundingClientRect(), c = $('.cl-d[aria-pressed=true]', body)?.getBoundingClientRect(), by = l && c ? Math.min(l.bottom - innerHeight + 136, c.top - topEl.offsetHeight - 8) : 0; if (by > 0) body.scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' }); }, 30); /* (never so far that the day you tapped goes) */ },
     month(v, e) { if (e?.getAttribute?.('aria-disabled')) return; const m = $('.cl-g', body).dataset.k.slice(2); s.cal = +v ? iso(Date.parse(`${m}-15T12:00Z`) + v * 30 * DAY).slice(0, 7) : today(); if (+v) s.cal = due().map((x) => x.date).sort().find((d) => d.startsWith(s.cal) && (d >= today() || v < 0)) || s.cal; draw(); place(); },
     len(v) { s.len = +v; draw(); }, pair() { bills.shift(); draw(); },
     both() { const x = bills[0]; if (!x) return; const l = [x.a, x.b]; if (!st.account.token()) { signIn({ saves: l.map((k) => asSaved(T.get(k))) }); return; } keepAll(l.map((k) => asSaved(T.get(k))), !l.every((k) => st.saved.has(k))); },
     weekly(k) { if (!st.account.token()) { signIn({ weekly: k }); return; } const l = weekly(), on = !l.includes(k); st.prefs.set('weekly', (on ? [...l, k] : l.filter((x) => x !== k)).join()); if (String(st.prefs.get().weekly).split(',').includes(k) !== on) { say(FULL); return; } remember(); tellBehind(catching()); draw(); say(on ? `Every Monday, the bell will tell you what’s ${k === 'free' ? 'new and free' : `new on ${NAME[k]}`}` : 'Weekly reminder off'); },
     shareNew(k) { share({ title: newOn(k), url: `https://tenner.stream/new-on-${k}` }); },
-    ord(v) { soften(() => { s.ord = v; now(); place(); }); }, tick(k) { A.seen(k); },
+    ord(v) { soften(() => { s.ord = v; now(); place(); }); }, tick(k) { const at = () => $(`.wo-s[data-k="${k}"]`, body)?.getBoundingClientRect().top, y = at(); A.seen(k); now(); const z = at(); if (z !== undefined && y !== undefined && z !== y) body.scrollTop += z - y; },
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); unspin(); }, wl(v) { s.wl = v; draw(); place(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
@@ -1985,7 +1987,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   const mend = () => app.querySelectorAll('img').forEach((i) => { const u = i.was || (i.complete && !i.naturalWidth && i.src); if (u) { i.was = ''; i.src = u; } });
   // throwing the top card: it follows your finger, and goes once it's far or fast enough
   let drag = null, dragged = 0;
-  app.addEventListener('pointerdown', (e) => { const c = e.target.closest('.dc.c0'); if (c && !throwing && e.isPrimary && !e.button) drag = { c, x: e.clientX, t: e.timeStamp, d: 0 }; });
+  app.addEventListener('pointerdown', (e) => { if (throwing && e.isPrimary && e.target.closest('.deck')) landNow(); const c = e.target.closest('.deck') && $('.dc.c0', body); if (c && !throwing && e.isPrimary && !e.button) drag = { c, x: e.clientX, t: e.timeStamp, d: 0 }; });
   addEventListener('pointermove', (e) => {
     if (!drag || !e.isPrimary) return; drag.d = e.clientX - drag.x; if (Math.abs(drag.d) < 6 && !drag.on) return;
     if (!drag.on) { drag.on = true; drag.c.style.transition = 'none'; try { drag.c.setPointerCapture(e.pointerId); } catch {} }

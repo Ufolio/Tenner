@@ -227,8 +227,8 @@
   function open(words = '') {
     if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; if (!el) make(); src ||= find.source || files(); src.start();
     const inp = pane.querySelector('input'); if (el.open && !going) { inp.focus(); inp.select(); return; }
-    clearTimeout(closing); going = went = false; el.classList.remove('bye'); q = settled = inp.value = words; tab = ''; if (!el.open) { drawn = ''; row._h = ''; box.replaceChildren(); glass.w.x = .34; glass.h.x = 0; glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; opening = true; el.showModal(); if (!still()) pane.firstChild.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 70, easing: 'ease-out', fill: 'backwards' }); }
-    document.documentElement.classList.add('finding'); glass.h.k = 210; glass.h.c = 21; outline(); inp.focus({ preventScroll: true }); if (words) inp.select(); hold(); show();
+    clearTimeout(closing); document.documentElement.classList.add('finding'); going = went = false; el.classList.remove('bye'); q = settled = inp.value = words; tab = ''; if (!el.open) { drawn = ''; row._h = ''; box.replaceChildren(); glass.w.x = .34; glass.h.x = 0; glass.w.v = glass.h.v = glass.b.x = glass.b.v = 0; opening = true; el.showModal(); if (!still()) pane.firstChild.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 70, easing: 'ease-out', fill: 'backwards' }); }
+    glass.h.k = 210; glass.h.c = 21; outline(); inp.focus({ preventScroll: true }); if (words) inp.select(); hold(); show();
   }
   function again() {   // Back from something you opened here: what you'd looked for is still found, once any popup over the page has gone
     const c = came, d = document.querySelector('dialog[open]:not(.seek)'); came = null; if (d) { d.addEventListener('close', () => setTimeout(() => { if (location.href === c.at) { came = c; again(); } }), { once: true }); return; }
