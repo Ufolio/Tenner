@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b7';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b8';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -992,12 +992,13 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   const catchLine = (c) => {
     if (!c.left) return `You’re all caught up. Nothing to do but wait.`; const eps = `${inWords1(c.left)} episode${c.left === 1 ? '' : 's'}`;
     if (c.behind > 0) { const n = Math.min(c.left, c.behind + c.per); return `You’re ${inWords1(c.behind)} behind. ${cap(inWords1(n))} this week and you’re back on track.`; }
+    if (c.days === 1 && c.left > 1) return `You’ve ${eps} left. Big night in?`;
     if (c.days < 7) { const n = Math.ceil(c.left / c.days); return `You’ve ${eps} left, so ${n === 1 ? 'one a day will do it' : `${inWords1(n)} a day gets you there`}.`; }
     const n = Math.ceil(c.left / Math.floor(c.days / 7)); return `You’ve ${eps} left, so ${n === 1 ? 'one a week will do it' : `${inWords1(n)} a week gets you there`}.`;
   };
   function catchUps() {
-    const l = catching(); tellBehind(l); if (!l.length) return '';
-    return `<section class="cus" data-k="catch"><div class="hd"><div class="ttl"><h2>Catch Up</h2><p class="dim">New seasons coming, and what’s left to watch first</p></div></div>${l.map((c) => {
+    const l = catching(); tellBehind(l); if (!l.length) return '';   // (the three soonest, so your list isn't pushed off the screen)
+    return `<section class="cus" data-k="catch"><div class="hd"><div class="ttl"><h2>Catch Up</h2><p class="dim">New seasons coming, and what’s left to watch first</p></div></div>${l.slice(0, 3).map((c) => {
       const t = c.t, n = c.left && nextUp(t), cols = Array.from({ length: Math.ceil(c.total / c.per) }, (_, i) => Math.min(c.per, c.total - i * c.per)), label = (i) => i === c.i ? 'This week' : i === c.i - 1 ? 'Last week' : DATE_S.format(new Date((c.d + i * 7) * DAY));
       const bar = cols.map((q, i) => { const f = Math.max(0, Math.min(q, c.since - i * c.per)); return `<div class="${i === c.i ? 'nw' : ''}"><i>${q > 7 ? `<u style="--f:${Math.round(f / q * 100)}%"></u>` : Array.from({ length: q }, (_, j) => `<u style="--f:${j < f ? 100 : 0}%"></u>`).join('')}</i><span>${label(i)}</span></div>`; }).join('');
       return `<article class="cu1" data-k="c-${t.k}"><a class="cu-p" href="?t=${t.k}" ${act('go', '?t=' + t.k)} tabindex="-1" aria-hidden="true">${ps(t, 'w342')}</a><div class="cu-t"><h3><a href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${esc(t.title)}</a></h3><p><b>Season ${c.season} lands ${c.days === 1 ? 'tomorrow' : `on ${DATE.format(new Date(`${c.date}T12:00Z`))}`}.</b> ${catchLine(c)}</p></div><div class="cu-b"><div class="cu-w" role="img" aria-label="${c.since} of ${c.total} episodes watched since you started catching up">${bar}<div class="cu-e"><i><u></u></i><span>Season ${c.season}</span></div></div><div class="acts">${n ? btn('nextEp', `Watched S${snOf(t, n[0])} E${n[1]}`, { c: 'pri', v: `${t.k}-${n[0]}-${n[1]}`, al: 'Watched', say: `Watched ${t.title}, season ${snOf(t, n[0])}, episode ${n[1]}` }) : ''}${btn('noPlan', 'Not This One', { v: `${t.k}:${c.season}`, al: 'Not This One', say: `Not this one: ${t.title}` })}</div></div></article>`; }).join('')}</section>`;
