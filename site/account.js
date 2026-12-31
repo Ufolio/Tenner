@@ -81,9 +81,9 @@
     // somebody new settles in before anything else, where they are: the card they've just filled in melts, and the wall behind it is theirs to pick from (settle.js)
     let built = false; if (SET.wanted()) { settling('1'); still(true); built = await SET.run($('.app'), $('.enter')).catch(() => null); still(false); settling(null); }
     if (!A.token()) { SET.gone(); shown = ''; f = { mode: 'in', email: '', note: 'You’ve been signed out on this device' }; draw(); return; } f = { mode: 'in', email: '' }; me = null;
-    try { if (!built) sessionStorage.setItem('tenner-hello', '1'); } catch { location.replace(asked()?.list ? './#watchlist' : './'); return; } if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
+    try { sessionStorage.length; } catch { location.replace(asked()?.list ? './#watchlist' : './'); return; } if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
     if (asked()?.take || (built && !asked())) { location.replace('./'); return; } if (!/^\?in\b/.test(location.search)) { const w = asked(); if (w?.save?.k) { sessionStorage.removeItem('tenner-want'); if (w.n) put('tenner-had', String(w.n)); if (!window.tnStore.saved.has(w.save.k)) { window.tnStore.saved.toggle(w.save); me = null; } } draw(); dispatchEvent(new Event('tn:in')); return; }
-    // back to where you were, with a welcome. A move link came straight here, so there's no page of Tenner's behind it
+    // back to where you were. A move link came straight here, so there's no page of Tenner's behind it
     if (document.referrer.startsWith(location.origin + '/') && history.length > 1 && !/^{"take/.test(sessionStorage.getItem('tenner-want'))) history.back(); else location.replace('./');
   }
 
