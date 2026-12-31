@@ -190,7 +190,11 @@
     const x = l[0], d = document.createElement('div'); d.className = 'fall'; say.textContent = `${x.title}. ${x.line}`;
     d.innerHTML = `<button type="button">${/^(signin|done)$/.test(x.kind) ? `<span class="pc">${I.shield}</span>` : `<span class="pc">${x.poster ? `<img src="${esc(x.poster)}" alt="">` : I.bell}</span>`}<span><b>${esc(x.title)}</b><span class="ln">${esc(x.line)}</span>${l.length > 1 ? `<span class="dim">And ${l.length - 1} more</span>` : ''}</span></button>`;
     app.append(d); const go = () => { falling = setTimeout(drop, 7000); }; go(); for (const e of ['pointerenter', 'focusin']) d.addEventListener(e, () => clearTimeout(falling)); for (const e of ['pointerleave', 'focusout']) d.addEventListener(e, () => { clearTimeout(falling); go(); });
-    d.addEventListener('click', () => { const b = [...app.querySelectorAll('[data-bell]')].find((y) => y.offsetWidth); if (b) open(b, x.id); else drop(); });
+    let y0 = null, off = false;   // swiped up: put away
+    d.addEventListener('pointerdown', (e) => { y0 = e.pointerType === 'mouse' ? null : e.clientY; off = false; });
+    d.addEventListener('pointermove', (e) => { if (y0 === null) return; const y = Math.min(0, e.clientY - y0); if (y < -8) off = true; d.style.transform = `translateY(${y}px)`; });
+    for (const n of ['pointerup', 'pointercancel']) d.addEventListener(n, (e) => { if (y0 === null) return; const y = e.clientY - y0; y0 = null; if (y < -24) drop(); else d.style.transform = ''; });
+    d.addEventListener('click', () => { if (off) return; const b = [...app.querySelectorAll('[data-bell]')].find((y) => y.offsetWidth); if (b) open(b, x.id); else drop(); });
   }
 
   // ---------- titles you look at (more than once, and it's one to keep an eye on) ----------
