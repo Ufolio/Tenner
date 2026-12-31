@@ -27,10 +27,17 @@ await Promise.all([
     ok(got === want, `site is serving ${got} (this version is ${want})`);
     ok(!/@@|<{7}|>{7}|\|{7}/.test(await text(`${SITE}/tenner.css`)), 'nothing stray in the stylesheet');   // a browser drops the whole rule after it
   }),
+  part('Home without scripts', async () => ok((((await text(`${SITE}/`)).match(/<li><a href="\/\?t=/g)) || []).length > 9, 'Home has today’s chart written in')),
   part('chart pages', async () => {   // each chart's own address, with today's ten written in for Google
     const l = ['top10', 'netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'free'], map = await text(`${SITE}/sitemap.xml`);
     const bad = (await Promise.all(l.map(async (k) => { const t = await text(`${SITE}/${k}`).catch(() => ''); return t.includes(`rel="canonical" href="${SITE}/${k}"`) && (t.match(/<li><a href="\/\?t=/g) || []).length > 9 && !/noindex/.test(t) && map.includes(`${SITE}/${k}<`) ? '' : k; }))).filter(Boolean);
     ok(!bad.length, bad.length ? `chart pages without their chart, or missing: ${bad.join(', ')}` : `all ${l.length} chart pages have today’s chart written in`);
+  }),
+  part('what’s new pages', async () => {   // each service's own, with its dates written in; and Add to Calendar
+    const d = JSON.parse(await text(`${SITE}/data/new.json`)), day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/London' }), next = d.items.filter((x) => !x.un && x.date >= day), l = [...new Set(next.map((x) => x.service))], map = await text(`${SITE}/sitemap.xml`);
+    const bad = (await Promise.all(l.map(async (k) => { const t = await text(`${SITE}/new-on-${k}`).catch(() => ''); return t.includes(`rel="canonical" href="${SITE}/new-on-${k}"`) && /<li><a href="\/\?t=/.test(t) ? '' : k; }))).filter(Boolean); ok(!bad.length && map.includes('/new-on-netflix<'), bad.length ? `what’s new pages without their dates: ${bad.join(', ')}` : `all ${l.length} services with something coming have their page`);
+    const x = next[0]; if (x) { const c = await text(`${SITE}/cal/${x.type === 'movie' ? 'm' : 't'}${x.id}${x.season ? `-${x.season}` : ''}.ics`).catch(() => ''); ok(c.startsWith('BEGIN:VCALENDAR') && c.includes(x.date.replaceAll('-', '')), 'Add to Calendar gives the right day'); }
+    for (const f of ['news', 'arrived']) ok(/^[{[]/.test((await text(`${SITE}/data/${f}.json`).catch(() => '')).trim()), `${f}.json is there`);
   }),
   part('how fast it opens', async () => {   // by weight, as a time swings with the computer it's taken on. What's fetched before Home is drawn, then the rest of a first visit; both squeezed, as they travel
     const kb = async (l) => (await Promise.all(l.map(async (f) => gzipSync(await text(`${SITE}/${f}`)).length))).reduce((a, b) => a + b, 0) / 1024;

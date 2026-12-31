@@ -1,5 +1,7 @@
 // What's said and shown of a title where TMDB gives several answers: its age rating and its wide picture. Chosen here and nowhere else, so the hourly
 // job, the full catalogue and the accounts service always agree (Jaws was PG on one page and 12A on the next, which matters for Family Mode).
+// a long name that comes in capitals is written like the rest (tenner.js and site-worker/index.js do the same)
+export const calm = (x) => x.length < 12 || !/ /.test(x) || x !== x.toUpperCase() || x === x.toLowerCase() ? x : x.toLowerCase().replace(/(^|[^\p{L}’'])(\p{L}+)/gu, (m, a, w, i) => /^(bts|lego|tv|uk|usa?|ufc|wwe|bbc|nba|nfl|dc|fbi|cia|ii|iii|iv|vi|vii|viii)$/.test(w) ? a + w.toUpperCase() : i && a === ' ' && /^(a|an|and|at|for|in|of|on|or|the|to)$/.test(w) ? m : a + w[0].toUpperCase() + w.slice(1));
 export const AGES = ['U', 'PG', '12', '12A', '15', '18', 'R18'];   // the BBFC's, youngest first
 // d: TMDB's page for it, asked for with release_dates (a film) or content_ratings (a show). A film can be rated again years later, up (Jaws: PG, now 12A)
 // or down (The Godfather: 18, now 15), so the newest rating given for cinemas is the one that stands (a disc's or a download's only when there's no other: those said 12 of John Wick: Chapter 2 and Prisoners); of two from the same day, the older age. TMDB's dates are filled in by volunteers,

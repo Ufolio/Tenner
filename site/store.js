@@ -93,7 +93,7 @@
   // signed out, a choice is only this device's: it never outranks the ones your account already has
   const mark = (...of) => { if (get('tenner-session')) sync.edit((s) => { for (const f of of) s[f] = stamp(s[f]); }); };
   const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); mark('sat'); say('tn:mine'); } };
-  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, alprice: true, quiet: 'off', nlist: true, nseen: true, nlook: true, nours: true, settled: false, kind: '', told: 0, ungone: 0, less: '', plan: '' };
+  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, alprice: true, quiet: 'off', nlist: true, nseen: true, nlook: true, nours: true, settled: false, kind: '', told: 0, ungone: 0, less: '', plan: '', weekly: '' };
   const prefs = {
     get: () => { const o = obj('tenner-settings'), p = { ...DEF }; for (const k in DEF) if (typeof o[k] === typeof DEF[k]) p[k] = o[k]; return p; },
     set(k, v) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); if (get('tenner-session')) sync.edit((s) => { const t = stamp(Math.max(s.pt[k] || 0, s.pfat)); s.pt = { ...s.pt, [k]: t }; s.pfat = t; if (k === 'digest') s.dat = stamp(s.dat); }); say('tn:prefs'); },

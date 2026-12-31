@@ -20,7 +20,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plus, ukLate, ukNext, usual } from './uk-day.mjs';
-import { ageOf, wideOf, openOn } from './title.mjs';
+import { ageOf, wideOf, openOn, calm } from './title.mjs';
 import { buildFlix, flixNow } from './flixpatrol.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1222,12 +1222,12 @@ export async function buildTitlePages() {
     const img = art.replace(/\/w(185|342)\//, '/w500/') || 'https://tenner.stream/og.jpg?v=2';
     const html = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(t.title)} · Tenner</title>
+<title>${esc(calm(t.title))} · Tenner</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png?v=2">
 <meta property="og:type" content="${k[0] === 'm' ? 'video.movie' : 'video.tv_show'}"><meta property="og:site_name" content="Tenner">
-<meta property="og:title" content="${esc(t.title)}${t.year ? ` (${esc(t.year)})` : ''}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:title" content="${esc(calm(t.title))}${t.year ? ` (${esc(t.year)})` : ''}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="${tall ? 'summary' : 'summary_large_image'}">
 <style>html{background:#000;color-scheme:dark}</style>
