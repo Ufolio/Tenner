@@ -1151,7 +1151,7 @@ export async function buildTrakt(prev) {
   if (!key) { console.log(process.env.GITHUB_ACTIONS ? '::notice title=Trakt is off::No TRAKT_CLIENT_ID secret, so its list is left out' : 'Trakt: no key'); return { v: TRAKT_V, generatedAt: stamp, off: true, want: [] }; }
   const old = prev?.v === TRAKT_V && !prev.off ? prev : null, today = stamp.slice(0, 10);
   const list = async (what, by) => {   // shows and films together, in Trakt's order
-    const both = await Promise.all(['tv', 'movie'].map(async (type) => (await getJSON(`https://api.trakt.tv/${type === 'tv' ? 'shows' : 'movies'}/${what}?limit=40`,
+    const both = await Promise.all(['tv', 'movie'].map(async (type) => (await getJSON(`https://api.trakt.tv/${type === 'tv' ? 'shows' : 'movies'}/${what}?limit=100`,
       { 'content-type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': key, 'user-agent': 'Tenner/1.0' }, 3))
       .map((x) => ({ type, id: (type === 'tv' ? x.show : x.movie)?.ids?.tmdb, n: x[by] || 0 })).filter((x) => Number.isInteger(x.id))));
     if (both.some((l) => l.length < 10)) throw new Error(`hardly anything ${what} came back`);
