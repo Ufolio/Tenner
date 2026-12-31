@@ -49,7 +49,7 @@
 
   const NAV = [['home', 'Home'], ['top10', 'Top 10'], ['new', 'New'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
-  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => window.tnStore?.saved.due().length || 0;
+  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => window.tnStore?.get('tenner-lock') === '1' ? 0 : window.tnStore?.saved.due().length || 0;
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
   const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${ico(k, now === k)}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${TI[k] ? ico(k, now === k) : I[k] || I.gear}${n}${c}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner Beta</a>';
@@ -77,7 +77,7 @@
   // the search box's last word changes every few seconds: not while you're in it, out of sight, or with animations off
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
-  const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
+  const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i class="hw">${x}</i>`).join('')}</span></span>`;
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}<span>Back</span></button>`;
   const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   // the phone's bar is icons alone. The name's still there for VoiceOver

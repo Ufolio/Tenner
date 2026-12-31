@@ -125,7 +125,7 @@ const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filte
 let asked = 0;
 await pool(due.map((x) => async () => {
   if (secs() > 270) return;
-  try { const d = await tmdb(`/tv/${x.k.slice(1)}`, { append_to_response: 'content_ratings,season/1' }); had[x.k] = [ageOf(d, 'tv'), today, usual(d) || 0, 2]; asked++; } catch { /* next time */ }
+  try { const d = await tmdb(`/tv/${x.k.slice(1)}`, { append_to_response: 'content_ratings,season/1' }); if (!d?.id) return; had[x.k] = [ageOf(d, 'tv'), today, usual(d) || 0, 2]; asked++; } catch { /* next time */ }
 }), BUSY);
 for (const x of shows) { x.c = had[x.k]?.[0] || ''; x.m = had[x.k]?.[2] || x.m; }
 for (const k of Object.keys(had)) if (!all.has(k)) delete had[k];

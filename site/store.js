@@ -38,7 +38,7 @@
       return saved.set(on ? l.filter((x) => x.k !== t.k) : [{ k: t.k, type: t.type, title: t.title, year: t.year || null, poster: t.poster || null, at: stamp(Math.max(sync.get().removed[t.k] || 0, seen.map()[t.k]?.[1] || 0)) }, ...l]) ? !on : null;
     },
     // what's still there to watch. A watched title leaves (seenoff), unless it was put on, or kept, after it was watched: waiting for its next season
-    due() { const m = prefs.get().seenoff === false ? {} : seen.map(); return saved.all().filter((x) => !m[x.k]?.[0] || (x.at || 0) >= m[x.k][1]); },
+    due() { const m = prefs.get().seenoff === false ? {} : seen.map(); return saved.all().filter((x) => !m[x.k]?.[0] || (x.on || x.at || 0) >= m[x.k][1]); },
     keep(k) { saved.set(saved.all().map((x) => x.k === k ? { ...x, on: undefined, at: stamp(Math.max(x.at || 0, seen.map()[k]?.[1] || 0)) } : x)); },
     // puts a title straight after another, or first. Accounts keep the list newest first and trust the newer copy of a title, so times only ever go up
     move(k, after) {
@@ -54,7 +54,7 @@
     list: () => Object.entries(look(key)).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => ({ k, v: v[0], at: v[1], title: v[2] || '', year: v[3] || null, poster: v[4] || null, type: k[0] === 'm' ? 'movie' : 'tv' })),
     set(t, v) {
       const m = obj(key), old = Date.now() - MONTHS;
-      m[t.k] = [v || 0, stamp(m[t.k]?.[1]), String(t.title || '').slice(0, 200), t.year ? String(t.year).slice(0, 4) : null, t.poster || null];
+      m[t.k] = [v || 0, stamp(Math.max(m[t.k]?.[1] || 0, key === 'tenner-seen' && saved.all().find((x) => x.k === t.k)?.at || 0)), String(t.title || '').slice(0, 200), t.year ? String(t.year).slice(0, 4) : null, t.poster || null];
       for (const [k, x] of Object.entries(m)) if (!x?.[0] && x?.[1] < old) delete m[k];
       if (!v && !get('tenner-session')) delete m[t.k];   // signed out, taking a mark off leaves nothing behind to undo your account's own
       const ks = Object.keys(m); if (ks.length > MAX) ks.filter((k) => !m[k][0] && k !== t.k).sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - MAX).forEach((k) => delete m[k]);   // what's been taken off goes first
@@ -87,16 +87,16 @@
     set(k, v) { const m = progress.all(); if (v) m[k] = v; else delete m[k]; put('tenner-progress', JSON.stringify(m)); if (get('tenner-session')) sync.edit((s) => { s.pat[k] = stamp(s.pat[k]); }); say('tn:saved'); },   // (signed out it has no time, so it never outranks what your account knows)
     fill(o) {   // from a backup or another device: only shows you haven't started here, saved in one go
       const m = progress.all(), ks = Object.keys(o).filter((k) => !progress.get(k)); if (!ks.length) return 0;
-      for (const k of ks) m[k] = o[k]; put('tenner-progress', JSON.stringify(m)); sync.edit((s) => { for (const k of ks) s.pat[k] = stamp(s.pat[k]); }); say('tn:saved'); return ks.length;
+      for (const k of ks) m[k] = o[k]; put('tenner-progress', JSON.stringify(m)); sync.edit((s) => { for (const k of ks) s.pat[k] = (s.pat[k] || 0) + 1; }); say('tn:saved'); return ks.length;
     },
   };
   // signed out, a choice is only this device's: it never outranks the ones your account already has
   const mark = (...of) => { if (get('tenner-session')) sync.edit((s) => { for (const f of of) s[f] = stamp(s[f]); }); };
-  const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); mark('sat'); say('tn:mine'); } };
+  const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); mark('sat'); say('tn:mine'); }, fill(l) { put('tenner-services', JSON.stringify(l)); sync.edit((s) => { s.sat = (s.sat || 0) + 1; }); say('tn:mine'); } };
   const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, alprice: true, quiet: 'off', nlist: true, nseen: true, nlook: true, nours: true, settled: false, kind: '', told: 0, ungone: 0, less: '', plan: '', weekly: '' };
   const prefs = {
     get: () => { const o = obj('tenner-settings'), p = { ...DEF }; for (const k in DEF) if (typeof o[k] === typeof DEF[k]) p[k] = o[k]; return p; },
-    set(k, v) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); if (get('tenner-session')) sync.edit((s) => { const t = stamp(Math.max(s.pt[k] || 0, s.pfat)); s.pt = { ...s.pt, [k]: t }; s.pfat = t; if (k === 'digest') s.dat = stamp(s.dat); }); say('tn:prefs'); },
+    set(k, v, worked) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); if (get('tenner-session')) sync.edit((s) => { if (worked) { s.pt = { ...s.pt, [k]: (s.pt[k] || 0) + 1 }; return; } const t = stamp(Math.max(s.pt[k] || 0, s.pfat)); s.pt = { ...s.pt, [k]: t }; s.pfat = t; if (k === 'digest') s.dat = stamp(s.dat); }); say('tn:prefs'); },
   };
 
   // ---------- the account ----------
@@ -166,7 +166,7 @@
     },
     local() {
       const s = sync.get();
-      return { watchlist: saved.all(), removed: s.removed, progress: progress.all(), pat: s.pat, stars: stars.map(), swipes: swipes.map(), services: services.get(), sat: s.sat, settings: prefs.get(), pfat: s.pfat, pt: s.pt, dat: s.dat, seen: seen.map(), hidden: hidden.map(), notes: notes.map() };
+      return { watchlist: saved.all(), removed: s.removed, progress: progress.all(), pat: s.pat, stars: stars.map(), swipes: swipes.map(), services: services.get(), sat: s.sat, settings: prefs.get(), pfat: s.pfat, pt: s.pt, dat: s.dat, base: s.base, seen: seen.map(), hidden: hidden.map(), notes: notes.map() };
     },
     // send what's here, get back both sides merged; anything changed here meanwhile goes round again
     sync() {
@@ -194,7 +194,7 @@
     for (const n of ['seen', 'hidden', 'notes']) if (d[n]) put(`tenner-${n}`, JSON.stringify(d[n]));
     put('tenner-services', d.services?.length ? JSON.stringify(d.services) : null);
     if (d.settings && Object.keys(d.settings).length) put('tenner-settings', JSON.stringify({ ...DEF, ...d.settings }));
-    put('tenner-sync', JSON.stringify({ removed: d.removed || {}, pat: d.pat || {}, sat: d.sat || 0, pfat: d.pfat || 0, pt: d.pt || {}, dat: d.dat || 0 }));
+    put('tenner-sync', JSON.stringify({ removed: d.removed || {}, pat: d.pat || {}, sat: d.sat || 0, pfat: d.pfat || 0, pt: d.pt || {}, dat: d.dat || 0, base: { less: d.settings?.less || '', weekly: d.settings?.weekly || '' } }));
     if (JSON.stringify(account.local()) !== was) KINDS.forEach(say);
     quiet = false;
   }

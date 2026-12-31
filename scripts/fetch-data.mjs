@@ -710,7 +710,7 @@ function linkStats(titles) {
 // honours.json: items[key] = { aw: [[award, category, year]…], n: weeks at No. 1 on Netflix in the UK, w: weeks in its Top 10,
 // o: [days at No. 1, chart] since Tenner began counting }. Awards are the ones Wikidata records as won (P166; nominations
 // are kept apart there), re-checked weekly. The Netflix weeks are from its own data file, which goes back to July 2021.
-const AWARDS = [['an Oscar', /^Academy (Award|Juvenile)/], ['a BAFTA', /^(BAFTA|British Academy)/], ['an Emmy', /Emmy Award/], ['a Golden Globe', /^Golden Globe/], ['the Palme d’Or', /^Palme d.Or/],
+const AWARDS = [['an Oscar', /^Academy (Award|Juvenile)/], ['a BAFTA', /^(BAFTA|British Academy)/], ['an Emmy', /^(?!International).*Emmy Award/], ['a Golden Globe', /^Golden Globe/], ['the Palme d’Or', /^Palme d.Or/],
   ['the Golden Lion', /^Golden Lion/], ['the Golden Bear', /^Golden Bear/], ['a National Television Award', /^National Television Award/], ['a Critics’ Choice Award', /^Critics. Choice/], ['a Screen Actors Guild Award', /^(Screen Actors Guild|Actor) Award/], ['a Grammy', /^Grammy/], ['a Hugo Award', /^Hugo Award/], ['a Peabody Award', /^Peabody/]];
 const TOP_PRIZE = [/Best Picture|Best Film$|Outstanding Drama Series|Best Drama Series|Outstanding Comedy Series|Best Television Series/i, /Series|Limited|Animated|Motion Picture|Ensemble|Cast/i, /Direct|Screenplay|Writing/i];
 export function readAwards(rows) {   // rows: [label, date]; the best-known prize from each body

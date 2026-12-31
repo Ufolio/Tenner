@@ -24,6 +24,8 @@ const AWARDS = [
 // TMDB's companies: a number, or a name to look up
 const STUDIOS = [['pixar', 'Pixar', 3], ['marvel', 'Marvel Studios', 420], ['ghibli', 'Studio Ghibli', 10342], ['a24', 'A24', 41077], ['disney-animation', 'Walt Disney Animation Studios', 6125], ['dreamworks', 'DreamWorks Animation', 521], ['illumination', 'Illumination', 6704], ['lucasfilm', 'Lucasfilm', 1],
   ['aardman', 'Aardman', 297], ['blumhouse', 'Blumhouse', 3172], ['working-title', 'Working Title', 10163], ['film4', 'Film4', 'Film4 Productions'], ['bbc-film', 'BBC Film', 288], ['hammer', 'Hammer', 1314], ['ealing', 'Ealing Studios', 'Ealing Studios']];
+// the names a studio went by before, whose animation is its own
+const ONCE = { 'disney-animation': ['Walt Disney Feature Animation', 'Walt Disney Productions'] };
 const DIRECTORS = ['Steven Spielberg', 'Christopher Nolan', 'Alfred Hitchcock', 'Quentin Tarantino', 'Martin Scorsese', 'Ridley Scott', 'Stanley Kubrick', 'Wes Anderson', 'David Fincher', 'Denis Villeneuve', 'James Cameron', 'Peter Jackson', 'Tim Burton', 'Edgar Wright', 'Danny Boyle', 'Guy Ritchie', 'Joel Coen', 'Hayao Miyazaki', 'Bong Joon Ho', 'Kathryn Bigelow', 'Sofia Coppola', 'Jordan Peele', 'Spike Lee', 'Clint Eastwood', 'Francis Ford Coppola', 'Akira Kurosawa', 'Greta Gerwig', 'Ron Howard', 'Robert Zemeckis', 'Paul Thomas Anderson', 'Ken Loach', 'Michael Mann', 'Sam Mendes', 'Christopher Guest', 'Nora Ephron', 'Jane Campion'];
 // film series TMDB's name doesn't suit once Collection is off the end, by its number there
 const CALLED = { 31562: 'Jason Bourne', 192492: 'Jack Ryan', 24761: 'Millennium', 453993: 'Wolverine', 1156666: 'My Fault', 115575: 'Star Trek (Reboot)', 790538: 'Out of My League' };
@@ -50,9 +52,9 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
 
   // ---------- film series: which one a film belongs to comes one film at a time, so the answers are kept ----------
   const ask = l.filter((x) => film(x) && x.v >= 400 && !(today - films[x.k]?.[1] < 120)).sort((a, b) => (films[a.k]?.[1] || 0) - (films[b.k]?.[1] || 0) || b.v - a.v);
-  let asked = 0; await pool(ask.map((x) => async () => { if (!spare()) return; try { films[x.k] = [(await tmdb(`/movie/${x.k.slice(1)}`)).belongs_to_collection?.id || 0, today]; asked++; } catch { /* next time */ } }), 24);
+  let asked = 0; await pool(ask.map((x) => async () => { if (!spare()) return; try { const d = await tmdb(`/movie/${x.k.slice(1)}`); if (!d?.id) return; films[x.k] = [d.belongs_to_collection?.id || 0, today]; asked++; } catch { /* next time */ } }), 24);
   const ids = [...new Set(Object.values(films).map((f) => f[0]).filter(Boolean))], due = ids.filter((id) => !(today - sets[id]?.at < 30));
-  await pool(due.map((id) => async () => { if (!spare()) return; try { const c = await tmdb(`/collection/${id}`, { language: 'en-GB' }); sets[id] = { n: c.name, k: (c.parts || []).filter((p) => p.release_date && Date.parse(p.release_date) < Date.now() && !p.adult).sort((a, b) => a.release_date < b.release_date ? -1 : 1).map((p) => `m${p.id}`), at: today }; } catch { /* next time */ } }), 24);
+  await pool(due.map((id) => async () => { if (!spare()) return; try { const c = await tmdb(`/collection/${id}`, { language: 'en-GB' }); if (!c?.id || !c.parts?.length) return; sets[id] = { n: c.name, k: (c.parts || []).filter((p) => p.release_date && Date.parse(p.release_date) < Date.now() && !p.adult).sort((a, b) => a.release_date < b.release_date ? -1 : 1).map((p) => `m${p.id}`), at: today }; } catch { /* next time */ } }), 24);
   const series = { id: 'series', name: 'Film Series', items: [] };
   for (const [id, c] of Object.entries(sets)) { const t = titles(c.k); if (t.length >= 3) series.items.push({ id: `s${id}`, name: CALLED[id] || c.n.replace(/\s*(\(.*\)|collection|film series|saga|- collezione)\s*$/i, '').replace(/\s*(collection)\s*$/i, '') || c.n, l: t, of: c.k.length }); }
   series.items.sort((a, b) => b.l.reduce((n, x) => n + x.v, 0) - a.l.reduce((n, x) => n + x.v, 0));
@@ -77,7 +79,8 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   await each(STUDIOS, group('studios', 'Studios'), async ([id, name, num], g) => {
     if (typeof num === 'string') { const f = (await tmdb('/search/company', { query: num })).results?.filter((c) => fold(c.name) === fold(num)).map((c) => c.id); if (!f?.length) throw nobody('TMDB doesn’t know it'); return add(g, id, name, (await inAll({ with_companies: f.join('|') })).filter((x) => x.v >= 20).slice(0, 200)); }
     const c = await tmdb(`/company/${num}`); if (!fold(c.name).includes(fold(name).slice(0, 8)) && !fold(name).includes(fold(c.name).slice(0, 8))) throw nobody(`company ${num} is ${c.name}`);
-    add(g, id, name, (await inAll({ with_companies: num })).filter((x) => x.v >= 20).slice(0, 200));
+    const was = []; for (const n of ONCE[id] || []) was.push(...((await tmdb('/search/company', { query: n })).results || []).filter((x) => fold(x.name) === fold(n)).map((x) => x.id));
+    add(g, id, name, (await inAll({ with_companies: [num, ...was].join('|') })).filter((x) => x.v >= 20 && (!was.length || has(x, 'animation'))).slice(0, 200));
   });
   await each(DIRECTORS, group('directors', 'Directors'), async (name, g) => {
     const p = (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name) && x.known_for_department === 'Directing') || (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name)); if (!p) throw nobody('TMDB doesn’t know them');

@@ -3,7 +3,7 @@
 // the accounts service, and its old address, which older profile photos and pages still open use
 const API = 'https://api.tenner.stream https://tenner-api.danseacroft.workers.dev';
 const GOOGLE = 'https://accounts.google.com/gsi/';   // Google's button is on the account page only
-const VERSION = '4.0.0-b15';   // the same as the pages' own (?v=)
+const VERSION = '4.0.0-b16';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -38,6 +38,7 @@ function chartPage(html, k, d) {
   const body = `<div class="plain"><h1>${k ? '' : 'Tenner: '}The Top 10 ${[tv && 'Shows', films && 'Films'].filter(Boolean).join(' and ') || 'Shows and Films'} ${esc(on)}</h1>${isNaN(day) ? '' : `<p>${day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })}</p>`}${tv && `<h2>Shows</h2><ol>${tv}</ol>`}${films && `<h2>Films</h2><ol>${films}</ol>`}${d?.services?.some((s) => s.flix) ? `<p>${from?.flix ? 'Chart from' : 'Worked out by Tenner, with'} <a href="https://flixpatrol.com/top10/${from?.flix && FLIX[k] || 'streaming'}/united-kingdom/">FlixPatrol</a></p>` : ''}<nav aria-label="Charts">${Object.entries(CHARTS).filter(([c]) => c !== k).map(([c, name]) => `<a href="/${c}">${esc(name || 'The UK')}</a>`).join('')}</nav></div>`;
   const put = (h) => h.replace(/(<div class="body" id="main"[^>]*>)/, (m) => m + body);
   if (!k) return put(html);   // Home keeps its own name and words, and has the UK's chart for anything that doesn't run scripts
+  if (!tv && !films) return put(html).replace('<head>', '<head><meta name="robots" content="noindex">');   // the charts couldn't be read
   return headed(put(html), title, url, about);
 }
 
