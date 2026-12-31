@@ -2,6 +2,9 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
+  <noscript><meta http-equiv="refresh" content="0;url=/account.html"></noscript><script>/* the beta is for people signed in to Tenner: anyone else goes to the sign-in page, and comes back here after it */
+  (function(){function go(){var t;try{t=localStorage.getItem("tenner-session");if(!t)sessionStorage.setItem("tenner-gate",location.pathname+location.search+location.hash)}catch(e){}if(t)return;document.documentElement.style.visibility="hidden";location.replace("/account.html?in")}
+  go();addEventListener("DOMContentLoaded",go);addEventListener("tn:account",go);addEventListener("storage",go);addEventListener("pageshow",function(e){if(e.persisted)go()})})()</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>About · Tenner</title>
   <meta name="description" content="What Tenner does, how the Top 10 is worked out, and answers to common questions.">
@@ -25,7 +28,7 @@
   addEventListener("DOMContentLoaded",function(){removeEventListener("error",heard,true);if(!bad)return;const again=function(){location.reload()};
     document.body.innerHTML='<main class="app" style="display:grid;place-content:center;min-height:100vh;padding:16px;text-align:center;font-family:system-ui,sans-serif"><div class="none" role="alert"><h1 style="font-size:24px;margin:0">Tenner Couldn’t Load</h1><p class="dim">Check your connection, then try again.</p><button type="button" class="btn">Try Again</button></div></main>';
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
-  <link rel="stylesheet" href="tenner.css?v=4.0.0-b9">
+  <link rel="stylesheet" href="tenner.css?v=4.0.0-b10">
 </head>
 <body data-page="about">
   <div class="app" id="app">
@@ -56,11 +59,11 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=4.0.0-b9"></script>
-  <script src="frame.js?v=4.0.0-b9"></script>
-  <script src="bell.js?v=4.0.0-b9"></script>
-  <script src="search.js?v=4.0.0-b9"></script>
-  <script src="about.js?v=4.0.0-b9"></script>
+  <script src="store.js?v=4.0.0-b10"></script>
+  <script src="frame.js?v=4.0.0-b10"></script>
+  <script src="bell.js?v=4.0.0-b10"></script>
+  <script src="search.js?v=4.0.0-b10"></script>
+  <script src="about.js?v=4.0.0-b10"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

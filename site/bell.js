@@ -7,12 +7,12 @@
   if (!('popover' in HTMLElement.prototype)) return;   // (a browser too old for it goes without, as it does with the services list)
   const NEWS = 'tenner-news', TOLD = 'tenner-told', beta = /^beta\./.test(location.hostname), told = (n) => Math.max(+st.obj(TOLD)[n] || 0, A.user() ? st.prefs.get()[n] : 0);
   const tell = (n, t) => { if (t <= told(n)) return; st.put(TOLD, JSON.stringify({ ...st.obj(TOLD), [n]: t })); if (A.user() && !A.locked()) st.prefs.set(n, t); };   // (kept with your settings too, so it's read on every device)
-  const heard = () => { const l = st.obj(NEWS).items, gone = told('ungone'), upTo = Math.max(told('told'), Date.now() - 30 * 864e5); return (Array.isArray(l) ? l : []).filter((x) => x?.title && (!x.only || (x.only === 'beta' && beta))).map((x) => ({ ...x, id: `n-${x.id}`, kind: 'news', k: '', at: Date.parse(x.at) })).filter((x) => x.at > gone && x.at <= Date.now() && x.at > Date.now() - 120 * 864e5).filter((x) => !(st.obj(TOLD).off || []).includes(x.id)).map((x) => ({ ...x, read: x.at <= upTo || (st.obj(TOLD).seen || []).includes(x.id) })); };
+  const heard = () => { const l = st.obj(NEWS).items, gone = told('ungone'), upTo = Math.max(told('told'), Date.now() - 30 * 864e5); return (Array.isArray(l) ? l : []).filter((x) => x?.title && (!x.only || (x.only === 'beta' && beta))).map((x) => ({ ...x, id: `n-${x.id}`, kind: 'news', k: '', at: Date.parse(x.at) })).filter((x) => x.at > gone && x.at <= Date.now() && x.at > Date.now() - 120 * 864e5).filter((x) => ![].concat(st.obj(TOLD).off || []).includes(x.id)).map((x) => ({ ...x, read: x.at <= upTo || [].concat(st.obj(TOLD).seen || []).includes(x.id) })); };
   const mark = (n, id) => { const o = st.obj(TOLD), l = Array.isArray(o[n]) ? o[n] : []; if (!l.includes(id)) st.put(TOLD, JSON.stringify({ ...o, [n]: [...l, id].slice(-40) })); };
   const has = () => { const d = st.obj(KEY); if (!Array.isArray(d.list)) return null; d.list = d.list.filter((x) => x && typeof x === 'object'); return d; }, on = () => !!A.user() && !A.locked() && !!has(), kids = () => st.get('tenner-lock') === '1',
     shown = () => [...(on() ? has().list : []), ...lag(), ...heard()].filter((x) => !kids() || !x.k).sort((a, b) => b.at - a.at), news = () => shown().filter((x) => !x.read).length;   // (Family Mode: a title might be an 18, so none are said)
   // Catch Up's: a show you've fallen behind with, worked out by tenner.js on this device
-  const lag = () => { const l = A.user() && !A.locked() ? st.obj('tenner-behind').list : []; return (Array.isArray(l) ? l : []).filter((x) => /^c-/.test(x?.id) && !(st.obj(TOLD).off || []).includes(x.id)).map((x) => ({ ...x, kind: 'catch', read: (st.obj(TOLD).seen || []).includes(x.id) })); };
+  const lag = () => { const l = A.user() && !A.locked() ? st.obj('tenner-behind').list : []; return (Array.isArray(l) ? l : []).filter((x) => /^c-/.test(x?.id) && ![].concat(st.obj(TOLD).off || []).includes(x.id)).map((x) => ({ ...x, kind: 'catch', read: [].concat(st.obj(TOLD).seen || []).includes(x.id) })); };
   const calm = () => F.still(), DAY = 864e5, day0 = (t) => new Date(t).setHours(0, 0, 0, 0);
 
   // ---------- the bell. Each page's header has one for a phone (frame.js); computers have this one, over whatever the page puts there ----------
@@ -32,7 +32,7 @@
   const say = document.createElement('p'); say.className = 'sr'; say.setAttribute('role', 'status'); app.append(say);   // there before it has anything to say, or screen readers miss it
   let face = 'list', from = null, note = '', only = false, one = '', opts = '';   // only: just the unread; one: the notice that's open; opts: the one whose ••• has been pressed
   const ago = (t) => Math.round((day0(Date.now()) - day0(t)) / DAY), when = (t) => { const d = new Date(t), gap = ago(t); return gap <= 0 ? d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-GB', gap < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' }); };
-  const btn = (x, act, w, pri) => `<button type="button" class="btn${pri ? ' pri' : ''}" data-do="${act}" data-id="${x.id}" aria-label="${w}: ${esc(x.title)}">${w}</button>`;
+  const btn = (x, act, w, pri) => `<button type="button" class="btn${pri ? ' pri' : ''}" data-do="${act}" data-id="${esc(x.id)}" aria-label="${w}: ${esc(x.title)}">${w}</button>`;
   // news can be laid out as it likes: `hero` (a picture across the top, with `logo`, a title's artwork, over it), `text` (paragraphs, with links written
   // [like this](contact.html)) and up to three `buttons` ({ text, to, main }). `to` can be a page here, #top10, ?t=t123 or https://…; pictures are ours or TMDB's
   const goes = (to, id) => { const n = ` data-id="${esc(id)}"`, t = String(to || ''); return /^(#[\w/-]*|\?t=[mt]\d+)$/.test(t) ? `href="./${t}" data-a="go" data-v="${t}"${n}` : /^[a-z]+\.html$/.test(t) ? `href="./${t}"${n}` : /^https:\/\/[^\s"'<>]+$/.test(t) ? `href="${esc(t)}" target="_blank" rel="noopener"${n}` : ''; };
@@ -169,7 +169,7 @@
       const on = !opened.has(id), m = b.previousElementSibling; opened[on ? 'add' : 'delete'](id); m.classList.toggle('open', on); m.inert = !on; b.setAttribute('aria-expanded', on); b.textContent = on ? 'Less' : 'More';
     },
     pref(k) { st.prefs.set(k, !st.prefs.get()[k]); const b = box.querySelector(`[data-do=pref][data-id="${k}"]`); if (b) b.setAttribute('aria-checked', String(!!st.prefs.get()[k])); else draw(); },   // (only the switch, so it slides)
-    noweek() { st.prefs.set('weekly', ''); draw(); },
+    noweek() { st.prefs.set('weekly', ''); const l = st.obj('tenner-behind').list, left = (Array.isArray(l) ? l : []).filter((x) => !/^c-new-/.test(x?.id)); st.put('tenner-behind', left.length ? JSON.stringify({ list: left }) : null); badge(); draw(); },
     forget() { const d = has(); if (d) keep({ ...d, looks: 0 }); return sent(A.call('DELETE', '/me/looks')); },
     want(id) { change((l) => l.map((x) => (x.id === id ? { ...x, ask: false, read: true } : x))); note = 'Done. You’ll hear from us on the day.'; draw(); return send({ id, act: 'want' }); },
     no(id) { const k = has()?.list.find((x) => x.id === id)?.k; change((l) => l.filter((x) => x.k !== k)); note = 'Fair enough. We won’t mention it again.'; draw(); return send({ id, act: 'no' }); },

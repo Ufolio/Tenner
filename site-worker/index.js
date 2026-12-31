@@ -3,7 +3,7 @@
 // the accounts service, and its old address, which older profile photos and pages still open use
 const API = 'https://api.tenner.stream https://tenner-api.danseacroft.workers.dev';
 const GOOGLE = 'https://accounts.google.com/gsi/';   // Google's button is on the account page only
-const VERSION = '4.0.0-b9';   // the same as the pages' own (?v=)
+const VERSION = '4.0.0-b10';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -43,11 +43,11 @@ function chartPage(html, k, d) {
 
 // what's new on one service (tenner.stream/new-on-netflix), for Google and anyone without scripts. tenner.js draws the real page
 const ukDay = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/London' }), DAY = 864e5, nice = (d, o) => new Date(`${d}T12:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', ...o });
-const listed = (d, k) => (Array.isArray(d?.items) ? d.items : []).filter((x) => x?.title && !x.un && /^\d{4}-\d\d-\d\d$/.test(x.date) && (!k || x.service === k));
+const listed = (d, k) => (Array.isArray(d?.items) ? d.items : []).filter((x) => x?.title && !x.un && /^\d{4}-\d\d-\d\d$/.test(x.date) && Date.parse(`${x.date}T12:00Z`) && (!k || x.service === k));
 const part = (x) => x.type === 'movie' ? 'Film' : x.season > 1 ? `Season ${x.season}` : x.season === 1 ? 'New series' : 'Show';
 function newPage(html, k, d) {
   const n = k === 'free' ? 'New and Free to Watch' : `New on ${CHARTS[k]} UK`, today = ukDay(), noon = Date.parse(`${today}T12:00Z`), mon = ukDay(noon - (new Date(noon).getUTCDay() + 6) % 7 * DAY), at = Date.parse(`${mon}T12:00Z`), l = listed(d, k).sort((a, b) => a.date < b.date ? -1 : 1), url = `https://tenner.stream/new-on-${k}`;
-  const weeks = [['This Week', 0, 7], ['Next Week', 7, 14], ['Coming Soon', 14, 400]].map(([h, a, b]) => [h, l.filter((x) => { const z = Date.parse(`${x.date}T12:00Z`); return z >= at + a * DAY && z < at + b * DAY; })]).filter((x) => x[1].length);
+  const weeks = [['This Week', 0, 7], ['Last Week', -7, 0], ['Next Week', 7, 14], ['Coming Soon', 14, 400]].map(([h, a, b]) => [h, l.filter((x) => { const z = Date.parse(`${x.date}T12:00Z`); return z >= at + a * DAY && z < at + b * DAY; })]).filter((x) => x[1].length);
   const title = `${n}: This Week and Next · Tenner`, about = `${k === 'free' ? 'What’s new and free to watch in the UK' : `What’s new on ${CHARTS[k]} in the UK`} this week, next week and after${l.length ? `, day by day: ${weeks.flatMap((x) => x[1]).slice(0, 3).map((x) => calm(String(x.title))).join(', ')} and more` : ''}.`;
   const body = `<div class="plain"><h1>${esc(n)}</h1>${weeks.map(([h, v]) => `<h2>${h}</h2><ul>${v.map((x) => `<li><a href="/?t=${x.type === 'movie' ? 'm' : 't'}${+x.id}">${esc(calm(String(x.title)))}</a>: ${esc(part(x))}, ${nice(x.date, { weekday: 'long' })}</li>`).join('')}</ul>`).join('') || '<p>Nothing has a date yet.</p>'}<nav aria-label="Charts and what’s new"><a href="/${k}">${k === 'free' ? 'Free' : esc(CHARTS[k])} Top 10</a>${Object.entries(CHARTS).filter(([c, name]) => name && c !== k).map(([c, name]) => `<a href="/new-on-${c}">New on ${esc(name)}</a>`).join('')}</nav></div>`;
   const page = headed(html.replace(/(<div class="body" id="main"[^>]*>)/, (m) => m + body), title, url, about);
@@ -104,7 +104,8 @@ export default {
     }
     const chart = Object.hasOwn(CHARTS, url.pathname.slice(1).replace(/\/$/, '')) && url.pathname.slice(1).replace(/\/$/, '');
     if (chart && url.pathname.endsWith('/')) return Response.redirect(`${url.origin}/${chart}${url.search}`, 301);
-    const fresh = !tv && url.pathname.match(/^\/new-on-([a-z]+)$/)?.[1], onNew = fresh && fresh !== 'top10' && Object.hasOwn(CHARTS, fresh) ? fresh : '';
+    const fresh = !tv && url.pathname.match(/^\/new-on-([a-z]+)\/?$/)?.[1], onNew = fresh && fresh !== 'top10' && Object.hasOwn(CHARTS, fresh) ? fresh : '';
+    if (onNew && url.pathname.endsWith('/')) return Response.redirect(`${url.origin}/new-on-${onNew}${url.search}`, 301);
     const home = url.pathname === '/' && !tv && !/[?&][tp]=/.test(url.search), written = chart || home || onNew;
     // (asked for afresh, never "not changed": the page's file stays the same while the chart in it moves)
     const got = await env.ASSETS.fetch(written ? new Request(`${url.origin}/`, { method: request.method }) : request), share = url.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);

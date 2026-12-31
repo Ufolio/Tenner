@@ -161,6 +161,7 @@
     wipe() {
       clearTimeout(timer);
       ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-alike', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes', 'tenner-before-all', 'tenner-place', 'tenner-bell', 'tenner-tonight', 'tenner-behind'].forEach((k) => put(k, null));
+      if (get('tenner-told')) { const t = obj('tenner-told'); for (const n of ['seen', 'off']) t[n] = (Array.isArray(t[n]) ? t[n] : []).filter((x) => /^n-/.test(x)); put('tenner-told', JSON.stringify(t)); }   // (what's been read of Tenner's own news stays: the rest was yours)
       KINDS.forEach(say);
     },
     local() {
