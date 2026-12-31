@@ -165,6 +165,8 @@ async function filmName(env, id) {
   await caches.default.put(key, new Response(t, { headers: { 'cache-control': 'public, max-age=604800' } }));
   return t;
 }
+// how many of these shows are still to be looked up today
+export const unknown = (ks) => ks.filter((k) => k[0] === 't' && !(book.day === ukNow().day && book.n[k.slice(1)])).length;
 export async function nextEpisode(env, id) {
   const { day } = ukNow(); if (book.day === day && book.n[id]) return book.n[id];
   const key = new Request(`https://tenner-cache/next3/${day}/${id}`), hit = await caches.default.match(key);
@@ -192,7 +194,7 @@ async function morningBatch(env, ids, fresh, hour, long) {
     let bad = false;   // something of theirs couldn't be looked up, so they're not finished with
     const s = await env.PUSH.get(id, 'json').catch(() => { missed = true; return null; }); if (!s) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []); let hits = [];
-    if (long && [...want].filter((k) => k[0] === 't' && !book.n[k.slice(1)]).length > 25) { long.push(id); continue; }
+    if (long && unknown([...want]) > 25) { long.push(id); continue; }
     for (const x of leaving) {
       const k = `${x.type === 'movie' ? 'm' : 't'}${x.id}`, tag = `l${k}:${x.date}`;
       if (want.has(k) && !seen.has(tag)) hits.push({ tag, k, short: `${x.title}${x.season ? ` season ${x.season}` : ''} (leaving ${dayName(x.date, day)})`,
