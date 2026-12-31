@@ -51,11 +51,11 @@
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
   const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${ico(k, now === k)}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${TI[k] ? ico(k, now === k) : I[k] || I.gear}${n}${c}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner Beta</a>';
-  // the bell (bell.js): there once you're signed in and there's a service to answer it
-  const bell = () => { const l = window.tnFrame.bells?.(); return l ? `<button type="button" class="btn sq" data-bell aria-haspopup="dialog" aria-expanded="false" aria-label="${l}" title="Notifications">${I.bell}</button>` : ''; };
+  // the bell (bell.js), for everybody
+  const bell = (l = window.tnFrame.bells?.()) => { return l ? `<button type="button" class="btn sq" data-bell aria-haspopup="dialog" aria-expanded="false" aria-label="${l}" title="Notifications">${I.bell}</button>` : ''; };
   // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
   const me = (small, now) => {
-    const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? '<a class="btn in-now" href="account.html?in">Sign In</a>' : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
+    const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? `${bell()}<a class="btn in-now" href="account.html?in">Sign In</a>` : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
     const name = String(u.name || 'Account'), face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...name.trim()][0]?.toUpperCase() || '?')}</span>`;
     return small ? `${bell()}<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a><button type="button" class="sign-in out" data-out>${I.out}Sign Out</button>`;
   };
