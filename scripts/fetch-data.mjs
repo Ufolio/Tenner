@@ -1163,13 +1163,19 @@ export async function buildTrakt(prev) {
   // anticipated: what isn't out yet, twice a day. A film's date is its UK one where there is one
   let want = old?.want, wantAt = old?.wantAt;
   if (!want?.length || hoursOld({ generatedAt: wantAt }) > 12) {
-    want = (await pool((await list('anticipated', 'list_count')).map((x) => async () => {
-      const d = await look(x, x.type === 'movie' ? 'release_dates' : 'content_ratings'); if (!d?.poster_path || d.adult) return null;
+    const why = { unread: 0, 'no poster': 0, 'out already': 0 }, not = (k) => { why[k]++; return null; }, asked = await list('anticipated', 'list_count');
+    const now = (await pool(asked.map((x) => async () => {
+      const d = await look(x, x.type === 'movie' ? 'release_dates' : 'content_ratings'); if (!d) return not('unread'); if (!d.poster_path || d.adult) return not('no poster');
       const gb = d.release_dates?.results?.find((r) => r.iso_3166_1 === REGION)?.release_dates?.filter((r) => r.type > 1).map((r) => r.release_date.slice(0, 10)).sort()[0];
       const late = x.type === 'movie' ? {} : ukLate(d);   // a show: the day it gets here, or none if only America's is known
       const date = gb || (x.type === 'movie' ? d.release_date : late.us ? '' : plus(d.first_air_date, late.dl)) || '';
-      return (date && date <= today) || /^(Released|Ended|Canceled|Returning Series)$/.test(d.status) && !date ? null : { ...shape(d, x.type), date };
-    }))).filter(Boolean).slice(0, 30); wantAt = stamp;
+      return (date && date <= today) || /^(Released|Ended|Canceled|Returning Series)$/.test(d.status) && !date ? not('out already') : { ...shape(d, x.type), date };
+    }))).filter(Boolean).slice(0, 30);
+    if (now.length >= 10) { want = now; wantAt = stamp; }
+    else {   // a poor answer: what it does say goes first, then what's still to come from the last list, whose date stays (check-live.mjs says when that's getting old)
+      const had = new Set(now.map((x) => x.type + x.id)); want = [...now, ...(old?.want || []).filter((x) => !had.has(x.type + x.id) && (!x.date || x.date > today))].slice(0, 30);
+      console.log(`Trakt: only ${now.length} of ${asked.length} anticipated could be used (${Object.entries(why).map(([k, n]) => `${n} ${k}`).join(', ')}): ${asked.slice(0, 12).map((x) => `${x.type}${x.id}:${x.n}`).join(' ')}`);
+    }
   }
   return { v: TRAKT_V, generatedAt: stamp, wantAt, want };
 }
