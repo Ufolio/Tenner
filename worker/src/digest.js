@@ -6,7 +6,7 @@
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
 import { DIGESTS, othersFull, over, sendMail } from './auth.js';
 import { mailButton, mailHead, mailLine, mailPage } from '../../scripts/mail.mjs';
-import { DATA, LABEL, leaves, nextEpisode, onIt, openBook, saveBook, ukNow } from './push.js';
+import { DATA, LABEL, leaves, nextEpisode, onIt, openBook, saveBook, ukNow, unknown } from './push.js';
 import { heldIds } from './staff.js';
 
 const SITE = 'https://tenner.stream', API = 'https://api.tenner.stream';
@@ -51,13 +51,17 @@ export async function digestRun(env, force = false) {
   const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) SELECT id, ?, ? FROM users WHERE id = ?').bind(day, s, u.id).run();
   const off = await heldIds(env);   // accounts staff have locked, suspended or banned
   await openBook(env);   // today's look-ups, shared with the morning alerts
+  // whoever has least still to look up goes first, and only so many shows are looked up in an hour: one long Watchlist would otherwise use up the requests everybody's email needs
+  const shows = (d) => (Array.isArray(d?.watchlist) ? d.watchlist : []).map((x) => String(x?.k || '')), room = { n: 20 };
+  for (const u of results) { try { u.d = JSON.parse(u.data); } catch {} u.data = ''; u.left = unknown(shows(u.d)); }
+  results.sort((a, b) => a.left - b.left);
   for (const u of results) {
     if (off.has(u.id)) { await done(u, 0); continue; }
     if (sent >= MAX) break;
     if (failed >= 3) { await saveBook(env); return; }   // the mail service is down: the next hour carries on from here
-    let d; try { d = JSON.parse(u.data); } catch { continue; }
+    const { d } = u; if (!d) continue;
     if (d.settings?.digest !== true || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.email || '')) continue;
-    const mail = await build(env, u, d, fresh, week, day);
+    const mail = await build(env, u, d, fresh, week, day, room);
     if (mail === undefined) { later = true; continue; }   // (what was found is kept, so the next hour starts further on)
     if (!mail) { await done(u, 0); continue; }
     if (!await env.DB.prepare(`SELECT 1 FROM userdata WHERE user_id = ? AND data LIKE '%"digest":true%'`).bind(u.id).first()) continue;   // deleted, or switched off, since the run began
@@ -72,13 +76,14 @@ export async function digestRun(env, force = false) {
   console.log(`Sunday email: ${sent} sent`);
 }
 
-async function build(env, u, d, fresh, week, day) {
+async function build(env, u, d, fresh, week, day, room) {
   const wl = (d.watchlist || []).filter((x) => /^[mt]\d+$/.test(x?.k || '')), want = new Map(wl.map((x) => [x.k, x]));
   const key = (x) => `${x.type === 'movie' ? 'm' : 't'}${x.id}`, end = new Date(Date.parse(day) + 7 * 864e5).toISOString().slice(0, 10), since = new Date(Date.parse(day) - 7 * 864e5).toISOString().slice(0, 10);
   const when = (iso) => { const g = Math.round((Date.parse(iso) - Date.parse(day)) / 864e5); return g < 0 ? 'yesterday' : !g ? 'today' : g === 1 ? 'tomorrow' : new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); };
   const usDay = (iso) => new Date(Date.parse(iso) - 864e5).toISOString().slice(0, 10);   // a date only America has is kept as the day after (uk-day.mjs): it's said as America's own, as on the site
   const eps = []; let missed = false;
   for (const x of wl.filter((x) => x.k[0] === 't')) {
+    if (unknown([x.k]) && room.n-- <= 0) { missed = true; continue; }
     const e = await nextEpisode(env, x.k.slice(1)).catch(() => null); if (!e) missed = true;
     if (e?.nx && e.nx[0] >= day && e.nx[0] < end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${e.us ? `${when(usDay(e.nx[0]))} in the US (the UK may be later)` : when(e.nx[0])}`, at: e.us ? usDay(e.nx[0]) : e.nx[0] });
   }
