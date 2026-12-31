@@ -39,12 +39,12 @@
     },
     // what's still there to watch. A watched title leaves (seenoff), unless it was put on, or kept, after it was watched: waiting for its next season
     due() { const m = prefs.get().seenoff === false ? {} : seen.map(); return saved.all().filter((x) => !m[x.k]?.[0] || (x.at || 0) >= m[x.k][1]); },
-    keep(k) { saved.set(saved.all().map((x) => x.k === k ? { ...x, at: stamp(Math.max(x.at || 0, seen.map()[k]?.[1] || 0)) } : x)); },
+    keep(k) { saved.set(saved.all().map((x) => x.k === k ? { ...x, on: undefined, at: stamp(Math.max(x.at || 0, seen.map()[k]?.[1] || 0)) } : x)); },
     // puts a title straight after another, or first. Accounts keep the list newest first and trust the newer copy of a title, so times only ever go up
     move(k, after) {
       const on = new Set(saved.due().map((y) => y.k)), l = saved.all(), x = l.find((y) => y.k === k), r = l.filter((y) => y !== x && on.has(y.k)); if (!x) return;
       r.splice(after ? r.findIndex((y) => y.k === after) + 1 : 0, 0, x);
-      for (let i = r.length - 2; i >= 0; i--) if ((r[i].at || 0) <= (r[i + 1].at || 0)) { r[i] = { ...r[i], at: (r[i + 1].at || 0) + 1 }; moved.add(r[i].k); }
+      for (let i = r.length - 2; i >= 0; i--) if ((r[i].at || 0) <= (r[i + 1].at || 0)) { r[i] = { ...r[i], at: (r[i + 1].at || 0) + 1, on: r[i].on || r[i].at }; moved.add(r[i].k); }
       saved.set([...r, ...l.filter((y) => y !== x && !on.has(y.k))].sort((a, b) => (b.at || 0) - (a.at || 0)));
     },
   };
@@ -65,7 +65,7 @@
   const seen = marks('tenner-seen', 3000), hidden = marks('tenner-hidden'), notes = marks('tenner-notes');
   const stars = {
     map: () => obj('tenner-stars'), has: (k) => !!obj('tenner-stars')[k]?.[0],
-    add(l) { const m = stars.map(), n = l.filter((k) => !m[k]?.[0]); for (const k of n) m[k] = [1, stamp(m[k]?.[1])]; if (!n.length || !put('tenner-stars', JSON.stringify(m))) return 0; say('tn:saved'); return n.length; },   // many at once, from an import
+    add(l, again) { const m = stars.map(), n = l.filter((k) => again || !m[k]?.[0]); for (const k of n) m[k] = [1, stamp(m[k]?.[1])]; if (!n.length || !put('tenner-stars', JSON.stringify(m))) return 0; say('tn:saved'); return n.length; },   // many at once, from an import or from Settling In (again: those loved already move to the front)
     toggle(k) {
       const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
       for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
@@ -93,7 +93,7 @@
   // signed out, a choice is only this device's: it never outranks the ones your account already has
   const mark = (...of) => { if (get('tenner-session')) sync.edit((s) => { for (const f of of) s[f] = stamp(s[f]); }); };
   const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); mark('sat'); say('tn:mine'); } };
-  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, alprice: true, quiet: 'off' };
+  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, alprice: true, quiet: 'off', nlist: true, nseen: true, nlook: true, nours: true, settled: false };
   const prefs = {
     get: () => { const o = obj('tenner-settings'), p = { ...DEF }; for (const k in DEF) if (typeof o[k] === typeof DEF[k]) p[k] = o[k]; return p; },
     set(k, v) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); if (get('tenner-session')) sync.edit((s) => { const t = stamp(Math.max(s.pt[k] || 0, s.pfat)); s.pt = { ...s.pt, [k]: t }; s.pfat = t; if (k === 'digest') s.dat = stamp(s.dat); }); say('tn:prefs'); },
@@ -112,7 +112,11 @@
   addEventListener('tn:account', alive);   // signing in starts it too
   addEventListener('pagehide', () => { if (brief()) put(ALIVE, String(Date.now())); });
 
-  const uncache = () => ['tenner-api-v1', 'tenner-keep-v2'].forEach((n) => window.caches?.delete(n).catch(() => {}));   // (sw.js: the titles you've opened, and the Watchlist kept for offline)
+  // (sw.js's copies: the titles you've opened, the Watchlist kept for offline, and the pictures of both)
+  const uncache = () => {
+    ['tenner-api-v1', 'tenner-keep-v2', 'tenner-img-v2'].forEach((n) => window.caches?.delete(n).catch(() => {}));
+    window.caches?.keys().then((l) => l.filter((n) => n.startsWith('tenner-shell-')).forEach(async (n) => { const c = await caches.open(n); for (const r of await c.keys()) if (r.url.includes('/still/')) c.delete(r); })).catch(() => {});
+  };
   let busy = null, timer = 0, quiet = false, dropping = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
   const account = {
     token: () => get(SES), stale: false,
@@ -156,7 +160,7 @@
     },
     wipe() {
       clearTimeout(timer);
-      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes', 'tenner-before-all', 'tenner-place'].forEach((k) => put(k, null));
+      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-alike', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes', 'tenner-before-all', 'tenner-place', 'tenner-bell'].forEach((k) => put(k, null));
       KINDS.forEach(say);
     },
     local() {
@@ -171,7 +175,7 @@
       const mine = l.data && l.who === account.user()?.created; if (l.at && !mine) put(LEFT, null);
       const first = mine ? account.call('PUT', '/me/data', { data: l.data }).then(() => put(LEFT, null), (e) => { if (e.status === 400 || e.status === 413) put(LEFT, null); }) : Promise.resolve();   // (kept until the account has them)
       busy = first.then(() => { if (get(SES) !== t) throw 0; return account.call('PUT', '/me/data', { data: JSON.parse(was) }); }).then(({ data, user, staff }) => {
-        if (get(SES) !== t) return null;
+        if (get(SES) !== t) return null; if (!Array.isArray(data?.watchlist)) throw 0;   // (not our service's answer: some networks put their own page in the way)
         if (!!staff !== account.staff()) { put('tenner-staff', staff ? '1' : null); say('tn:account'); }
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
         account.stale = false;
@@ -208,8 +212,8 @@
   // without "stay signed in", the last window closed a while ago: out, with anything unsent sent first
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !(Date.now() - (+get(ALIVE) || 0) < (here ? 432e5 : 18e4))) {   // (a tab brought back by the browser says it was here, so that only counts for half a day; offline counts too: what's unsent waits below)
-      put(UNSENT, JSON.stringify({ t: get(SES), who: account.user()?.created, at: Date.now(), data: account.local() }));
-      [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe(); uncache();
+      if (owed) put(UNSENT, JSON.stringify({ t: get(SES), who: account.user()?.created, at: Date.now(), data: account.local() }));
+      [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); account.wipe(); uncache();
       addEventListener('load', () => alerts.disable());
     } }
   // what that left behind waits here until the account has it, however long the connection takes (two weeks at most)
@@ -219,6 +223,7 @@
     sending = true; const headers = { 'content-type': 'application/json', authorization: `Bearer ${u.t}` };
     try {
       const r = await fetch(`${API}/me/data`, { method: 'PUT', headers, body: JSON.stringify({ data: u.data }) });
+      if (r.ok && !Array.isArray((await r.json()).data?.watchlist)) throw 0;
       if (r.ok || r.status === 401) {
         put(UNSENT, null);
         if (r.status === 401 && u.who && !(await r.json().catch(() => ({}))).deleted) put(LEFT, JSON.stringify({ who: u.who, at: u.at, data: u.data }));   // that sign-in was ended elsewhere: kept for when they're next in

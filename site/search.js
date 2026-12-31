@@ -90,7 +90,7 @@
       start() {
         if (began) { if (ready) rate().then(find.fresh, () => {}); return; } began = 1;   // (Family Mode may have been turned on since)
         const top = get('trending').then((d) => { const o = d?.overall || {}; for (const s of l(d?.services)) for (const w of ['tv', 'movie']) for (const x of l(s[w])) if (x.id) { const t = card({ ...x, type: w }); if (!t.s.includes(s.key)) t.s = [...t.s, s.key]; } hot = [...Array(10).keys()].flatMap((i) => [['tv', l(o.tv)[i]], ['movie', l(o.movie)[i]]]).filter(([, x]) => x?.id).map(([type, x]) => card({ ...x, type })); find.fresh(); });
-        const out = get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
+        const out = get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && !x.gu && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
         Promise.all([top, out]).then(rate).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
         get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, in: g.id, of: c.of, k: c.k, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? c.k.filter((k) => self.ok(T.get(k))).length : lock || no18 ? 0 : c.k.length; } }))); find.fresh(); });
       },
@@ -101,7 +101,7 @@
           for (let i = 0; i < n; i++) { if (i % 64 === 63 && performance.now() - at > 8) { await new Promise((r) => setTimeout(r)); at = performance.now(); }   // a little at a time, so typing never sticks
             const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: curl(String(d.n[i] || '')), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; t.v = +d.v?.[i] || 0; t.r ||= (+d.r?.[i] || 0) / 10; sameName(t.title); } full = true; find.fresh(); });
       },
-      all: (q, k) => { st.put('tenner-kind', k === 'tv' || k === 'movie' ? k : 'both'); location.href = `./#q=${encodeURIComponent(q)}`; },
+      all: (q, k) => { try { sessionStorage.setItem('tenner-found', k === 'tv' || k === 'movie' ? k : ''); } catch { /* storage off */ } location.href = `./#q=${encodeURIComponent(q)}`; },
     };
     return self;
   }

@@ -18,7 +18,7 @@ import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn, answers, sayAnswers 
 
 const OUT = new URL('../site/data/', import.meta.url), began = Date.now(), secs = () => (Date.now() - began) / 1000, today = Math.floor(Date.now() / 864e5);
 const BUSY = 24;
-const old = await savedCopy('all.json'), memo = await savedCopy('ratings.json'), had = memo?.items || {}, left = memo?.left || {}, len = memo?.len || {}, films = memo?.films || {}, hours = await savedCopy('titles.json'), hourly = hours?.items || {}, picked = await savedCopy('picks.json');
+const old = await savedCopy('all.json'), memo = await savedCopy('ratings.json'), had = memo?.items || {}, left = memo?.left || {}, len = memo?.len || {}, films = memo?.films || {}, hours = await savedCopy('titles.json'), hourly = hours?.items || {}, picked = await savedCopy('picks.json'), arrivedBefore = await savedCopy('arrived.json');
 const age = (Date.now() - Date.parse(old?.generatedAt || 0)) / 36e5;
 if (age < 11 && !process.argv.includes('--now')) { console.log(`The full catalogue is ${age.toFixed(1)} hours old, so it isn't due`); process.exit(0); }
 
@@ -84,6 +84,12 @@ await pool(doubt.map((k) => async () => {
   if (!d?.id || !d.poster_path || d.adult || (d.vote_count < 5 && !hourly[k])) return;
   const has = openOn(d['watch/providers']?.results?.GB || {}).flat(), bits = SERVICES.reduce((b, s, i) => has.some((p) => ids[s.key].has(p.provider_id)) ? b | 1 << i : b, 0), had = all.get(k)?.s || 0;
   if (bits & ~had) { had ? back++ : put1++; put(type, { ...d, genre_ids: (d.genres || []).map((g) => g.id) }, bits); }
+}), BUSY);
+// a free first episode on Prime Video of another service's show isn't being on it (see openOn), but the lists say it is
+const prime = 1 << SERVICES.findIndex((v) => v.key === 'prime'), sure = (k, on) => { const x = all.get(k); if (on.length && !on.some((p) => ids.prime.has(p.provider_id))) { x.s &= ~prime; if (!x.s) all.delete(k); } };
+for (const [k, x] of all) if (x.s & prime && hourly[k] && !(onNow(hourly[k]) & prime)) sure(k, [...(hourly[k].f || []), ...(hourly[k].fr || [])].map((provider_id) => ({ provider_id })));
+await pool([...all].filter(([k, x]) => x.s & prime && before.size && !(before.get(k) & prime) && !hourly[k]).slice(0, 400).map(([k]) => async () => {
+  const d = await tmdb(`/${k[0] === 'm' ? 'movie' : 'tv'}/${k.slice(1)}`, { append_to_response: 'watch/providers' }).catch(() => null); if (d) sure(k, openOn(d['watch/providers']?.results?.GB || {}).flat());
 }), BUSY);
 console.log(`${doubt.length} titles asked about one by one: ${put1} put back, ${back} on a service the lists had missed, ${unsaid} not answered`);
 
@@ -185,6 +191,13 @@ const day = new Date().toISOString().slice(0, 10), came = before.size ? l.filter
 const slip = SERVICES.map((v, bit) => !(old?.sk || []).includes(v.key) || (old.pi && [...ids[v.key]].some((id) => !old.pi[old.sk.indexOf(v.key)]?.includes(id))) || ((n) => { const had = [...before.values()].filter((b) => b & 1 << bit).length; return n > Math.min(300, Math.max(25, had * .1)); })(came.filter((x) => x.s & ~(before.get(x.k) || 0) & 1 << bit).length)), added = Object.fromEntries((picked?.added || []).filter(([, d, on]) => Date.now() - Date.parse(d) < 14 * 864e5 && d > '2026-12-27' && !(d === '2026-12-29' && /^(hbomax|paramount)$/.test(on))).map(([k, d, on]) => [k, [d, on]]));
 for (const x of came.filter((x) => SERVICES.some((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit)).slice(0, 40)) added[x.k] ??= [day, SERVICES.filter((_, bit) => !slip[bit] && x.s & ~(before.get(x.k) || 0) & 1 << bit).map((v) => v.key)];   // and which services it's new to
 for (const [k, d] of Object.entries(left)) if (today - d >= 30) delete left[k]; for (const [k, s] of before) if (s & ~(all.get(k)?.s || 0)) left[k] = today;
+// all of them, not just the forty Home picks from, for the notifications (worker/src/bell.js): only what's still there today
+const day0 = (d) => Date.now() - Date.parse(d) < 14 * 864e5, told = Map.groupBy((arrivedBefore?.items || []).filter((x) => day0(x.d)), (x) => x.k), bitOf = (k) => 1 << SERVICES.findIndex((v) => v.key === k), fresh = new Set(came), joined = [];
+for (const x of l) {
+  const on = SERVICES.filter((_, bit) => !slip[bit] && fresh.has(x) && x.s & ~(before.get(x.k) || 0) & 1 << bit).map((v) => v.key);
+  for (const h of [...(told.get(x.k) || []).map((h) => ({ ...h, sure: 1 })), ...(on.length ? [{ d: day, on }] : [])]) { const still = h.on.filter((k) => x.s & bitOf(k)); if (still.length) joined.push({ k: x.k, d: h.d, ...(h.sure ? { sure: 1 } : {}), on: still, t: x.n, p: x.i ? `https://image.tmdb.org/t/p/w185${x.i}` : null }); }
+}
+await writeFile(new URL('arrived.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: joined }));
 const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filter(([k]) => byKey.has(k)), some = [...new Set([...Object.values(rows).flat(), ...news.map(([k]) => byKey.get(k))])];
 await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), on, added: news.map(([k, [d, on]]) => on ? [k, d, on] : [k, d]) }));
 console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${came.length} arrived`);

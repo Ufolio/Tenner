@@ -116,7 +116,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **The top of a page with no picture is plain black** on phones: the owner tried the logo's colours, then a doodle wallpaper, and went back.
 - **Sent to Sign In** (from the Watchlist, or saving a title, signed out): on phones a glass note over the picture names the page, as the bar's icons have no words, and says "You’ll need to sign in to access it." (`nudge()` in account.js; the owner's idea). Computers say it under the heading.
 - **Delete Account** (`tnFrame.part` in frame.js, `account.drop` in store.js), in Settings and on the Account page: a popup shows what you'd be giving up. No leads to the device's own question, then it's deleted and you're back on Home, which says so.
-- **The picture behind Sign In** (`scene`) starts on one of today's trending titles and melts into the next every nine seconds, holding still while you type. Sharp screens get TMDB's originals (4K, mostly). It updates itself from trending.json.
+- **Sign In, sign-up and Settling In** (4.0; `settle.js`, `join.css`, both only on account.html; names start `jn`): a frosted card over a leaning wall of 48 well-known titles from browse.json. For a new, empty account the wall straightens into "Name three you love", then services, then "Because You Love …" rows, which Home keeps showing (`because()` in tenner.js, for the last three hearts). `settled` in the settings means it's been done or skipped; anyone with something saved is never asked. Posters are always whole, 2:3. Headings are in the normal font, never Playfair (the owner); only the tray's 1, 2, 3 are.
 - **Watchlist, signed out,** goes to `account.html?in&to=watchlist`, and signing in ends on the Watchlist, by an emailed link too.
 - **Signing in** starts from every page: `tnFrame.me()` is Sign In in the sidebar and the phone header, then your picture or initial. In the sidebar Sign Out (`data-out`, handled in `frame.js`) takes Sign In's place.
 - **Signed out,** only Appearance and Titles show in Settings, and the rest is hidden, not locked (the owner's choice), and the services along the top of Home still work. The Watchlist and everything else in Settings need an account: `saved` in `store.js` is empty while signed out, and saving a title or opening a move link goes through `signIn()` in `tenner.js`, which does it once you're back. Every way of being signed out goes through `forget()` in `store.js`, which also clears the Watchlist and the rest from the device (the account keeps them) and turns its alerts off; `leave()` is Sign Out, and sends anything unsaved first.
@@ -239,6 +239,11 @@ Run `node scripts/check-live.mjs` once the push is out, and `node scripts/check-
 (`charts.yml` on `main`) is on and succeeding, and that every chart and data file is fresh and full. Anything that FAILs gets fixed
 before the update is called done. A new data file or automatic job gets a line in that script.
 
+## Notifications (the bell, 4.0): how Tenner tells members things
+- The owner's core system for this and for new features to come: signed in only, top right. `site/bell.js` draws it, `worker/src/bell.js` keeps it (tables `bells`, `looks`, `belled`), and the accounts service's hourly run fills it from new.json and arrived.json.
+- What it tells: a new season of something saved, watched, loved or looked at more than once; something joining a service you have ("Now on Yours"); someone signing in ("Was this you?", which can't be switched off). Four switches and Clear are in its settings.
+- Never twice for the same thing, never about a title Family Mode hides, never a date we aren't sure of. Notices go after 120 days, looks after 180. The Privacy Policy says all this: change both together.
+
 ## Chart Bulletin (Home, the owner's idea, 30 December 2026)
 Halfway down Home (`midway`), to break the rows up; the top stays the splash and the charts. Home's charts told with a bit of cheek (dry British asides, "Somebody change the locks"; **never race commentary**, the owner's word on it, in whole sentences: nothing that trails off, and the joke is on the chart, never on a title's story; true crime and real tragedies get a plain line, `grave()`), over the picture of the title being talked about (`bulletin()`, `bul()` in `tenner.js`; `.bul` in `tenner.css`). It writes itself in the page from what's already there: `mv` (places
 moved in about a day), `top` (days at No. 1) and one whole sentence of the title's own story (`gist()`, or its tagline). No new data file or job, and nothing that isn't in the charts may be said: "overtakes" only when the
@@ -350,7 +355,7 @@ Tenner's own account is **tenner.stream** (the owner made it on 30 December 2026
 site is showing: the Chart Bulletin's headline, then the Top 10 Shows and the Top 10 Films, and a caption in the bulletin's own words. It makes nothing if the charts
 are old or short. `scripts/instagram-post.mjs` sends it; without `--post` it's a rehearsal and nothing goes public. The workflow is
 `.github/workflows/instagram.yml` on main; its key is the secret `INSTAGRAM_TOKEN` (it doesn't run out). Pictures are words only: never studios'
-artwork, and no FlixPatrol credit on them (the owner's choice: it's on the site, where it must stay). One post a day, at about 5pm UK time (on
+artwork, and FlixPatrol credited on the picture and in the caption. One post a day, at about 5pm UK time (on
 a schedule since 31 December 2026; FlixPatrol said yes on the 30th). FlixPatrol's terms: showing its data for free is fine, reselling it isn't, and Tenner mustn't become mainly a Top 10 charts site, so describe
 Tenner as finding something to watch. Mix in other posts. Every page links to it: in the left menu on computers, and on phones a
 button pinned above the bar (`.ig`, made in `frame.js`; the owner asked for it there, on phones only, with the site's usual corners). The daily check looks for the workflow's step named "Today's post is up".

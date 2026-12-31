@@ -614,6 +614,7 @@ function lifeDay(life, snap, day, svcs) {
     list.forEach((k, i) => {
       if (k[0] === 'x') return;
       const e = life[k] ||= {}; e.l = day; if (i) return;
+      for (const [o, x] of Object.entries(life)) if (o !== k && o[0] === k[0] && x.w?.[sv]?.[1] === day) { if (--x.w[sv][0]) x.w[sv][1] = ''; else delete x.w[sv]; }   // the day's list came in after midnight with another at the top: the day is theirs
       const w = (e.w ||= {})[sv] ||= [0, '']; if (w[1] !== day) { w[0]++; w[1] = day; }
     });
   }
@@ -772,7 +773,7 @@ export async function buildHonours(items, named, life, prev) {
   for (const k of keys) {
     const was = old?.items?.[k] || {}, e = { at: wd[k] ? Date.now() : was.at, aw: wd[k] || was.aw, n: was.n, w: was.w, nm: named[k]?.nm || was.nm };   // nm: what Netflix calls it, when that isn't its name here (Dr. Seuss' The Grinch)
     if (weeks) [e.n, e.w] = theirs[k] ? [theirs[k].n, theirs[k].w] : [];
-    const top = Object.entries(life?.[k]?.w || {}).sort((a, b) => (b[0] === 'all') - (a[0] === 'all') || b[1][0] - a[1][0])[0]; if (top && top[1][0] > 1) e.o = [top[1][0], top[0]];
+    const top = Object.entries(life?.[k]?.w || {}).filter(([s]) => s === 'all' || SERVICES.some((v) => v.key === s)).sort((a, b) => (b[0] === 'all') - (a[0] === 'all') || b[1][0] - a[1][0])[0]; if (top && top[1][0] > 1) e.o = [top[1][0], top[0]];
     if (!e.aw?.length) delete e.aw; if (!e.n) delete e.n; if (!e.w) delete e.w; if (!e.nm) delete e.nm; if (!e.at) delete e.at;
     if (Object.keys(e).length) out[k] = e;
   }

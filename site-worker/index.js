@@ -3,7 +3,7 @@
 // the accounts service, and its old address, which older profile photos and pages still open use
 const API = 'https://api.tenner.stream https://tenner-api.danseacroft.workers.dev';
 const GOOGLE = 'https://accounts.google.com/gsi/';   // Google's button is on the account page only
-const VERSION = '3.102.4';   // the same as the pages' own (?v=)
+const VERSION = '4.0.0-b1';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -32,9 +32,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 function chartPage(html, k, d) {
   const n = CHARTS[k], on = k === 'free' ? 'free to watch in the UK' : n ? `on ${n} in the UK` : 'in the UK', from = n ? d?.services?.find((s) => s.key === k) : d?.overall, day = new Date(d?.generatedAt || NaN);
   const ten = (l, t) => { const had = new Set(); return (Array.isArray(l) ? l : []).filter((x) => x?.id && x.title && !had.has(x.id) && had.add(x.id)).slice(0, 10).map((x) => `<li><a href="/?t=${t}${+x.id}">${esc(x.title)}</a>${+x.year ? ` (${+x.year})` : ''}${x.overview ? `<br>${esc(x.overview)}` : ''}</li>`).join(''); };
-  const tv = ten(from?.tv, 't'), films = ten(from?.movie, 'm'), url = `https://tenner.stream/${k}`, title = `${k === 'free' ? 'Free TV and Films: the UK Top 10' : `${n ? `${n} ` : ''}UK Top 10`} Today${k === 'free' ? '' : ': Shows and Films'} · Tenner`;
-  const about = `What’s most popular ${on} today: the Top 10 shows and the Top 10 films${from?.tv?.[0]?.title ? `, with ${from.tv[0].title} at No. 1` : ''}. Updated through the day.`;
-  const body = `<div class="plain"><h1>The Top 10 Shows and Films ${esc(on)}</h1>${isNaN(day) ? '' : `<p>${day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })}</p>`}${tv && `<h2>Shows</h2><ol>${tv}</ol>`}${films && `<h2>Films</h2><ol>${films}</ol>`}${d?.services?.some((s) => s.flix) ? `<p>${from?.flix ? 'Chart from' : 'Worked out by Tenner, with'} <a href="https://flixpatrol.com/top10/${from?.flix && FLIX[k] || 'streaming'}/united-kingdom/">FlixPatrol</a></p>` : ''}<nav aria-label="Charts">${Object.entries(CHARTS).filter(([c]) => c !== k).map(([c, name]) => `<a href="/${c}">${esc(name || 'The UK')}</a>`).join('')}</nav></div>`;
+  const tv = ten(from?.tv, 't'), films = ten(from?.movie, 'm'), url = `https://tenner.stream/${k}`, title = `${k === 'free' ? 'Free TV and Films: the UK Top 10' : `${n ? `${n} ` : ''}UK Top 10`} Today${k === 'free' ? '' : tv && films ? ': Shows and Films' : films ? ': Films' : ': Shows'} · Tenner`;
+  const about = `What’s most popular ${on} today: ${[tv && 'the Top 10 shows', films && 'the Top 10 films'].filter(Boolean).join(' and ')}${from?.tv?.[0]?.title ? `, with ${from.tv[0].title} at No. 1` : ''}. Updated through the day.`;
+  const body = `<div class="plain"><h1>The Top 10 ${[tv && 'Shows', films && 'Films'].filter(Boolean).join(' and ') || 'Shows and Films'} ${esc(on)}</h1>${isNaN(day) ? '' : `<p>${day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })}</p>`}${tv && `<h2>Shows</h2><ol>${tv}</ol>`}${films && `<h2>Films</h2><ol>${films}</ol>`}${d?.services?.some((s) => s.flix) ? `<p>${from?.flix ? 'Chart from' : 'Worked out by Tenner, with'} <a href="https://flixpatrol.com/top10/${from?.flix && FLIX[k] || 'streaming'}/united-kingdom/">FlixPatrol</a></p>` : ''}<nav aria-label="Charts">${Object.entries(CHARTS).filter(([c]) => c !== k).map(([c, name]) => `<a href="/${c}">${esc(name || 'The UK')}</a>`).join('')}</nav></div>`;
   return html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`).replace(/(<meta (?:name|property)="(?:og:)?(title|description|url)" content=")[^"]*/g, (m, a, w) => a + esc(w === 'title' ? title : w === 'url' ? url : about))
     .replace(/(<link rel="canonical" href=")[^"]*/, (m, a) => a + url).replace(/(<div class="body" id="main"[^>]*>)/, (m) => m + body);
 }

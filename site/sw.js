@@ -4,13 +4,13 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-3.102.4', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-4.0.0-b1', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://api.tenner.stream';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
 // allows), so each page opens offline even if it's never been visited
 const DATA = ['trending', 'featured', 'titles', 'new', 'prices', 'cinema', 'honours', 'trakt', 'picks', 'collections', 'browse', 'browse-more'].map((n) => `data/${n}.json`);
-const CORE = ['./', 'index.html', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'search.js', 'tenner.js', 'transfer.js', 'reel.js', 'qrcode.js', 'account.html', 'account.js', 'about.html', 'about.js', 'legal.html', 'legal.js', 'contact.html', 'contact.js', 'list.html', 'list.js', 'one.svg',
+const CORE = ['./', 'index.html', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'bell.js', 'search.js', 'tenner.js', 'transfer.js', 'reel.js', 'qrcode.js', 'account.html', 'join.css', 'settle.js', 'account.js', 'about.html', 'about.js', 'legal.html', 'legal.js', 'contact.html', 'contact.js', 'list.html', 'list.js', 'one.svg',
   'manifest.webmanifest', 'icon-96.png', 'icon-192.png', 'favicon.svg?v=2', 'favicon.ico?v=2', ...['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery'].map((s) => `svc/${s}.webp`), 'svc/free.svg'];
 
 // worth keeping: it arrived, and it isn't the version before's script or styles (the server marks those no-store)
@@ -19,7 +19,9 @@ const keeps = (r) => r.ok && r.type === 'basic' && !/no-store/.test(r.headers.ge
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled([caches.open(FONTS).then(async (f) => { const u = 'fonts/playfair-latin.woff2'; if (!await f.match(u)) await f.add(u); }), ...CORE.map(async (u) => { const r = await fetch(/\.(js|css)$/.test(u) ? `${u}?v=${VERSION}` : u, { cache: 'reload' }); if (keeps(r)) await c.put(u, r); else await r.body?.cancel(); })]))   // (Playfair too: the page's first visit fetches it before this worker's here to keep it)
     .catch(() => {}).then(async () => {   // a connection that dropped half way, or a server still on the version before: that version stays, and the browser tries again later
-      const c = await caches.open(SHELL); for (const u of ['./', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'search.js', 'tenner.js']) if (!await c.match(u)) throw new Error('not all here');
+      const c = await caches.open(SHELL);
+      for (const u of CORE) if (/\.(js|css|html)$/.test(u) && !await c.match(u)) { const r = await fetch(/\.(js|css)$/.test(u) ? `${u}?v=${VERSION}` : u, { cache: 'reload' }).catch(() => null); if (r && keeps(r)) await c.put(u, r); }   // a second go for anything dropped
+      for (const u of ['./', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'bell.js', 'search.js', 'tenner.js']) if (!await c.match(u)) throw new Error('not all here');
       if (!(await (await c.match('./')).text()).includes(`?v=${VERSION}"`)) throw new Error('not here yet');
       for (const u of CORE) if (u.endsWith('.html')) { const r = await c.match(u); if (r && !(await r.text()).includes(`?v=${VERSION}"`)) await c.delete(u); }   // a page from a server still on the version before would ask for scripts that aren't here
     }).then(() => Promise.race([freshData(), new Promise((r) => setTimeout(r, 8000))])).then(carry).then(() => self.skipWaiting()));   // 'reload': past the browser's cache, so this version's own files
@@ -76,9 +78,11 @@ async function networkFirst(e) {
   const fromCache = async () => (await kept()) || (shared ? Response.redirect(`./?t=${shared[1]}`) : nav ? key.pathname.split('/').length > 2 ? Response.redirect('/') : c.match('./') : null);
   // pages always ask the server whether there's a newer copy (a quick "not changed" if not), so a new version's page
   // arrives at once, and with it that version's own scripts and styles
-  const net = fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then(async (res) => {
+  // (a data file has to be all there: one that's cut off, or stops half-way, isn't an answer)
+  const data = key.pathname.includes('/data/'), net = fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then(async (res) => {
+    if (data && res.ok && !/[}\]]\s*$/.test(await res.clone().text())) throw new Error('cut off');
     if (keeps(res) && !other) { const copy = res.clone(); e.waitUntil((nav ? copy.clone().text() : Promise.resolve('')).then((t) => /\.js\?v=/.test(t) && !t.includes(`.js?v=${VERSION}"`) ? null : c.put(key.toString(), copy))); }   // (nor a newer page: the worker that comes with it keeps that)
-    return res.status >= 500 || (v && !keeps(res)) ? (await kept()) || res : res;   // the server's in trouble, or on another version now: the last good copy of this one
+    return res.status >= 500 || res.status === 429 || ((v || data) && !keeps(res)) ? (await kept()) || res : res;   // the server's in trouble, or on another version now: the last good copy of this one
   });
   // a slow connection (a train, a lift): a page after 0.7 seconds, the data after two, show the last copy, if there is one, rather than a blank page
   const slow = new Promise((r) => setTimeout(r, nav ? 700 : 2000)).then(kept);
