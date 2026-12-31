@@ -103,15 +103,16 @@
   }
   // to another pane: the two glide past together, side by side, and the panel's height goes with them. dir: 1 on, -1 back; ready: one a finger has already pulled in
   function turnTo(f, dir, ready, ms = 520) {
-    const was = box.offsetHeight, old = pane, x = up() ? xOf(old) : 0, w = box.offsetWidth; if (face === 'list') listAt = old.scrollTop; leaving?.remove(); slid?.cancel(); face = f;
+    const was = box.offsetHeight, old = pane, x = up() ? xOf(old) : 0, w = box.offsetWidth; if (face === 'list') listAt = old.scrollTop; leaving?.remove(); slid?.cancel(); face = f; named();
     pane = ready || paneOf(f); old.inert = true; old.classList.add('off'); pane.classList.remove('off'); pane.inert = false; if (!ready) box.append(pane); old.style.transform = pane.style.transform = ''; leaving = old; if (f === 'list') pane.scrollTop = listAt;
     const mine = leaving, gone = () => { mine.remove(); if (leaving === mine) leaving = null; };
     if (calm() || !up()) { gone(); box.style.height = ''; return; }
     const o = { duration: ms, easing: EASE }; grow(was, ms); slid = pane.animate([{ transform: `translateX(${x + dir * w}px)` }, { transform: 'none' }], o); old.animate([{ transform: `translateX(${x}px)` }, { transform: `translateX(${-dir * w}px)` }], { ...o, fill: 'forwards' }).finished.then(gone, gone);
   }
+  const named = () => box.setAttribute('aria-label', face === 'one' ? find(one)?.title || 'Notification' : face === 'set' ? 'What We’ll Tell You About' : 'Notifications');
   let listAt = 0, trail = [];   // where the list had got to; and the order to go through them in, as it was when the first was opened
   const beside = (d) => { const i = trail.indexOf(String(one)); for (let j = i + d; i >= 0 && trail[j]; j += d) if (find(trail[j])) return trail[j]; return ''; };
-  const step = (d) => { const id = beside(d); if (!id) return; one = id; note = ''; turnTo('one', d); const b = pane.querySelector(`[data-do=step][data-id="${d}"]`); (b.disabled ? pane.querySelector('[data-do=step]:not(:disabled)') || box : b).focus({ preventScroll: true }); read(id); };
+  const step = (d) => { const id = beside(d); if (!id) return; one = id; note = ''; turnTo('one', d); const b = pane.querySelector(`[data-do=step][data-id="${d}"]`); (b.disabled ? pane.querySelector('[data-do=step]:not(:disabled)') || box : b).focus({ preventScroll: true }); read(id); const x = find(id), n = trail.filter(find); setTimeout(() => { if (x && one === id) say.textContent = `${x.title}. ${n.indexOf(id) + 1} of ${n.length}`; }, 60); };   // (once read() has drawn, which empties it)
   // a finger moves them too: across to the next or the one before, and back to the list from the first
   let drag = null;
   box.addEventListener('pointerdown', (e) => { const b = e.target.closest('.bl-t'), x = b && find(b.dataset.id); if (x && title(x)) wideOf(title(x)); if (drag?.on) return; drag = face === 'one' && e.pointerType === 'touch' && e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, at: e.timeStamp, v: 0, d: 0 } : null; });
@@ -133,7 +134,7 @@
   box.addEventListener('pointerup', lift); box.addEventListener('pointercancel', lift); box.addEventListener('keydown', (e) => { if (face === 'one' && /^Arrow(Left|Right)$/.test(e.key) && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } });
   box.addEventListener('load', (e) => { if (e.target.closest('.bl-p') && !calm()) e.target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }, true);   // a picture that turns up late comes up gently
   function place() { const r = from?.getBoundingClientRect(); if (!r?.width) return; box.style.setProperty('--by', `${Math.round(r.bottom + 8)}px`); box.style.setProperty('--bx', `${Math.round(innerWidth - r.right)}px`); box.style.setProperty('--bo', `${Math.round((innerWidth <= 760 ? innerWidth - r.right - 8 : 0) + r.width / 2)}px`); }
-  function open(b, id) { from = b; opts = ''; only = false; face = 'list'; note = ''; if (id && find(id)) { face = 'one'; one = String(id); } trail = shown().map((x) => String(x.id)); leaving?.remove(); leaving = null; listAt = 0; pane.replaceWith(pane = paneOf(face)); place(); drop(); box.showPopover(); if (!calm()) pane.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }); box.focus({ preventScroll: true }); if (face === 'one') read(one); load(); }
+  function open(b, id) { from = b; opts = ''; only = false; face = 'list'; note = ''; if (id && find(id)) { face = 'one'; one = String(id); } named(); trail = shown().map((x) => String(x.id)); leaving?.remove(); leaving = null; listAt = 0; pane.replaceWith(pane = paneOf(face)); place(); drop(); box.showPopover(); if (!calm()) pane.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }); box.focus({ preventScroll: true }); if (face === 'one') read(one); load(); }
   // (pressing the bell while it's open: the browser has already put the panel away by the time the click's heard)
   let shutAt = 0; box.addEventListener('toggle', (e) => { app.querySelectorAll('[data-bell]').forEach((b) => b.setAttribute('aria-expanded', e.newState === 'open')); if (e.newState === 'closed') { shutAt = performance.now(); if (drag?.on) { drag.pane?.remove(); pane.style.transform = box.style.height = ''; } drag = null; } });
   app.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-bell]'); if (b) b.dataset.was = box.matches(':popover-open') ? '1' : ''; }, true);
