@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b5';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b6';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1074,7 +1074,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2${locked && small.matches ? '
       const find = `<label class="find wide-f" data-k="find">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">${window.tnFrame.hint}</label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
       const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => hit(c.name, q) > 1 && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
       // on phones the choices are in Filter, and the genres are a row of pictures to tap
-      const head = `<main class="page" data-k="br"><div class="hd"><h1>${small.matches && s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>`, top = band() + find;   // (the promo goes above the search box: the owner's choice)
+      const head = `<main class="page" data-k="br"><div class="hd"><h1>${small.matches && s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>`, top = (q ? '' : band()) + find;   // (the promo goes above the search box: the owner's choice. A search has the line to itself: there's only room for a sliver of it)
       if (small.matches) return `${head}${top}${q ? '' : genreRow()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l" data-h="${q ? 'Results' : esc(s.genre) || 'All Titles'}">${count}</p>${got}</main>`;
       // the promo and the search box on the left, the genres on the right, then everything; a search puts what it finds in their place
       return `${head}<div class="bt${q ? ' qs' : promo() ? '' : ' bare'}" data-k="bt"><div class="bt-l" data-k="bt-l">${top}</div>${q || s.genre ? '' : halls()}</div>${q ? folk + named : s.genre ? '' : setRow()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${tools}</div></div>${got}</section></main>`;
