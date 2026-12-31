@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b20';
+  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b21';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -485,7 +485,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
   }
   const arm = () => { clearInterval(timer); timer = setInterval(turn, 7000); };
   function turn() {
-    if (s.view !== 'home' || s.sheet || s.still || calm() || held || swipe || document.hidden || window.tnFind.on || heroes.length < 2 || body.scrollTop > 300) return;
+    if (s.view !== 'home' || s.sheet || s.cine || s.still || calm() || held || swipe || document.hidden || window.tnFind.on || heroes.length < 2 || body.scrollTop > 300) return;
     for (let i = 1; i < heroes.length; i++) { const n = (hi + i) % heroes.length, p = fetchPic(heroes[n]); if (p.ok === 1) { s.hero = n; dragged = Date.now(); draw(); warm(); return; } if (!p.ok) return; }
   }
   function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); warm(); } }); }
@@ -598,7 +598,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     pic.decode().catch(() => {}).then(() => { if (s.bul !== n || !el.isConnected || pics.at(-1).dataset.k === pic.dataset.k) return; pics.at(-1).after(pic); const gone = () => pics.forEach((x) => x.remove()); if (calm()) gone(); else pic.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 800, easing: 'ease' }).finished.then(gone, gone); });
   }
   function bulTurn() {
-    const el = s.view === 'home' && !(s.sheet || s.filt || s.face || s.still || s.menu || calm() || document.hidden) && $('.bul', body); if (!el || el.matches(':hover') && !touch.matches || $(':focus-visible', el) || fl?.on) return;
+    const el = s.view === 'home' && !(s.sheet || s.cine || s.filt || s.face || s.still || s.menu || calm() || document.hidden) && $('.bul', body); if (!el || el.matches(':hover') && !touch.matches || $(':focus-visible', el) || fl?.on) return;
     const r = el.getBoundingClientRect(); const on = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) > r.height * .6, was = bulOn; bulOn = on; if (on && was) bulTo((s.bul + 1) % el.querySelectorAll('ol:not(.was) li').length);   // (not the moment you scroll to it)
   }
   const bulArm = (n = 1) => { clearTimeout(bulT); bulT = setTimeout(() => { bulArm(); bulTurn(); }, n * 1e4); }; bulArm();

@@ -122,7 +122,7 @@ window.tnReel = (x) => {
   new ResizeObserver(() => { if (!open || !list.length) return; going = -1; win.scrollTo({ top: i * high(), behavior: 'instant' }); seat(); centre(false); }).observe(win);
 
   // ---------- opening, closing and keeping up ----------
-  let madeBy = ''; const by = () => x.stamp().split('|').slice(4).join('|');   // services, Family Mode, kind and genre
+  let behind = 0, madeBy = ''; const by = () => x.stamp().split('|').slice(4).join('|');   // services, Family Mode, kind and genre
   function fill() {
     list = x.list(x.kind()); const k = x.from(); i = Math.max(0, list.findIndex((t) => t.k === k)); faced = x.kind(); madeBy = by(); settled = false; going = near = -1;
     el.classList.toggle('none-here', !list.length); put(reel, list.length ? list.map(slide).join('') : x.empty()); dressAll(); if (!list.length) { drop(); return; }
@@ -131,12 +131,12 @@ window.tnReel = (x) => {
   return {
     show() {
       clearTimeout(closing); closing = 0; el.classList.remove('bye');
-      if (!open) { open = true; if (!el.isConnected) app.append(el); if (!el.open) { el.style.animation = ''; el.showModal(); el.focus({ preventScroll: true }); } fill(); } else if (faced !== x.kind() || madeBy !== by() || (!list.length && drawn !== x.stamp())) { fill(); soften(); }
+      if (!open) { open = true; if (!el.isConnected) app.append(el); if (!el.open) { el.style.animation = ''; el.showModal(); el.focus({ preventScroll: true }); } behind = setTimeout(() => app.classList.add('reeled'), x.calm() ? 0 : 300); fill(); } else if (faced !== x.kind() || madeBy !== by() || (!list.length && drawn !== x.stamp())) { fill(); soften(); }
       else list.forEach((t, n) => { const c = $('.rl-t', reel.children[n]), h = words(t); if (c._h === h) return; const a = c.contains(document.activeElement) && document.activeElement.dataset.a; put(c, h); if (a) $(`[data-a="${a}"]`, c)?.focus({ preventScroll: true }); });
       drawn = x.stamp(); if (x.live.parentNode !== el) el.append(x.live);
     },
     hide() {
-      if (!open) return; open = hushed = false; clearTimeout(rest); drop(); seatOf.classList.remove('on'); x.home(); window.tnFrame.bye(el); closing = setTimeout(() => { el.close(); if (document.activeElement === document.body || el.contains(document.activeElement)) app.querySelector('.body')?.focus({ preventScroll: true }); el.classList.remove('bye'); bg.textContent = ''; put(reel, ''); }, x.calm() ? 0 : 220);
+      if (!open) return; clearTimeout(behind); app.classList.remove('reeled'); open = hushed = false; clearTimeout(rest); drop(); seatOf.classList.remove('on'); x.home(); window.tnFrame.bye(el); closing = setTimeout(() => { el.close(); if (document.activeElement === document.body || el.contains(document.activeElement)) app.querySelector('.body')?.focus({ preventScroll: true }); el.classList.remove('bye'); bg.textContent = ''; put(reel, ''); }, x.calm() ? 0 : 220);
     },
   };
 };
