@@ -782,7 +782,7 @@ const TITLE_V = 1, AHEAD = 62;   // AHEAD: how many days Coming Soon looks ahead
 // has dated (Dune: Prophecy's second, "out" on Christmas Day), or lists an old one again, so TMDB's own episode dates have to agree
 export function really(it, x, here) {   // here: the service has it already. it.us: the date as Watchmode gave it, which is America's
   if (!x || x.la === undefined) { it.un = 1; return it.date; }   // TMDB couldn't be asked: nothing shows it until it has been
-  delete it.un;
+  delete it.un; delete it.gu;
   const from = it.us ||= it.date, film = it.type === 'movie' && it.service === 'hbomax' && x.g?.includes('Documentary') ? 1 : 0,   // (an HBO documentary: an evening in New York, so the next day here, even when HBO only bought it)
     date = it.service === 'appletv' ? from : plus(from, x.dl || film);
   const gap = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5, soon = (d) => (gap(d, new Date().toISOString().slice(0, 10)) > AHEAD ? '' : d);
@@ -793,7 +793,7 @@ export function really(it, x, here) {   // here: the service has it already. it.
   // a film opening in UK cinemas instead (INK, Netflix's in America), and Paramount+'s American specials, unless it's here already
   if (it.type === 'movie' && !here && ((x.cn && gap(date, x.cn) < 7 && gap(date, x.cn) > -120) || (it.service === 'paramount' && !it.original))) return '';
   // nor is a film HBO only bought said to be out before it's listed here: a day after America's is a guess until then
-  if (it.type === 'movie' && !here && it.service === 'hbomax' && !it.original && gap(new Date().toISOString().slice(0, 10), date) >= 0) return '';
+  if (it.type === 'movie' && !here && it.service === 'hbomax' && !it.original && (it.gu = 1) && gap(new Date().toISOString().slice(0, 10), date) >= 0) return '';   // (gu: the site stops saying so too, the moment its day begins)
   if (it.type === 'movie') return !x.la ? '' : x.la > date ? soon(x.la) : here && it.original && gap(date, x.la) > 60 || (!here && gap(new Date().toISOString().slice(0, 10), date) > 3) ? '' : date;
   const next = x.nx && (!it.season || x.nx[1] === it.season) ? x.nx : null;
   if (next) return next[2] === 1 ? soon(next[0] > from ? next[0] : date) : x.la && x.la[1] === next[1] && gap(date, x.la[0]) > 6 ? '' : date;   // back after a break isn't a new season

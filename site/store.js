@@ -207,7 +207,7 @@
   addEventListener('pagehide', parting); document.addEventListener('visibilitychange', () => { if (document.hidden) parting(); });
   // without "stay signed in", the last window closed a while ago: out, with anything unsent sent first
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
-    if (brief() && !here && navigator.onLine && !(Date.now() - (+get(ALIVE) || 0) < 18e4)) {
+    if (brief() && !(Date.now() - (+get(ALIVE) || 0) < (here ? 432e5 : 18e4))) {   // (a tab brought back by the browser says it was here, so that only counts for half a day; offline counts too: what's unsent waits below)
       put(UNSENT, JSON.stringify({ t: get(SES), who: account.user()?.created, at: Date.now(), data: account.local() }));
       [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff'].forEach((k) => put(k, null)); account.wipe(); uncache();
       addEventListener('load', () => alerts.disable());

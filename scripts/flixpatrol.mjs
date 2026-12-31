@@ -23,10 +23,10 @@ export function readRows(list, co, uk, today) {
   }
   // a whole list runs 1, 2, 3 … with one title at each place. (Rows for one language's titles would double up: the plain ones are used)
   const whole = (l = []) => { const p = l.some((x) => x.plain) ? l.filter((x) => x.plain) : l; p.sort((a, b) => a.n - b.n); return p.length >= 5 && p.every((x, i) => x.n === i + 1) ? p : null; };
-  const got = { date: '', at: {}, tv: [], movie: [] };
+  const got = { date: '', at: {}, tv: [], movie: [] }, mixed = new Set();   // (mixed: shows and films share one list, so theirs are short anyway)
   for (const day of Object.keys(days).sort().reverse()) {
     const d = days[day], both = whole(d[1]), part = (kind) => { const l = both?.filter((x) => x.kind === kind); return l?.length >= 5 ? l : null; };   // (some services publish one list of shows and films together)
-    for (const [kind, l] of [['tv', whole(d[3]) || part('tv')], ['movie', whole(d[2]) || part('movie')]]) if (l && !got.at[kind]) { got[kind] = l.map((x) => [x.id, x.title]); got.at[kind] = day; got.date ||= day; }
+    for (const [kind, l] of [['tv', whole(d[3]) || part('tv')], ['movie', whole(d[2]) || part('movie')]]) if (l && (!got.at[kind] || (l.length >= 8 && got[kind].length < 8 && !d[1] && !mixed.has(kind)))) { if (l.length < 8 && both) mixed.add(kind); got[kind] = l.map((x) => [x.id, x.title]); got.at[kind] = day; got.date ||= day; }
   }
   // what came for a list that isn't whole, for the log: "12-28 type 1: 1 2 3 5"
   if (!got.at.tv || !got.at.movie) Object.defineProperty(got, 'odd', { value: Object.entries(days).flatMap(([day, d]) => Object.entries(d).map(([t, l]) => `${day.slice(5)} type ${t}: ${l.map((x) => `${x.n}${x.plain ? '' : 'x'}${x.kind ? x.kind[0] : '?'}`).join(' ')}`)).join('; ') });
@@ -76,7 +76,8 @@ export async function buildFlix(was, key, { now = Date.now(), get = fetch, warn 
         let short = false; for (const kind of ['tv', 'movie']) if (c?.at?.[kind] > (got.at[kind] || '') || (c?.at?.[kind] === got.at[kind] && c?.[kind]?.length > got[kind].length)) { got[kind] = c[kind]; got.at[kind] = c.at[kind]; short = true; }   // (a list that's late, or comes back shorter, keeps the last one)
         if (short) slip();
         got.date = [got.at.tv, got.at.movie].filter(Boolean).sort().at(-1); out.charts[k] = got; said.push(`${k} ${got.date}`);
-      } catch (err) { slip(); if (err.stop) throw err; warn('FlixPatrol', `${k}: ${err.message}`); }
+      } catch (err) { slip(); if (err.stop) { out.tried[k] = before; throw err; }   // (it's down, not this chart: asked for again as soon as it's back)
+        warn('FlixPatrol', `${k}: ${err.message}`); }
     }
   } catch (err) { out.err = String(err.message).slice(0, 200); warn('FlixPatrol', `${out.err}, so the last charts are kept, and Tenner’s own way of ranking stands in for any that are too old`); }
   for (const [k, c] of Object.entries(out.charts)) if (c.date < ago(14)) delete out.charts[k];
