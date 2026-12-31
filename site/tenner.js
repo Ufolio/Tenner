@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.102.3';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.102.4';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -567,7 +567,9 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   const lightUp = (l, n) => l.forEach((x, i) => { x.className = i === n ? 'on' : i === (n + 1) % l.length ? 'nx' : ''; if (i === n) x.firstChild.setAttribute('aria-current', 'true'); else x.firstChild.removeAttribute('aria-current'); });
   function bulFit() {   // measured once for each day's words and each width
     const el = $('.bul', body), ol = el && $('ol', el), id = ol ? innerWidth + ol.textContent : ''; if (!ol || id === bulFor) return; bulFor = id;
-    const l = [...ol.children]; bulH = 0; el.style.setProperty('--h', '0px'); l.forEach((x, i) => { lightUp(l, i); bulH = Math.max(bulH, Math.ceil(ol.getBoundingClientRect().height)); }); lightUp(l, s.bul); el.style.setProperty('--h', `${bulH}px`);
+    const all = document.createElement('div'); all.inert = true; all.style.cssText = `--h:0px;position:absolute;visibility:hidden;width:${ol.clientWidth}px`;   // (a hidden copy with each line lit, so the page is laid out once, not once a line)
+    [...ol.children].forEach((_, i) => { const c = ol.cloneNode(true); lightUp([...c.children], i); all.append(c); }); ol.after(all);
+    bulH = Math.max(...[...all.children].map((c) => Math.ceil(c.getBoundingClientRect().height))); all.remove(); el.style.setProperty('--h', `${bulH}px`);
   }
   function bulTo(n, dir = 0, by = 0) {   // dir: the way it was flicked (-1 back, 1 on); by: whether a person did it, who gets longer before it moves on again
     const el = $('.bul', body), l = el ? [...el.querySelectorAll('li')] : []; if (!l[n] || n === s.bul) return; bulArm(by ? 2 : 1); el.querySelectorAll('.bdots button').forEach((x, i) => x.setAttribute('aria-pressed', i === n));
