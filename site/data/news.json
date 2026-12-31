@@ -8,8 +8,11 @@
    "line": "You’re seeing the next Tenner early.",
    "hero": "news-beta.webp",
    "text": [
-    "You’re seeing the next Tenner early, before it goes on the main site. There’s this bell, for a start, and a new way to sign up.",
-    "Something not right? [Tell us](contact.html) and we’ll fix it."
+    "You’re seeing the next Tenner early, before it goes on the main site.",
+    "Notifications: this bell is new. Everyone gets news about Tenner, and once you’re signed in it tells you when a new season has a date, when something you like lands on one of your services, and when someone signs in to your account.",
+    "Settling In: make a new account and pick three titles you love. Tenner uses them to choose what goes on your Home.",
+    "Signing up and signing in have a new look as well.",
+    "It’s your real account here, so whatever you save shows up on the main site too. Something not right? [Tell us](contact.html) and we’ll fix it."
    ],
    "buttons": [
     {
