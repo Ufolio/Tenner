@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.99.65';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.100.0';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -395,7 +395,7 @@
     me: '<circle cx="9" cy="5.600" r="3"/><path d="M3.200 15.600c.4-3.400 2.500-5 5.800-5s5.400 1.600 5.800 5"/>', two: '<circle cx="6.300" cy="6.200" r="2.500"/><path d="M1.600 15c.3-2.900 1.900-4.300 4.700-4.300S10.700 12.100 11 15"/><path d="M11.500 3.900a2.500 2.500 0 0 1 0 4.600M13 11c2 .5 3.100 1.800 3.400 4"/>',
     todo: '<path d="M5 2.500h8a1 1 0 0 1 1 1v12L9 12.200 4 15.500v-12a1 1 0 0 1 1-1z"/>', seen: '<path d="M3.500 9.500l3.700 3.700 7.300-8"/>',
     hot: '<path d="M2.500 13l4.300-4.500 3 2.800L15.500 5.300M11.300 5h4.200v4.200"/>', soon: '<rect x="2.500" y="3.500" width="13" height="12" rx="2"/><path d="M2.500 7.500h13M6 1.900v3M12 1.900v3"/>' };
-  const seg = (a, now, arr, label) => `<div class="seg" role="group" aria-label="${label}">${arr.map(([v, n]) => `<button type="button" ${act(a, v)} aria-pressed="${now === v}">${v === 'fam' ? I.family : cho(CHO[v])}${n}</button>`).join('')}</div>`;
+  const seg = (a, now, arr, label) => `<div class="seg" role="group" aria-label="${label}">${arr.map(([v, n]) => `<button type="button" ${act(a, v)} aria-pressed="${now === v}" title="${n}">${v === 'fam' ? I.family : cho(CHO[v])}<span class="sl"><span>${n}</span></span></button>`).join('')}</div>`;
   const pop = (a, now, arr, label) => `<select class="pop" data-s="${a}" aria-label="${label}">${arr.map(([v, n]) => `<option value="${esc(v)}"${now === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const btn = (a, label, o = {}) => `<button type="button" class="btn ${o.c || ''}" ${act(a, o.v)}${o.al ? ` aria-label="${esc(o.say || o.al)}" title="${esc(o.al)}"` : ''}>${label}</button>`;
   const watchBtn = (w) => w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(w.label)}" title="${esc(w.label)}">${w.face}</a>` : '';   // w: what watch() gives, or nothing if there's no way to

@@ -133,7 +133,7 @@
   // the lit button's pill flows to the one you pick, wherever buttons stand in a group: it reaches for its new place before it lets go of the old one, then
   // springs back to size. The pill is the button's own :before, so at rest there's nothing to keep in step. Between two lines of buttons it goes straight over
   const SPRING = window.tnFrame.SPRING = /* past its place by a little, and back */ !window.CSS?.supports?.('transition-timing-function', 'linear(0,1)') ? 'cubic-bezier(.2,1.1,.3,1)' : 'linear(0,.014,.053,.111,.184,.266,.354,.443,.53,.612,.688,.757,.817,.868,.911,.945,.973,.993,1.008,1.018,1.025,1.028,1.028,1.027,1.024,1.021,1.017,1.014,1.01,1.008,1.005,1.003,1.001,1)';
-  const GROUPS = '.seg,.sh-n,.gens,.tabs', LIT = '[aria-pressed=true],[aria-current=page]', SIDES = ['left', 'top', 'width', 'height'];
+  const GROUPS = '.sh-n,.gens,.tabs', LIT = '[aria-pressed=true],[aria-current=page]', SIDES = ['left', 'top', 'width', 'height'];
   const pill = (b, by) => { const c = getComputedStyle(b, ':before'), r = b.getBoundingClientRect(), [x, y, w, h] = SIDES.map((k) => parseFloat(c[k])); return [x + r.left - by.left, y + r.top - by.top, w, h]; };
   const calmly = (b) => b.getAnimations({ subtree: true }).forEach((a) => { if (a.id === 'pill') a.cancel(); });
   new MutationObserver((l) => {
@@ -146,6 +146,15 @@
       b.animate(over ? [at(p), at(q)] : [at(p, { easing: 'cubic-bezier(.3,0,.4,1)' }), at([...n, ...both], { offset: .38, easing: SPRING }), at(q)], { id: 'pill', duration: 520, easing: over ? SPRING : 'linear', pseudoElement: '::before' });
     }
   }).observe(document.body, { subtree: true, attributeFilter: ['aria-pressed', 'aria-current'], attributeOldValue: true });
+  // a switch (.seg) unfolds by itself, in the styles. Where picking a choice draws a whole new page, its switch is a new one too: that starts as the old one stood, and unfolds from there
+  let flip = null; addEventListener('click', (e) => { const b = !still() && e.target.closest?.('.seg button[aria-pressed=false]'), g = b && b.parentNode; flip = b && { g, was: [...g.children].findIndex((x) => x.matches(LIT)), ...b.dataset }; }, true);
+  addEventListener('click', () => {   // (after everything else has heard it, so this comes straight after the page is drawn)
+    if (!flip) return; const { g, was, a, v } = flip; flip = null;
+    requestAnimationFrame(() => {
+      if (!a || g.isConnected) return; const n = [...document.querySelectorAll('.seg button[aria-pressed=true]')].find((x) => x.dataset.a === a && x.dataset.v === v && x.offsetWidth), o = n?.parentNode.children[was]; if (!o || o === n) return;
+      const lit = (x, y) => { x.setAttribute('aria-pressed', true); y.setAttribute('aria-pressed', false); }, l = [...n.parentNode.querySelectorAll('button,.sl')]; for (const x of l) x.style.transition = 'none'; n.parentNode.classList.add('was'); lit(o, n); n.offsetWidth; for (const x of l) x.style.transition = ''; n.parentNode.classList.remove('was'); lit(n, o);
+    });
+  });
   // something folding away: what's below it glides to its new place, from wherever it is now, while what's opened fades in. `at` is the
   // part that folds, `turn` opens or shuts it, and what it returns is what's just been shown
   window.tnFrame.fold = (at, turn) => {

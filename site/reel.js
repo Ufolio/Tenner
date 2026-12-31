@@ -24,7 +24,7 @@ window.tnReel = (x) => {
   const slide = (t) => `<section class="rl-s" aria-label="${esc(t.title)}"><div class="rl-f"><img src="${wide(t, 'w1280')}" alt="" loading="lazy" decoding="async"><button type="button" class="rl-p" data-r="play" aria-label="Play trailer">${I.play}</button><p class="rl-m"></p></div><div class="rl-t">${words(t)}</div></section>`;
   const cur = () => reel.children[i];
   function dressAll() {
-    const on = $('.rl-g').contains(document.activeElement); put($('.rl-g'), seg('reelOf', x.kind(), [['hot', 'Trending'], ['soon', 'Coming Soon']], 'Which trailers')); if (on) $('.rl-g [aria-pressed=true]')?.focus();
+    const on = $('.rl-g').contains(document.activeElement); const sg = $('.rl-g .seg'); if (sg) for (const b of sg.children) b.setAttribute('aria-pressed', b.dataset.v === x.kind()); else put($('.rl-g'), seg('reelOf', x.kind(), [['hot', 'Trending'], ['soon', 'Coming Soon']], 'Which trailers')); if (on) $('.rl-g [aria-pressed=true]')?.focus();
     put(strip, list.map((t, n) => `<button type="button" data-r="to" data-n="${n}" aria-label="${esc(t.title)}">${im(wide(t, 'w300'))}</button>`).join(''));
     mark(i);
     const off = muted || hushed, b = $('[data-r=sound]'); put(b, off ? QUIET : LOUD); b.setAttribute('aria-label', off ? 'Turn sound on' : 'Turn sound off'); b.title = off ? 'Turn Sound On' : 'Turn Sound Off';
