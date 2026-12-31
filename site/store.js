@@ -117,7 +117,7 @@
     ['tenner-api-v1', 'tenner-keep-v2', 'tenner-img-v2'].forEach((n) => window.caches?.delete(n).catch(() => {}));
     window.caches?.keys().then((l) => l.filter((n) => n.startsWith('tenner-shell-')).forEach(async (n) => { const c = await caches.open(n); for (const r of await c.keys()) if (r.url.includes('/still/')) c.delete(r); })).catch(() => {});
   };
-  let busy = null, timer = 0, quiet = false, dropping = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
+  let busy = null, fails = 0, timer = 0, quiet = false, dropping = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
   const account = {
     token: () => get(SES), stale: false,
     user() { try { return get(SES) ? JSON.parse(get(ACC) || 'null') : null; } catch { return null; } },
@@ -134,7 +134,7 @@
           const done = (async () => { await busy; for (let i = 0; i < 3 && owed; i++) await account.sync(); return !owed; })();   // (again if something changed on the way)
           if (!await Promise.race([done, new Promise((r) => setTimeout(r, 6000))]) && get(SES) && !confirm('Your latest changes haven’t reached your account. If you sign out now, they’ll be lost. Sign out anyway?')) return false;
         }
-        if (get(SES)) { account.call('POST', '/auth/logout').catch(() => {}); account.forget(); }
+        if (get(SES)) { fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` } }).catch(() => {}); account.forget(); }
         say('tn:out'); return true;
       })().finally(() => { leaving = null; });
     },
@@ -179,10 +179,10 @@
         if (get(SES) !== t) return null; if (!Array.isArray(data?.watchlist)) throw 0;   // (not our service's answer: some networks put their own page in the way)
         if (!!staff !== account.staff()) { put('tenner-staff', staff ? '1' : null); say('tn:account'); }
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
-        account.stale = false;
+        account.stale = false; fails = 0;
         if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; put(OWED, '0'); put(SENT, String(from)); moved.clear(); }
         return data;
-      }).catch(() => { if (get(SES) === t) { account.stale = true; if (get(OWED) !== '0') { owed = true; if (!account.locked()) { clearTimeout(timer); timer = setTimeout(account.sync, 3e4); } } say('tn:late'); } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
+      }).catch(() => { if (get(SES) === t) { account.stale = true; if (get(OWED) !== '0') { owed = true; if (!account.locked()) { clearTimeout(timer); timer = setTimeout(account.sync, Math.min(18e5, 3e4 * 2 ** fails++)); } } say('tn:late'); } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
       return busy;
     },
   };

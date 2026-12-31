@@ -8,7 +8,7 @@
   const NEWS = 'tenner-news', TOLD = 'tenner-told', beta = /^beta\./.test(location.hostname), told = (n) => Math.max(+st.obj(TOLD)[n] || 0, A.user() ? st.prefs.get()[n] : 0);
   const tell = (n, t) => { if (t <= told(n)) return; st.put(TOLD, JSON.stringify({ ...st.obj(TOLD), [n]: t })); if (A.user() && !A.locked()) st.prefs.set(n, t); };   // (kept with your settings too, so it's read on every device)
   const heard = () => { const l = st.obj(NEWS).items, gone = told('ungone'), upTo = Math.max(told('told'), Date.now() - 30 * 864e5); return (Array.isArray(l) ? l : []).filter((x) => x?.title && (!x.only || (x.only === 'beta' && beta))).map((x) => ({ ...x, id: `n-${x.id}`, kind: 'news', k: '', at: Date.parse(x.at) })).filter((x) => x.at > gone && x.at <= Date.now() && x.at > Date.now() - 120 * 864e5).filter((x) => ![].concat(st.obj(TOLD).off || []).includes(x.id)).map((x) => ({ ...x, read: x.at <= upTo || [].concat(st.obj(TOLD).seen || []).includes(x.id) })); };
-  const mark = (n, id) => { const o = st.obj(TOLD), l = Array.isArray(o[n]) ? o[n] : []; if (!l.includes(id)) st.put(TOLD, JSON.stringify({ ...o, [n]: [...l, id].slice(-40) })); };
+  const mark = (n, id) => { const o = st.obj(TOLD), l = Array.isArray(o[n]) ? o[n] : []; if (l.includes(id)) return; const all = [...l, id], c = all.filter((x) => /^c-/.test(x)).slice(-40); st.put(TOLD, JSON.stringify({ ...o, [n]: all.filter((x) => !/^c-/.test(x) || c.includes(x)).slice(-160) })); };
   const has = () => { const d = st.obj(KEY); if (!Array.isArray(d.list)) return null; d.list = d.list.filter((x) => x && typeof x === 'object'); return d; }, on = () => !!A.user() && !A.locked() && !!has(), kids = () => st.get('tenner-lock') === '1',
     shown = () => [...(on() ? has().list : []), ...lag(), ...heard()].filter((x) => !kids() || !x.k).sort((a, b) => b.at - a.at), news = () => shown().filter((x) => !x.read).length;   // (Family Mode: a title might be an 18, so none are said)
   // Catch Up's: a show you've fallen behind with, worked out by tenner.js on this device
@@ -113,7 +113,7 @@
   const step = (d) => { const id = beside(d); if (!id) return; one = id; note = ''; turnTo('one', d); const b = pane.querySelector(`[data-do=step][data-id="${d}"]`); (b.disabled ? pane.querySelector('[data-do=step]:not(:disabled)') || box : b).focus({ preventScroll: true }); read(id); };
   // a finger moves them too: across to the next or the one before, and back to the list from the first
   let drag = null;
-  box.addEventListener('pointerdown', (e) => { const b = e.target.closest('.bl-t'), x = b && find(b.dataset.id); if (x && title(x)) wideOf(title(x)); if (drag?.on) return; drag = face === 'one' && e.pointerType === 'touch' && e.isPrimary && !moving() ? { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, at: e.timeStamp, v: 0, d: 0 } : null; });
+  box.addEventListener('pointerdown', (e) => { const b = e.target.closest('.bl-t'), x = b && find(b.dataset.id); if (x && title(x)) wideOf(title(x)); if (drag?.on) return; drag = face === 'one' && e.pointerType === 'touch' && e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, at: e.timeStamp, v: 0, d: 0 } : null; });
   const pull = () => {
     const g = drag; if (!g?.on) return; g.raf = 0; const w = box.offsetWidth, d = g.dx < 0 ? 1 : -1;
     if (d !== g.d) { g.pane?.remove(); g.d = d; g.to = beside(d); g.pane = null; if (g.to || d < 0) { const now = one; if (g.to) one = g.to; g.pane = paneOf(g.to ? 'one' : 'list'); one = now; g.pane.classList.add('off'); g.pane.inert = true; box.append(g.pane); if (!g.to) g.pane.scrollTop = listAt; g.high = Math.min(g.pane.scrollHeight, g.max); } }
@@ -121,7 +121,7 @@
   };
   box.addEventListener('pointermove', (e) => {
     const g = drag; if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
-    if (!g.on) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { drag = null; return; } if (Math.abs(dx) < 10) return; g.on = true; g.x += Math.sign(dx) * 10; grown?.cancel(); g.h = box.offsetHeight; g.max = parseFloat(getComputedStyle(box).maxHeight) || innerHeight; try { box.setPointerCapture(g.id); } catch { /* already lifted */ } }
+    if (!g.on) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { drag = null; return; } if (Math.abs(dx) < 10) return; g.on = true; if (moving()) { slid.finish(); leaving?.remove(); leaving = null; } g.x += Math.sign(dx) * 10; grown?.cancel(); g.h = box.offsetHeight; g.max = parseFloat(getComputedStyle(box).maxHeight) || innerHeight; try { box.setPointerCapture(g.id); } catch { /* already lifted */ } }
     const t = Math.max(1, e.timeStamp - g.at); g.v = g.v * .4 + (e.clientX - g.last) / t * .6; g.last = e.clientX; g.at = e.timeStamp; g.dx = e.clientX - g.x; g.raf ||= requestAnimationFrame(pull);
   });
   const lift = (e) => {
@@ -158,8 +158,8 @@
   const caught = () => { badge(); if (box.matches(':popover-open')) draw(); };
   const read = (id) => { if (/^c-/.test(id)) { mark('seen', id); caught(); return; } if (/^n-/.test(id)) { mark('seen', id); if (heard().every((x) => x.read)) tell('told', newest()); caught(); return; } id = +id; if (!has()?.list.some((x) => x.id === id && !x.read)) return; change((l) => l.map((x) => (x.id === id ? { ...x, read: true } : x))); send({ read: [id] }).catch(() => {}); };
   const ACTS = {
-    read() { tell('told', newest()); lag().forEach((x) => mark('seen', x.id)); caught(); if (!on()) return; const l = has().list.filter((x) => !kids() || !x.k), ids = new Set(l.map((x) => x.id)); change((x) => x.map((y) => (ids.has(y.id) ? { ...y, read: true } : y))); return send(kids() ? { read: [...ids] } : { read: true }); },
-    clear() { tell('ungone', newest()); lag().forEach((x) => mark('off', x.id)); caught(); if (!on()) return; const ids = new Set(shown().filter((x) => !/^(signin|news|catch)$/.test(x.kind)).map((x) => x.id)); change((x) => x.filter((y) => !ids.has(y.id))); return ids.size ? send({ gone: [...ids] }).then(() => load()) : null; },   // (a sign-in nobody's answered for stays)
+    read() { tell('told', newest()); if (!kids()) lag().forEach((x) => mark('seen', x.id)); caught(); if (!on()) return; const l = has().list.filter((x) => !kids() || !x.k), ids = new Set(l.map((x) => x.id)); change((x) => x.map((y) => (ids.has(y.id) ? { ...y, read: true } : y))); return send(kids() ? { read: [...ids] } : { read: true, to: has().top }); },
+    clear() { tell('ungone', newest()); if (!kids()) lag().forEach((x) => mark('off', x.id)); caught(); if (!on()) return; const ids = new Set(shown().filter((x) => !/^(signin|news|catch)$/.test(x.kind)).map((x) => x.id)); change((x) => x.filter((y) => !ids.has(y.id))); return ids.size ? send({ gone: [...ids] }).then(() => load()) : null; },   // (a sign-in nobody's answered for stays)
     set() { note = ''; turnTo('set', 1); box.focus({ preventScroll: true }); }, back() { note = ''; const was = face === 'one' && one; turnTo('list', -1); ([...pane.querySelectorAll('.bl-t')].find((x) => x.dataset.id === was) || box).focus({ preventScroll: true }); },
     show(id) { note = ''; one = id; opts = ''; trail = shown().filter((x) => !only || !x.read).map((x) => String(x.id)); turnTo('one', 1); box.focus({ preventScroll: true }); read(id); }, step(id) { step(+id); }, seen(id) { opts = ''; read(id); draw(); },
     only(v) { only = !!v; opts = ''; note = ''; draw(); },

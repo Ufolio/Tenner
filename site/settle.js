@@ -36,7 +36,7 @@
     clearTimeout(bgT); const me = ++bgN, l = (await trending())?.[sort || ''], bg = root && $('.jn-bg'); if (me !== bgN || !bg || !l?.length) return; if (from !== undefined) bgAt = from;
     const src = l[bgAt++ % l.length], im = new Image(); im.alt = ''; im.src = src;
     if (bg.lastChild?.src !== src) { const fine = await im.decode().then(() => 1, () => 0); if (me !== bgN || !root) return; if (fine) { bg.append(im); root.classList.add('jn-lit'); const old = [...bg.children].slice(0, -1), end = () => old.forEach((e) => e.remove()); if (still()) end(); else im.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1400, easing: 'ease-in-out' }).finished.then(end, end); } }
-    if (l.length > 1 && !still()) bgT = setTimeout(scene, 7000);
+    if (l.length > 1 && !still()) bgT = setTimeout(function go() { if (document.hidden) bgT = setTimeout(go, 7000); else scene(); }, 7000);
   }
   const dark = () => { clearTimeout(bgT); bgN++; root?.classList.remove('jn-lit'); };
 

@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b10';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b11';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1076,8 +1076,8 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   const inWords1 = (n) => (n > 0 && n < 11 ? inWords(n) : num(n)), cap = (x) => x[0].toUpperCase() + x.slice(1);
   let planning = 0;
   function catching() {
-    if (!st.account.token() || !settledData) return []; const day = DAY0(today()), had = plans(), next = new Map(), out = [];
-    for (const x of coming()) {
+    if (!st.account.token() || !settledData || !data.new) return []; const day = DAY0(today()), had = plans(), next = new Map([...had].filter(([id]) => fresh.some((x) => x.date > today() && `${x.k}:${x.season}` === id))), out = [];
+    for (const x of fresh.filter((x) => x.date > today() && yours(x)).map((x) => ({ ...x, t: T.get(x.k) })).filter((x) => allowed(x.t)).sort((a, b) => a.date < b.date ? -1 : 1)) {
       const t = x.t, sz = t.sz || [], p = x.season > 1 && prog[t.k] && fit(sz, prog[t.k]), id = `${t.k}:${x.season}`; if (!p) continue;
       const need = sz.filter((_, i) => snOf(t, i + 1) < x.season).reduce((a, b) => a + b, 0), done = Math.min(need, sz.slice(0, p[0] - 1).reduce((a, b) => a + b, 0) + p[1]), left = need - done, days = DAY0(x.date) - day; let o = had.get(id);
       if (o?.off) { next.set(id, o); continue; } if (!need || (!left && !o)) continue;
@@ -1096,7 +1096,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
     const n = Math.ceil(c.left / Math.floor(c.days / 7)); return `You’ve ${eps} left, so ${n === 1 ? 'one a week will do it' : `${inWords1(n)} a week gets you there`}.`;
   };
   function catchUps() {
-    const l = catching(); tellBehind(l); if (!l.length) return '';   // (the three soonest, so your list isn't pushed off the screen)
+    let l = catching(); tellBehind(l); l = l.filter((c) => ok(c.t)); if (!l.length) return '';   // (the three soonest, so your list isn't pushed off the screen)
     return `<section class="cus" data-k="catch"><div class="hd"><div class="ttl"><h2>Catch Up</h2><p class="dim">New seasons coming, and what’s left to watch first</p></div></div>${l.slice(0, 3).map((c) => {
       const t = c.t, n = c.left && nextUp(t), cols = Array.from({ length: Math.ceil(c.total / c.per) }, (_, i) => Math.min(c.per, c.total - i * c.per)), label = (i) => i === c.i ? 'This week' : i === c.i - 1 ? 'Last week' : DATE_S.format(new Date((c.d + i * 7) * DAY));
       const bar = cols.map((q, i) => { const f = Math.max(0, Math.min(q, c.since - i * c.per)); return `<div class="${i === c.i ? 'nw' : ''}"><i>${q > 7 ? `<u style="--f:${Math.round(f / q * 100)}%"></u>` : Array.from({ length: q }, (_, j) => `<u style="--f:${j < f ? 100 : 0}%"></u>`).join('')}</i><span>${label(i)}</span></div>`; }).join('');
@@ -1110,6 +1110,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
     return [{ id, k: t.k, to: `#new/${k}`, go: 'See What’s New', title: `${newOn(k)} This Week`, line: `${named1(l[0])}${l.length > 1 ? `, ${named1(l[1])}` : ''}${l.length > 2 ? ` and ${l.length - 2} more` : ''}.`, poster: poster(t), at: Math.min(st.obj('tenner-behind').list?.find?.((x) => x?.id === id)?.at || Date.now(), Date.parse(mon + 'T09:00Z')) }]; }); };
   // falling behind: the bell says so, once a week for each (bell.js shows what's kept here)
   function tellBehind(l) {
+    if (!settledData || !data.new) return;
     const list = l.filter((c) => c.behind > 0 && c.left).map((c) => ({ id: `c-${c.t.k}-${c.season}-${c.d}-${c.i}`, k: c.t.k, title: c.t.title, line: catchLine(c), poster: poster(c.t), at: Math.min(Date.now(), (c.d + c.i * 7) * DAY + 9 * 36e5) })).concat(weeklies()), now = JSON.stringify({ list });
     if (now !== (st.get('tenner-behind') || '{"list":[]}')) { st.put('tenner-behind', list.length ? now : null); setTimeout(() => dispatchEvent(new Event('tn:behind'))); }
   }
@@ -2100,9 +2101,15 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   document.addEventListener('visibilitychange', () => { if (!document.hidden) heed(); });   // and so can another window, or the browser's own settings
   // a new hour's charts, picked up when you come back to the window
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loadedAt > 12e5) loadAll(); });
-  const missed = () => [...lost].some((n) => n !== 'collections' && n !== 'all') || (made && Date.now() - made > 72e5 && Date.now() - loadedAt > 3e5);   // (those two are asked for by the pages that use them)
+  const APART = ['collections', 'all', 'orders'], missed = () => [...lost].some((n) => !APART.includes(n)) || (made && Date.now() - made > 72e5 && Date.now() - loadedAt > 3e5);   // (those three are asked for by the pages that use them)
   addEventListener('online', () => { mend(); if (missed() || Date.now() - made > 36e5 || Date.now() - loadedAt > 12e5) loadAll(); st.account.sync(); });
-  setInterval(() => { if (!document.hidden && Date.now() - loadedAt > (missed() ? 3e4 : 36e5)) loadAll(); }, 6e4);
+  // something missing, or charts that are late: only that is asked for again, not every file
+  let checkedAt = 0; const recheck = async () => {
+    checkedAt = Date.now(); const l = [...lost].filter((n) => !APART.includes(n)), t = {};
+    if (l.length) { await Promise.all(l.map((n) => load(n))); if (Object.keys(inbox).length) { sure(build); draw(); } return; }
+    await load('trending', t); if (Date.parse(t.trending?.generatedAt) > made) loadAll();
+  };
+  setInterval(() => { if (document.hidden) return; if (Date.now() - loadedAt > 36e5) loadAll(); else if (missed() && Date.now() - checkedAt > (lost.size ? 3e4 : 3e5)) recheck(); }, 6e4);
 
   // a link shared to the installed app (from IMDb, TMDB or Tenner itself) opens that title
   async function shared() {
