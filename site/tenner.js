@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.100.1';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.101.0';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -588,13 +588,6 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   // the title in the spotlight, on Tonight and Browse. Its X puts it away on this device until there's another
   const bandId = (t) => `${t.k} ${PIN.from}`;
   const promo = () => { const t = leads(); return t?.bd && s.noBand !== t.k && st.get('tenner-band-off') !== bandId(t) ? t : null; };
-  // behind the top of Browse: the picture Home's showing, blended the same way (or its next, when the banner's already of that title). A genre's own on a phone
-  let litWas = null;   // (the last one stays while the splash's titles are being chosen again)
-  function lit() {
-    if (s.view !== 'browse' || hallPic()) return null; const g = small.matches && s.genre && !s.q && data.browse && wall().find((w) => w.name === s.genre)?.t, p = promo();
-    const t = heroes[hi] || heroes[0]; return g?.bd ? g : litWas = (t === p ? heroes.find((x) => x !== p) : t) || (allowed(litWas) ? litWas : null);
-  }
-  const behind = (t = lit()) => t ? `<div class="hero behind" data-k="behind" aria-hidden="true"><div class="art">${layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}</div></div>` : '<div class="hero behind" data-k="behind" aria-hidden="true"></div>';   // (its room is kept without one, so nothing moves when it comes)
   function band() {
     const t = promo(); if (!t) return ''; const on = placed(t)[1], w = watch(t, on);
     return `<section class="band${s.q ? ' slim' : ''}" data-k="band" aria-label="${esc(t.title)}">${im(bigPic(t))}<div class="tx"><p class="on">${badge(t, on)}${esc(claim(t))}</p><h2><a href="?t=${t.k}" ${act('go', '?t=' + t.k)}>${esc(t.title)}</a></h2><p class="ln">${esc(PIN.ov)}</p><div class="acts">${watchBtn(w)}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div>${btn('noBand', I.x, { c: 'sq', al: `Remove the ${t.title} banner` })}</section>`;
@@ -626,27 +619,24 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
 
   // ---------- Browse on computers: a wall of genres, each with a page of its own ----------
   let hallsFor = '', hallsOf = [];
-  function wall() {   // every genre with something in it: the most first, each with its most watched title's picture
+  function wall() {   // every genre with something in it, always in the order of HALLS (so none moves as more titles arrive), each with its most watched title's picture
     const id = popId('') + settledData + full; if (id === hallsFor) return hallsOf;
     const g = s.genre; let l; if (g) { s.genre = ''; l = ranked(); if (full > 1) l.push(...far.filter((t) => t.far && ok(t))); s.genre = g; } else l = everything(); hallsFor = id;
     const by = new Map(Object.keys(HALLS).map((g) => [g, []])); for (const t of l) for (const g of hallsIn(t.g)) by.get(g).push(t);
-    hallsOf = [...by].map(([name, in_]) => ({ name, n: in_.length, in_ })).filter((x) => x.n > 2).sort((a, b) => b.n - a.n);
+    hallsOf = [...by].map(([name, in_]) => ({ name, n: in_.length, in_ })).filter((x) => x.n > 2);
     const used = new Set(), free = (t) => t.bd && !used.has(t.k);
-    if (settledData) for (const x of hallsOf.slice().reverse()) {   // the smallest choose first; a title really about it before one that only touches on it
+    if (settledData) for (const x of [...hallsOf].sort((a, b) => a.n - b.n)) {   // the smallest choose first; a title really about it before one that only touches on it
       x.t = x.in_.find((t) => free(t) && hallIn.get(t.g[0])?.includes(x.name)) || x.in_.find(free) || x.in_.find((t) => t.bd); if (x.t) used.add(x.t.k);
     }
     return hallsOf;
   }
-  function spans(n) {   // four across, however many there are, with no gaps
+  function spans(n) {   // the biggest takes a block of four, and the last whatever's left of its row
     if (n < 4) return [['w4 h2'], ['w2 h2', 'w2 h2'], ['w2 h2', 'w2', 'w2']][n - 1] || [];
-    const out = ['w2 h2', 'w2', '', '']; let left = n - 4, i = 0;
-    if (left % 3 === 1) { if (left > 1) { out.push('', '', '', ''); left -= 4; } else { out.push('w4'); left = 0; } }
-    for (; left > 2; left -= 3) out.push(...(i++ % 2 ? ['', '', 'w2'] : ['w2', '', '']));
-    if (left) out.push('w2', 'w2'); return out;
+    return ['w2 h2', ...Array(n - 2).fill(''), ['', 'w4', 'w3', 'w2'][(n + 3) % 4]];
   }
   function halls() {
     const l = wall(), c = spans(l.length);
-    return l.length ? `<div class="halls" data-k="halls"${small.matches ? '' : ' data-h="Genres"'}>${l.map((x, i) => { const to = `#browse/${slug(x.name)}`, pic = x.t ? `${IMG}${c[i] ? 'w1280' : 'w780'}${x.t.bd}` : ''; return `<a class="hall ${c[i]}" data-k="${slug(x.name)}" href="${to}" ${act('go', to)}>${x.t ? `<span class="hall-g" style="background-image:url(${pic})"></span>` : ''}<span class="hall-b">${x.t ? im(pic) : ''}<span class="hall-l"></span><span class="hall-t"><b>${esc(x.name)}</b><i>${many(x.n, 'title')}</i></span></span></a>`; }).join('')}</div>` : '';
+    return l.length ? `<div class="halls" data-k="halls" role="group" aria-label="Genres">${l.map((x, i) => { const to = `#browse/${slug(x.name)}`, pic = x.t ? `${IMG}w780${x.t.bd}` : ''; return `<a class="hall ${c[i]}" data-k="${slug(x.name)}" href="${to}" ${act('go', to)}>${x.t ? `<span class="hall-g" style="background-image:url(${pic})"></span>` : ''}<span class="hall-b">${x.t ? im(pic) : ''}<span class="hall-l"></span><span class="hall-t"><b>${esc(x.name)}</b></span></span></a>`; }).join('')}</div>` : '';
   }
   // a genre leans towards the pointer, with light on it where the pointer is. x and y: where on it, -1 to 1; o: how far it's lifted
   const leans = new Map(); let leanAt = 0;
@@ -1034,7 +1024,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2${locked && small.matches ? '
       return `<main class="page" data-k="set-${c.id}">${setPic(c) ? `<div class="set big">${im(`${IMG}w780${setPic(c)}`)}<span><h1>${esc(c.name)}</h1></span></div>` : `<h1>${esc(c.name)}</h1>`}<p class="dim count-l" role="status">${n}</p>${got}</main>`;
     },
     browse() {
-      if (!data.browse) return wait('Browse', 'browse', s.genre || s.q ? '' : `<main class="page" data-k="br"><div class="hd"><h1>Browse</h1></div>${ghosts()}${behind()}</main>`);
+      if (!data.browse) return wait('Browse', 'browse', s.genre || s.q ? '' : `<main class="page" data-k="br"><div class="hd"><h1>Browse</h1></div>${ghosts()}</main>`);
       loadFull(); let words = aka(s.q.trim()), q = fold(words) || words.toLowerCase(); let l = everything(), people = [], busy = false, failed = false;
       if (q) {
         const id = `${popId(s.genre)}|${full}|${q}`;
@@ -1063,10 +1053,10 @@ ${band()}<section data-k="fits"><div class="hd"><h2${locked && small.matches ? '
       const find = `<label class="find wide-f" data-k="find">${I.find}<input type="search" data-i="q" value="${esc(s.q)}" maxlength="80" placeholder=" " aria-label="Search shows, films and people" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">${window.tnFrame.hint}</label>`, folk = people.length ? `<section data-k="people"><div class="hd"><h2>People</h2></div><div class="row ppl">${people.map(person).join('')}</div></section>` : '';
       const named = q.length > 1 ? (loadSets(), shelf('Collections', [...setOf.values()].filter((c) => hit(c.name, q) > 1 && sizeOf(c)).slice(0, 12).map(setCard), { id: 'found', c: 'sets' })) : '';
       // on phones the choices are in Filter, and the genres are a row of pictures to tap
-      const head = `<main class="page" data-k="br"><div class="hd"><h1>${small.matches && s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>${band()}${find}`;   // (the promo goes above the search box: the owner's choice)
-      if (small.matches) return `${head}${behind()}${q ? '' : genreRow()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l" data-h="${q ? 'Results' : esc(s.genre) || 'All Titles'}">${count}</p>${got}</main>`;   // (the picture goes in with the first posters, before the rest: the room above the headline is there for it)
-      // the wall, then everything; a search puts what it finds in their place
-      return `${head}${q ? folk + named : s.genre ? '' : setRow() + halls()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${tools}</div></div>${got}</section>${behind()}</main>`;
+      const head = `<main class="page" data-k="br"><div class="hd"><h1>${small.matches && s.genre && !q ? esc(s.genre) : 'Browse'}</h1><div class="r">${lucky}</div></div>`, top = band() + find;   // (the promo goes above the search box: the owner's choice)
+      if (small.matches) return `${head}${top}${q ? '' : genreRow()}${q || s.genre ? '' : setRow()}${folk}${named}<p class="dim count-l" data-h="${q ? 'Results' : esc(s.genre) || 'All Titles'}">${count}</p>${got}</main>`;
+      // the promo and the search box on the left, the genres on the right, then everything; a search puts what it finds in their place
+      return `${head}<div class="bt${q ? ' qs' : promo() ? '' : ' bare'}" data-k="bt"><div class="bt-l" data-k="bt-l">${top}</div>${q || s.genre ? '' : halls()}</div>${q ? folk + named : s.genre ? '' : setRow()}<section data-k="all"><div class="hd"><div class="hall-n"><h2>${q ? 'Results' : esc(s.genre) || 'All Titles'}</h2><p class="dim">${count}</p></div><div class="r">${tools}</div></div>${got}</section></main>`;
     },
     watchlist() {
       if (!st.account.token()) return `<main class="page" data-k="wl">${wallOf(chartWall())}<div class="hd"><h1>Watchlist</h1></div>${none('Start Your Watchlist', 'Save shows and films to watch later. It’s free, and only you can see it unless you share it.', '<a class="btn pri" href="account.html?in&amp;to=watchlist">Sign In</a>')}</main>`;
@@ -1517,10 +1507,10 @@ ${all}</div>`;
     if (small.matches) {   // what shows through a phone's bars
       const lit = home ? layers(h.k) : []; glows.classList.toggle('on', !!lit.length); if (lit.length) paint(glows, lit.map(({ k, id }) => `<div class="glow" data-k="${id}" style="background-image:url(${IMG}w300${T.get(k).bd})"></div>`).join(''));
     }
-    else { const on = glows.style.getPropertyValue('--wash'); const p = home ? h : lit() || (!on && heroes[hi]); if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!glows.style.getPropertyValue('--wash')); }
+    else { const on = glows.style.getPropertyValue('--wash'); const p = home ? h : !on && heroes[hi]; if (p && settledData) window.tnFrame.wash(p.bd); glows.classList.toggle('on', !!glows.style.getPropertyValue('--wash')); }
     paint(side, sideOf(tab, deep || one || s.view === 'collection' || (s.view === 'browse' && s.genre && !s.q.trim())));
     const it = deep && T.get(s.id), lead = deep && small.matches && (it?.title ? !!it.bd || (!settledData && asked.get(`/title/${s.id}`)?.d === undefined) : asked.get(`/title/${s.id}`)?.d === undefined);   // a phone's title page runs under the header too
-    topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && (data.trending && !((locked || P.no18) && settledData && !data.titles) || !(lost.has('trending') || lost.has('titles')))) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'browse' && (!!data.browse || !(s.genre || s.q || lost.has('browse')))) || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
+    topEl.classList.toggle('over', home || lead || (s.view === 'top10' && !small.matches && (data.trending && !((locked || P.no18) && settledData && !data.titles) || !(lost.has('trending') || lost.has('titles')))) || (s.view === 'new' && (data.new ? !!premiere() : !lost.has('new'))) || !!hallPic() || (s.view === 'collection' && !small.matches && (setsAt < 2 ? !lost.has('collections') : setOf.has(s.set) && !!setPic(setOf.get(s.set)))) || (s.view === 'home' && homeWaits()));
     const bar = !(s.view === 'settings' || deep), slim = !/^(home|new|top10)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar);   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
     app.classList.toggle('decked', s.view === 'tonight' && s.mode === 'deck');
     const ttl = '<span class="tt" aria-hidden="true"></span>', titled = `${glider() ? ttl : ''}${glider() && s.view !== 'top10' ? ttl.replace('tt', 'tt se').repeat(2) : ''}`;
@@ -1755,7 +1745,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     if (k === 'q') {   // Browse's own box: what it finds goes on the page under it
       if (small.matches ? !s.q : !v) s.genre = '';   // a search looks through everything (and a cleared one goes back to Browse, not to a genre's own page, which has no box)
       history.replaceState({ ...history.state, max: 0, y: 0 }, '', base() + (v ? `#q=${encodeURIComponent(cut80(v))}` : '#browse'));
-      const turn = !v !== !s.q && s.view === 'browse', y = turn && body.scrollTop > 0 && e.target.getBoundingClientRect().top, then = turn && !calm() && flow('.page>:is(.band,.find)', true);   // the banner shrinks for a search, and the box glides up with it
+      const turn = !v !== !s.q && s.view === 'browse', y = turn && body.scrollTop > 0 && e.target.getBoundingClientRect().top, then = turn && !calm() && flow(small.matches ? '.page>:is(.band,.find)' : '.bt .find', true);   // the banner shrinks for a search, and the box glides up with it
       s.q = v; s.max = STEP; clearTimeout(typing); typing = setTimeout(() => { typing = 0; draw(); }, 260); clearTimeout(hush); hush = setTimeout(() => { hush = 0; draw(); }, 700); if (turn) { now(); if (y !== false && e.target.isConnected) body.scrollTop += e.target.getBoundingClientRect().top - y; if (then) then(); } else draw();   // (part-way down, the box stays under your eyes)
     }
     if (k === 'note') { const t = T.get(e.target.dataset.v); clearTimeout(noting); noting = setTimeout(() => { noting = 0; if (t && st.account.token()) keepNote(t, v.trim()); }, 500); }
@@ -1857,7 +1847,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   // the header is clear over a big picture, whose words fade line by line as they reach it (--cut), and shaded only over what's below them
   function clear(y = body.scrollTop) {
     const tx = topEl.classList.contains('over') && $('.hero .tx', body), cut = tx ? y + topEl.offsetHeight - (small.matches && app.classList.contains('fold') ? 44 : 0) - tx.offsetTop : 0;
-    app.classList.toggle('down', tx ? cut > tx.offsetHeight : y > ($('.behind', body) ? $('.page>.hd', body).offsetTop - topEl.offsetHeight - 8 : 24));
+    app.classList.toggle('down', tx ? cut > tx.offsetHeight : y > 24);
     if (tx) for (const [el, at] of [...tx.children].map((c) => [c, Math.min(Math.round(cut - c.offsetTop), c.offsetHeight)])) if (at > -28 && y > 24) el.style.setProperty('--cut', `${at}px`); else if (el.style.length) el.style.removeProperty('--cut');
   }
   for (const n of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(n, () => { goal = 0; rowsGoal = null; }, { capture: true, passive: true });
