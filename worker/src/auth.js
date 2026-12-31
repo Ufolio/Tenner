@@ -385,6 +385,8 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       }
       let u = owner;
       if (!u) {
+        // somebody who made their account with this address and a password: a second, empty one would look like everything had gone
+        if (mail && await env.DB.prepare('SELECT 1 FROM verified WHERE email = ?').bind(normEmail(mail)).first()) return fail('You already have an account with that email. Sign in with your password, then link Google on your account page', 409);
         const id = rand(16);
         await env.DB.prepare('INSERT INTO users (id, name, picture, hue, google_sub, email, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
           .bind(id, String(g.given_name || g.name || 'You').slice(0, 40), g.picture || null, startHue(), g.sub, mail, now()).run();
@@ -808,11 +810,11 @@ const tooMuchMail = async (env, req) => await over(env, `ml:${caller(req)}`, 12,
 export async function feedback(req, env, json, cors) {
   const b = await capped(req, 8000), text = typeof b?.text === 'string' ? b.text.trim().slice(0, 1000) : '';
   if (!text) return json({ error: 'Write something first' }, 400, cors);
-  if (await over(env, `fb|${caller(req)}`, 5, DAY) || await over(env, `fn|${network(req)}`, 10, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
-  if (await over(env, 'fb', 25, DAY)) return json({ error: 'Try again tomorrow' }, 503, cors);
   const w = b.contact && typeof b.contact === 'object' ? b.contact : {}, line = (v, n) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').trim().slice(0, n) : '';
   const name = line(w.name, 50), at = line(w.email, 200), reply = normEmail(at), body = (typeof w.text === 'string' && w.text.trim().slice(0, 1000)) || text;
-  if (!reply) return json({ error: 'Check your email address' }, 400, cors);
+  if (!reply) return json({ error: 'Check your email address' }, 400, cors);   // (a slip isn't one of the day's few)
+  if (await over(env, `fb|${caller(req)}`, 5, DAY) || await over(env, `fn|${network(req)}`, 10, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
+  if (await over(env, 'fb', 25, DAY)) return json({ error: 'Try again tomorrow' }, 503, cors);
   // signed in, with the address their account has already confirmed: it goes straight away. Otherwise it waits, for a day,
   // until the link in an email to that address is tapped, so nobody can write to us as somebody else
   const me = req.headers.get('authorization') ? await sessionUser(req, env).catch(() => null) : null;
