@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b16';
+  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b17';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -49,11 +49,9 @@
   const key = (x) => /^\d+$/.test(String(x.id)) ? (x.type === 'tv' ? 't' : 'm') + x.id : null;
   const cut80 = (q) => [...q].slice(0, 80).join('');   // never half an emoji: that can't go in an address
   const clean = (s) => curl(String(s || '').replace(/\\(?=['"’”])/g, ''));
-  // a long name that comes in capitals is written like the rest (site-worker/index.js and scripts/title.mjs do the same)
-  const calmly = (x) => x.length < 12 || !/ /.test(x) || x !== x.toUpperCase() || x === x.toLowerCase() ? x : x.toLowerCase().replace(/(^|[^\p{L}’'])(\p{L}+)/gu, (m, a, w, i) => /^(bts|lego|tv|uk|usa?|ufc|wwe|bbc|nba|nfl|dc|fbi|cia|ii|iii|iv|vi|vii|viii)$/.test(w) ? a + w.toUpperCase() : i && a === ' ' && /^(a|an|and|at|for|in|of|on|or|the|to)$/.test(w) ? m : a + w[0].toUpperCase() + w.slice(1));
   function put(k, x) {
     let t = T.get(k); if (!t && !/^[mt]\d+$/.test(k)) throw new Error('not a title'); if (!t) T.set(k, t = { k, type: k[0] === 'm' ? 'movie' : 'tv', title: '', year: null, date: '', ov: '', r: 0, pop: 0, img: '', bd: '', s: [], g: [] });
-    for (const [f, v] of Object.entries(x)) if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && (!t[f] || f === 'soon' || f === 'info' || (Array.isArray(t[f]) && !t[f].length))) t[f] = f === 'g' ? v.map((g) => g.replace(' & ', ' and ')) : f === 'ov' ? v.replace(/&amp;/g, '&') : f === 'title' ? calmly(v) : v;
+    for (const [f, v] of Object.entries(x)) if (v != null && v !== '' && !(Array.isArray(v) && !v.length) && (!t[f] || f === 'soon' || f === 'info' || (Array.isArray(t[f]) && !t[f].length))) t[f] = f === 'g' ? v.map((g) => g.replace(' & ', ' and ')) : f === 'ov' ? v.replace(/&amp;/g, '&') : f === 'title' ? unshout(v) : v;
     return t;
   }
   const on = (t, s, due) => { if (!s || !NAME[s]) return; if (!due) { t.here = true; t.far = false; } if (!t.s.includes(s)) { t.s = [...t.s, s]; if (due) t.due = s; } if (t.due === s && !(due > today())) t.due = ''; };   // due: only the list of what's new and coming says so, and the day it gives
@@ -107,7 +105,7 @@
   }
   // the day an episode gets to the UK: i.dl is how many days after America's date (scripts/uk-day.mjs)
   // (Showtime's came two days early only once Paramount+ was here. Where just America's day is known, that's what an episode already out says)
-  const ukDay = (d, i) => { if (!d || !i?.dl || d === '2026-12-25' || (i.dl < 0 && d < '2022-06-22')) return d; const n = new Date(Date.parse(`${d}T12:00Z`) + i.dl * DAY).toISOString().slice(0, 10); return i.us && n < today() ? d : n; };
+  const ukDay = (d, i) => { if (!d || !i?.dl || d === '2026-12-25' || (i.dl < 0 && d < '2022-06-22') || (i.ap && [3, 5].includes(new Date(`${d}T12:00Z`).getUTCDay()))) return d; const n = new Date(Date.parse(`${d}T12:00Z`) + i.dl * DAY).toISOString().slice(0, 10); return i.us && n < today() ? d : n; };
   const nextOn = (i) => i.us ? new Date(Date.parse(`${i.nx[0]}T12:00Z`) - (i.dl || 0) * DAY).toISOString().slice(0, 10) : i.nx[0];   // the next episode's day as it's said: America's own, when that's whose it says it is
   const cameOut = (t, d = t.date) => t.uk && d && Math.abs(Date.parse(t.uk) - Date.parse(d)) < 400 * DAY ? t.uk : ukDay(d, t.info);   // a film in cinemas, or Most Anticipated: its day here, not America's (one back in cinemas years later keeps its first)
   const ageOf = (c) => !c || c === 'R18' ? '' : c;   // R18 is only for sex shops: on TMDB it's a slip, so the rating isn't known
@@ -275,7 +273,7 @@
     if (to !== urlOf()) history.pushState({ n: from + 1, tab: s.view === 'title' ? history.state?.tab : s.view, y: 0, show: s.show, ...(to.startsWith('?p=') ? { on, y: body.scrollTop } : {}) }, '', addr(to));
     const was = s.view, same = route() || !!s.cine; if (!s.sheet && !same) { if (!s.hall) s.genre = ''; repick(); arm(); opening = !y && s.view !== was; } draw(); if (!s.sheet && !same) { body.scrollTop = y; land(); place(); }
   }
-  const came = history.length > 1 && document.referrer.startsWith(`${location.origin}/list`);   // worked out as the page opens: a new tab has nothing behind it
+  const came = history.length > 1 && document.referrer.startsWith(`${location.origin}/`) && /^\/(list|about|contact|legal)/.test(document.referrer.slice(location.origin.length));   // worked out as the page opens: a new tab has nothing behind it
   const back = () => { if (history.state?.n || came) history.back(); else if (s.view === 'browse' && s.genre) { s.genre = ''; go('#browse'); } else go(s.face ? history.state?.on || '' : s.view === 'top10' ? '#top10' : s.view === 'collection' ? '#collections' : UNDER.test(s.view) ? '#new' : ''); };
   const plain = () => { if (!s.hall && !s.filt && location.hash.startsWith('#browse/')) history.replaceState(history.state, '', base() + '#browse'); };   // a phone can change the genre a link came with
   // a trailer, the chart's picture, or the code for another device: it's one step in the browser's history, so Back closes only that
@@ -437,7 +435,7 @@
     return { m: Math.max(0, (all || done + 1) - done) * (t.rt || 45), pc: all ? Math.min(1, done / all) : 0 };
   }
   function queue(l) {
-    const done = l.filter(rests), up = l.filter((t) => !waits(t) && !rests(t)), wait = l.filter(waits).map((t) => ({ k: t.k, t, date: waits(t) })).sort((a, b) => a.date.localeCompare(b.date)), by = {};
+    const done = l.filter(rests), up = l.filter((t) => !waits(t) && !rests(t)), wait = l.filter(waits).map((t) => { const us = !t.soon && t.info?.us && t.info.nx && nextOn(t.info) >= today(); return { k: t.k, t, us, date: us ? nextOn(t.info) : waits(t) }; }).sort((a, b) => a.date.localeCompare(b.date)), by = {};
     let m = 0; for (const t of up) { const g = toGo(t).m; m += g; by[best(t) || ''] = (by[best(t) || ''] || 0) + g; }
     const hrs = (n) => Math.max(1, Math.round(n / 60)).toLocaleString('en-GB'), on = Object.entries(by).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), name = (k) => NAME[k] || 'Not Streaming';
     const line = (t, i) => {
@@ -493,7 +491,7 @@ ${up.length ? `<section data-k="next"><div class="hd"><h2>Up Next</h2>${up.lengt
   function show(i) { arm(); const t = heroes[i]; if (!t) return; want = t.k; Promise.race([fetchPic(t).wait, new Promise((r) => setTimeout(r, 600))]).then(() => { if (want === t.k && heroes[i]?.k === t.k) { s.hero = i; draw(); warm(); } }); }
   function warm() { setTimeout(() => { if (navigator.connection?.saveData || s.view !== 'home') return; [1, 2].forEach((i) => heroes.length > i && fetchPic(heroes[(hi + i) % heroes.length])); }, 1200); }
   const placed = (t) => { const l = (mine.length ? order() : ['all', ...SVCS()]).map((k) => [numOf(k, t), k]).filter(([n]) => n); return l[0]?.[1] === 'all' ? l[0] : l.sort((a, b) => a[0] - b[0])[0] || []; };   // the UK's place, or its best on your services, and whose chart: the badge and Watch beside the words are that service's too
-  const claim = (t) => { const d = t.k === PIN.k && leads() && PIN.season && pinDay(); if (d > today()) return `Season ${PIN.season}, ${when(d)} on ${NAME[PIN.svc]}`; if (t.soon) return `${t.soon.endsWith('-12-25') ? 'Christmas Day' : when(t.soon)} ${onIt(best(t))}`; const [n, k] = placed(t); if (n) return k === 'free' ? `No. ${n} Free ${W[t.type]}` : `No. ${n} ${W[t.type]} ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`; const b = best(t), and = b === 'free' ? 'and Free to Watch' : `on ${NAME[b]}`; if (t.k === PIN.k && pinned()) return `${PIN.season && pinDay() <= today() && pinDay() ? `Season ${PIN.season}, ${pinDay() === today() ? 'today' : 'new'}` : 'New'} ${and}`; const now = feat.includes(t.k) ? 'Trending Now' : 'Popular Now'; return mine.length ? `${now} ${and}` : now; };   // (TMDB's own list of what's trending, which isn't only the UK's)
+  const claim = (t) => { const d = t.k === PIN.k && leads() && PIN.season && pinDay(); if (d > today()) return `Season ${PIN.season}, ${low(d)} on ${NAME[PIN.svc]}`; if (t.soon) return `${t.soon.endsWith('-12-25') ? 'Christmas Day' : when(t.soon)} ${onIt(best(t))}`; const [n, k] = placed(t); if (n) return k === 'free' ? `No. ${n} Free ${W[t.type]}` : `No. ${n} ${W[t.type]} ${k === 'all' ? 'in the UK' : `on ${NAME[k]}`}`; const b = best(t), and = b === 'free' ? 'and Free to Watch' : `on ${NAME[b]}`; if (t.k === PIN.k && pinned()) return `${PIN.season && pinDay() <= today() && pinDay() ? `Season ${PIN.season}, ${pinDay() === today() ? 'today' : 'new'}` : 'New'} ${and}`; const now = feat.includes(t.k) ? 'Trending Now' : 'Popular Now'; return mine.length ? `${now} ${and}` : now; };   // (TMDB's own list of what's trending, which isn't only the UK's)
   const leads = () => today() >= PIN.from && today() <= PIN.lead && (!PIN.season || pinDay()) && T.get(PIN.k)?.s.length && ok(T.get(PIN.k)) ? T.get(PIN.k) : null;   // the title in the spotlight: only with every service showing, or its own switched on
   function pickHeroes() {
     const pl = popular(), inn = new Set(pl.map((t) => t.k)), out = new Map();
@@ -625,7 +623,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
   }
   const chip = (d) => `<span class="dchip"><b>${+d.slice(8)}</b>${MONTH.format(new Date(d + 'T12:00Z'))}</span>`;
   const landed = (x) => `<a class="lnd" data-k="${esc(x.k)}" href="?t=${esc(x.k)}" ${act('go', '?t=' + x.k)}>${x.t.bd || x.t.img ? im(`${IMG}${WIDE}${x.t.bd || x.t.img}`) : ''}<span class="cp"><b>${esc(x.t.title)}</b><span>${marks(x.t, '', x.on, 1)}<span>${esc([when(x.date), x.season > 1 ? `Season ${x.season}` : x.t.g[0]].filter(Boolean).join(', '))}</span></span></span></a>`;
-  const dated = (x) => `<div class="due">${cardOf(x.t, { on: x.on, sub: x.season > (x.gone ? 0 : 1) ? `Season ${x.season}` : x.t.g[0] || W[x.t.type] })}${chip(x.date)}</div>`;
+  const dated = (x) => `<div class="due">${cardOf(x.t, { on: x.on, sub: x.us ? 'In the US' : x.season > (x.gone ? 0 : 1) ? `Season ${x.season}` : x.t.g[0] || W[x.t.type] })}${chip(x.date)}</div>`;
   // one row that See All opens out into every title
   const opens = (id, name, l, face, by = '') => { if (!l.length) return ''; const all = s.whole.includes(id), more = `<button type="button" class="link" ${act('whole', id)} aria-expanded="${all}" aria-label="${all ? 'Show Less' : 'See All'}: ${name}">${all ? 'Show Less' : 'See All'}</button>`;
     return all ? `<section data-k="${id}-all"><div class="hd"><h2>${name}</h2><div class="r">${by}${more}</div></div><div class="grid ${id}">${l.map(face).join('')}</div></section>`
@@ -634,7 +632,7 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     const p = premiere(), t = p.t, soon = p.date > today(), w = !soon && watch(t), name = nameOf(t);
     const z = Date.parse(p.date + 'T00:00Z'), left = Math.max(0, 2 * z - Date.parse(new Date(z).toLocaleString('sv-SE', { timeZone: 'Europe/London' }).replace(' ', 'T') + 'Z') - Date.now()), n = untilOf(left);
     return `<main class="home prem" data-k="new"><section class="hero" aria-label="${soon ? 'Next big arrival' : 'Newest arrival'}"><div class="art" aria-hidden="true">${layers(t.k).map(({ k, id }) => backdrop(T.get(k), id)).join('')}<div class="shade"></div></div>
-<div class="tx" data-k="nx-${t.k}"><p class="on">${badge(t, p.on)}${esc(soon ? `${p.season > 1 ? `Season ${p.season}, ` : ''}${p.date.endsWith('-12-25') ? 'Christmas Day' : when(p.date)} ${onIt(p.on)}` : `${p.season > 1 ? `Season ${p.season}, ${p.date === today() ? 'today' : 'new'}` : p.date === today() ? 'Today' : 'New'} ${p.on === 'free' ? 'and ' : ''}${onIt(p.on)}`)}</p><h1 aria-label="${esc(t.title)}">${name}</h1><p class="ln">${esc(t.ov || (t.k === PIN.k ? PIN.ov : ''))}</p>
+<div class="tx" data-k="nx-${t.k}"><p class="on">${badge(t, p.on)}${esc(soon ? `${p.season > 1 ? `Season ${p.season}, ` : ''}${p.date.endsWith('-12-25') ? 'Christmas Day' : p.season > 1 ? low(p.date) : when(p.date)} ${onIt(p.on)}` : `${p.season > 1 ? `Season ${p.season}, ${p.date === today() ? 'today' : 'new'}` : p.date === today() ? 'Today' : 'New'} ${p.on === 'free' ? 'and ' : ''}${onIt(p.on)}`)}</p><h1 aria-label="${esc(t.title)}">${name}</h1><p class="ln">${esc(t.ov || (t.k === PIN.k ? PIN.ov : ''))}</p>
 ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, u.toLowerCase())).join(', ')} to go">${n.map(([v, u]) => `<span><b>${v}</b>${u}${v === 1 ? '' : 's'}</span>`).join('')}</div>` : ''}
 <div class="acts">${watchBtn(w) || btn('save', saveFace(t), { c: savedSet.has(t.k) ? '' : 'pri', v: t.k, al: keepFor(t) })}${t.tr ? btn('trailer', `${I.play}Trailer`, { v: t.tr, al: 'Trailer' }) : ''}<a class="btn" href="?t=${t.k}" ${act('go', '?t=' + t.k)}>More Info</a></div></div></section>
 <div class="page">${opens('out-now', 'New This Week', byDay(arrived().filter((x) => x.k !== p.k), false), landed)}${opens('coming-up', 'Coming Soon', byDay(coming().filter((x) => x.k !== p.k), true), dated, toCal())}${eachNew()}${rest}</div></main>`;
@@ -1089,7 +1087,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       const t = x.t, sz = t.sz || [], p = x.season > 1 && prog[t.k] && fit(sz, prog[t.k]), id = `${t.k}:${x.season}`; if (!p) continue;
       const need = sz.filter((_, i) => snOf(t, i + 1) < x.season).reduce((a, b) => a + b, 0), done = Math.min(need, sz.slice(0, p[0] - 1).reduce((a, b) => a + b, 0) + p[1]), left = need - done, days = DAY0(x.date) - day; let o = had.get(id);
       if (o?.off) { next.set(id, o); continue; } if (!need || (!left && !o)) continue;
-      const sum = (o1) => { const total = need - o1.at, weeks = Math.max(1, Math.floor((DAY0(x.date) - o1.d) / 7)), per = Math.ceil(total / weeks), i = Math.floor((day - o1.d) / 7), since = done - o1.at; return { total, weeks, per, i, since, behind: Math.min(total, per * i) - since }; };
+      const sum = (o1) => { const total = need - o1.at, weeks = Math.max(1, Math.floor((DAY0(x.date) - o1.d) / 7)), per = Math.ceil(total / weeks), i = Math.min(weeks - 1, Math.floor((day - o1.d) / 7)), since = done - o1.at; return { total, weeks, per, i, since, behind: Math.min(total, per * i) - since }; };
       let v = o && sum(o); if (!o || v.since < 0 || v.behind > v.per * 2) { o = { d: day, at: done, off: false }; v = sum(o); }   // (a long way behind, it starts again from here: no nagging)
       next.set(id, o); out.push({ ...x, ...v, ...o, left, days });
     }
@@ -1098,7 +1096,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   }
   const catchLine = (c) => {
     if (!c.left) return `You’re all caught up. Nothing to do but wait.`; const eps = `${inWords1(c.left)} episode${c.left === 1 ? '' : 's'}`;
-    if (c.behind > 0) { const n = Math.min(c.left, c.behind + c.per); return `You’re ${inWords1(c.behind)} behind. ${cap(inWords1(n))} this week and you’re back on track.`; }
+    if (c.behind > 0 && c.days >= 7) { const n = Math.min(c.left, c.behind + c.per); return `You’re ${inWords1(c.behind)} behind. ${cap(inWords1(n))} this week and you’re back on track.`; }
     if (c.days === 1 && c.left > 1) return `You’ve ${eps} left. Big night in?`;
     if (c.days < 7) { const n = Math.ceil(c.left / c.days); return `You’ve ${eps} left, so ${n === 1 ? 'one a day will do it' : `${inWords1(n)} a day gets you there`}.`; }
     const n = Math.ceil(c.left / Math.floor(c.days / 7)); return `You’ve ${eps} left, so ${n === 1 ? 'one a week will do it' : `${inWords1(n)} a week gets you there`}.`;
@@ -1266,7 +1264,7 @@ ${band()}<section data-k="fits"><div class="hd"><h2${locked && small.matches ? '
       const every = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: curl(x.title || ''), year: x.year, img: file(x.poster) }), x }), l = every.filter(({ t }) => fits(t) && (!s.kind || t.type === s.kind) && inGenre(t));
       (locked ? every : l).filter(({ t }) => (!t.info || (t.out && t.info.by)) && !t.s.length).slice(0, 24).forEach(({ t }) => ask(`/title/${t.k}`));   // not in the hourly lists: where it's streaming is looked up
       const day = (d) => when(d).replace(/^(\d+ \w{3})\w*/, '$1').replace(/^(\d+) (\w+)$/, '$1\u00a0$2').replace(small.matches ? /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\w*$/ : /$^/, '$1');   // short enough for a phone's three posters
-      const sub = (t) => { if (s.wl === 'seen') return t.year || 'Watched'; if (rests(t)) return 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${snOf(t, n[0])}\u00a0E${n[1]}` : `Season ${snOf(t, n[0])}, Episode ${n[1]}`) : nx && nx[0] >= today() ? `${small.matches && t.info.us ? '' : 'New '}${day(nextOn(t.info))}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : undefined; };
+      const sub = (t) => { if (s.wl === 'seen') return t.year || 'Watched'; if (rests(t)) return 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${snOf(t, n[0])}\u00a0E${n[1]}` : `Season ${snOf(t, n[0])}, Episode ${n[1]}`) : nx && nextOn(t.info) >= today() ? `${small.matches && t.info.us ? '' : 'New '}${day(nextOn(t.info))}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : undefined; };
       if (s.wl === 'todo') l.sort((a, b) => rests(a.t) - rests(b.t));   // the ones with nothing left to watch go last
       if (l.length && s.wl === 'todo' && !small.matches) return queue(l.map(({ t }) => t));
       return `<main class="page" data-k="wl">${listHead()}${s.wl === 'todo' ? catchUps() : ''}${l.length ? `<div class="grid">${l.map(({ t }) => cardOf(t, { sub: sub(t) })).join('')}</div>` : all.length ? noneFit(`Nothing here fits ${inWay()}.`) : st.account.stale && st.get('tenner-owed') !== '0' ? none('Your Watchlist Hasn’t Loaded', 'We couldn’t reach your account just now. Check your connection, and we’ll keep trying.', btn('resync', 'Try Again'), 1) : none('No Titles', s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
@@ -1434,7 +1432,7 @@ ${t.ov ? `<p class="pk-o">${esc(t.ov)}</p>` : more === undefined ? '<div class="
     const inf = x?.info || {}, by = (re) => [...new Set((cr?.crew || []).filter((c) => re.test(c.role)).map((c) => c.name))].slice(0, 2).join(', ');
     const going = t.info?.nx || [inf.last, ...(x?.seasons || []).map((v) => v.date)].some((d) => Date.now() - Date.parse(d) < 3 * 365 * DAY);   // TMDB can leave a show open for decades: it's only said of one that's been on in the last three years
     const about = [['Created by', inf.creators?.slice(0, 2).join(', ')], ['Directed by', t.type === 'movie' && by(/^Director\b/)], ['Written by', ((w) => w.split(', ').every((n) => inf.creators?.slice(0, 2).includes(n)) ? '' : w)(by(/Screenplay|Writer/))], ['Music', by(/Composer/)], ...facts,
-      ['Last shown', inf.last && inf.last !== inf.first && when(ukDay(inf.last, t.info))], ['Status', { Ended: 'Ended', Canceled: 'Cancelled', 'Returning Series': t.soon || !going ? '' : 'More to come' }[inf.status]], ['Budget', inf.budget >= 1e6 && `$${Math.round(inf.budget / 1e6)} million`]].filter((v) => v[1]);
+      ['Last shown', inf.last && inf.last !== inf.first && ((d) => d <= today() && when(d))(t.info?.us ? inf.last : ukDay(inf.last, t.info))], ['Status', { Ended: 'Ended', Canceled: 'Cancelled', 'Returning Series': t.soon || !going ? '' : 'More to come' }[inf.status]], ['Budget', inf.budget >= 1e6 && `$${Math.round(inf.budget / 1e6)} million`]].filter((v) => v[1]);
     const out = [[/^tt\d+$/.test(x?.imdb || '') && `https://www.imdb.com/title/${x.imdb}/`, 'IMDb'], [url(x?.home), 'Website']].filter((v) => v[0]);
     const vids = (x?.vids || []).filter((v) => /^[\w-]{11}$/.test(v.key)), wait = !small.matches && (cr === undefined || x === undefined), put = small.matches || wait ? {} : sides({ cast: cast.length, eps: long ? t.sz.length : 0, vids: vids.length, long, wat: (wat.match(/class="li/g) || []).length || 1, chs: (chs.match(/class="li/g) || []).length, about: about.length, out: out.length, note: !!st.account.token() }), under = put.clips === 1,   // wait: where the boxes go hangs on both answers, so what could move isn't shown till they're here
       called = (v) => clean(v.name).split(/\s*\|\s*/).filter((n) => !Object.values(NAME).includes(n) && n !== t.title).join(', ') || v.type;
@@ -2132,7 +2130,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     if (k) go(`?t=${k}`); else { const q = cut80(String(p.get('title') || p.get('text') || '').replace(/https?:\/\/\S+/g, '').trim()); if (q) go(`#q=${encodeURIComponent(q)}`); else say('Tenner couldn’t find that title'); }
   }
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  setInterval(() => { if (built && built !== today()) { sure(build); draw(); } }, 1e4);   // midnight: what arrives today has arrived
+  setInterval(() => { if (built && built !== today()) { if (s.cal === built) s.cal = ''; sure(build); draw(); } }, 1e4);   // midnight: what arrives today has arrived
   let xmas = XMAS();   // a page left open puts Christmas away (or up) by itself. Anyone on its page goes Home
   setInterval(() => { if (xmas === XMAS()) return; xmas = !xmas; if (s.view === 'christmas' && !xmas) { history.replaceState(history.state, '', base()); route(); toTop(); } draw(); }, 1e4);
   setInterval(() => { if (document.hidden) return; if (s.view === 'christmas' || s.view === 'new' || (s.view === 'tonight' && ((s.pick && !s.spin) || s.mode === 'bill'))) draw(); const e = $('[data-k=ago]', body); if (e) e.textContent = ago(made); }, 2e4);   // the countdowns, Tonight's "finish at", and how long ago the charts were updated

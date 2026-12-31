@@ -5,6 +5,8 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // outside words in the site's own quotes and apostrophes: ’90s, ‘’Allo ’Allo!’, 5′11″
   const curl = (s) => /['"]/.test(s) ? s.replace(/''/g, '"').replace(/(\d)'(\s?\d{1,2})"/g, '$1′$2″').replace(/(^|[\s([{—–/‘'-])"/g, '$1“').replace(/"/g, '”').replace(/(^|[^\p{L}\d])'(?=(\d0s|til|tis|twas|em|cause|allo|ave|bout|n)(?![\p{L}\d])|\d\d(?!['\p{L}\d]|[^']*\S'(?![\p{L}\d])))/giu, '$1’').replace(/(^|[\s([{—–/“-])'(?=\S)/g, '$1‘').replace(/'/g, '’') : s;
+  // a long name that comes in capitals is written like the rest (site-worker/index.js and scripts/title.mjs do the same)
+  const unshout = (x) => x.length < 12 || !/ /.test(x) || x !== x.toUpperCase() || x === x.toLowerCase() ? x : x.toLowerCase().replace(/(^|[^\p{L}’'])(\p{L}+)/gu, (m, a, w, i) => /^(bts|lego|tv|uk|usa?|ufc|wwe|bbc|nba|nfl|dc|fbi|cia|ii|iii|iv|vi|vii|viii)$/.test(w) ? a + w.toUpperCase() : i && a === ' ' && /^(a|an|and|at|for|in|of|on|or|the|to)$/.test(w) ? m : a + w[0].toUpperCase() + w.slice(1));
   let xAt, xmas;   // (worked out once a minute)
   // the day it is in the UK, 2026-12-25: an hour on from Greenwich between the last Sundays of March and October. (The browser's own date tools take
   // a slower computer a tenth of a second to get ready, so nothing on the way to the first page asks for them)
@@ -109,7 +111,7 @@
   }
   // on phones, which don't have the menu, Tenner's Instagram is pinned above the bar on every page
   document.querySelector('.tabs[aria-label="Pages"]')?.insertAdjacentHTML('beforebegin', `<a class="btn ig" href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>`);
-  window.tnFrame = { back, ico, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, bell, me, wall, tally, named, still, aboutPics, alike, charts };
+  window.tnFrame = { back, ico, esc, curl, unshout, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, bell, me, wall, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {

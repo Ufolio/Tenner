@@ -55,7 +55,7 @@
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
   <style>@view-transition{navigation:auto}</style><script>/* coming from another of Tenner's pages, that one stays up until this one is drawn. Any other way in, what's here shows as it arrives */
   if(document.referrer.indexOf(location.origin+"/")===0){var x=document.createElement("link");x.rel="expect";x.href="#drawn";x.blocking="render";document.head.appendChild(x)}</script>
-  <link rel="stylesheet" href="tenner.css?v=4.0.0-b16">
+  <link rel="stylesheet" href="tenner.css?v=4.0.0-b17">
 </head>
 <body>
   <div class="app" id="app">
@@ -72,14 +72,14 @@
   <script>/* Home's shape, until it's drawn */
   if(tnHome)document.getElementById("main").innerHTML='<main class="home" data-k="home"><section class="hero gh"></section></main>',tnEarly()</script>
   <noscript><style>.side,.tabs,.top{display:none}</style><p style="padding:24px">Turn on JavaScript for the whole of Tenner: every service’s charts, what’s new and where to watch.</p></noscript>
-  <script src="links.js?v=4.0.0-b16"></script>
-  <script src="store.js?v=4.0.0-b16"></script>
-  <script src="frame.js?v=4.0.0-b16"></script>
-  <script src="bell.js?v=4.0.0-b16"></script>
+  <script src="links.js?v=4.0.0-b17"></script>
+  <script src="store.js?v=4.0.0-b17"></script>
+  <script src="frame.js?v=4.0.0-b17"></script>
+  <script src="bell.js?v=4.0.0-b17"></script>
   <script>/* the menu goes up now, before the page's own script is here */
   try{if(!location.search&&!document.querySelector(".side").innerHTML)document.querySelector(".side").innerHTML=tnFrame.side((location.hash.slice(1)||"home").split("/")[0].replace(/^collections?$/,"browse"))}catch(e){}</script>
-  <script src="search.js?v=4.0.0-b16"></script>
-  <script src="tenner.js?v=4.0.0-b16"></script>
+  <script src="search.js?v=4.0.0-b17"></script>
+  <script src="tenner.js?v=4.0.0-b17"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

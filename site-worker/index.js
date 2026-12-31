@@ -3,7 +3,7 @@
 // the accounts service, and its old address, which older profile photos and pages still open use
 const API = 'https://api.tenner.stream https://tenner-api.danseacroft.workers.dev';
 const GOOGLE = 'https://accounts.google.com/gsi/';   // Google's button is on the account page only
-const VERSION = '4.0.0-b16';   // the same as the pages' own (?v=)
+const VERSION = '4.0.0-b17';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -44,7 +44,7 @@ function chartPage(html, k, d) {
 
 // what's new on one service (tenner.stream/new-on-netflix), for Google and anyone without scripts. tenner.js draws the real page
 const ukDay = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/London' }), DAY = 864e5, nice = (d, o) => new Date(`${d}T12:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', ...o });
-const listed = (d, k) => (Array.isArray(d?.items) ? d.items : []).filter((x) => x?.title && !x.un && /^\d{4}-\d\d-\d\d$/.test(x.date) && Date.parse(`${x.date}T12:00Z`) && (!k || x.service === k));
+const listed = (d, k) => (Array.isArray(d?.items) ? d.items : []).filter((x) => x?.title && !x.un && !(x.gu && x.date <= ukDay()) && /^\d{4}-\d\d-\d\d$/.test(x.date) && Date.parse(`${x.date}T12:00Z`) && (!k || x.service === k));
 const part = (x) => x.type === 'movie' ? 'Film' : x.season > 1 ? `Season ${x.season}` : x.season === 1 ? 'New series' : 'Show';
 function newPage(html, k, d) {
   const n = k === 'free' ? 'New and Free to Watch' : `New on ${CHARTS[k]} UK`, today = ukDay(), noon = Date.parse(`${today}T12:00Z`), mon = ukDay(noon - (new Date(noon).getUTCDay() + 6) % 7 * DAY), at = Date.parse(`${mon}T12:00Z`), l = listed(d, k).sort((a, b) => a.date < b.date ? -1 : 1), url = `https://tenner.stream/new-on-${k}`;

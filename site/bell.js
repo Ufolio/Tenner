@@ -12,7 +12,8 @@
   const has = () => { const d = st.obj(KEY); if (!Array.isArray(d.list)) return null; d.list = d.list.filter((x) => x && typeof x === 'object'); return d; }, on = () => !!A.user() && !A.locked() && !!has(), kids = () => st.get('tenner-lock') === '1',
     shown = () => [...(on() ? has().list : []), ...lag(), ...heard()].filter((x) => !kids() || !x.k).sort((a, b) => b.at - a.at), news = () => shown().filter((x) => !x.read).length;   // (Family Mode: a title might be an 18, so none are said)
   // Catch Up's: a show you've fallen behind with, worked out by tenner.js on this device
-  const lag = () => { const l = A.user() && !A.locked() ? st.obj('tenner-behind').list : []; return (Array.isArray(l) ? l : []).filter((x) => /^c-/.test(x?.id) && ![].concat(st.obj(TOLD).off || []).includes(x.id)).map((x) => ({ ...x, kind: 'catch', read: [].concat(st.obj(TOLD).seen || []).includes(x.id) })); };
+  const lag = () => { const l = A.user() && !A.locked() ? st.obj('tenner-behind').list : []; return (Array.isArray(l) ? l : []).filter((x) => /^c-/.test(x?.id) && x.at > st.prefs.get().laggone && ![].concat(st.obj(TOLD).off || []).includes(x.id)).map((x) => ({ ...x, kind: 'catch', read: x.at <= st.prefs.get().lagtold || [].concat(st.obj(TOLD).seen || []).includes(x.id) })); };
+  const settle = (n) => { const t = Math.max(0, ...lag().map((x) => x.at)); if (t > st.prefs.get()[n]) st.prefs.set(n, t); };   // (kept with your settings, so the other devices know)
   const calm = () => F.still(), DAY = 864e5, day0 = (t) => new Date(t).setHours(0, 0, 0, 0);
 
   // ---------- the bell. Each page's header has one for a phone (frame.js); computers have this one, over whatever the page puts there ----------
@@ -52,7 +53,7 @@
   const row = (x) => {
     const id = esc(x.id), name = esc(x.title), on = opts === String(x.id);
     return `<li class="${x.read ? '' : 'un'}" data-n="${id}"><button type="button" class="bl-t" data-do="show" data-id="${id}">${face0(x)}<span><b>${name}${x.read ? '' : '<span class="sr">, new</span>'}</b><span class="ln">${esc(x.line)}</span><time datetime="${new Date(x.at).toISOString()}">${when(x.at)}</time></span></button><button type="button" class="btn sq bl-d" data-do="opts" data-id="${id}" aria-expanded="${on}" aria-label="Options: ${name}">${I.dots}</button>
-<div class="bl-m${on ? ' open' : ''}"${on ? '' : ' inert'}><div><div class="acts">${x.read ? '' : btn(x, 'seen', 'Mark as Read')}${answers(x) || (x.kind === 'done' ? '' : btn(x, 'drop', 'Remove'))}</div></div></div></li>`;
+<div class="bl-m${on ? ' open' : ''}"${on ? '' : ' inert'}><div><div class="acts">${x.read ? '' : btn(x, 'seen', 'Mark as Read')}${answers(x) || btn(x, 'drop', 'Remove')}</div></div></div></li>`;
   };
   // opened, in the same panel: a picture across the top, all of what it says (with More, if that's a lot) and its buttons
   const whole = (x) => {
@@ -156,10 +157,10 @@
   const sent = (c) => { turn++; going++; return c.finally(() => { going--; turn++; if (again && !going && !busy) { again = false; load(); } }); }, send = (body) => sent(A.call('POST', '/me/bell', body)), failed = (e, was) => { note = e.status && e.status !== 404 ? `${e.message}.` : e.status ? 'That one has already gone.' : 'No connection, so that wasn’t saved. Try again.'; const said = note; if (was && has()) keep({ ...has(), list: was.list, looks: was.looks }); return load().then(() => { note = said; draw(); }); };
   const newest = () => Math.max(0, ...heard().map((x) => x.at));
   const caught = () => { badge(); if (box.matches(':popover-open')) draw(); };
-  const read = (id) => { if (/^c-/.test(id)) { mark('seen', id); caught(); return; } if (/^n-/.test(id)) { mark('seen', id); if (heard().every((x) => x.read)) tell('told', newest()); caught(); return; } id = +id; if (!has()?.list.some((x) => x.id === id && !x.read)) return; change((l) => l.map((x) => (x.id === id ? { ...x, read: true } : x))); send({ read: [id] }).catch(() => {}); };
+  const read = (id) => { if (/^c-/.test(id)) { mark('seen', id); if (lag().every((x) => x.read)) settle('lagtold'); caught(); return; } if (/^n-/.test(id)) { mark('seen', id); if (heard().every((x) => x.read)) tell('told', newest()); caught(); return; } id = +id; if (!has()?.list.some((x) => x.id === id && !x.read)) return; change((l) => l.map((x) => (x.id === id ? { ...x, read: true } : x))); send({ read: [id] }).catch(() => {}); };
   const ACTS = {
-    read() { tell('told', newest()); if (!kids()) lag().forEach((x) => mark('seen', x.id)); caught(); if (!on()) return; const l = has().list.filter((x) => !kids() || !x.k), ids = new Set(l.map((x) => x.id)); change((x) => x.map((y) => (ids.has(y.id) ? { ...y, read: true } : y))); return send(kids() ? { read: [...ids] } : { read: true, to: has().top }); },
-    clear() { tell('ungone', newest()); if (!kids()) lag().forEach((x) => mark('off', x.id)); caught(); if (!on()) return; const ids = new Set(shown().filter((x) => !/^(signin|news|catch)$/.test(x.kind)).map((x) => x.id)); change((x) => x.filter((y) => !ids.has(y.id))); return ids.size ? send({ gone: [...ids] }).then(() => load()) : null; },   // (a sign-in nobody's answered for stays)
+    read() { tell('told', newest()); if (!kids()) { lag().forEach((x) => mark('seen', x.id)); settle('lagtold'); } caught(); if (!on()) return; const l = has().list.filter((x) => !kids() || !x.k), ids = new Set(l.map((x) => x.id)); change((x) => x.map((y) => (ids.has(y.id) ? { ...y, read: true } : y))); return send(kids() ? { read: [...ids] } : { read: true, to: has().top }); },
+    clear() { tell('ungone', newest()); if (!kids()) { settle('laggone'); lag().forEach((x) => mark('off', x.id)); } caught(); if (!on()) return; const ids = new Set(shown().filter((x) => !/^(signin|news|catch)$/.test(x.kind)).map((x) => x.id)); change((x) => x.filter((y) => !ids.has(y.id))); return ids.size ? send({ gone: [...ids] }).then(() => load()) : null; },   // (a sign-in nobody's answered for stays)
     set() { note = ''; turnTo('set', 1); box.focus({ preventScroll: true }); if (A.token()) A.call('GET', '/me/looks').then((d) => { const h = has(); if (h && Number.isInteger(d.looks)) keep({ ...h, looks: d.looks }); }, () => {}); }, back() { note = ''; const was = face === 'one' && one; turnTo('list', -1); ([...pane.querySelectorAll('.bl-t')].find((x) => x.dataset.id === was) || box).focus({ preventScroll: true }); },
     show(id) { note = ''; one = id; opts = ''; trail = shown().filter((x) => !only || !x.read).map((x) => String(x.id)); turnTo('one', 1); box.focus({ preventScroll: true }); read(id); }, step(id) { step(+id); }, seen(id) { opts = ''; read(id); draw(); },
     only(v) { only = !!v; opts = ''; note = ''; draw(); },
@@ -172,7 +173,7 @@
     noweek() { st.prefs.set('weekly', ''); const l = st.obj('tenner-behind').list, left = (Array.isArray(l) ? l : []).filter((x) => !/^c-new-/.test(x?.id)); st.put('tenner-behind', left.length ? JSON.stringify({ list: left }) : null); badge(); draw(); },
     forget() { const d = has(); if (d) keep({ ...d, looks: 0 }); return sent(A.call('DELETE', '/me/looks')); },
     want(id) { change((l) => l.map((x) => (x.id === id ? { ...x, ask: false, read: true } : x))); note = 'Done. You’ll hear from us on the day.'; draw(); return send({ id, act: 'want' }); },
-    no(id) { const k = has()?.list.find((x) => x.id === id)?.k; change((l) => l.filter((x) => x.k !== k)); note = 'Fair enough. We won’t mention it again.'; draw(); return send({ id, act: 'no' }); },
+    no(id) { const k = has()?.list.find((x) => x.id === id)?.k; change((l) => l.filter((x) => x.k !== k)); note = 'Fair enough. We won’t mention it here again.'; draw(); return send({ id, act: 'no' }); },
     me(id) { change((l) => l.filter((x) => x.id !== id)); note = 'Good. Just checking.'; draw(); return send({ id, act: 'me' }); },
     notme(id) { return send({ id, act: 'notme' }).then((d) => change((l) => l.map((x) => (x.id === id ? { ...x, kind: 'done', read: true, line: d.line } : x)))); },
   };

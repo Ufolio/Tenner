@@ -837,7 +837,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
     items[k] = Object.fromEntries(Object.entries({
       la: newKeys.has(k) ? (type === 'movie' ? d.release_date || 0 : d.last_episode_to_air?.air_date ? [d.last_episode_to_air.air_date, d.last_episode_to_air.season_number] : 0) : undefined,   // the newest episode out, or a film's day (0: none): see really()
       cn: newKeys.has(k) && type === 'movie' ? (d.release_dates?.results || []).find((r) => r.iso_3166_1 === REGION)?.release_dates?.filter((r) => r.type === 2 || r.type === 3).map((r) => r.release_date.slice(0, 10)).sort().at(-1) : undefined,   // its day in UK cinemas
-      nx: uk.nx, dl: uk.dl, us: uk.us,   // dl: how many days after America's date it gets here (uk-day.mjs). us: only America's date is known
+      nx: uk.nx, dl: uk.dl, us: uk.us, ap: uk.ap,   // dl: how many days after America's date it gets here (uk-day.mjs). us: only America's date is known
       sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
       sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,   // which seasons those are, when some are empty
       lo: type === 'tv' && d.last_episode_to_air ? ((l, e) => { const i = l.findIndex((s) => s.season_number === e.season_number); return i < 0 ? undefined : [i + 1, e.episode_number]; })((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0), d.last_episode_to_air) : undefined,   // the last episode out, its season by its place in sz: a season only announced has a number of episodes too

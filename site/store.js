@@ -6,7 +6,9 @@
   const API = 'https://api.tenner.stream';
   const mem = {};   // a browser that won't keep anything: choices last until the page is closed
   const get = (k) => { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } };
-  const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { try { localStorage.length; } catch { mem[k] = v; } return false; } };
+  // the alerts' own script can't read what's kept here, so whether Family Mode is on is left where it can (sw.js)
+  const family = (on) => { try { caches.open('tenner-family-v1').then((c) => (on ? c.put('family', new Response('1')) : c.delete('family'))).catch(() => {}); } catch {} };
+  const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); if (k === 'tenner-lock') family(v === '1'); return true; } catch { try { localStorage.length; } catch { mem[k] = v; } return false; } };
   const obj = (k) => { try { const x = JSON.parse(get(k) || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch { return {}; } };
   const arr = (k) => { try { const x = JSON.parse(get(k) || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
   // the big lists are read many times in one drawing: each is only taken apart again once it's changed. For looking at, never for changing
@@ -93,7 +95,7 @@
   // signed out, a choice is only this device's: it never outranks the ones your account already has
   const mark = (...of) => { if (get('tenner-session')) sync.edit((s) => { for (const f of of) s[f] = stamp(s[f]); }); };
   const services = { get: () => arr('tenner-services'), set(l) { put('tenner-services', l.length ? JSON.stringify(l) : null); mark('sat'); say('tn:mine'); }, fill(l) { put('tenner-services', JSON.stringify(l)); sync.edit((s) => { s.sat = (s.sat || 0) + 1; }); say('tn:mine'); } };
-  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, alprice: true, quiet: 'off', nlist: true, nseen: true, nlook: true, nours: true, settled: false, kind: '', told: 0, ungone: 0, less: '', plan: '', weekly: '' };
+  const DEF = { moves: true, ratings: true, trailers: 'here', no18: false, digest: false, spoil: false, seenoff: true, again: 0, alarr: true, alep: true, alleave: true, alprice: true, quiet: 'off', nlist: true, nseen: true, nlook: true, nours: true, settled: false, kind: '', told: 0, ungone: 0, lagtold: 0, laggone: 0, less: '', plan: '', weekly: '' };
   const prefs = {
     get: () => { const o = obj('tenner-settings'), p = { ...DEF }; for (const k in DEF) if (typeof o[k] === typeof DEF[k]) p[k] = o[k]; return p; },
     set(k, v, worked) { put('tenner-settings', JSON.stringify({ ...prefs.get(), [k]: v })); if (get('tenner-session')) sync.edit((s) => { if (worked) { s.pt = { ...s.pt, [k]: (s.pt[k] || 0) + 1 }; return; } const t = stamp(Math.max(s.pt[k] || 0, s.pfat)); s.pt = { ...s.pt, [k]: t }; s.pfat = t; if (k === 'digest') s.dat = stamp(s.dat); }); say('tn:prefs'); },
@@ -272,5 +274,6 @@
   const read = () => { if (!document.hidden) navigator.clearAppBadge?.().catch(() => {}); }; read(); document.addEventListener('visibilitychange', read);
   if (installed()) navigator.serviceWorker?.ready.then(async (r) => { if (r.periodicSync && (await navigator.permissions?.query({ name: 'periodic-background-sync' }).catch(() => null))?.state === 'granted') await r.periodicSync.register('tenner-charts', { minInterval: 36e5 }); }).catch(() => {});
 
+  family(get('tenner-lock') === '1');
   window.tnStore = { API, get, put, obj, saved, seen, hidden, notes, stars, swipes, progress, services, prefs, account, alerts };
 })();

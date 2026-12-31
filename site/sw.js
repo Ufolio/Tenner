@@ -4,7 +4,7 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-4.0.0-b16', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-4.0.0-b17', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2', FAMILY = 'tenner-family-v1';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://api.tenner.stream';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -27,7 +27,7 @@ self.addEventListener('install', (e) => {
     }).then(() => Promise.race([freshData(), new Promise((r) => setTimeout(r, 8000))])).then(carry).then(() => self.skipWaiting()));   // 'reload': past the browser's cache, so this version's own files
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => ![SHELL, IMGS, FONTS, API, KEEP].includes(k)).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => ![SHELL, IMGS, FONTS, API, KEEP, FAMILY].includes(k)).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 // the hourly data, each file on its own (one that's missing never stops the rest), kept under its plain address
@@ -140,7 +140,11 @@ self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data?.json() || {}; } catch { d = { title: 'Tenner', body: e.data?.text() || '' }; }
   // the morning's alert carries how many Watchlist shows have a new episode today: the Home Screen icon shows it too
   if (Number.isInteger(d.badge) && self.navigator.setAppBadge) self.navigator.setAppBadge(d.badge).catch(() => {});
-  e.waitUntil(self.registration.showNotification(d.title || 'Tenner', { body: d.body || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || 'tenner', data: { url: d.url || '/' } }));
+  // with Family Mode on (store.js says so) no title's named: an alert still has to be shown, or the browser takes the permission away
+  e.waitUntil(caches.open(FAMILY).then((c) => c.match('family')).catch(() => null).then((on) => {
+    if (on) d = { tag: d.tag, title: 'Something From Your Watchlist', body: 'Open Tenner to see what it is.', url: '/#watchlist' };
+    return self.registration.showNotification(d.title || 'Tenner', { body: d.body || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || 'tenner', renotify: true, data: { url: d.url || '/' } });
+  }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

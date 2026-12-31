@@ -2,7 +2,7 @@
 // with / or Command K. The main site gives it its own titles (tnFind.source, in tenner.js); the pages of their own read the
 // same hourly files here. Its glass is one shape, drawn from a few springs: see pour()
 (() => {
-  const st = window.tnStore, { API } = st, { esc, curl, I, still } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', app = document.querySelector('.app');
+  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, still } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', app = document.querySelector('.app');
   const ODD = { æ: 'ae', Æ: 'ae', ø: 'o', Ø: 'o', ı: 'i' }, plainly = (s) => /^[ -~]*$/.test(s) ? s : s.replace(/[¼-¾⅐-⅞]/g, ' $&').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[æÆøØı]/g, (c) => ODD[c]);   // (most names have no accents to take off. Alien³ is alien3)
   const fold = (s) => plainly(String(s || '')).toLowerCase().replace(/&/g, ' and ').replace(/['’‘]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   // the short names people use, when that's all that's typed
@@ -78,14 +78,14 @@
   function files() {
     const T = new Map(), get = (n) => fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }).then((r) => r.ok ? r.json() : null).catch(() => null), day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), today = day.format(new Date()), l = (x) => Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [];
     const put = (k, x) => { const t = T.get(k); if (!t) T.set(k, { k, type: k[0] === 'm' ? 'movie' : 'tv', s: [], ...x }); else for (const f in x) if (x[f] && !(Array.isArray(x[f]) ? t[f]?.length : t[f])) t[f] = x[f]; return T.get(k); };
-    const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: curl(String(x.title || '')), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
+    const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: unshout(curl(String(x.title || ''))), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
     let sets = [], hot = [], fresh = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid, rated = null;   // rated: the titles whose UK rating has been looked for (when it matters)
     const rules = () => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } };   // (read again now and then, not for every title)
     const rate = async () => { asOf = 0; rules(); if (rated || !(lock || no18)) return; const all = Object.entries((await get('titles'))?.items || {}); if (!all.length) return; rated = new Set(all.map(([k]) => k)); for (const [k, x] of all) if (T.has(k)) T.get(k).c ||= x?.c; };
     const self = {
       size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets, ready: () => ready, busy: () => began === 2 && !full,   // busy: every title is still on its way
       ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && (t.c ? /^R?18$/.test(t.c) : !rated?.has(t.k))) && (!lock || t.c === 'U' || t.c === 'PG'); },
-      take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: curl(String(x.title || '')), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
+      take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: unshout(curl(String(x.title || ''))), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
       tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
       start() {
         if (began) { if (ready) rate().then(find.fresh, () => {}); return; } began = 1;   // (Family Mode may have been turned on since)
@@ -99,7 +99,7 @@
         if (began > 1) return; began = 2; get('all').then(async (d) => { const n = d?.t?.length; if (!n || !['n', 'd', 'i', 's', 'c'].every((f) => d[f]?.length === n) || !Array.isArray(d.ck) || !Array.isArray(d.sk)) { began = 3; setTimeout(() => { began = 1; }, 15e3); find.fresh(); return; }   // (asked for again in a while)
           const on = new Map(); let at = performance.now();
           for (let i = 0; i < n; i++) { if (i % 64 === 63 && performance.now() - at > 8) { await new Promise((r) => setTimeout(r)); at = performance.now(); }   // a little at a time, so typing never sticks
-            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: curl(String(d.n[i] || '')), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; t.v = +d.v?.[i] || 0; t.r ||= (+d.r?.[i] || 0) / 10; sameName(t.title); } full = true; find.fresh(); });
+            const id = d.t[i], b = d.s[i], t = put((id < 0 ? 't' : 'm') + Math.abs(id), { title: unshout(curl(String(d.n[i] || ''))), year: +String(d.d[i] || '').slice(0, 4) || null, img: `/${d.i[i]}${String(d.i[i]).includes('.') ? '' : '.jpg'}` }); t.c = d.ck[d.c[i]] || ''; if (!on.has(b)) on.set(b, d.sk.filter((x, j) => b & 1 << j)); t.s = on.get(b); t.pop = 1 - i / n; t.v = +d.v?.[i] || 0; t.r ||= (+d.r?.[i] || 0) / 10; sameName(t.title); } full = true; find.fresh(); });
       },
       all: (q, k) => { try { sessionStorage.setItem('tenner-found', k === 'tv' || k === 'movie' ? k : ''); } catch { /* storage off */ } location.href = `./#q=${encodeURIComponent(q)}`; },
     };
@@ -197,7 +197,7 @@
 
   // ---------- opening and closing ----------
   // On a phone it's a step of its own, so Back closes it and leaves you on the page. The step remembers what you'd looked for (find), so coming back to it, or a reload, brings it back
-  let held = ''; const hold = () => { if (small.matches && !history.state?.find) history.pushState({ ...history.state, n: (history.state?.n || 0) + 1, find: {} }, ''); held = history.state?.find ? location.href : ''; };
+  let held = ''; const hold = () => { if ((small.matches || !find.source) && !history.state?.find) history.pushState({ ...history.state, n: (history.state?.n || 0) + 1, find: {} }, ''); held = history.state?.find ? location.href : ''; };
   const from = (f) => ({ q: '', tab: '', x: 0, y: 0, ...f, n: history.state.n, at: location.href }), back = () => { const f = history.state?.find; if (f && !el?.open) { came = from(f); again(); } };
   const mark = () => { if (held) history.replaceState({ ...history.state, find: { q, tab, y: box.scrollTop, x: box.scrollLeft } }, ''); }, keep = () => { came = { n: history.state?.n || 0, at: location.href, q, tab, y: box.scrollTop, x: box.scrollLeft }; mark(); held = ''; };
   addEventListener('popstate', (e) => { const f = history.state?.find, at = held; held = ''; if (f) { came = from(f); if (!el) setTimeout(back); } else if (at === location.href) { e.stopImmediatePropagation(); find.shut(); } });   // (first to hear of it: the page under it hasn't changed)
@@ -241,5 +241,5 @@
   function end() { clearTimeout(closing); cancelAnimationFrame(tick); tick = 0; el.close(); if (went) { went = false; if (!document.querySelector('dialog[open]')) app.querySelector('.body')?.focus({ preventScroll: true }); } document.documentElement.classList.remove('finding'); going = false; opening = false; el.classList.remove('bye'); clearTimeout(typing); }
 
   addEventListener('click', (e) => { const b = e.target.closest?.('[data-find]'); if (b && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); open(b.dataset.find); } });
-  addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if ((k === 'k' && mod) || (k === '/' && !mod && (going || !e.target.closest?.('input,textarea,select')))) { if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; e.preventDefault(); open(); } });
+  addEventListener('keydown', (e) => { const mod = e.metaKey || e.ctrlKey, k = e.key?.toLowerCase(); if ((k === 'k' && mod) || (k === '/' && !mod && (going || !e.target.closest?.('input:not([type=range]),textarea,select')))) { if (document.querySelector('dialog[open]:not(.seek)') || app.classList.contains('way-in')) return; e.preventDefault(); open(); } });
 })();
