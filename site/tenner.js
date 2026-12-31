@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b12';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b13';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1891,7 +1891,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     month(v, e) { if (e?.getAttribute?.('aria-disabled')) return; const m = $('.cl-g', body).dataset.k.slice(2); s.cal = +v ? iso(Date.parse(`${m}-15T12:00Z`) + v * 30 * DAY).slice(0, 7) : today(); if (+v) s.cal = due().map((x) => x.date).sort().find((d) => d.startsWith(s.cal) && (d >= today() || v < 0)) || s.cal; draw(); place(); },
     len(v) { s.len = +v; draw(); }, pair() { bills.shift(); draw(); },
     both() { const x = bills[0]; if (!x) return; const l = [x.a, x.b]; if (!st.account.token()) { signIn({ saves: l.map((k) => asSaved(T.get(k))) }); return; } keepAll(l.map((k) => asSaved(T.get(k))), !l.every((k) => st.saved.has(k))); },
-    weekly(k) { if (!st.account.token()) { signIn({ weekly: k }); return; } const l = weekly(), on = !l.includes(k); st.prefs.set('weekly', (on ? [...l, k] : l.filter((x) => x !== k)).join()); if (weekly().includes(k) !== on) { say(FULL); return; } remember(); tellBehind(catching()); draw(); say(on ? `Every Monday, the bell will tell you what’s ${k === 'free' ? 'new and free' : `new on ${NAME[k]}`}` : 'Weekly reminder off'); },
+    weekly(k) { if (!st.account.token()) { signIn({ weekly: k }); return; } const l = weekly(), on = !l.includes(k); st.prefs.set('weekly', (on ? [...l, k] : l.filter((x) => x !== k)).join()); if (String(st.prefs.get().weekly).split(',').includes(k) !== on) { say(FULL); return; } remember(); tellBehind(catching()); draw(); say(on ? `Every Monday, the bell will tell you what’s ${k === 'free' ? 'new and free' : `new on ${NAME[k]}`}` : 'Weekly reminder off'); },
     shareNew(k) { share({ title: newOn(k), url: `https://tenner.stream/new-on-${k}` }); },
     ord(v) { soften(() => { s.ord = v; now(); place(); }); }, tick(k) { A.seen(k); },
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); unspin(); }, wl(v) { s.wl = v; draw(); place(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
