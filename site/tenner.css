@@ -69,16 +69,16 @@ background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 74%,tr
 /* the services on: their logos tucked behind one another beside the button, fanning out under the pointer or at a tap. Only transforms move */
 .svcs{position:relative;flex:1;align-self:stretch;min-width:0;container-type:inline-size;pointer-events:none;--w:34px;--at:0px}
 .app .svc{position:absolute;left:0;top:calc(50% - var(--w)/2);width:var(--w);height:var(--w);border-radius:22.5%;z-index:calc(9 - var(--i));pointer-events:auto;--step:min(var(--w) + 7px,(100cqw - var(--w))/max(1,var(--n) - 1));transform:translateX(calc(var(--at) + var(--i)*10px));transition:transform .5s var(--fan)}
-.app .svcs:is(.spread,:has(:focus-visible)) .svc{transform:translateX(calc(var(--i)*var(--step)))}
-@media(hover:hover){.svcs:hover{pointer-events:auto}.app .svcs:hover .svc{transform:translateX(calc(var(--i)*var(--step)))}.svc:hover img{transform:scale(1.1)}}
-.svc img{width:100%;height:100%;transition:transform .3s var(--fan)}.svc:active img{transform:scale(.92)}
+.app .svcs.spread .svc{transform:translateX(calc(var(--i)*var(--step)))}
+@media(hover:hover){.svcs:hover{pointer-events:auto}.app .svcs:hover .svc{transform:translateX(calc(var(--i)*var(--step)))}}
 .svc img,.ico{display:block;border-radius:22.5%;object-fit:cover;box-shadow:0 0 0 .5px rgba(128,128,128,.55)}
+.svc img{width:100%;height:100%;transition:filter .25s ease}.svc.off img{filter:grayscale(1) brightness(.42)}
 .svcs .svc img{box-shadow:0 0 0 .5px rgba(255,255,255,.3),1px 0 5px rgba(0,0,0,.5)}
 .app .svb{width:142px;flex:none;text-align:left;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.app .svm{position:fixed;inset:var(--my) auto auto var(--mx);width:276px;max-height:calc(100dvh - var(--my) - 16px);margin:0;border:0;padding:6px;overflow:auto;scrollbar-width:none}.svm:not(.x)::backdrop{background:none}
+.app .svm{position:fixed;inset:var(--my) auto auto var(--mx);width:min(324px,100vw - 32px);max-height:calc(100dvh - var(--my) - 16px);margin:0;border:0;padding:8px;overflow:auto;scrollbar-width:none}.svm:not(.x)::backdrop{background:none}
 @supports not selector(:popover-open){.svm{display:none}.app .svb{pointer-events:none;background-image:none}}
-.svr{display:flex;align-items:center;border-top:1px solid var(--sep)}.app .svm button{height:40px}.app .svm .svn{flex:1;gap:12px;font-weight:500}.svm img{width:26px;height:26px;border-radius:22.5%}.svn span{margin-left:auto;color:var(--accink);font-size:13px;font-weight:400}.svn i{margin-left:auto;display:flex;color:var(--accink)}.svn i svg{width:18px;height:18px}
-.app .svm .svw{flex:none;width:54px;padding:0 8px;justify-content:flex-end}.app .svm .svn:is(:hover,:focus-visible){background:var(--ctl)}.app .svm .svw:is(:hover,:focus-visible){background:none}.app .svm button:focus-visible{outline:var(--ring);outline-offset:-3px}
+.svr{display:flex;align-items:center}.svm>*+*{margin-top:4px}.app .svm>*{border-radius:var(--r);background:rgba(255,255,255,.08)}.app .menu.svm button{height:44px}.app .svm .svn{flex:1;gap:12px;padding:0 8px;font-size:15px;font-weight:500}.svm img{width:28px;height:28px;border-radius:22.5%}.svn span{margin-left:auto;color:var(--accink);font-size:14px;font-weight:400}.svn i{margin-left:auto;display:flex;color:var(--accink)}.svn i svg{width:18px;height:18px}
+.app .svm .svw{flex:none;width:58px;padding:0 10px;justify-content:flex-end}.app .svm .svn:is(:hover,:focus-visible){background:rgba(255,255,255,.12)}.app .svm .svw:is(:hover,:focus-visible){background:none}.app .svm button:focus-visible{outline:var(--ring);outline-offset:-3px}
 /* off: small and grey, so its titles are plainly out */
 .app .word[aria-pressed=true]{box-shadow:0 0 0 2px var(--win),0 0 0 4px var(--acc)}
 .end{margin-left:auto;display:flex;gap:8px;align-items:center}
@@ -190,7 +190,7 @@ main{animation:arrive .22s ease-out}@keyframes arrive{from{opacity:.45}}.shelf{a
 .mob{display:flex;align-items:center;gap:4px;padding:8px 8px 0 16px}.app .mob .brand{margin-right:auto;padding:0;font-size:17px}
 .app .mob .btn{width:44px;height:44px;background:none}
 .tool{height:68px;gap:0;padding:0 8px 8px 0}.end{display:none}.tool>.seg{margin:0 4px 0 auto}.app .tool>.pop{flex:0 1 132px;width:auto;min-width:0;margin:0 8px 0 16px}.app .page.one{padding-top:4px}
-.app .tool>.svb{flex:none;width:142px;margin:0 8px 0 16px;transition:opacity .2s ease}.tool{position:relative}.svcs{position:absolute;inset:0 16px 8px;--w:36px;--at:154px}.app .svm button{height:46px}.svc:after{content:"";position:absolute;inset:-5px -3px}
+.app .tool>.svb{flex:none;width:142px;margin:0 8px 0 16px;transition:opacity .2s ease}.tool{position:relative}.svcs{position:absolute;inset:0 16px 8px;--w:36px;--at:154px}.app .svr .svn{padding-right:0}
 .tool:has(.spread)>:not(.svcs){opacity:0;pointer-events:none}.tool:has(.svcs)>.flt-b{margin-left:auto}
 .app .pop,.app .btn{height:36px;font-size:14px}.app .seg{gap:8px;font-size:14px}.app .seg button{padding:0 10px}.app .btn.sq:not(.mob *){width:36px}.app .pop{max-width:none}
 .page{padding:16px 16px 32px}.page>*+*{margin-top:32px}
@@ -367,7 +367,7 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .tool{gap:16px}.app .end .pop{width:128px}
 }
 /* Fingers need bigger targets than a mouse */
-@media(min-width:761px) and (pointer:coarse){.app{--sg:40px}.app .seg button{padding:0 12px}.app .pop,.app .btn,.app .link,.app .in{height:40px}.app .btn.sq{width:40px}.app .svm button{height:44px}.app .nav :is(a,.out,.fam-m){height:44px}.app .menu button{height:44px}.menu{top:44px}.menu.up{bottom:44px}.app .dots button{height:40px}.hues button{position:relative}.hues button:after{content:"";position:absolute;inset:-9px 0}.app .foot-note>a{min-height:40px;display:inline-flex;align-items:center}}
+@media(min-width:761px) and (pointer:coarse){.app{--sg:40px}.app .seg button{padding:0 12px}.app .pop,.app .btn,.app .link,.app .in{height:40px}.app .btn.sq{width:40px}.app .nav :is(a,.out,.fam-m){height:44px}.app .menu button{height:44px}.menu{top:44px}.menu.up{bottom:44px}.app .dots button{height:40px}.hues button{position:relative}.hues button:after{content:"";position:absolute;inset:-9px 0}.app .foot-note>a{min-height:40px;display:inline-flex;align-items:center}}
 @media(max-width:960px) and (max-height:480px){.app .ten-l[data-one] .svs{display:none}}
 @media(max-width:300px){.hd,.opts{flex-wrap:wrap}}
 @media(min-width:1101px) and (max-width:1199px) and (pointer:coarse){.app .end .pop{width:128px}}
@@ -858,6 +858,8 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
    A dialog dims the page behind it; --un undoes that under the glass, so it's as bright as the strip */
 .app{--glass:color-mix(in srgb,var(--win) 48%,transparent);--dimmed:rgba(0,0,0,.45);--bright:1.82;--glasslink:#a9d2ff}
 .app :is(.ask,.sheet,.whos>.sh,.fi,.menu,.toast,.nudge,.tip,.peek){--un:1;background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un));backdrop-filter:blur(30px) saturate(1.8) brightness(var(--un))}
+/* the services list is lighter glass, so the picture shines through: grey enough to read as frost on black, and bright pictures are turned down behind the words */
+.app .menu.svm{background:rgba(66,66,72,.44);-webkit-backdrop-filter:blur(20px) saturate(2) brightness(.7);backdrop-filter:blur(20px) saturate(2) brightness(.7)}
 .app .menu,.app .menu button{color:var(--ink)}
 .app :is(.ask,.sheet,.whos>.sh,.fi){--un:var(--bright)}.app :is(.ask,.sheet,.whos,.seek)::backdrop{background:var(--dimmed)}
 .app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.nudge,.tip,.peek){--accink:var(--glasslink);--dim:color-mix(in srgb,var(--ink) 74%,transparent);--grp:color-mix(in srgb,var(--ink) 7%,transparent)}
