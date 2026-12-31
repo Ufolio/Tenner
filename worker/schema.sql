@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS verified (   -- email addresses whose owners clicked 
   user_id TEXT NOT NULL,
   at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS verified_user ON verified(user_id);
 CREATE TABLE IF NOT EXISTS verifies (   -- "Confirm your email" links, for a day each
   token TEXT PRIMARY KEY,               -- a hash of the token in the link
   user_id TEXT NOT NULL,

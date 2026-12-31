@@ -22,7 +22,7 @@
     out: svg('<path d="M11 5.500V4a1.500 1.500 0 0 0-1.500-1.500h-5A1.500 1.500 0 0 0 3 4v10a1.500 1.500 0 0 0 1.500 1.500h5A1.500 1.500 0 0 0 11 14v-1.500M7.500 9H16M13.500 6.500 16 9l-2.500 2.500"/>'),
     shield: svg('<path d="M9 2.500l5.500 2v4c0 3.600-2.300 6-5.500 7.200C5.800 14.500 3.500 12.100 3.500 8.500v-4z"/><path d="M9 6.300v3M9 11.600v.1"/>'), bell: svg('<path d="M9 2.500c2.700 0 4.200 2 4.200 4.600 0 2.800 1.300 3.500 1.300 5.200h-11c0-1.700 1.300-2.400 1.300-5.200C4.800 4.500 6.300 2.500 9 2.500zM7.500 15h3"/>'), data: svg('<path d="M9 2.500v8M5.800 7.500L9 10.700l3.200-3.200M3 12v3h12v-3"/>'), key: svg('<circle cx="7" cy="5.200" r="2.800"/><path d="M1.800 15c.3-3 2.400-4.800 5.200-4.800 1 0 1.900.2 2.700.7"/><circle cx="13.500" cy="9.800" r="2"/><path d="M13.500 11.800v4.400M13.500 14.300h1.600"/>'), x: svg('<path d="M5 5l8 8M13 5l-8 8"/>', 16),
     down: svg('<path d="M5.500 10V3h7a1.600 1.600 0 0 1 1.600 1.300l.9 4A1.600 1.600 0 0 1 13.400 10.200H10l.5 3.100c.2 1-.4 1.700-1.200 1.700L5.500 10zM5.500 3h-3v7h3"/>', 16), loved: svg('<path fill="currentColor" d="M9 15S2.500 11.300 2.500 6.900A3.400 3.400 0 0 1 9 5.500a3.400 3.400 0 0 1 6.500 1.400C15.500 11.300 9 15 9 15z"/>', 16),
-    heart: svg('<path d="M9 15S2.500 11.300 2.500 6.900A3.400 3.400 0 0 1 9 5.500a3.400 3.400 0 0 1 6.500 1.400C15.500 11.300 9 15 9 15z"/>', 16), cup: svg('<path d="M5.500 2.500h7v5a3.500 3.500 0 0 1-7 0zM5.500 4H3v1.200a2.500 2.500 0 0 0 2.700 2.500M12.500 4H15v1.200a2.500 2.500 0 0 1-2.700 2.500M9 11v4M6 15.500h6"/>', 20),
+    star: svg('<path fill="currentColor" d="M9 1.900l2.150 4.450 4.900.65-3.580 3.400.89 4.860L9 12.900l-4.360 2.360.89-4.860L1.950 7l4.900-.65z"/>', 18), heart: svg('<path d="M9 15S2.500 11.300 2.500 6.900A3.400 3.400 0 0 1 9 5.500a3.400 3.400 0 0 1 6.500 1.400C15.500 11.300 9 15 9 15z"/>', 16), cup: svg('<path d="M5.500 2.500h7v5a3.500 3.500 0 0 1-7 0zM5.500 4H3v1.200a2.500 2.500 0 0 0 2.700 2.500M12.500 4H15v1.200a2.500 2.500 0 0 1-2.700 2.500M9 11v4M6 15.500h6"/>', 20),
     family: svg('<circle cx="6.500" cy="5.300" r="2.600"/><path d="M1.800 15.200c.2-3.600 1.900-5.300 4.700-5.300 1.200 0 2.200.3 3 .9"/><circle cx="12.900" cy="9.600" r="1.800"/><path d="M9.600 15.200c.2-2.100 1.400-3.200 3.300-3.200s3.100 1.100 3.300 3.200"/>'),
     insta: svg('<rect x="2.500" y="2.500" width="13" height="13" rx="3.800"/><circle cx="9" cy="9" r="3.100"/><path d="M12.600 5.400v.01"/>'),
     eye: svg('<path d="M1.800 9S4.400 4 9 4s7.200 5 7.200 5-2.600 5-7.200 5S1.800 9 1.800 9z"/><circle cx="9" cy="9" r="2.200"/>'), shut: svg('<path d="M1.800 9S4.400 4 9 4s7.200 5 7.200 5-2.600 5-7.200 5S1.800 9 1.800 9z"/><circle cx="9" cy="9" r="2.200"/><path d="M3 15.500L15 2.500"/>'),
@@ -96,9 +96,10 @@
   }
   // titles like this one, best first, out of pool: the ones TMDB's members liked as well (also: their keys), then the closest in kind, of the same sort and about the same age
   const kinds = (t) => new Set(t.g.flatMap((g) => g.split(/ & | and /)).map((g) => g === 'Science Fiction' ? 'Sci-Fi' : g));
-  function alike(me, pool, also = []) {
+  // (said: what else is known of each, added to its score)
+  function alike(me, pool, also = [], said = () => 0) {
     const mine = kinds(me), at = new Map(also.map((k, i) => [k, i])), need = Math.min(2, mine.size), out = [];
-    for (const t of pool) { if (t.k === me.k) continue; const g = kinds(t), n = [...g].filter((x) => mine.has(x)).length, i = at.get(t.k); if (i === undefined && (n < need || !(t.r >= 6.5))) continue; out.push([t, (i === undefined ? 0 : 60 - i) + n * 14 / (mine.size + g.size - n) + (t.type === me.type ? 2 : 0) + (+t.r || 5) - Math.min(3, Math.abs((t.year || 2000) - (me.year || 2000)) / 12)]); }
+    for (const t of pool) { if (t.k === me.k) continue; const g = kinds(t), n = [...g].filter((x) => mine.has(x)).length, i = at.get(t.k); if (i === undefined && (n < need || !(t.r >= 6.5))) continue; out.push([t, (i === undefined ? 0 : 60 - i) + n * 14 / (mine.size + g.size - n) + (t.type === me.type ? 2 : 0) + (+t.r || 5) + said(t.k) - Math.min(3, Math.abs((t.year || 2000) - (me.year || 2000)) / 12)]); }
     return out.sort((a, b) => b[1] - a[1]).map(([t]) => t);
   }
   // the charts, for the pages of their own: with Family Mode on, only what's rated U or PG

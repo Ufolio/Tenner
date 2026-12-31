@@ -79,12 +79,12 @@ background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 74%,tr
 .app .svm{position:fixed;inset:var(--my) auto auto var(--mx);width:min(324px,100vw - 32px);max-height:calc(100dvh - var(--my) - 16px);margin:0;border:0;padding:8px;overflow:auto;scrollbar-width:none}.svm:not(.x)::backdrop{background:none}
 /* it grows out of its button with a little spring, its rows a moment apart, and folds back into it */
 .app .svm{animation:none;opacity:0;transform:translateY(-8px) scale(.94);transform-origin:40px 0;pointer-events:none;transition:opacity .2s ease,transform .22s ease-in,display .22s allow-discrete,overlay .22s allow-discrete}
-.app .svm:popover-open{opacity:1;transform:none;pointer-events:auto;transition:opacity .2s ease,transform .5s var(--fan),display .5s allow-discrete,overlay .5s allow-discrete}
+.app .svm:popover-open{opacity:1;transform:none;pointer-events:auto;transition:opacity .07s linear,transform .5s var(--fan),display .5s allow-discrete,overlay .5s allow-discrete}
 @starting-style{.app .svm:popover-open{opacity:0;transform:translateY(-8px) scale(.94)}}
 .svm:popover-open>*{animation:tile .5s var(--fan) calc(var(--i,0)*22ms) backwards}@keyframes tile{from{opacity:0;transform:translateY(-14px)}}
 .svm .sw{transition:background-color .3s ease}.svm .sw:after{transition:transform .42s var(--fan)}.svn i,.svo span{transition:opacity .25s ease,background-color .15s ease}.svo:disabled span,.svn[aria-pressed=false] i{opacity:0}
 @supports not selector(:popover-open){.svm{display:none}.app .pop.svb{pointer-events:none;background-image:none}}
-.svr{display:flex;align-items:center}.svm>*+*{margin-top:4px}.app .svm>*{border-radius:var(--r);background:rgba(255,255,255,.08)}.app .menu.svm button{height:44px}span.svn{display:flex;align-items:center;min-width:0}.app .svm .svn{flex:1;gap:12px;padding:0 8px;font-size:15px;font-weight:500}
+.svr{display:flex;align-items:center}.svm>*+*{margin-top:4px}.app .svm>*{border-radius:var(--r);background:rgba(255,255,255,.07)}.app .menu.svm button{height:44px}span.svn{display:flex;align-items:center;min-width:0}.app .svm .svn{flex:1;gap:12px;padding:0 8px;font-size:15px;font-weight:500}
 .app .svm .svo{flex:none;width:auto;padding:0}.app .svm .svo:is(*,:hover,:focus-visible){background:none}.svo span{padding:5px 10px;border-radius:var(--r);color:var(--accink);font-size:14px;line-height:18px}@media(hover:hover){.svo:not(:disabled):hover span{background:rgba(255,255,255,.2)}}.svo:active span{background:rgba(255,255,255,.28)}
 .svm img{width:28px;height:28px;border-radius:22.5%}.svn i{margin-left:auto;display:flex;color:var(--accink)}.svn i svg{width:18px;height:18px}
 .app .svm .svw{flex:none;width:58px;padding:0 10px;justify-content:flex-end}.app .svm button.svn:is(:hover,:focus-visible){background:rgba(255,255,255,.12)}.app .svm .svw:is(:hover,:focus-visible){background:none}.app .svm button:focus-visible{outline:var(--ring);outline-offset:-3px}
@@ -841,7 +841,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .app{--glass:color-mix(in srgb,var(--win) 48%,transparent);--glasslink:#a9d2ff}
 .app :is(.ask,.sheet,.whos>.sh,.fi,.menu,.toast,.nudge,.tip,.peek){background:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}
 /* the services list is lighter glass, so the picture shines through: grey enough to read as frost on black, and bright pictures are turned down behind the words */
-.app .menu.svm{background:rgba(66,66,72,.44);-webkit-backdrop-filter:blur(20px) saturate(2) brightness(.7);backdrop-filter:blur(20px) saturate(2) brightness(.7)}
+.app .menu.svm{-webkit-backdrop-filter:blur(32px) saturate(2.4) brightness(.55);backdrop-filter:blur(32px) saturate(2.4) brightness(.55);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .5 0 0 0 -.12'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E"),linear-gradient(165deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 38%,rgba(255,255,255,.09)),rgba(48,48,58,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 0 0 1px rgba(255,255,255,.13),0 24px 70px rgba(0,0,0,.6)}   /* frosted: a fine grain and light along its top edge, so it's still glass where the page behind is black */
 .app .menu,.app .menu button{color:var(--ink)}
 .app :is(.ask,.sheet,.whos>.sh,.fi){-webkit-backdrop-filter:blur(30px) saturate(1.8) brightness(1.82);backdrop-filter:blur(30px) saturate(1.8) brightness(1.82)}.app :is(.ask,.sheet,.whos,.seek)::backdrop{background:rgba(0,0,0,.45)}
 .app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.nudge,.tip,.peek){--accink:var(--glasslink);--dim:color-mix(in srgb,var(--ink) 74%,transparent);--grp:color-mix(in srgb,var(--ink) 7%,transparent)}
@@ -996,3 +996,12 @@ transform:scale(.06);opacity:0;transform-origin:calc(100% - var(--bo,16px)) -24p
 @media(max-width:360px){.app .top .tool:has(.fam) .svb{width:104px}.app .tool:has(.fam) .svcs{--at:112px}}
 
 @media(max-width:349px){.app .hd:has([data-a=mode]) h1{font-size:25px}}
+/* your rating, once you've watched it: five stars under a title's buttons, filling up to the one you press. The same one again takes it off */
+.rate{display:flex;align-items:center;align-self:flex-start;width:max-content;max-width:100%;height:36px;padding:0 6px 0 14px;border-radius:var(--r);background:rgba(255,255,255,.16);font-size:14px;font-weight:500;color:var(--ink);animation:rate-in .5s var(--fan)}@keyframes rate-in{from{opacity:0;transform:translateY(-10px) scale(.97)}}
+.rate>div{display:flex;margin-left:8px}.app .rate button{display:grid;place-items:center;width:30px;height:36px;padding:0;border:0;background:none;color:rgba(255,255,255,.42);cursor:pointer;transition:color .22s ease calc(var(--i)*28ms)}.rate svg{width:20px;height:20px;transition:transform .42s var(--fan) calc(var(--i)*28ms)}
+.app .rate .on{color:#ffd60a}.rate .on svg{transform:scale(1.12)}.app .rate button:active svg{transform:scale(.84);transition-delay:0s}.app .rate button:focus-visible{outline:var(--ring);outline-offset:-4px;border-radius:var(--r)}
+@media(hover:hover){.app .rate div:hover button{color:rgba(255,255,255,.42);transition-delay:0s}.app .rate div button:is(:hover,:has(~button:hover)){color:#ffe666}}
+.my{color:#ffd60a;letter-spacing:1px;white-space:nowrap}.my i{font-style:normal;color:rgba(255,255,255,.34)}
+@media(max-width:760px){.app .deep .hero .rate{grid-area:4/1;z-index:1;align-self:auto;width:auto;height:44px;justify-content:space-between;padding:0 4px 0 14px;font-size:15px}.app .rate button{width:44px;height:44px}.rate svg{width:22px;height:22px}.deep .hero:has(.rate) .tline{grid-area:5/1}.deep .hero:has(.rate) .blurb{grid-area:6/1}.deep .hero:has(.rate) .link{grid-area:7/1}.deep .hero:has(.rate) .pins{grid-area:8/1}}
+@media(max-width:350px){.app .deep .hero .rate{padding-left:12px;font-size:14px;white-space:nowrap}.rate>div{margin-left:4px}.app .rate button{width:38px}}
+@media(prefers-reduced-motion:reduce){.rate{animation:none}.app .rate button,.rate svg{transition:none}}.app.still .rate{animation:none}.app.still .rate :is(button,svg){transition:none}

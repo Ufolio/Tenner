@@ -75,6 +75,14 @@
       const ok = put('tenner-stars', JSON.stringify(m)); say('tn:saved'); return ok ? on : null;
     },
   };
+  // your ratings, from 1 to 5, of what you've watched: { k: [n, when] }, 0 once it's been taken off
+  const rates = {
+    map: () => look('tenner-rates'), get: (k) => rates.map()[k]?.[0] || 0,
+    set(k, n) {
+      const m = obj('tenner-rates'), old = Date.now() - MONTHS; m[k] = [n, stamp(m[k]?.[1])]; for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
+      if (Object.values(m).filter((v) => v?.[0]).length > 3000) return false; const ok = put('tenner-rates', JSON.stringify(m)); say('tn:marks'); return ok;
+    },
+  };
   const swipes = {
     map: () => obj('tenner-swipes'),
     save(m) { const ks = Object.keys(m); if (ks.length > 1500) ks.sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - 1500).forEach((k) => delete m[k]); put('tenner-swipes', JSON.stringify(m)); say('tn:swiped'); },
@@ -163,13 +171,13 @@
     },
     wipe() {
       clearTimeout(timer);
-      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-alike', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes', 'tenner-before-all', 'tenner-place', 'tenner-bell', 'tenner-tonight', 'tenner-behind'].forEach((k) => put(k, null));
+      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-rates', 'tenner-others', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-alike', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes', 'tenner-before-all', 'tenner-place', 'tenner-bell', 'tenner-tonight', 'tenner-behind'].forEach((k) => put(k, null));
       if (get('tenner-told')) { const t = obj('tenner-told'); for (const n of ['seen', 'off']) t[n] = (Array.isArray(t[n]) ? t[n] : []).filter((x) => /^n-/.test(x)); put('tenner-told', JSON.stringify(t)); }   // (what's been read of Tenner's own news stays: the rest was yours)
       KINDS.forEach(say);
     },
     local() {
       const s = sync.get();
-      return { watchlist: saved.all(), removed: s.removed, progress: progress.all(), pat: s.pat, stars: stars.map(), swipes: swipes.map(), services: services.get(), sat: s.sat, settings: prefs.get(), pfat: s.pfat, pt: s.pt, dat: s.dat, base: s.base, seen: seen.map(), hidden: hidden.map(), notes: notes.map() };
+      return { watchlist: saved.all(), removed: s.removed, progress: progress.all(), pat: s.pat, stars: stars.map(), rates: rates.map(), swipes: swipes.map(), services: services.get(), sat: s.sat, settings: prefs.get(), pfat: s.pfat, pt: s.pt, dat: s.dat, base: s.base, seen: seen.map(), hidden: hidden.map(), notes: notes.map() };
     },
     // send what's here, get back both sides merged; anything changed here meanwhile goes round again
     sync() {
@@ -194,7 +202,7 @@
     const was = JSON.stringify(account.local()); quiet = true;
     put('tenner-watchlist', JSON.stringify(d.watchlist || [])); put('tenner-progress', JSON.stringify(d.progress || {})); put('tenner-stars', JSON.stringify(d.stars || {}));
     if (d.swipes) put('tenner-swipes', JSON.stringify(d.swipes));
-    for (const n of ['seen', 'hidden', 'notes']) if (d[n]) put(`tenner-${n}`, JSON.stringify(d[n]));
+    for (const n of ['seen', 'hidden', 'notes', 'rates']) if (d[n]) put(`tenner-${n}`, JSON.stringify(d[n]));
     put('tenner-services', d.services?.length ? JSON.stringify(d.services) : null);
     if (d.settings && Object.keys(d.settings).length) put('tenner-settings', JSON.stringify({ ...DEF, ...d.settings }));
     put('tenner-sync', JSON.stringify({ removed: d.removed || {}, pat: d.pat || {}, sat: d.sat || 0, pfat: d.pfat || 0, pt: d.pt || {}, dat: d.dat || 0, base: { less: d.settings?.less || '', weekly: d.settings?.weekly || '' } }));
@@ -208,7 +216,7 @@
   const parting = () => {
     if (!owed || !get(SES) || leaving || account.locked()) return;
     const l = account.local(), from = +get(SENT) || 0, some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => (Array.isArray(v) ? v[1] : v) >= from)), pat = some(l.pat);
-    const data = { ...l, watchlist: l.watchlist.filter((x) => (x.at || 0) >= from || moved.has(x.k)), removed: some(l.removed), pat, progress: Object.fromEntries(Object.keys(pat).map((k) => [k, l.progress[k] || null])), ...Object.fromEntries(['stars', 'swipes', 'seen', 'hidden', 'notes'].map((n) => [n, some(l[n])])) };
+    const data = { ...l, watchlist: l.watchlist.filter((x) => (x.at || 0) >= from || moved.has(x.k)), removed: some(l.removed), pat, progress: Object.fromEntries(Object.keys(pat).map((k) => [k, l.progress[k] || null])), ...Object.fromEntries(['stars', 'rates', 'swipes', 'seen', 'hidden', 'notes'].map((n) => [n, some(l[n])])) };
     const said = JSON.stringify({ data }); if (said === parted) return; parted = said;   // (hidden and then closed: once is enough)
     fetch(`${API}/me/data`, { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` }, body: said }).catch(() => { parted = ''; });
   };
@@ -243,7 +251,7 @@
   document.addEventListener('visibilitychange', check); setInterval(check, 3e5);
   // another window changed something
   addEventListener('storage', (e) => {
-    const n = { 'tenner-watchlist': 'tn:saved', 'tenner-progress': 'tn:saved', 'tenner-stars': 'tn:saved', 'tenner-swipes': 'tn:swiped', 'tenner-services': 'tn:mine', 'tenner-settings': 'tn:prefs', 'tenner-seen': 'tn:marks', 'tenner-hidden': 'tn:marks', 'tenner-notes': 'tn:marks', 'tenner-session': 'tn:account', 'tenner-held': 'tn:locked', 'tenner-account': 'tn:account' }[e.key];
+    const n = { 'tenner-watchlist': 'tn:saved', 'tenner-progress': 'tn:saved', 'tenner-stars': 'tn:saved', 'tenner-rates': 'tn:marks', 'tenner-swipes': 'tn:swiped', 'tenner-services': 'tn:mine', 'tenner-settings': 'tn:prefs', 'tenner-seen': 'tn:marks', 'tenner-hidden': 'tn:marks', 'tenner-notes': 'tn:marks', 'tenner-session': 'tn:account', 'tenner-held': 'tn:locked', 'tenner-account': 'tn:account' }[e.key];
     if (n) { owed = true; quiet = true; say(n); quiet = false; }   // signing out here sends that window's changes too
   });
 
@@ -276,5 +284,5 @@
   if (installed()) navigator.serviceWorker?.ready.then(async (r) => { if (r.periodicSync && (await navigator.permissions?.query({ name: 'periodic-background-sync' }).catch(() => null))?.state === 'granted') await r.periodicSync.register('tenner-charts', { minInterval: 36e5 }); }).catch(() => {});
 
   family(get('tenner-lock') === '1');
-  window.tnStore = { API, get, put, obj, saved, seen, hidden, notes, stars, swipes, progress, services, prefs, account, alerts };
+  window.tnStore = { API, get, put, obj, look, saved, seen, hidden, notes, stars, rates, swipes, progress, services, prefs, account, alerts };
 })();
