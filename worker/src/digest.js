@@ -88,7 +88,7 @@ async function build(env, u, d, fresh, week, day, room) {
     if (e?.nx && e.nx[0] >= day && e.nx[0] < end) eps.push({ k: x.k, line: `${e.title || x.title}: season ${e.nx[1]}, episode ${e.nx[2]}, ${e.us ? `${when(usDay(e.nx[0]))} in the US (the UK may be later)` : when(e.nx[0])}`, at: e.us ? usDay(e.nx[0]) : e.nx[0] });
   }
   eps.sort((a, b) => a.at.localeCompare(b.at));
-  const arrived = (fresh?.items || []).filter((x) => x.id && !x.un && want.has(key(x)) && x.date >= since && x.date < day)
+  const arrived = (fresh?.items || []).filter((x) => x.id && !x.un && !x.gu && want.has(key(x)) && x.date >= since && x.date < day)
     .map((x) => ({ k: key(x), line: `${x.title}${x.season > 1 ? ` season ${x.season}` : ''}, now ${onIt(x.service)}` }));
   const leaving = (fresh?.leaving || []).filter((x) => x.id && want.has(key(x)) && x.date >= day && x.date < end)
     .map((x) => ({ k: key(x), line: `${leaves(x)} ${when(x.date).replace(/^[A-Z]/, 'on $&')}` }));

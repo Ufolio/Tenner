@@ -5,7 +5,7 @@
 import { createRequire } from 'node:module';
 const need = createRequire(import.meta.url); let kit; try { kit = need('playwright-core'); } catch { kit = need('playwright'); }
 const SITE = (process.argv[2] || 'https://tenner.stream').replace(/\/$/, ''), WIDE = [1920, 1440, 1280, 1180, 1101, 1024, 960, 911, 880, 834, 800, 761], SLIM = [760, 600, 430, 390, 360, 320];
-const PAGES = ['/', '/#new', '/#top10', '/#top10/disney/films', '/#top10/netflix/shows', '/#tonight', '/#browse', '/#browse/drama', '/?t=m603', '/?t=t66732', '/?p=6384', '/about.html', '/contact.html', '/account.html', '/legal.html'];
+const PAGES = ['/', '/#new', '/#new/netflix', '/#calendar', '/#collection/star-wars-in-order', '/#top10', '/#top10/disney/films', '/#top10/netflix/shows', '/#tonight', '/#browse', '/#browse/drama', '/?t=m603', '/?t=t66732', '/?p=6384', '/about.html', '/contact.html', '/account.html', '/legal.html'];
 const wrong = new Map(), say = (what, where) => wrong.set(what, [...(wrong.get(what) || []), where]);
 const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost' } : undefined;
 const chrome = await kit.chromium.launch({ proxy, executablePath: process.env.CHROME || undefined });

@@ -118,7 +118,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     // a full page of its own: frosted glass over a wall of posters, with nothing else to press but the way back
     $('.app').classList.add('way-in'); SET.behind($('.app'));
     putIn(f.mode, `<main class="way"><header>${brand}<button type="button" class="btn sq" data-a="shut" aria-label="Close" title="Close">${I.x}</button></header><section class="enter${set || f.mode === 'check' ? ' few' : ''}"><h1 tabindex="-1"${f.mode === 'check' ? ' aria-describedby="say"' : ''}>${T[0]}</h1><p class="say" id="say">${esc(f.note || T[1])}</p>${form}${f.mode === 'in' && BETA ? '<p class="alt">Existing accounts only. <a class="link" href="https://tenner.stream/">Go to Tenner</a></p>' : f.mode === 'in' ? to('up', 'Create an Account', 'New to Tenner?') : up ? to('in', 'Sign In', 'Been here before?') : to('in', 'Back to Sign In')}</section></main>`);
-    f.note = ''; const g = $('.gbtn'); if (g && BETA) g.remove(); else if (g) google(g, () => {}, (e) => msg(says(e)));
+    f.note = ''; const g = $('.gbtn'); if (g) google(g, () => {}, (e) => msg(says(e)));
   }
   const wrong = (e, m) => { e.setAttribute('aria-invalid', 'true'); e.setAttribute('aria-describedby', 'msg'); msg(m); e.focus(); };   // marked till you type in it
   main.addEventListener('input', (e) => { if (e.target.ariaInvalid) { e.target.removeAttribute('aria-invalid'); e.target.removeAttribute('aria-describedby'); msg(''); } });

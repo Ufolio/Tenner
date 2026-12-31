@@ -51,7 +51,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
     if (typeof ep !== 'string' || ep.length > 1000 || !/^https:\/\//.test(ep) || !PUSH_HOSTS.test(host) || !/^B[\w-]{86}=?$/.test(sub.keys?.p256dh) || !/^[\w-]{22}(==)?$/.test(sub.keys?.auth) || !await encrypt(sub.keys, enc.encode('x')).catch(() => null)) return json({ error: 'Not a push address' }, 400, cors);
     let watch = [...new Set((Array.isArray(body.watch) ? body.watch : []).filter((k) => /^[mt]\d{1,9}$/.test(k)))].slice(0, 500);
     if (env.DB && await over(env, `pa:${caller(req)}`, 300, 36e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
-    if (env.DB && !await sessionUser(req, env)) return json({ error: 'Signed out' }, 401, cors);
+    const me = env.DB && await sessionUser(req, env); if (env.DB && !me) return json({ error: 'Signed out' }, 401, cors);
     const id = `sub:${await sha(ep)}`, old = await env.PUSH.get(id, 'json');
     if (!old && env.DB) {   // a new device: a few a day from one connection, and only an address its push service answers to
       if (await over(env, `ps:${caller(req)}`, 20, 864e5) || await over(env, `pp:${network(req)}`, 60, 864e5)) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
@@ -62,7 +62,7 @@ export async function pushRoute(req, env, ctx, url, json, cors) {
     if (acct === 'no') return json({ error: 'Something went wrong. Try again' }, 500, cors);   // (never kept without whose it is, or it couldn't be found to delete)
     if (acct) watch = acct.watch;
     const entry = { sub: { endpoint: ep, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, watch, ...(acct ? { al: acct.al } : {}) }, same = ['sub', 'watch', 'al'].every((k) => JSON.stringify(old?.[k]) === JSON.stringify(entry[k]));
-    if (!same && env.DB && await alertsFull(env, caller(req))) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
+    if (!same && env.DB && await alertsFull(env, me.id, caller(req))) return json({ error: 'That’s a lot of tries. Wait a while, then try again' }, 429, cors);
     if (!same) await env.PUSH.put(id, JSON.stringify({ ...entry, seen: old?.seen || [], at: Date.now() }));
     if (env.DB) await linkAlerts(req, env, id).catch(() => {});   // (a save on another device at that moment may have found nothing kept yet, and let it go)
     if (env.DB && req.headers.get('authorization') && !await stillLinked(env, id)) return json({ error: 'Signed out' }, 401, cors);
@@ -82,22 +82,28 @@ export const quietNow = (q, hour = ukNow().hour) => !!q && (q[0] > q[1] ? hour >
 
 // ---------- the hourly run ----------
 export async function pushRun(env, force = false) {
-  if (!ready(env)) return;
+  if (!ready(env) || (!force && ukNow().hour < 8)) return;   // nothing lands before 8, and nobody wants to be woken
   const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) });
   if (!r.ok) return;
   const fresh = await r.json();
+  const joined = await fetch(`${DATA}/data/arrived.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null), dated = new Set((fresh.items || []).map((x) => `${x.type[0]}${x.id}`));
+  fresh.items = [...(fresh.items || []), ...(joined?.items || []).filter((x) => x.sure && !dated.has(x.k)).flatMap((x) => x.on.map((s) => ({ title: x.t, type: x.k[0] === 'm' ? 'movie' : 'tv', id: +x.k.slice(1), service: s, date: new Date(Date.parse(x.d) + 864e5).toISOString().slice(0, 10) })))];
   const { today, arrived } = landed(fresh), list = [today, ...arrived.map((x) => `${tagOf(x)}:${x.date}`)].join('|');
   if (!force && (await env.PUSH.get('meta:new')) === list) return;   // everyone's been told about all of these
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
   await env.PUSH.put('meta:trying-new', today);   // if nothing can be written down, nobody's told: they'd be told again every hour
-  let left = false; for (let i = 0; i < ids.length; i += 10) left = await sendBatch(env, ids.slice(i, i + 10), today, arrived) || left;
+  // a run is only allowed so much (50 requests, 1,000 looks at the store), and the morning's alerts need some: a few hundred devices at a time, carrying on from the last
+  const was = await env.PUSH.get('meta:new-at', 'json'), on = was?.list === list ? was : { list, at: '', left: false }, todo = ids.sort().filter((x) => x > on.at), room = { n: 20 };
+  let left = on.left, i = 0; for (; i < todo.length && i < 300 && room.n > 0; i += 10) left = await sendBatch(env, todo.slice(i, i + 10), today, arrived, room) || left;
+  if (i < todo.length) { await env.PUSH.put('meta:new-at', JSON.stringify({ list, at: todo[i - 1], left })); return; }
+  await env.PUSH.put('meta:new-at', JSON.stringify({ list, at: '', left: false }));
   if (!left) await env.PUSH.put('meta:new', list);   // someone who couldn't be told, or whose quiet hours held it back, is tried again next hour (nobody's told twice)
 }
 const tagOf = (x) => `${x.type[0]}${x.id}:${x.season || 0}:${x.service}`;   // told once for each service it arrives on
 function landed(fresh) {
   const { day: today, hour } = ukNow(), back = (n) => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10), last = hour < 8 ? back(1) : today, since = back(3);   // (the day's own titles land in the morning, not at midnight)
-  return { today, arrived: (fresh.items || []).filter((x) => x.id && !x.un && x.date <= last && x.date >= since) };
+  return { today, arrived: (fresh.items || []).filter((x) => x.id && !x.un && !x.gu && x.date <= last && x.date >= since) };
 }
 // ---------- the morning run (once a day, from 9am UK time) ----------
 // New episodes out today of the shows on each Watchlist (TMDB's next episode, looked up once a day per show and shared by
@@ -124,15 +130,17 @@ export async function pushMorning(env, force = false) {
   const r = await fetch(`${DATA}/data/new.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }), fresh = r.ok ? await r.json().catch(() => ({})) : {};   // no answer at all: the next hour tries again
   if (!r.ok && hour < 12) return;
   if ((await env.PUSH.get('meta:drops', 'json').catch(() => null))?.day !== day) await priceDrops(env, day).catch(() => {});
+  const priced = hour >= 12 || (await env.PUSH.get('meta:drops', 'json').catch(() => null))?.day === day;
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
   await env.PUSH.put('meta:trying', day);   // if nothing can be written down, nobody's told: they'd be told again every hour
-  await openBook(env); const was = new Set(force ? [] : book.done), left = ids.filter((x) => !was.has(x));
+  await openBook(env); const was = new Set(force ? [] : book.done), left = ids.filter((x) => !was.has(x)).slice(0, 300), more = ids.length - was.size > 300;
   const long = [];   // whoever has a lot still to look up goes last, or one long Watchlist would use up every hour's requests
   let missed = false; for (let i = 0; i < left.length; i += 10) missed = await morningBatch(env, left.slice(i, i + 10), fresh, hour, long) || missed;
   if (long.length) missed = await morningBatch(env, long, fresh, hour) || missed;
+  if (!priced) { book.done = [...was]; missed = true; }   // the prices didn't come: nobody's finished with yet
   await saveBook(env);
-  if (!missed || hour >= LAST) await env.PUSH.put('meta:morning', day);   // something that couldn't be looked up or sent is tried again each hour until the evening (nobody's told twice)
+  if ((!missed && !more) || hour >= LAST) await env.PUSH.put('meta:morning', day);   // something that couldn't be looked up or sent is tried again each hour until the evening (nobody's told twice)
 }
 // Cheaper to rent or buy: the site's prices (data/prices.json: popular new films to buy or rent) against the
 // day before's (or the last seen, up to a week back). A drop of a tenth or more is kept for the day's batches (meta:drops); today's prices are remembered.
@@ -150,8 +158,8 @@ async function priceDrops(env, day) {
     }
   }
   for (const [k, p] of Object.entries(was)) for (const i of [0, 1]) { const at = p[i + 2] || Date.parse(day) - 864e5; if (p[i] && !now[k]?.[i] && Date.parse(day) - at < 7 * 864e5) { (now[k] ||= [0, 0, 0, 0])[i] = p[i]; now[k][i + 2] = at; } }
+  await env.PUSH.put('meta:drops', JSON.stringify({ day, drops }));   // (first: with the prices kept and these not, the day's drops would be lost)
   await env.PUSH.put('meta:prices', JSON.stringify(now));
-  await env.PUSH.put('meta:drops', JSON.stringify({ day, drops }));
 }
 // a film's name (for the cheaper-to-rent alerts), looked up once a week and shared through the edge cache
 async function filmName(env, id) {
@@ -204,6 +212,7 @@ async function morningBatch(env, ids, fresh, hour, long) {
       const e = await nextEpisode(env, k.slice(1)).catch(() => null);
       if (!e) bad = true;
       if (!e?.nx || e.nx[0] !== day) continue;
+      if ((fresh.items || []).some((x) => x.type === 'tv' && `t${x.id}` === k && x.season === e.nx[1] && x.date === day && seen.has(tagOf(x)))) continue;   // the season was announced this morning
       const tag = `e${k}:${e.nx[1]}:${e.nx[2]}`;
       if (!seen.has(tag)) hits.push({ tag, k, ep: 1, short: `${e.title} S${e.nx[1]} E${e.nx[2]}${e.fin ? ' (the finale)' : ''}`,
         title: e.us ? `New episode of ${e.title} in the US` : e.fin ? `The series finale of ${e.title} is out today` : `New episode of ${e.title} today`, body: e.us ? `Season ${e.nx[1]}, episode ${e.nx[2]}${e.fin ? ', the very last one,' : ''} has just been shown there. It may take longer to reach the UK.` : e.fin ? `Season ${e.nx[1]}, episode ${e.nx[2]}: the very last one.` : `Season ${e.nx[1]}, episode ${e.nx[2]} is out today.` });
@@ -227,7 +236,7 @@ async function morningBatch(env, ids, fresh, hour, long) {
   }
   return missed;
 }
-async function sendBatch(env, ids, today, arrived) {
+async function sendBatch(env, ids, today, arrived, room = { n: 1e9 }) {
   let left = false;
   for (const id of ids) {
     const s = await env.PUSH.get(id, 'json').catch(() => { left = true; return null; }); if (!s || !wants(s, 'a')) continue;
@@ -235,6 +244,7 @@ async function sendBatch(env, ids, today, arrived) {
     const hits = arrived.filter((x) => want.has(`${x.type === 'movie' ? 'm' : 't'}${x.id}`) && !seen.has(tagOf(x)) && !(today < '2027-01-05' && seen.has(`${x.type[0]}${x.id}:${x.season || 0}`)));   // (how it was remembered until the end of 2026)
     if (!hits.length) continue;
     if (quietNow(s.al?.quiet)) { left = true; continue; }   // quiet hours: told once they're over
+    room.n--;
     const what = (x) => `${x.title}${x.season ? ` season ${x.season}` : ''}`;
     const msg = hits.length === 1
       ? { title: `${what(hits[0])} is ${onIt(hits[0].service)}`, body: hits[0].season > 1 ? 'A new season from your Watchlist has landed.' : 'From your Watchlist, ready to watch now.', url: `/?t=${hits[0].type === 'movie' ? 'm' : 't'}${hits[0].id}` }

@@ -104,6 +104,7 @@
   // ---------- the account ----------
   const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here', UNSENT = 'tenner-unsent', LEFT = 'tenner-left', OWED = 'tenner-owed', SENT = 'tenner-sent';
   if (Date.now() - obj(LEFT).at > 2592e6) put(LEFT, null);   // kept a month at most, whoever comes back
+  if (!get(SES)) ['tenner-bell', 'tenner-behind', 'tenner-tonight', 'tenner-alike'].forEach((k) => get(k) && put(k, null));   // signed out by an older Tenner, which didn't know about these: they're not the next person's
   const brief = () => get(KEEP) === '0' && !!get(SES);   // signed in without "stay signed in": ends soon after the last window closes
   let beat = 0;
   const alive = () => {
