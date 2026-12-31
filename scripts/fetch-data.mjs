@@ -583,7 +583,13 @@ export function addMovement(data, prev, now = new Date()) {
   // the reference: nearest to 24 hours ago, or the oldest at least 3 hours old
   const past = Object.keys(h.hours).filter((k) => age(k) >= 3).sort();
   for (const [c, list] of Object.entries(charts)) {
-    const mine = past.filter((k) => h.hours[k][c]), ref = mine.filter((k) => age(k) >= 20).sort((a, b) => Math.abs(age(a) - 24) - Math.abs(age(b) - 24))[0] || mine[0], before = ref && h.hours[ref][c];
+    const mine = past.filter((k) => h.hours[k][c]), ref = mine.filter((k) => age(k) >= 20).sort((a, b) => Math.abs(age(a) - 24) - Math.abs(age(b) - 24))[0] || mine[0];
+    // a chart FlixPatrol dates is compared with its list for the day before, as that was left: its first list of a day is a draft, so 24 hours ago could be one that was put right later,
+    // and a list can turn up a day late. h.lists keeps each under its own date: { chart: { date: list } }. Two days old, and it's no longer today's news
+    const [sk, t] = c.split(':'), fl = src[c] === 'flix' && data.services.find((s) => s.key === sk)?.flix, on = fl && (fl.at?.[t] || fl.date);
+    const l = on ? (h.lists ||= {})[c] ||= Object.fromEntries(Object.entries(h.days).filter(([d, x]) => d < on && d >= (h.from[c] || '') && x[c]).map(([d, x]) => [d, x[c]])) : null;
+    if (l) { l[on] = snap[c]; for (const d of Object.keys(l).sort().slice(0, -4)) delete l[d]; } else delete h.lists?.[c];
+    const eve = l && age(on) < 48 && Object.keys(l).filter((d) => d < on).sort().at(-1), before = eve ? l[eve] : ref && h.hours[ref][c];
     list.forEach((it, i) => {
       delete it.mv; delete it.top;
       // (Netflix can list two seasons of a show: its second place is compared with its second place before)
