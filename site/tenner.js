@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.102.1';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '3.102.2';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1514,7 +1514,7 @@ ${all}</div>`;
     const bar = !(s.view === 'settings' || deep), slim = !/^(home|new|top10)$/.test(s.view); topEl.classList.toggle('slim', slim); app.classList.toggle('slimmed', slim); app.classList.toggle('tools', bar);   // (said on the page itself: a rule that looks inside the page for them is worked out again at every change to it)
     app.classList.toggle('decked', s.view === 'tonight' && s.mode === 'deck');
     const ttl = '<span class="tt" aria-hidden="true"></span>', titled = `${glider() ? ttl : ''}${glider() && s.view !== 'top10' ? ttl.replace('tt', 'tt se').repeat(2) : ''}`;
-    paint(topEl, `<div class="mob">${deep || one || s.view === 'collection' ? backOf : ''}${brandOf}${titled}${deep ? (it?.title ? endsOf(s.id) : '') : `${/^(home|new|settings)$/.test(s.view) ? '' : famOn() + (s.view === 'top10' ? '' : filtBtn())}${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${!bar ? '' : !small.matches && s.view === 'top10' ? notch() : `<div class="tool">${s.view === 'top10' ? `${which()}${showSeg()}${filtBtn()}` : !LOGOS() ? `${titled}<div class="end">${kindSeg()}</div>` : `${svcBar()}`}${LOGOS() ? `<div class="end">${kindSeg()}</div>${famOn()}${filtBtn()}` : ''}</div>`}`);
+    paint(topEl, `<div class="mob">${deep || one || s.view === 'collection' ? backOf : ''}${brandOf}${titled}${deep ? (it?.title ? endsOf(s.id) : '') : `${/^(home|new|settings)$/.test(s.view) ? '' : famOn() + (s.view === 'top10' ? '' : filtBtn())}${XMAS() ? `<a class="btn sq" href="#christmas" ${act('go', '#christmas')} aria-label="Christmas">${I.christmas}</a>` : ''}<button type="button" class="btn sq" data-find aria-label="Search" title="Search">${I.find}</button><a class="btn sq" href="#settings" ${act('go', '#settings')} aria-label="Settings">${I.gear}</a>`}${meOf(1)}</div>${!bar ? '' : !small.matches && s.view === 'top10' ? notch() : `<div class="tool">${s.view === 'top10' ? `${which()}${showSeg()}${filtBtn()}` : !LOGOS() ? `${titled}<div class="end">${kindSeg()}</div>` : `<div class="svx" data-k="svx">${svcBar()}</div>`}${LOGOS() ? `<div class="end">${kindSeg()}</div>${famOn()}${filtBtn()}` : ''}</div>`}`);
     const inside = $('.notch>div', topEl); if (inside && inside !== notchIn) { notchIn = inside; notchFits.disconnect(); notchFits.observe(notchIn); }
     const f = body.contains(document.activeElement) && document.activeElement !== body && document.activeElement;
     const tx = !calm() && drawnFor !== 'title' && layOn === s.view && $('.hero .tx:not(.bye)', body), off = tx && tx.dataset.k !== `tx-${h?.k}` && getComputedStyle(tx).opacity, main = body.firstElementChild;
@@ -1605,7 +1605,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   const heed = () => st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });   // whether this device's alerts are on: Remind Me and what saving says depend on it
   const toMenu = () => { if (s.view !== 'title') return; now(); $('[data-a=menu]', body)?.focus({ preventScroll: true }); };   // the choice you made has gone with its menu
   const toastIt = () => { const had = live.contains(document.activeElement); if (!s.toast) live.classList.remove('kept'); paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}${s.undo ? `<button type="button" class="und" ${act('undo')}>Undo</button>` : ''}</div>` : ''); if (had && !live.contains(document.activeElement)) toPage(); };   // (going again, it's drawn by itself: the page under it may be scrolling)
-  const say = (m, undo = null) => { clearTimeout(tt); s.toast = m; s.undo = undo; s.bye = false; draw(); tt = setTimeout(() => { s.bye = true; toastIt(); tt = setTimeout(() => { s.toast = ''; s.undo = null; s.bye = false; toastIt(); }, 240); }, undo ? 8000 : 2600); };
+  const say = (m, undo = null) => { tell(m, undo); draw(); }, tell = (m, undo = null) => { clearTimeout(tt); s.toast = m; s.undo = undo; s.bye = false; toastIt(); tt = setTimeout(() => { s.bye = true; toastIt(); tt = setTimeout(() => { s.toast = ''; s.undo = null; s.bye = false; toastIt(); }, 240); }, undo ? 8000 : 2600); };
   // Browse's genres on a phone: the chosen one's in sight on a page opened by a link or with Back, and again if the row's order changes as more titles arrive
   const inRow = () => { const p = small.matches && s.view === 'browse' && s.genre && $('.gen', body), b = p && $('[aria-pressed=true]', p), id = b && s.genre + b.offsetLeft; if (!b || p._id === id) return; p._id = id;
     const r = p.getBoundingClientRect(), x = b.getBoundingClientRect(); if (x.left < r.left || x.right > r.right) p.scrollLeft += x.left + x.width / 2 - r.left - r.width / 2; };
@@ -1620,24 +1620,29 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     const top = all[i] ? at(all[i][1]) : 1 / 0, was = top > (all[i]?.[0] ? body.clientHeight : from + 120) ? [] : [...all.slice(i), ...all.slice(0, i).reverse()].map(([n]) => n);   // the row you're on, then the ones after and before it: if it goes, the first of those still there takes its place
     return () => { const now = rows(), n = was.find((x) => now.has(x)), e = now.get(n); body.scrollTop = e ? body.scrollTop + at(e) - (e.matches('.shelf') ? top : Math.max(top, from + 16)) : y; lastY = body.scrollTop; }; };
   const refilter = () => { const stay = spot(); soften(() => { s.hero = 0; heroes = []; s.max = STEP; arm(); opening = body.scrollTop < 24; now(); stay(); unslide('.gen'); }, body.scrollTop < 300); unspin(); };
-  // the services at the top: one button that opens a list (a name is only that one, its switch adds it or takes it away), and beside it the logos, tucked behind one another like cards: the ones that are on in front, the ones that are off grey behind them.
+  // the services at the top: one button that opens a list (Only is just that one, its switch adds it or takes it away), and beside it the logos, tucked behind one another like cards: the ones that are on in front, the ones that are off grey behind them.
   // They're for looking at (the owner: the list is the only way to change what's on), and fan out under the pointer, or at a tap (s.fan)
   const svcBar = () => {
     const on = mine.length ? mine : SVCS(), off = SVCS().filter((k) => !on.includes(k)), all = !mine.length, one = on.length === 1;
     return `<button type="button" class="pop svb" data-k="svb" popovertarget="svm" aria-label="${all ? 'All Services' : list(on.map((k) => NAME[k]))}. Choose services">${all ? 'All Services' : one ? NAME[on[0]] : `${on.length} Services`}</button>
-<div class="menu svm" id="svm" popover data-k="svm" role="group" aria-label="Your streaming services"><button type="button" class="svn" data-k="all" ${act('allSvc')} aria-pressed="${all}"><img src="icon-96.png" alt="">All Services${all ? `<i>${I.tick}</i>` : ''}</button>${S.map(([k, n]) => `<div class="svr" data-k="${k}"><button type="button" class="svn" ${act('only', k)} aria-label="Only ${n}"><img src="${ico(k)}" alt="">${n}${one && on[0] === k ? '' : '<span>Only</span>'}</button><button type="button" class="svw" role="switch" aria-checked="${on.includes(k)}" ${act('svc', k)} aria-label="${n}"><span class="sw"></span></button></div>`).join('')}</div>
+<div class="menu svm" id="svm" popover data-k="svm" role="group" aria-label="Your streaming services"><button type="button" class="svn" data-k="all" ${act('allSvc')} aria-pressed="${all}"><img src="icon-96.png" alt="">All Services<i>${I.tick}</i></button>${S.map(([k, n], i) => `<div class="svr" data-k="${k}" style="--i:${i + 1}"><span class="svn"><img src="${ico(k)}" alt="">${n}</span><button type="button" class="svo" ${act('only', k)} aria-label="Only ${n}"${one && on[0] === k ? ' disabled' : ''}><span>Only</span></button><button type="button" class="svw" role="switch" aria-checked="${on.includes(k)}" ${act('svc', k)} aria-label="${n}"><span class="sw"></span></button></div>`).join('')}</div>
 <div class="svcs${s.fan ? ' spread' : ''}" data-k="svcs" ${act('spread')} role="img" aria-label="${all ? 'Every service is on' : `On: ${list(on.map((k) => NAME[k]))}. Off: ${list(off.map((k) => NAME[k]))}`}" style="--n:${S.length}">${[...on, ...off].map((k, i) => `<span class="svc${on.includes(k) ? '' : ' off'}" data-k="${k}" style="--i:${i}" title="${NAME[k]} is ${on.includes(k) ? 'on' : 'off'}"><img src="${ico(k)}" alt=""></span>`).join('')}</div>`;
+  };
+  // a change of services shows in the button, the list and the logos at once, and on the page once you've stopped pressing: drawing it all takes long enough to make the switch you've just pressed stick
+  let later = 0; const soon = () => {
+    const x = $('.svx', topEl); if (!x || s.sheet) { anew(); return; } x._h = ''; paint(x, svcBar()); const at = s.view; clearTimeout(later);
+    later = setTimeout(() => { later = 0; if (s.view === at) anew(); else draw(); }, $('#svm:popover-open', x) ? 450 : 260);
   };
   const anew = () => { if (/^(top10|title|settings)$/.test(s.view)) draw(); else refilter(); };   // Family Mode and Settings can be used on any page: these three aren't lists to keep a place in
   const share = async (o) => { if (navigator.share) { try { await navigator.share(o); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(o.url || o.text); say('Link copied'); } catch { say('Couldn’t copy the link'); } };
   const keepNote = (t, v) => { if (!st.notes.set(asSaved(t), v.slice(0, 280))) say(fullOf(st.notes)); };
-  const setMine = (l) => { const to = l.length === S.length ? [] : SVCS().filter((k) => l.includes(k)), kept = () => `${st.services.get()}` === `${to}`; st.services.set(to); remember(); if (!kept()) say(FULL); return kept(); };
+  let own = false; const setMine = (l) => { const to = l.length === S.length ? [] : SVCS().filter((k) => l.includes(k)), kept = () => `${st.services.get()}` === `${to}`; own = true; st.services.set(to); own = false; remember(); if (!kept()) say(FULL); return kept(); };
   // the services at the top are on or off for the whole of Tenner: off hides its titles, unless another one that's on has them too
   let tapped = ['', 0];
   function flip(k) {
     if (tapped[0] === k && Date.now() - tapped[1] < 500) return; tapped = [k, Date.now()];   // (a double tap is one)
     const was = mine, l = was.length ? was : SVCS(), off = l.includes(k); if (off && l.length === 1) { tapped = ['', 0]; A.allSvc(); return; }   // (the last one off brings them all back)
-    const kept = setMine(off ? l.filter((x) => x !== k) : [...l, k]); if (kept) say(`${NAME[k]} titles ${off ? 'hidden' : 'added'}`, was); anew();
+    const kept = setMine(off ? l.filter((x) => x !== k) : [...l, k]); if (kept) tell(`${NAME[k]} titles ${off ? 'hidden' : 'added'}`, was); soon();
   }
   // what needs your account waits while you sign in, then happens when you're back
   const WANT = 'tenner-want', signIn = (want) => { try { sessionStorage.setItem(WANT, JSON.stringify({ ...want, n: Date.now() })); } catch {} location.href = 'account.html?in'; };
@@ -1674,13 +1679,13 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     show(v) { pour(() => { s.show = v; s.spot = ''; now(); toTop(); place(); }, v === 'movie' ? 1 : -1); },
     resync: () => st.account.sync(), lock() { const own = document.activeElement?.matches('.fam'); locked = !locked; st.put('tenner-lock', locked ? '1' : null); pics.clear(); anew(); if (own) body.focus({ preventScroll: true }); say(locked ? 'Family Mode is on. Showing U and PG only' : 'Family Mode is off. Showing every rating'); },
     unseen() { s.unseen = !s.unseen; st.put('tenner-top-unseen', s.unseen ? '1' : null); draw(); }, dice, chartCard, pickOut(k) { s.spot = k; now(); }, open10: (k) => go(`?t=${k}`),
-    undo() { const l = s.undo; if (!l) return; if (typeof l === 'function') { l(); return; } setMine(l); anew(); say('Put back'); },
+    undo() { const l = s.undo; if (!l) return; if (typeof l === 'function') { l(); return; } setMine(l); tell('Put back'); soon(); },
     filter() { place(); history.pushState({ ...history.state, n: layerN = (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
     genre(v) { s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { if (!s.filt || A.off) return; A.off = 1; addEventListener('popstate', () => { A.off = 0; setTimeout(v === 'dice' ? dice : chartCard); }, { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
-    allSvc() { $('#svm', topEl)?.hidePopover?.(); const was = mine; if (!was.length) return; if (setMine([])) { say('Showing every service', was); anew(); } },
+    allSvc() { $('#svm', topEl)?.hidePopover?.(); const was = mine; if (!was.length) return; if (setMine([])) { tell('Showing every service', was); soon(); } },
     svc: flip,
-    only(k) { $('#svm', topEl)?.hidePopover?.(); s.fan = false; const was = mine; if (was.length === 1 && was[0] === k) { draw(); return; } if (setMine([k])) say(`Only ${NAME[k]} titles`, was); anew(); },
+    only(k) { $('#svm', topEl)?.hidePopover?.(); s.fan = false; const was = mine; if (was.length === 1 && was[0] === k) { draw(); return; } if (setMine([k])) tell(`Only ${NAME[k]} titles`, was); soon(); },
     spread() { if (touched) { s.fan = !s.fan; draw(); } },
     mine: flip, tab(v) { s.tab = v; draw(); $('.sh-b', sheet.el).scrollTop = 0; },
     kind(v) { s.kind = v; st.put('tenner-kind', v || 'both'); refilter(); }, clear() { const was = narrowed(); s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.min = '0'; if (s.hall || !was) go('#browse'); refilter(); place(); },
@@ -1880,7 +1885,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     const rung = e.target.closest?.('.ten-l button'); if (rung && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const n = rung[e.key === 'ArrowUp' ? 'previousElementSibling' : 'nextElementSibling']; if (n?.matches('button')) { n.focus(); A.pickOut(n.dataset.v); } return; }
     if (!typed && !$('dialog[open]') && s.view === 'tonight' && s.mode === 'deck' && !e.repeat && !e.metaKey && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const t = deckOf()[0]; if (t) { e.preventDefault(); toss(t.k, e.key === 'ArrowRight'); } return; }
   });
-  ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:marks', 'tn:swiped', 'tn:account', 'tn:late'].forEach((n) => addEventListener(n, draw));
+  ['tn:saved', 'tn:mine', 'tn:prefs', 'tn:marks', 'tn:swiped', 'tn:account', 'tn:late'].forEach((n) => addEventListener(n, () => { if (!own) draw(); }));   // (own: the services, chosen here, are drawn by soon())
 
   addEventListener('tn:account', wanted); wanted();
   heed(); addEventListener('tn:account', () => setTimeout(heed, 500));   // signing out turns this device's alerts off

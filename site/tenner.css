@@ -67,8 +67,8 @@ background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 74%,tr
 .top:has(*):before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--win) 48%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);border-bottom:1px solid transparent}.moved .top:has(*):before{border-color:var(--sep)}
 @media(min-width:761px){.app:not(.tools) .top{display:none}}
 /* the services on: their logos tucked behind one another beside the button, fanning out under the pointer or at a tap. Only transforms move */
-.svcs{position:relative;flex:1;align-self:stretch;min-width:0;container-type:inline-size;pointer-events:none;--w:34px;--at:0px}
-.app .svc{position:absolute;left:0;top:calc(50% - var(--w)/2);width:var(--w);height:var(--w);border-radius:22.5%;z-index:calc(9 - var(--i));pointer-events:auto;--step:min(var(--w) + 7px,(100cqw - var(--w))/max(1,var(--n) - 1));transform:translateX(calc(var(--at) + var(--i)*10px));transition:transform .5s var(--fan)}
+.svx{display:contents}.svcs{position:relative;flex:1;align-self:stretch;min-width:0;container-type:inline-size;pointer-events:none;--w:34px;--at:0px}
+.app .svc{position:absolute;left:0;top:calc(50% - var(--w)/2);width:var(--w);height:var(--w);border-radius:22.5%;z-index:calc(9 - var(--i));pointer-events:auto;--step:min(var(--w) + 7px,(100cqw - var(--w))/max(1,var(--n) - 1));transform:translateX(calc(var(--at) + var(--i)*10px));transition:transform .55s var(--fan) calc(var(--i)*14ms)}
 .app .svcs.spread .svc{transform:translateX(calc(var(--i)*var(--step)))}
 @media(hover:hover){.svcs:hover{pointer-events:auto}.app .svcs:hover .svc{transform:translateX(calc(var(--i)*var(--step)))}}
 .svc img,.ico{display:block;border-radius:22.5%;object-fit:cover;box-shadow:0 0 0 .5px rgba(128,128,128,.55)}
@@ -76,9 +76,17 @@ background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 74%,tr
 .svcs .svc img{box-shadow:0 0 0 .5px rgba(255,255,255,.3),1px 0 5px rgba(0,0,0,.5)}
 .app .svb{width:142px;flex:none;text-align:left;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .app .svm{position:fixed;inset:var(--my) auto auto var(--mx);width:min(324px,100vw - 32px);max-height:calc(100dvh - var(--my) - 16px);margin:0;border:0;padding:8px;overflow:auto;scrollbar-width:none}.svm:not(.x)::backdrop{background:none}
+/* it grows out of its button with a little spring, its rows a moment apart, and folds back into it */
+.app .svm{animation:none;opacity:0;transform:translateY(-8px) scale(.94);transform-origin:40px 0;pointer-events:none;transition:opacity .2s ease,transform .22s ease-in,display .22s allow-discrete,overlay .22s allow-discrete}
+.app .svm:popover-open{opacity:1;transform:none;pointer-events:auto;transition:opacity .2s ease,transform .5s var(--fan),display .5s allow-discrete,overlay .5s allow-discrete}
+@starting-style{.app .svm:popover-open{opacity:0;transform:translateY(-8px) scale(.94)}}
+.svm:popover-open>*{animation:tile .5s var(--fan) calc(var(--i,0)*22ms) backwards}@keyframes tile{from{opacity:0;transform:translateY(-14px)}}
+.svm .sw{transition:background-color .3s ease}.svm .sw:after{transition:transform .42s var(--fan)}.svn i,.svo span{transition:opacity .25s ease,background-color .15s ease}.svo:disabled span,.svn[aria-pressed=false] i{opacity:0}
 @supports not selector(:popover-open){.svm{display:none}.app .svb{pointer-events:none;background-image:none}}
-.svr{display:flex;align-items:center}.svm>*+*{margin-top:4px}.app .svm>*{border-radius:var(--r);background:rgba(255,255,255,.08)}.app .menu.svm button{height:44px}.app .svm .svn{flex:1;gap:12px;padding:0 8px;font-size:15px;font-weight:500}.svm img{width:28px;height:28px;border-radius:22.5%}.svn span{margin-left:auto;color:var(--accink);font-size:14px;font-weight:400}.svn i{margin-left:auto;display:flex;color:var(--accink)}.svn i svg{width:18px;height:18px}
-.app .svm .svw{flex:none;width:58px;padding:0 10px;justify-content:flex-end}.app .svm .svn:is(:hover,:focus-visible){background:rgba(255,255,255,.12)}.app .svm .svw:is(:hover,:focus-visible){background:none}.app .svm button:focus-visible{outline:var(--ring);outline-offset:-3px}
+.svr{display:flex;align-items:center}.svm>*+*{margin-top:4px}.app .svm>*{border-radius:var(--r);background:rgba(255,255,255,.08)}.app .menu.svm button{height:44px}span.svn{display:flex;align-items:center;min-width:0}.app .svm .svn{flex:1;gap:12px;padding:0 8px;font-size:15px;font-weight:500}
+.app .svm .svo{flex:none;width:auto;padding:0}.app .svm .svo:is(*,:hover,:focus-visible){background:none}.svo span{padding:5px 10px;border-radius:var(--r);color:var(--accink);font-size:14px;line-height:18px}@media(hover:hover){.svo:not(:disabled):hover span{background:rgba(255,255,255,.2)}}.svo:active span{background:rgba(255,255,255,.28)}
+.svm img{width:28px;height:28px;border-radius:22.5%}.svn i{margin-left:auto;display:flex;color:var(--accink)}.svn i svg{width:18px;height:18px}
+.app .svm .svw{flex:none;width:58px;padding:0 10px;justify-content:flex-end}.app .svm button.svn:is(:hover,:focus-visible){background:rgba(255,255,255,.12)}.app .svm .svw:is(:hover,:focus-visible){background:none}.app .svm button:focus-visible{outline:var(--ring);outline-offset:-3px}
 /* off: small and grey, so its titles are plainly out */
 .app .word[aria-pressed=true]{box-shadow:0 0 0 2px var(--win),0 0 0 4px var(--acc)}
 .end{margin-left:auto;display:flex;gap:8px;align-items:center}
@@ -190,8 +198,8 @@ main{animation:arrive .22s ease-out}@keyframes arrive{from{opacity:.45}}.shelf{a
 .mob{display:flex;align-items:center;gap:4px;padding:8px 8px 0 16px}.app .mob .brand{margin-right:auto;padding:0;font-size:17px}
 .app .mob .btn{width:44px;height:44px;background:none}
 .tool{height:68px;gap:0;padding:0 8px 8px 0}.end{display:none}.tool>.seg{margin:0 4px 0 auto}.app .tool>.pop{flex:0 1 132px;width:auto;min-width:0;margin:0 8px 0 16px}.app .page.one{padding-top:4px}
-.app .tool>.svb{flex:none;width:142px;margin:0 8px 0 16px;transition:opacity .2s ease}.tool{position:relative}.svcs{position:absolute;inset:0 16px 8px;--w:36px;--at:154px}.app .svr .svn{padding-right:0}
-.tool:has(.spread)>:not(.svcs){opacity:0;pointer-events:none}.tool:has(.svcs)>.flt-b{margin-left:auto}
+.app .svb{flex:none;width:142px;margin:0 8px 0 16px;transition:opacity .2s ease}.tool{position:relative}.svcs{position:absolute;inset:0 16px 8px;--w:36px;--at:154px}
+.tool:has(.spread) :is(.svb,.flt-b){opacity:0;pointer-events:none}.tool:has(.svcs) .flt-b{margin-left:auto}
 .app .pop,.app .btn{height:36px;font-size:14px}.app .seg{gap:8px;font-size:14px}.app .seg button{padding:0 10px}.app .btn.sq:not(.mob *){width:36px}.app .pop{max-width:none}
 .page{padding:16px 16px 32px}.page>*+*{margin-top:32px}
 .hero{height:clamp(480px,80svh,740px)}.home .page{margin-top:-32px}.hero .bg{background-position:center top}.hero .shade{background:linear-gradient(0deg,rgba(0,0,0,.88) 6%,rgba(0,0,0,.5) 48%,transparent 78%)}.hero .tx{left:16px;right:16px;bottom:92px}.dots{left:0;right:0;bottom:44px;justify-content:center}.app .dots button{height:44px;position:relative}.dots [data-a=pause]:after{content:"";position:absolute;inset:0 -20px 0 0}.dots svg{filter:drop-shadow(0 0 1px rgba(0,0,0,.5))}.lg{zoom:.86}
