@@ -5,7 +5,7 @@
    Spacing: 2 4 6 8 12 16 20 24 32 40 48 64. A heading sits 12 above what's under it, sections 40 apart (32 on phones); a card is 16 and 20 inside (16 and 16 on phones).
    Controls: 32px tall, 40 on touch tablets, 36 on phones with 44 to tap. Hairlines: 1px of --sep; the ring round a card or picture is .5px
    Colours: --tick a switch or tick that is on, --red, --green and --wrong words and marks that say so, --over (--over2 pointed at) a round button on a picture, --rim the edge of whatever opens over the page, --ring the keyboard's ring, --rainbow for words. --ease is how things settle */
-:root{--lit:rgba(255,255,255,.26);--r1:4px;--r:8px;--ease:cubic-bezier(.2,.8,.2,1);--tick:#30b352;--over:rgba(40,40,42,.72);--over2:rgba(72,72,76,.8);--rim:0 0 0 .5px rgba(128,128,128,.4);--rainbow:#ff453a,#ff9f0a,#30d158,#2f9bff,#d05cf5}.app,.app .rl{--ring:3px solid color-mix(in srgb,var(--acc) 65%,transparent)}
+:root{--lit:rgba(255,255,255,.26);--r1:4px;--r:8px;--ease:cubic-bezier(.2,.8,.2,1);--fan:cubic-bezier(.3,1.25,.4,1);--tick:#30b352;--over:rgba(40,40,42,.72);--over2:rgba(72,72,76,.8);--rim:0 0 0 .5px rgba(128,128,128,.4);--rainbow:#ff453a,#ff9f0a,#30d158,#2f9bff,#d05cf5}.app,.app .rl{--ring:3px solid color-mix(in srgb,var(--acc) 65%,transparent)}
 :root{--t1:32px;--t2:24px;--t3:17px}@media(max-width:760px){:root{--t1:34px}}
 /* words are drawn the device's own way, which on a Mac is a touch fuller and crisper than `antialiased`: the look the owner chose. So they need no extra weight there; phones keep a little */
 :root{--words:450}@media(hover:hover) and (pointer:fine){:root{--words:400}}
@@ -66,15 +66,20 @@ background:color-mix(in srgb,color-mix(in srgb,var(--ink) 16%,var(--win)) 74%,tr
 .top{position:absolute;top:0;left:0;right:0;z-index:5}.app .body{padding-top:var(--hd);scroll-padding:calc(var(--hd) + 8px) 0 8px}.app .over~.body{padding-top:0}
 .top:has(*):before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--win) 48%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);border-bottom:1px solid transparent}.moved .top:has(*):before{border-color:var(--sep)}
 @media(min-width:761px){.app:not(.tools) .top{display:none}}
-.svcs{display:flex;gap:12px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:6px;margin:-6px}
-.app .svc{position:relative;width:38px;height:38px;border-radius:22.5%;flex:none;transition:opacity .2s,transform .2s}
+/* the services on: their logos tucked behind one another beside the button, fanning out under the pointer or at a tap. Only transforms move */
+.svcs{position:relative;flex:1;align-self:stretch;min-width:0;container-type:inline-size;pointer-events:none;--w:34px;--at:0px}
+.app .svc{position:absolute;left:0;top:calc(50% - var(--w)/2);width:var(--w);height:var(--w);border-radius:22.5%;z-index:calc(9 - var(--i));pointer-events:auto;--step:min(var(--w) + 7px,(100cqw - var(--w))/max(1,var(--n) - 1));transform:translateX(calc(var(--at) + var(--i)*10px));transition:transform .5s var(--fan)}
+.app .svcs:is(.spread,:has(:focus-visible)) .svc{transform:translateX(calc(var(--i)*var(--step)))}
+@media(hover:hover){.svcs:hover{pointer-events:auto}.app .svcs:hover .svc{transform:translateX(calc(var(--i)*var(--step)))}.svc:hover img{transform:scale(1.1)}}
+.svc img{width:100%;height:100%;transition:transform .3s var(--fan)}.svc:active img{transform:scale(.92)}
 .svc img,.ico{display:block;border-radius:22.5%;object-fit:cover;box-shadow:0 0 0 .5px rgba(128,128,128,.55)}
-.svc img{width:100%;height:100%}
-.svc:active{transform:scale(.94)}
+.svcs .svc img{box-shadow:0 0 0 .5px rgba(255,255,255,.3),1px 0 5px rgba(0,0,0,.5)}
+.app .svb{width:142px;flex:none;text-align:left;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .svm{position:fixed;inset:var(--my) auto auto var(--mx);width:276px;max-height:calc(100dvh - var(--my) - 16px);margin:0;border:0;padding:6px;overflow:auto;scrollbar-width:none}.svm:not(.x)::backdrop{background:none}
+@supports not selector(:popover-open){.svm{display:none}.app .svb{pointer-events:none;background-image:none}}
+.svr{display:flex;align-items:center;border-top:1px solid var(--sep)}.app .svm button{height:40px}.app .svm .svn{flex:1;gap:12px;font-weight:500}.svm img{width:26px;height:26px;border-radius:22.5%}.svn span{margin-left:auto;color:var(--accink);font-size:13px;font-weight:400}.svn i{margin-left:auto;display:flex;color:var(--accink)}.svn i svg{width:18px;height:18px}
+.app .svm .svw{flex:none;width:54px;padding:0 8px;justify-content:flex-end}.app .svm .svn:is(:hover,:focus-visible){background:var(--ctl)}.app .svm .svw:is(:hover,:focus-visible){background:none}.app .svm button:focus-visible{outline:var(--ring);outline-offset:-3px}
 /* off: small and grey, so its titles are plainly out */
-.svc img{transition:transform .35s cubic-bezier(.3,1.6,.5,1),filter .2s,opacity .2s}.svc[aria-pressed=false] img{transform:scale(.8);filter:grayscale(1);opacity:.5;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 45%,transparent)}
-@media(hover:hover){.svc[aria-pressed=false]:hover img{opacity:.75}}
-.app .svc.word{display:grid;place-items:center;padding:0;font-size:14px;font-weight:600;background:var(--ctl2);color:var(--ink)}
 .app .word[aria-pressed=true]{box-shadow:0 0 0 2px var(--win),0 0 0 4px var(--acc)}
 .end{margin-left:auto;display:flex;gap:8px;align-items:center}
 /* the room round a switch's choices makes it taller than a button, so what's beside it is as tall as it is */
@@ -185,7 +190,8 @@ main{animation:arrive .22s ease-out}@keyframes arrive{from{opacity:.45}}.shelf{a
 .mob{display:flex;align-items:center;gap:4px;padding:8px 8px 0 16px}.app .mob .brand{margin-right:auto;padding:0;font-size:17px}
 .app .mob .btn{width:44px;height:44px;background:none}
 .tool{height:68px;gap:0;padding:0 8px 8px 0}.end{display:none}.tool>.seg{margin:0 4px 0 auto}.app .tool>.pop{flex:0 1 132px;width:auto;min-width:0;margin:0 8px 0 16px}.app .page.one{padding-top:4px}
-.svcs{flex:1;min-width:0;padding:6px 28px 6px 16px;scroll-padding:28px;margin:0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.app .svc{width:44px;height:44px}
+.app .tool>.svb{flex:none;width:142px;margin:0 8px 0 16px;transition:opacity .2s ease}.tool{position:relative}.svcs{position:absolute;inset:0 16px 8px;--w:36px;--at:154px}.app .svm button{height:46px}.svc:after{content:"";position:absolute;inset:-5px -3px}
+.tool:has(.spread)>:not(.svcs){opacity:0;pointer-events:none}.tool:has(.svcs)>.flt-b{margin-left:auto}
 .app .pop,.app .btn{height:36px;font-size:14px}.app .seg{gap:8px;font-size:14px}.app .seg button{padding:0 10px}.app .btn.sq:not(.mob *){width:36px}.app .pop{max-width:none}
 .page{padding:16px 16px 32px}.page>*+*{margin-top:32px}
 .hero{height:clamp(480px,80svh,740px)}.home .page{margin-top:-32px}.hero .bg{background-position:center top}.hero .shade{background:linear-gradient(0deg,rgba(0,0,0,.88) 6%,rgba(0,0,0,.5) 48%,transparent 78%)}.hero .tx{left:16px;right:16px;bottom:92px}.dots{left:0;right:0;bottom:44px;justify-content:center}.app .dots button{height:44px;position:relative}.dots [data-a=pause]:after{content:"";position:absolute;inset:0 -20px 0 0}.dots svg{filter:drop-shadow(0 0 1px rgba(0,0,0,.5))}.lg{zoom:.86}
@@ -361,10 +367,9 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 .tool{gap:16px}.app .end .pop{width:128px}
 }
 /* Fingers need bigger targets than a mouse */
-@media(min-width:761px) and (pointer:coarse){.app{--sg:40px}.app .seg button{padding:0 12px}.app .pop,.app .btn,.app .link,.app .in{height:40px}.app .btn.sq{width:40px}.app .svc{width:40px;height:40px}.app .nav :is(a,.out,.fam-m){height:44px}.app .menu button{height:44px}.menu{top:44px}.menu.up{bottom:44px}.app .dots button{height:40px}.hues button{position:relative}.hues button:after{content:"";position:absolute;inset:-9px 0}.app .foot-note>a{min-height:40px;display:inline-flex;align-items:center}}
+@media(min-width:761px) and (pointer:coarse){.app{--sg:40px}.app .seg button{padding:0 12px}.app .pop,.app .btn,.app .link,.app .in{height:40px}.app .btn.sq{width:40px}.app .svm button{height:44px}.app .nav :is(a,.out,.fam-m){height:44px}.app .menu button{height:44px}.menu{top:44px}.menu.up{bottom:44px}.app .dots button{height:40px}.hues button{position:relative}.hues button:after{content:"";position:absolute;inset:-9px 0}.app .foot-note>a{min-height:40px;display:inline-flex;align-items:center}}
 @media(max-width:960px) and (max-height:480px){.app .ten-l[data-one] .svs{display:none}}
 @media(max-width:300px){.hd,.opts{flex-wrap:wrap}}
-@media(min-width:761px) and (max-width:1199px){.app .svcs{gap:6px}.app .svc{width:38px;height:38px}}
 @media(min-width:1101px) and (max-width:1199px) and (pointer:coarse){.app .end .pop{width:128px}}
 /* ---------- Settings: posters, everything at a glance and a live preview on computers ---------- */
 .app .page.set{position:relative;max-width:none;overflow:hidden}.set>*{max-width:1280px;margin-left:auto;margin-right:auto}
@@ -563,14 +568,14 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .one>.hd h1{white-space:nowrap}@media(max-width:350px){.app .deck+.res .svs{--z:22px}}
 /* ---------- Home's splash on computers: the picture fills the right up to its top corner, and melts away to the left and the bottom ---------- */
 @media(min-width:761px){.home:not(.deep) .hero .art{left:9%;--mx:linear-gradient(90deg,transparent,rgba(0,0,0,.04) 6%,rgba(0,0,0,.17) 16%,rgba(0,0,0,.42) 28%,rgba(0,0,0,.72) 40%,rgba(0,0,0,.93) 51%,#000 60%);--my:linear-gradient(#000 57%,rgba(0,0,0,.88) 67%,rgba(0,0,0,.58) 78%,rgba(0,0,0,.24) 89%,rgba(0,0,0,.06) 96%,transparent);-webkit-mask-image:var(--mx),var(--my);mask-image:var(--mx),var(--my);-webkit-mask-composite:source-in;mask-composite:intersect}
-.top.over:has(*):before{transition:opacity .25s ease}.app:not(.down) .top.over:has(*):before{opacity:0}.app:not(.down) .over :is(.end .seg button,.end .pop){background-color:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}
+.top.over:has(*):before{transition:opacity .25s ease}.app:not(.down) .top.over:has(*):before{opacity:0}.app:not(.down) .over :is(.end .seg button,.end .pop,.svb){background-color:var(--glass);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}
 .app .side .find{color:var(--ink)}
 /* Back, inside a title, a chart, a genre or a collection: across from the name. The narrow menu has it where the logo was */
 .app .side>.bk{position:absolute;z-index:1;right:12px;top:16px;width:auto;min-width:0}@media(max-width:1100px){.app .side>.bk{position:static;width:100%;height:52px;margin:-8px 0 4px;padding:0!important;flex-direction:column;gap:4px!important;background:none;font-size:11px;font-weight:500}.side>.bk svg{color:var(--accink)}.side>.bk~.brand{display:none}}
 .home:not(.deep) .hero .tx{isolation:isolate}.home:not(.deep) .hero .tx:before{content:"";position:absolute;z-index:-1;inset:-48px -120px -40px -120px;background:radial-gradient(closest-side,color-mix(in srgb,var(--win) 70%,transparent) 45%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent 88px,#000 240px);mask-image:linear-gradient(90deg,transparent 88px,#000 240px);pointer-events:none}
 .home:not(.deep) .hero .shade{display:none}.home:not(.deep) .hero .bg{background-position:60% 20%}
 }
-@media(min-width:761px) and (prefers-reduced-transparency:reduce){.app:not(.down) .over :is(.end .seg button,.end .pop){background-color:color-mix(in srgb,var(--ink) 8%,var(--win));-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(min-width:761px) and (prefers-reduced-transparency:reduce){.app:not(.down) .over :is(.end .seg button,.end .pop,.svb){background-color:color-mix(in srgb,var(--ink) 8%,var(--win));-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* ---------- New: the next big arrival, then what's out and what's coming ---------- */
 @media(min-width:761px){.prem .hero{height:clamp(500px,66vh,700px)}:is(.out-now,.sets) .row{--n:4}.grid.out-now,.sets .grid{--n:4;gap:var(--g)}}
 .cdw{display:flex;gap:24px}.cdw span{display:flex;flex-direction:column;font-size:12px;color:color-mix(in srgb,currentColor 78%,transparent)}.cdw b{font-size:42px;line-height:1.05;color:#fff}
@@ -749,9 +754,7 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 /* the words over a picture fade out, line by line, as they reach the clear header */
 .app .hero .tx>[style*="--cut"]{-webkit-mask-image:linear-gradient(transparent var(--cut),#000 calc(var(--cut) + 28px));mask-image:linear-gradient(transparent var(--cut),#000 calc(var(--cut) + 28px))}
 /* nine services in the header: a little smaller on a small window, and what doesn't fit scrolls */
-@media(min-width:761px) and (max-width:1560px) and (pointer:fine){.app .svcs{gap:7px}.app .svc{width:34px;height:34px}}
 /* under 900 they don't all fit: they scroll, fading at both ends */
-@media(min-width:761px) and (max-width:899px){.app .svcs{margin-left:-24px;padding:6px 28px 6px 24px;scroll-padding:0 28px 0 24px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px calc(100% - 28px),transparent)}}
 .app .li.here .cp>b{font-weight:700}.app .li.here .nt b{font-weight:700;color:var(--ink)}
 /* phones: the picture inside About's big 1 moves like a slow film shot, and the 1 slides into the side as it's scrolled past, a step for every step of the scroll */
 @media(max-width:760px){.moves .no1 img{transform-origin:46% 26%;animation:soft .5s,film 11s cubic-bezier(.45,0,.55,1) infinite alternate;will-change:transform}
@@ -870,7 +873,7 @@ html .scene:after{content:"";position:absolute;inset:0 0 auto;height:120px;backg
 .app .notch{background:var(--menu)}.app,.app .rl{--ring:3px solid var(--acc)}
 .app{--glass:var(--menu)}.app .side{background:var(--side)}html .app .top:has(*):before{background:var(--win)}
 .app :is(.ask,.sheet,.whos,.seek,.menu,.toast,.nudge,.tip,.peek){--dim:var(--ink);--grp:var(--ctl)}
-.app:not(.down) .over :is(.end .seg button,.end .pop),.app .ten .tens>:not([aria-pressed=true]){background-color:var(--menu)}
+.app:not(.down) .over :is(.end .seg button,.end .pop,.svb),.app .ten .tens>:not([aria-pressed=true]){background-color:var(--menu)}
 .ten-p>div{opacity:.24}}
 /* and without :has() (Chrome before 105, Firefox before 121) */
 @supports not selector(:has(a)){.app{--hd:64px;height:100vh}.ten{--rung:clamp(56px,calc((100vh - 276px)/10),96px);min-height:100vh}.ten-p{height:100vh}.ps{position:relative}
