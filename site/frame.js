@@ -137,22 +137,35 @@
   const pill = (b, by) => { const c = getComputedStyle(b, ':before'), r = b.getBoundingClientRect(), [x, y, w, h] = SIDES.map((k) => parseFloat(c[k])); return [x + r.left - by.left, y + r.top - by.top, w, h]; };
   const calmly = (b) => b.getAnimations({ subtree: true }).forEach((a) => { if (a.id === 'pill') a.cancel(); });
   new MutationObserver((l) => {
-    const was = new Map(); for (const { target: b, oldValue: v } of l) { const g = /^(true|page)$/.test(v) && !b.matches(LIT) && b.closest(GROUPS); if (g) was.set(g, b); }
+    const was = new Map(); for (const { target: b, oldValue: v } of l) { const g = /^(true|page)$/.test(v) && !b.matches(LIT) && b.closest(GROUPS + ',.seg'); if (g) was.set(g, b); }
     for (const [g, a] of was) {
-      const b = g.querySelector(LIT); if (!b) { calmly(a); continue; }
+      const b = g.querySelector(LIT); if (!b) { calmly(a); continue; } if (g.matches('.seg')) { unfold(g, a, b); continue; }
       const by = b.getBoundingClientRect(), p = pill(a, by); calmly(a); calmly(b); if (still() || !p[2]) continue;   // (from wherever it had got to, if you're quick)
       const q = pill(b, by), at = (z, o) => ({ ...Object.fromEntries(SIDES.map((k, i) => [k, `${z[i]}px`])), ...o }), n = [0, 1].map((i) => Math.min(p[i], q[i])), both = [0, 1].map((i) => Math.max(p[i] + p[i + 2], q[i] + q[i + 2]) - n[i]);
       const over = Math.abs(p[0] - q[0]) > 9 && Math.abs(p[1] - q[1]) > 9; if (p.every((v, i) => Math.abs(v - q[i]) < 1)) continue;
       b.animate(over ? [at(p), at(q)] : [at(p, { easing: 'cubic-bezier(.3,0,.4,1)' }), at([...n, ...both], { offset: .38, easing: SPRING }), at(q)], { id: 'pill', duration: 520, easing: over ? SPRING : 'linear', pseudoElement: '::before' });
     }
   }).observe(document.body, { subtree: true, attributeFilter: ['aria-pressed', 'aria-current'], attributeOldValue: true });
-  // a switch (.seg) unfolds by itself, in the styles. Where picking a choice draws a whole new page, its switch is a new one too: that starts as the old one stood, and unfolds from there
+  // a switch (.seg): the name of what you pick unfolds as the last one's folds away, and one lit piece flows across from the old to the new, its front edge
+  // quicker than its back, so it stretches and gathers itself. (SOFT: the room past a name where it fades out as it opens.) All of it hangs on where the buttons are at that moment, and a second tap carries on from there
+  const LAST = 760, spring = (z, w) => { const d = w * Math.sqrt(1 - z * z); return (t) => 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t)); }, OPEN = spring(.8, 11.5), FRONT = spring(.86, 14), BACK = spring(.9, 9.5), mix = (a, b, k) => a + (b - a) * k;
+  const flows = new WeakMap(), unfold = (g, a, b) => {
+    const B = [...g.children], L = B.map((x) => x.querySelector('.sl')), SOFT = 8, W = L.map((l) => l.firstElementChild.offsetWidth - SOFT), to = B.indexOf(b), from = B.indexOf(a), was = flows.get(g), at = was && was.run[0].currentTime, mid = at < LAST && was.run[0].playState === 'running' ? was.look(at) : null;
+    was?.run.forEach((x) => x.cancel()); flows.delete(g); if (still() || !b.offsetWidth) return;
+    const bare = b.offsetWidth - W[to], gap = parseFloat(getComputedStyle(g).columnGap) || 0, w0 = mid ? mid.w : W.map((w, i) => i === from ? w : 0), edge = (w, i) => { let x = 0; for (let n = 0; n < i; n++) x += bare + w[n] + gap; return [x, x + bare + w[i]]; };
+    const right = mid ? edge(w0, to)[0] > mid.lit[0] : to > from;
+    const look = (ms) => { const t = ms / 1000, w = w0.map((v, i) => Math.max(0, mix(v, i === to ? W[i] : 0, OPEN(t)))), o = mid ? mid.lit : edge(w, from), n = edge(w, to); return { w, lit: [mix(o[0], n[0], (right ? BACK : FRONT)(t)), mix(o[1], n[1], (right ? FRONT : BACK)(t))] }; };
+    const all = Array.from({ length: LAST / 20 + 1 }, (_, i) => look(i * 20)), run = [g.animate(all.map(({ lit: [l, r] }) => ({ left: `${l}px`, width: `${r - l}px`, opacity: 1 })), { duration: LAST, pseudoElement: '::after' }), b.animate([{ opacity: 0 }, { opacity: 0 }], { duration: LAST, pseudoElement: '::before' })];
+    L.forEach((l, i) => { if (i !== to && !w0[i]) return; run.push(l.animate(all.map(({ w }) => ({ width: `${w[i] * (1 + SOFT / W[i])}px`, marginRight: `${-SOFT * w[i] / W[i]}px` })), { duration: LAST }));
+      const o = Math.min(1, w0[i] / W[i]); run.push(l.animate(i === to ? [{ opacity: o }, { opacity: 1 }] : [{ opacity: o }, { opacity: 0 }], i === to ? { duration: 300, delay: 70, fill: 'backwards', easing: 'ease-out' } : { duration: 200, easing: 'ease-out' })); });
+    flows.set(g, { look, run });
+  };
+  // where picking a choice draws a whole new page, its switch is a new one too: that starts as the old one stood, and unfolds from there
   let flip = null; addEventListener('click', (e) => { const b = !still() && e.target.closest?.('.seg button[aria-pressed=false]'), g = b && b.parentNode; flip = b && { g, was: [...g.children].findIndex((x) => x.matches(LIT)), ...b.dataset }; }, true);
   addEventListener('click', () => {   // (after everything else has heard it, so this comes straight after the page is drawn)
     if (!flip) return; const { g, was, a, v } = flip; flip = null;
     requestAnimationFrame(() => {
-      if (!a || g.isConnected) return; const n = [...document.querySelectorAll('.seg button[aria-pressed=true]')].find((x) => x.dataset.a === a && x.dataset.v === v && x.offsetWidth), o = n?.parentNode.children[was]; if (!o || o === n) return;
-      const lit = (x, y) => { x.setAttribute('aria-pressed', true); y.setAttribute('aria-pressed', false); }, l = [...n.parentNode.querySelectorAll('button,.sl')]; for (const x of l) x.style.transition = 'none'; n.parentNode.classList.add('was'); lit(o, n); n.offsetWidth; for (const x of l) x.style.transition = ''; n.parentNode.classList.remove('was'); lit(n, o);
+      if (!a || g.isConnected) return; const n = [...document.querySelectorAll('.seg button[aria-pressed=true]')].find((x) => x.dataset.a === a && x.dataset.v === v && x.offsetWidth), o = n?.parentNode.children[was]; if (o && o !== n) unfold(n.parentNode, o, n);
     });
   });
   // something folding away: what's below it glides to its new place, from wherever it is now, while what's opened fades in. `at` is the
