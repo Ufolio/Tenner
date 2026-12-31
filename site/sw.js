@@ -4,7 +4,7 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-4.0.0-b11', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-4.0.0-b12', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://api.tenner.stream';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -31,15 +31,16 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 // the hourly data, each file on its own (one that's missing never stops the rest), kept under its plain address
+const whole = (t) => /[}\]]\s*$/.test(t);   // not cut short on its way
 async function freshData() {
   const c = await caches.open(SHELL);
-  await Promise.allSettled(DATA.map((u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (r.ok) return c.put(new URL(u, self.location.href).href, r); })));
+  await Promise.allSettled(DATA.map((u) => fetch(u, { cache: 'no-cache' }).then(async (r) => { if (r.ok && whole(await r.clone().text())) return c.put(new URL(u, self.location.href).href, r); })));
 }
 
 // what didn't arrive in time comes over from the version before, so an update on a weak connection doesn't cost the offline copy
 async function carry() {
   const c = await caches.open(SHELL);
-  for (const n of await caches.keys()) if (n.startsWith('tenner-shell-') && n !== SHELL) { const was = await caches.open(n); for (const k of await was.keys()) if (k.url.includes('/data/') && !await c.match(k)) await c.put(k, await was.match(k)); }
+  for (const n of await caches.keys()) if (n.startsWith('tenner-shell-') && n !== SHELL) { const was = await caches.open(n); for (const k of await was.keys()) if (k.url.includes('/data/') && !await c.match(k)) { const r = await was.match(k); if (whole(await r.clone().text())) await c.put(k, r); } }
 }
 
 self.addEventListener('fetch', (e) => {
@@ -81,7 +82,7 @@ async function networkFirst(e) {
   // arrives at once, and with it that version's own scripts and styles
   // (a data file has to be all there: one that's cut off, or stops half-way, isn't an answer)
   const data = key.pathname.includes('/data/'), net = fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then(async (res) => {
-    if (data && res.ok && !/[}\]]\s*$/.test(await res.clone().text())) throw new Error('cut off');
+    if (data && res.ok && !whole(await res.clone().text())) throw new Error('cut off');
     if (keeps(res) && !other) { const copy = res.clone(); e.waitUntil((nav ? copy.clone().text() : Promise.resolve('')).then((t) => /\.js\?v=/.test(t) && !t.includes(`.js?v=${VERSION}"`) ? null : c.put(key.toString(), copy))); }   // (nor a newer page: the worker that comes with it keeps that)
     return res.status >= 500 || res.status === 429 || ((v || data) && !keeps(res)) ? (await kept()) || res : res;   // the server's in trouble, or on another version now: the last good copy of this one
   });

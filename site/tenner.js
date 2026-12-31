@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b11';
+  const st = window.tnStore, { API } = st, { esc, curl, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0-b12';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -165,7 +165,7 @@
   const extra = (f) => new Promise((yes, no) => { const e = document.createElement('script'); e.src = `${f}?v=${VER}`; e.onload = yes; e.onerror = () => { e.remove(); no(); }; document.head.append(e); });   // a part of Tenner that's only fetched when it's wanted
   let groups = [], setsAt = 0, whole = !/^#q=/.test(location.hash), wholeAt = 0; const setOf = new Map(), setsWith = new Map();   // setsAt: 1 on its way, 2 here. setsWith: a title -> the ones it's in
   async function loadSets() {
-    if (setsAt) return; setsAt = 1; await Promise.all([load('collections', data), window.tnOrders || extra('orders.js').catch(() => { lost.add('orders'); })]); const pic = (b) => file(`/${b}${String(b).includes('.') ? '' : '.jpg'}`);
+    if (setsAt) return; setsAt = 1; await Promise.all([load('collections', data), window.tnOrders || extra('orders.js').then(() => { if (!window.tnOrders) throw 0; }).catch(() => { lost.add('orders'); })]); const pic = (b) => file(`/${b}${String(b).includes('.') ? '' : '.jpg'}`);
     groups = each(data.collections?.groups, (g) => ({ id: slug(String(g.id)), name: clean(g.name), items: each(g.items, (c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k) && { id: c.id, name: clean(c.name), bd: pic(c.b), fam: c.f && pic(c.f), k: c.k.filter((k) => typeof k === 'string'), of: +c.of || 0, in: g.id }) })).filter((g) => g.items.length); delete data.collections;
     if (!groups.length) { lost.add('collections'); setTimeout(() => { if (setsAt < 2) { setsAt = 0; draw(); } }, 6e4); draw(); return; }
     // Watch Order (orders.js) is a group of its own, and comes first. A title nobody streams here still has its place, from the file
@@ -258,7 +258,7 @@
   let goal = 0, kept = 0, rowsGoal = null; const reslide = (rows) => { for (const k in rows || {}) { const r = $(`.shelf[data-k="${CSS.escape(k)}"] .row`, body); if (r) { slid.add(r); r.scrollLeft = rows[k]; } } }, slid = new Set(), rowsAt = () => Object.fromEntries([...slid].filter((r) => (body.contains(r) || !slid.delete(r)) && r.scrollLeft && r.closest('.shelf[data-k]')).map((r) => [r.closest('.shelf').dataset.k, r.scrollLeft]));   // slid: the rows that have been moved. Asking every row would lay out the ones far off the screen
   const linksTo = (at) => at ? [...body.querySelectorAll('a[href]')].filter((a) => a.getAttribute('href') === at) : [];   // (a title can be in several rows: `nth` says which was left by)
   addEventListener('pagehide', () => { try { sessionStorage.setItem(TON, JSON.stringify([s.mode, s.time, s.who, s.len])); } catch {} });
-  const place = () => { clearTimeout(kept); if (s.view === 'browse') onBrowse = [s.sort, s.min]; try { history.replaceState({ ...history.state, y: goal || body.scrollTop, genre: s.hall ? '' : s.genre, rows: rowsAt(), show: s.show, at: body.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null, nth: linksTo(document.activeElement.getAttribute('href')).indexOf(document.activeElement), max: s.max, whole: s.whole, pick: [s.sort, s.min], fold: [s.season, s.long, s.full], cal: s.cal, ord: s.ord, ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
+  const place = () => { clearTimeout(kept); if (s.view === 'browse') onBrowse = [s.sort, s.min]; try { history.replaceState({ ...history.state, y: goal || body.scrollTop, genre: s.hall ? '' : s.genre, rows: rowsAt(), show: s.show, at: body.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null, nth: linksTo(document.activeElement.getAttribute('href')).indexOf(document.activeElement), max: s.max, whole: s.whole, pick: [s.sort, s.min], fold: [s.season, s.long, s.full], cal: s.cal, ord: s.ord, wl: s.wl, ...(s.face ? { py: $('.whos .sh-b')?.scrollTop || 0 } : {}) }, ''); } catch {} };
   // on a new page the keyboard and screen readers start at its top; going back, at the link they left by
   const land = (at, nth) => { if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected && !body.contains(document.activeElement)) return; ((l) => l[nth] || l[0] || body)(linksTo(at)).focus({ preventScroll: true, ...(touch.matches && { focusVisible: false }) }); };   // (no keyboard's ring for a finger)
   // the order and score picked belong to their page: a collection starts In Order whatever Browse is on, and Back or a reload brings each page's own back
@@ -283,7 +283,7 @@
     if (s.filt) { s.filt = false; if (one) { plain(); place(); draw(); return; } }
     if ((s.sheet || s.cine) && location.href === under) { s.sheet = false; s.cine = ''; draw(); return; }   // the page beneath hasn't moved
     const same = route(); if (s.cine) { under = ''; regenre(); } if (s.sheet || s.cine || same) { draw(); if (!s.sheet && !s.cine) setTimeout(() => { if (document.activeElement === document.body) land(history.state?.at, history.state?.nth); }, 300); return; }   // (once a popup's gone, back to the link it came from)
-    regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; if (history.state?.cal) s.cal = history.state.cal; if (history.state?.ord) s.ord = history.state.ord; goal = history.state?.y || 0; opening = !goal && innerHeight < 1300 && !Object.keys(history.state?.rows || {}).length; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
+    regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; if (history.state?.cal) s.cal = history.state.cal; if (history.state?.ord) s.ord = history.state.ord; if (history.state?.wl) s.wl = history.state.wl; goal = history.state?.y || 0; opening = !goal && innerHeight < 1300 && !Object.keys(history.state?.rows || {}).length; now(); body.scrollTop = history.state?.y || 0;   // drawn first, so there's a page to scroll
     unslide(); reslide(history.state?.rows);
     land(history.state?.at, history.state?.nth); if (!history.state?.at && s.view === 'top10') $('.ten-l [aria-pressed=true]', body)?.focus({ preventScroll: true }); const box = $('[data-i=q]', body); if (box && box.value !== s.q) box.value = s.q;   // (it's left alone while it's being typed in)
   });
@@ -1072,7 +1072,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
   // ---------- Catch Up: a new season with a date, of a show you're partway through, and how many a week gets you there ----------
   // The plan's made the first time it's seen and kept in your settings (plan), so it's the same on every device: show:season:day it began:episodes watched by then. A begun of x is Not This One
   const DAY0 = (d) => Math.round(Date.parse(d) / DAY), plans = () => new Map(P.plan.split(',').filter(Boolean).map((x) => { const [k, n, d, at] = x.split(':'); return [`${k}:${n}`, { d: d === 'x' ? 0 : +d, at: +at || 0, off: d === 'x' }]; }));
-  const setPlans = (m) => { let l = [...m].map(([k, v]) => `${k}:${v.off ? 'x' : v.d}:${v.at}`); while (l.join().length > 198) l = l.slice(1); if (l.join() !== P.plan) st.prefs.set('plan', l.join()); };
+  let noRoom = false; const setPlans = (m) => { let l = [...m].map(([k, v]) => `${k}:${v.off ? 'x' : v.d}:${v.at}`); while (l.join().length > 198) l = l.slice(1); if (l.join() === P.plan) return; noRoom = true; st.prefs.set('plan', l.join()); noRoom = st.prefs.get().plan !== l.join(); };   // (nowhere to keep it: not tried again at every draw)
   const inWords1 = (n) => (n > 0 && n < 11 ? inWords(n) : num(n)), cap = (x) => x[0].toUpperCase() + x.slice(1);
   let planning = 0;
   function catching() {
@@ -1085,7 +1085,7 @@ ${t.ov ? `<p class="ten-o">${esc(t.ov)}</p>` : more === undefined ? '<div class=
       let v = o && sum(o); if (!o || v.since < 0 || v.behind > v.per * 2) { o = { d: day, at: done, off: false }; v = sum(o); }   // (a long way behind, it starts again from here: no nagging)
       next.set(id, o); out.push({ ...x, ...v, ...o, left, days });
     }
-    if (`${[...next.keys()]}|${[...next.values()].map((v) => [v.d, v.at, v.off])}` !== `${[...had.keys()]}|${[...had.values()].map((v) => [v.d, v.at, v.off])}`) { clearTimeout(planning); planning = setTimeout(() => setPlans(next), 50); }
+    if (`${[...next.keys()]}|${[...next.values()].map((v) => [v.d, v.at, v.off])}` !== `${[...had.keys()]}|${[...had.values()].map((v) => [v.d, v.at, v.off])}`) { clearTimeout(planning); if (!noRoom) planning = setTimeout(() => setPlans(next), 50); }
     return out;
   }
   const catchLine = (c) => {
@@ -1875,7 +1875,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     resync: () => st.account.sync(), lock() { const own = document.activeElement?.matches('.fam'); const to = !locked; st.put('tenner-lock', to ? '1' : null); if ((st.get('tenner-lock') === '1') !== to) { say(FULL); return; } locked = to; pics.clear(); anew(); if (own) body.focus({ preventScroll: true }); say(locked ? 'Family Mode is on. Showing U and PG only' : 'Family Mode is off. Showing every rating'); },
     unseen() { s.unseen = !s.unseen; st.put('tenner-top-unseen', s.unseen ? '1' : null); draw(); }, dice, chartCard, pickOut(k) { s.spot = k; now(); }, open10: (k) => go(`?t=${k}`),
     undo() { const l = s.undo; if (!l) return; if (typeof l === 'function') { l(); return; } setMine(l); tell('Put back'); soon(); },
-    filter() { place(); history.pushState({ ...history.state, n: layerN = (history.state?.n || 0) + 1 }, ''); s.filt = true; draw(); },
+    filter() { place(); history.pushState({ ...history.state, n: layerN = (history.state?.n || 0) + 1, over: 1 }, ''); s.filt = true; draw(); },
     genre(v) { s.genre = s.genre === v ? '' : v; s.hall = false; plain(); refilter(); place(); }, shutThen(v) { if (!s.filt || A.off) return; A.off = 1; addEventListener('popstate', () => { A.off = 0; setTimeout(v === 'dice' ? dice : chartCard); }, { once: true }); back(); },   // once the sheet has gone
     unfilter() { if (s.view === 'top10') { s.day = ''; s.unseen = false; st.put('tenner-top-unseen', null); draw(); return; } s.kind = ''; st.put('tenner-kind', 'both'); s.genre = ''; s.hall = false; s.min = '0'; s.sort = 'pop'; refilter(); },
     allSvc() { $('#svm', topEl)?.hidePopover?.(); const was = mine; if (!was.length) return; if (setMine([])) { tell('Showing every service', was); soon(); } },
@@ -1887,14 +1887,14 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     noBand(v, el) { const t = leads(), key = el.matches(':focus-visible'); if (!t) return; s.noBand = t.k; st.put('tenner-band-off', bandId(t)); const then = !calm() && flow('.page>[data-k]', true); now(); if (then) then(); if (key) $('.page :is(a,button,input)', body)?.focus(); },
     whole(v) { s.whole = s.whole.includes(v) ? s.whole.replace(v, '') : s.whole + v; now(); $(`[data-a=whole][data-v="${v}"]`, body)?.focus({ preventScroll: true }); },
     bul(v, el) { if (+v === s.bul) go(el.getAttribute('href')); else bulTo(+v, 0, 1); }, blt: (v) => bulTo(+v, Math.sign(+v - s.bul), 1), flick: (v) => flick(+v), dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
-    day1(v) { s.cal = v; draw(); if (small.matches) setTimeout(() => $('.cl-l', body)?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }), 30); },
-    month(v, e) { if (e?.getAttribute?.('aria-disabled')) return; const m = $('.cl-g', body).dataset.k.slice(2); s.cal = +v ? iso(Date.parse(`${m}-15T12:00Z`) + v * 30 * DAY).slice(0, 7) : today(); if (+v) s.cal = due().map((x) => x.date).sort().find((d) => d.startsWith(s.cal) && (d >= today() || v < 0)) || s.cal; draw(); },
+    day1(v) { s.cal = v; draw(); place(); if (small.matches) setTimeout(() => $('.cl-l', body)?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }), 30); },
+    month(v, e) { if (e?.getAttribute?.('aria-disabled')) return; const m = $('.cl-g', body).dataset.k.slice(2); s.cal = +v ? iso(Date.parse(`${m}-15T12:00Z`) + v * 30 * DAY).slice(0, 7) : today(); if (+v) s.cal = due().map((x) => x.date).sort().find((d) => d.startsWith(s.cal) && (d >= today() || v < 0)) || s.cal; draw(); place(); },
     len(v) { s.len = +v; draw(); }, pair() { bills.shift(); draw(); },
     both() { const x = bills[0]; if (!x) return; const l = [x.a, x.b]; if (!st.account.token()) { signIn({ saves: l.map((k) => asSaved(T.get(k))) }); return; } keepAll(l.map((k) => asSaved(T.get(k))), !l.every((k) => st.saved.has(k))); },
-    weekly(k) { if (!st.account.token()) { signIn({ weekly: k }); return; } const l = weekly(), on = !l.includes(k); st.prefs.set('weekly', (on ? [...l, k] : l.filter((x) => x !== k)).join()); remember(); tellBehind(catching()); draw(); say(on ? `Every Monday, the bell will tell you what’s ${k === 'free' ? 'new and free' : `new on ${NAME[k]}`}` : 'Weekly reminder off'); },
+    weekly(k) { if (!st.account.token()) { signIn({ weekly: k }); return; } const l = weekly(), on = !l.includes(k); st.prefs.set('weekly', (on ? [...l, k] : l.filter((x) => x !== k)).join()); if (weekly().includes(k) !== on) { say(FULL); return; } remember(); tellBehind(catching()); draw(); say(on ? `Every Monday, the bell will tell you what’s ${k === 'free' ? 'new and free' : `new on ${NAME[k]}`}` : 'Weekly reminder off'); },
     shareNew(k) { share({ title: newOn(k), url: `https://tenner.stream/new-on-${k}` }); },
-    ord(v) { soften(() => { s.ord = v; now(); }); }, tick(k) { A.seen(k); },
-    save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); unspin(); }, wl(v) { s.wl = v; draw(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
+    ord(v) { soften(() => { s.ord = v; now(); place(); }); }, tick(k) { A.seen(k); },
+    save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); unspin(); }, wl(v) { s.wl = v; draw(); place(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
     lucky() { const from = (s.q && found ? found : everything()).filter((t) => !seen(t.k)), good = from.filter((t) => (t.v ?? 300) >= 100 && (t.r || 0) >= Math.max(6, +s.min)), l = good.length || !s.q ? good : from, t = l[Math.floor(Math.random() * l.length)]; if (t) go(`?t=${t.k}`); else say('Nothing to pick from. Try fewer filters'); },
@@ -2134,7 +2134,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     tabs: () => [['hot', 'Trending', [...Array(10).keys()].flatMap((i) => ['tv', 'movie'].map((w) => T.get(ch.all?.[w]?.[i]?.k)))], ['new', 'New This Week', fresh.filter((x) => x.date <= today()).sort((a, b) => a.date < b.date ? 1 : -1).map((x) => T.get(x.k))], ['gone', 'Leaving Soon', leaving.map((x) => T.get(x.k))]],
     all(q, kind) { s.kind = W[kind] ? kind : ''; go(`#q=${encodeURIComponent(cut80(q))}`); if (s.min !== '0' || s.sort !== 'pop') { s.min = '0'; s.sort = 'pop'; place(); draw(); } },   // (all of what the search found: a score or an order picked on Browse earlier would hide some)
   };
-  route(); regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; if (history.state?.cal) s.cal = history.state.cal; if (history.state?.ord) s.ord = history.state.ord; goal = history.state?.y || 0; s.whole = history.state?.whole || ''; rowsGoal = history.state?.rows; if (s.view === 'home' && !goal && !document.referrer.startsWith(location.origin)) draw(); else now(); arm();   // (Home's shape is up already: its first drawing waits a moment, so a slower computer isn't held up twice over)
+  route(); regenre(); repick(); s.max = history.state?.max || STEP; [s.season, s.long, s.full] = history.state?.fold || [null, false, '']; if (history.state?.cal) s.cal = history.state.cal; if (history.state?.ord) s.ord = history.state.ord; if (history.state?.wl) s.wl = history.state.wl; goal = history.state?.y || 0; s.whole = history.state?.whole || ''; rowsGoal = history.state?.rows; if (s.view === 'home' && !goal && !document.referrer.startsWith(location.origin)) draw(); else now(); arm();   // (Home's shape is up already: its first drawing waits a moment, so a slower computer isn't held up twice over)
   if (history.state?.over) history.back();
   shared(); loadAll();
 })();
