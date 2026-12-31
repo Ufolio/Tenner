@@ -90,13 +90,14 @@ export async function pushRun(env, force = false) {
   if (!force && (await env.PUSH.get('meta:new')) === list) return;   // everyone's been told about all of these
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
+  await env.PUSH.put('meta:trying-new', today);   // if nothing can be written down, nobody's told: they'd be told again every hour
   let left = false; for (let i = 0; i < ids.length; i += 10) left = await sendBatch(env, ids.slice(i, i + 10), today, arrived) || left;
   if (!left) await env.PUSH.put('meta:new', list);   // someone who couldn't be told, or whose quiet hours held it back, is tried again next hour (nobody's told twice)
 }
 const tagOf = (x) => `${x.type[0]}${x.id}:${x.season || 0}:${x.service}`;   // told once for each service it arrives on
 function landed(fresh) {
-  const today = new Date().toISOString().slice(0, 10), since = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
-  return { today, arrived: (fresh.items || []).filter((x) => x.id && !x.un && x.date <= today && x.date >= since) };
+  const { day: today, hour } = ukNow(), back = (n) => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10), last = hour < 8 ? back(1) : today, since = back(3);   // (the day's own titles land in the morning, not at midnight)
+  return { today, arrived: (fresh.items || []).filter((x) => x.id && !x.un && x.date <= last && x.date >= since) };
 }
 // ---------- the morning run (once a day, from 9am UK time) ----------
 // New episodes out today of the shows on each Watchlist (TMDB's next episode, looked up once a day per show and shared by
@@ -189,7 +190,7 @@ async function morningBatch(env, ids, fresh, hour, long) {
   const money = (n) => `£${n.toFixed(2)}`; let missed = false;
   for (const id of ids) {
     let bad = false;   // something of theirs couldn't be looked up, so they're not finished with
-    const s = await env.PUSH.get(id, 'json').catch(() => null); if (!s) continue;
+    const s = await env.PUSH.get(id, 'json').catch(() => { missed = true; return null; }); if (!s) continue;
     const want = new Set(s.watch), seen = new Set(s.seen || []); let hits = [];
     if (long && [...want].filter((k) => k[0] === 't' && !book.n[k.slice(1)]).length > 25) { long.push(id); continue; }
     for (const x of leaving) {
@@ -206,7 +207,7 @@ async function morningBatch(env, ids, fresh, hour, long) {
         title: e.us ? `New episode of ${e.title} in the US` : e.fin ? `The series finale of ${e.title} is out today` : `New episode of ${e.title} today`, body: e.us ? `Season ${e.nx[1]}, episode ${e.nx[2]}${e.fin ? ', the very last one,' : ''} has just been shown there. It may take longer to reach the UK.` : e.fin ? `Season ${e.nx[1]}, episode ${e.nx[2]}: the very last one.` : `Season ${e.nx[1]}, episode ${e.nx[2]} is out today.` });
     }
     for (const x of drops) {
-      const tag = `p${x.k}:${x.kind}:${x.price}`;
+      const tag = `p${x.k}:${x.kind}:${x.price}:${day.slice(0, 7)}`;   // (the same sale another month is news again)
       if (!want.has(x.k) || seen.has(tag)) continue;
       const name = await filmName(env, x.k.slice(1)).catch(() => ''); if (!name) bad = true;
       if (name.trim()) hits.push({ tag, k: x.k, short: `${name} (${money(x.price)} to ${x.kind})`,
@@ -218,7 +219,7 @@ async function morningBatch(env, ids, fresh, hour, long) {
     if (!hits.length) { if (!bad) book.done.push(id); continue; }
     const msg = hits.length === 1 ? { title: hits[0].title, body: hits[0].body, url: `/?t=${hits[0].k}` }
       : { title: `${hits.length} things from your Watchlist today`, body: hits.slice(0, 4).map((h) => h.short).join(', '), url: '/#watchlist' };
-    const res = await send(s.sub, { ...msg, tag: 'tenner-morning', badge: hits.filter((h) => h.ep).length }, env).catch(() => null);
+    const res = await send(s.sub, { ...msg, tag: 'tenner-morning', badge: hits.filter((h) => h.ep).length }, env, Math.max(1, 24 - ukNow().hour) * 3600).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) { await env.PUSH.delete(id).catch(() => {}); continue; }
     if (res?.ok) { await told(env, id, hits.map((h) => h.tag)).catch(() => {}); if (!bad) book.done.push(id); } else missed = true;
   }
@@ -244,13 +245,13 @@ async function sendBatch(env, ids, today, arrived) {
 }
 
 // ---------- Web Push: sign (VAPID, RFC 8292) and encrypt (aes128gcm, RFC 8291) ----------
-async function send(sub, payload, env) {
+async function send(sub, payload, env, keep = 172800) {   // keep: how many seconds it waits for a device that's off. What's said about today goes no further than today
   const j = vapid(env), aud = new URL(sub.endpoint).origin;
   const jwt = await sign({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:support@tenner.stream' }, j);
   const body = await encrypt(sub.keys, enc.encode(JSON.stringify(payload))).catch(() => null);
   if (!body) return new Response(null, { status: 410 });   // keys nothing can be locked with: never a real device
   return fetch(sub.endpoint, { method: 'POST', signal: AbortSignal.timeout(10000), body, headers: {
-    TTL: '172800', Urgency: 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+    TTL: String(keep), Urgency: 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
     Authorization: `vapid t=${jwt}, k=${publicKey(j)}`, Topic: (payload.tag || 'tenner').slice(0, 32) } });
 }
 async function sign(claims, j) {
