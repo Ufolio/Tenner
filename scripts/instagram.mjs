@@ -20,6 +20,7 @@ await page.goto(`${SITE}/top10`); await page.waitForSelector('.ten-l', { timeout
 // a long name that comes in capitals would be shouting (as calmly() in tenner.js)
 const calmly = (x) => x.length < 12 || x !== x.toUpperCase() ? x : x.toLowerCase().replace(/(^|[^\p{L}’])(\p{L}+)/gu, (m, a, w, i) => i && /^(a|an|and|at|for|in|of|on|or|the|to)$/.test(w) ? m : a + w[0].toUpperCase() + w.slice(1));
 const chart = async () => (await page.$$eval('.ten-l button', (l) => l.map((x) => { const t = x.innerText.split('\n').map((v) => v.trim()).filter(Boolean); return { n: +t[0], t: t[1] || '', m: t[3] || '' }; }))).map((x) => ({ ...x, t: calmly(x.t) }));
+await page.waitForFunction(() => { const l = [...document.querySelectorAll('.ten-l button')]; return l.length === 10 && l.every((x) => /^\d+\s+\S/.test(x.innerText.trim())); }, null, { timeout: 20000 }).catch(() => {});   // (its shape is there before its titles)
 const full = (l) => l.length === 10 && l.every((x, i) => x.n === i + 1 && x.t), ten = await chart();
 const source = await page.evaluate(() => document.querySelector('.body')?.innerText.match(/Updated .*/)?.[0] || '');
 if (!full(ten)) stop('the chart isn’t a full ten');
@@ -35,14 +36,14 @@ const css = `@font-face{font-family:I;font-weight:100 900;src:url(${data('site/f
 *{box-sizing:border-box;margin:0}body{width:1080px;height:1350px;background:#000;color:#fff;font:400 32px/1.35 I,sans-serif;position:relative;overflow:hidden;-webkit-font-smoothing:antialiased}
 .glow{position:absolute;inset:0 0 auto;height:760px;overflow:hidden;-webkit-mask:linear-gradient(#000 25%,transparent)}.glow i{position:absolute;border-radius:50%;filter:blur(110px);opacity:.85}
 .in{position:absolute;inset:0;padding:72px;display:flex;flex-direction:column}.top{display:flex;align-items:center;gap:20px;font-weight:600;font-size:34px}.top img{width:72px}.top span{margin-left:auto;font-weight:400;font-size:28px;opacity:.85}
-.ft{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:32px}.ft small{font-weight:400;font-size:24px;color:#a1a1a8}
+.ft{margin-top:auto;font-weight:600;font-size:32px}
 .say{height:900px;margin-top:130px;display:flex;flex-direction:column;justify-content:center}.say b{font-size:30px;font-weight:600;opacity:.9}h1{font-weight:700;letter-spacing:-.03em;text-wrap:balance}.say h1{font-size:88px;line-height:1.06;margin-top:18px}
 .story{margin-top:32px;font-size:36px;line-height:1.36;text-wrap:pretty;color:#e8e8ed}.also{margin-top:52px;display:grid;gap:30px;font-weight:400;font-size:42px;line-height:1.28;letter-spacing:-.015em;color:#a1a1a8;text-wrap:pretty}
 .also strong{font-weight:700;color:#fff}
 .list h1{font-size:66px;letter-spacing:-.025em;margin:40px 0 14px}.r{display:flex;align-items:center;height:89px}.r+.r{border-top:1px solid rgba(255,255,255,.13)}.r b{font:600 62px/1 P,serif;font-variant-numeric:lining-nums;width:112px;flex:none}.r span{font-weight:600;font-size:38px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r em{margin-left:auto;padding-left:24px;font-style:normal;font-size:28px;white-space:nowrap;color:#a1a1a8}.r .up{color:#34c759}.r .dn{color:#ff5e55}`;
 const blob = ([x, y, w, h, c]) => `<i style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;background:${c}"></i>`;
 const glow = (h) => `<div class="glow" style="height:${h}px">${[[-10, -14, 62, 62, '#f0254f'], [30, -26, 58, 58, '#ff8a1c'], [66, -6, 56, 56, '#c82f8f'], [-16, 34, 60, 60, '#5a1fd0'], [34, 40, 70, 60, '#0838c9']].map(blob).join('')}</div>`;
-const sheet = (h, cls, inside) => `<style>${css}</style>${glow(h)}<div class="in ${cls}"><div class="top"><img src="${data('site/icon-512.png', 'image/png')}" alt="">Tenner<span>${day}</span></div>${inside}<div class="ft">tenner.stream<small>${/FlixPatrol/.test(source) ? 'Includes chart data from FlixPatrol' : ''}</small></div></div>`;
+const sheet = (h, cls, inside) => `<style>${css}</style>${glow(h)}<div class="in ${cls}"><div class="top"><img src="${data('site/icon-512.png', 'image/png')}" alt="">Tenner<span>${day}</span></div>${inside}<div class="ft">tenner.stream</div></div>`;
 const listed = (name, l) => sheet(560, 'list', `<h1>${name}</h1>${l.map((x) => `<div class="r"><b>${x.n}</b><span>${esc(x.t)}</span><em class="${/▲/.test(x.m) ? 'up' : /▼/.test(x.m) ? 'dn' : ''}">${esc(x.m.replace(/([▲▼])\s*/, '$1 '))}</em></div>`).join('')}`);
 const slides = [
   sheet(760, '', `<div class="say"><b>Chart Bulletin</b><h1>${esc(lines[0])}</h1>${story ? `<p class="story">${esc(story)}</p>` : ''}<div class="also">${bold.slice(1, 3).map((x) => `<p>${x.map(([t, b]) => b ? `<strong>${esc(t)}</strong>` : esc(t)).join('')}</p>`).join('')}</div></div>`),
@@ -59,5 +60,5 @@ for (const [i, html] of slides.entries()) {
   await page.screenshot({ path: `${out}/${i + 1}.jpg`, type: 'jpeg', quality: 94 });
 }
 await browser.close();
-const FILM = /^Over in films, /, caption = [[lines[0], story].filter(Boolean).join(' '), [...lines.slice(1).filter((x) => !FILM.test(x)).slice(0, 3), ...lines.filter((x) => FILM.test(x))].join('\n'), films.length ? 'Swipe for the Top 10 shows and films. What’s your No. 1?' : 'Swipe for the full Top 10. What’s your No. 1?', `The UK’s streaming charts, updated every day: tenner.stream${/FlixPatrol/.test(source) ? '\nIncludes chart data from FlixPatrol.' : ''}`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n').replace(/\u00a0/g, ' ');
+const FILM = /^Over in films, /, caption = [[lines[0], story].filter(Boolean).join(' '), [...lines.slice(1).filter((x) => !FILM.test(x)).slice(0, 3), ...lines.filter((x) => FILM.test(x))].join('\n'), films.length ? 'Swipe for the Top 10 shows and films. What’s your No. 1?' : 'Swipe for the full Top 10. What’s your No. 1?', `The UK’s streaming charts, updated every day: tenner.stream`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n').replace(/\u00a0/g, ' ');
 writeFileSync(`${out}/caption.txt`, caption); console.log(caption);
