@@ -2,3 +2,4 @@
 node_modules/
 tv/public/data/
 site/t/
+*.orig

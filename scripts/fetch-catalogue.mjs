@@ -150,7 +150,7 @@ const fell = [...(l.length < was.length * .92 ? [['Everything', l.length, was.le
 if (l.length < 15000 || (age < 72 && fell.length)) throw new Error(`only ${l.length} titles. ${fell.join(', ')}`);
 const gi = [...new Set(l.flatMap((x) => x.g))].sort((a, b) => a - b), ck = ['', ...new Set(l.map((x) => x.c).filter(Boolean))], ABC = '0123456789abcdefghijklmnopqrstuvwxyz';
 if (gi.length > ABC.length) throw new Error('more genres than letters');
-const pack = (l) => ({ v: 1, generatedAt: new Date().toISOString(), gi, sk: SERVICES.map((s) => s.key), ck,
+const pack = (l) => ({ generatedAt: new Date().toISOString(), gi, sk: SERVICES.map((s) => s.key), ck,
   t: l.map((x) => (x.k[0] === 't' ? -1 : 1) * x.k.slice(1)), n: l.map((x) => x.n), d: l.map((x) => x.d), r: l.map((x) => x.r), v: l.map((x) => x.v), m: l.map((x) => x.m),
   i: l.map((x) => x.i.slice(1).replace(/\.jpg$/, '')), g: l.map((x) => x.g.slice(0, 4).map((g) => ABC[gi.indexOf(g)]).join('')), s: l.map((x) => x.s), c: l.map((x) => ck.indexOf(x.c)) });
 await mkdir(OUT, { recursive: true });

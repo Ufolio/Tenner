@@ -9,7 +9,7 @@
   const calm = () => F.still(), DAY = 864e5, day0 = (t) => new Date(t).setHours(0, 0, 0, 0);
 
   // ---------- the bell. Each page's header has one for a phone (frame.js); computers have this one, over whatever the page puts there ----------
-  const wide = document.createElement('div'); wide.className = 'bell-d'; app.querySelector('.pane').append(wide);
+  const wide = document.createElement('div'); wide.className = 'bell-d'; app.querySelector('.pane').prepend(wide);
   const label = (n) => (n ? `Notifications, ${n} new` : 'Notifications');
   let drawn = '';
   function badge() {
@@ -23,6 +23,7 @@
 
   // ---------- the panel ----------
   const box = document.createElement('div'); box.className = 'bells'; box.setAttribute('popover', 'auto'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'bellH'); box.tabIndex = -1; app.append(box);
+  const say = document.createElement('p'); say.className = 'sr'; say.setAttribute('role', 'status'); app.append(say);   // there before it has anything to say, or screen readers miss it
   let face = 'list', from = null, note = '';
   const ago = (t) => Math.round((day0(Date.now()) - day0(t)) / DAY), when = (t) => { const d = new Date(t), gap = ago(t); return gap <= 0 ? d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-GB', gap < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' }); };
   const btn = (x, act, w, pri) => `<button type="button" class="btn${pri ? ' pri' : ''}" data-do="${act}" data-id="${x.id}" aria-label="${w}: ${esc(x.title)}">${w}</button>`;
@@ -34,17 +35,17 @@
   };
   const list = () => {
     const l = shown(), n = news(), parts = [['Today', (x) => ago(x.at) <= 0], ['This Week', (x) => ago(x.at) > 0 && ago(x.at) < 7], ['Earlier', (x) => ago(x.at) > 6]];
-    return `<div class="bl-h"><h2 id="bellH">Notifications</h2>${n || l.some((x) => x.kind !== 'signin') ? `<button type="button" class="btn" data-do="${n ? 'read' : 'clear'}">${n ? 'Mark All Read' : 'Clear All'}</button>` : ''}<button type="button" class="btn sq" data-do="set" aria-label="What we’ll tell you about" title="What We’ll Tell You About">${I.gear}</button></div><p class="bl-s" role="status">${esc(note)}</p>${
+    return `<div class="bl-h"><h2 id="bellH">Notifications</h2>${n || l.some((x) => x.kind !== 'signin') ? `<button type="button" class="btn" data-do="${n ? 'read' : 'clear'}">${n ? 'Mark All Read' : 'Clear All'}</button>` : ''}<button type="button" class="btn sq" data-do="set" aria-label="What we’ll tell you about" title="What We’ll Tell You About">${I.gear}</button></div><p class="bl-s">${esc(note)}</p>${
       l.length ? parts.map(([h, f]) => { const p = l.filter(f); return p.length ? `<h3>${h}</h3><ul>${p.map(row).join('')}</ul>` : ''; }).join('') : kids() ? `<div class="bl-0">${I.family}<b>Family Mode is on</b><p>Titles stay tucked away until you turn it off.</p></div>` : `<div class="bl-0">${I.bell}<b>All quiet</b><p>Save, watch or love a few things. When a new season’s on its way, or something lands on one of your services, you’ll hear about it here.</p></div>`}`;
   };
   const WHAT = [['nlist', 'Your Watchlist', 'What’s arrived, what’s leaving, and new seasons'], ['nseen', 'Shows You’ve Watched or Loved', 'When the next season has a date'], ['nlook', 'Titles You Keep Looking At', 'Looked more than once? We’ll keep an eye on it'], ['nours', 'Now on Yours', 'When something you like joins a service you have']];
   const choices = () => {
     const p = st.prefs.get(), n = has()?.looks || 0;
-    return `<div class="bl-h"><button type="button" class="btn sq" data-do="back" aria-label="Back to notifications" title="Back">${I.prev}</button><h2 id="bellH">What We’ll Tell You About</h2></div><p class="bl-s" role="status">${esc(note)}</p>${WHAT.map(([k, h, t]) => `<button type="button" class="li" role="switch" aria-checked="${p[k]}" data-do="pref" data-id="${k}"><span class="cp">${h}<span class="dim nt">${t}</span></span><span class="sw"></span></button>`).join('')}
+    return `<div class="bl-h"><button type="button" class="btn sq" data-do="back" aria-label="Back to notifications" title="Back">${I.prev}</button><h2 id="bellH">What We’ll Tell You About</h2></div><p class="bl-s">${esc(note)}</p>${WHAT.map(([k, h, t]) => `<button type="button" class="li" role="switch" aria-checked="${p[k]}" data-do="pref" data-id="${k}"><span class="cp">${h}<span class="dim nt">${t}</span></span><span class="sw"></span></button>`).join('')}
 <div class="li"><span class="cp">What You’ve Looked At<span class="dim nt">${n ? `${n} title${n === 1 ? '' : 's'}, kept` : 'Nothing kept yet. It’s kept'} with your account and seen only by you</span></span>${n ? '<button type="button" class="btn" data-do="forget">Clear</button>' : ''}</div><p class="dim bl-f">Sign-in alerts always arrive. They’re there to protect you.</p>`;
   };
   function draw() {
-    const at = box.scrollTop, f = document.activeElement, was = box.contains(f) && f !== box ? [f.dataset.do, f.dataset.id] : null; box.innerHTML = face === 'set' ? choices() : list(); box.scrollTop = at;
+    const at = box.scrollTop, f = document.activeElement, was = box.contains(f) && f !== box ? [f.dataset.do, f.dataset.id] : null; box.innerHTML = face === 'set' ? choices() : list(); box.scrollTop = at; if (say.textContent !== note) say.textContent = note;
     if (was) ([...box.querySelectorAll('[data-do],[data-id]')].find((x) => x.dataset.do === was[0] && x.dataset.id === was[1]) || box).focus({ preventScroll: true });
   }
   function place() { const r = from?.getBoundingClientRect(); if (!r?.width) return; box.style.setProperty('--by', `${Math.round(r.bottom + 8)}px`); box.style.setProperty('--bx', `${Math.round(innerWidth - r.right)}px`); }
@@ -54,6 +55,7 @@
   app.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-bell]'); if (b) b.dataset.was = box.matches(':popover-open') ? '1' : ''; }, true);
   app.addEventListener('click', (e) => { const b = e.target.closest('[data-bell]'); if (!b) return; const was = b.dataset.was === '1'; b.dataset.was = ''; if (was || box.matches(':popover-open') || performance.now() - shutAt < 60) { if (box.matches(':popover-open')) box.hidePopover(); return; } open(b); });
   document.addEventListener('pointerdown', (e) => { if (box.matches(':popover-open') && !box.contains(e.target) && !e.target.closest('[data-bell]')) box.hidePopover(); }, true);   // (iPhones before iOS 18.3 leave it open)
+  app.addEventListener('focusin', (e) => { if (box.matches(':popover-open') && !box.contains(e.target) && !e.target.closest('[data-bell]')) box.hidePopover(); });   // (Tab past its last button)
   let across = innerWidth; addEventListener('resize', () => { if (innerWidth !== across && box.matches(':popover-open')) { from = [...app.querySelectorAll('[data-bell]')].find((b) => b.offsetWidth) || from; place(); } across = innerWidth; });
 
   // ---------- the service ----------
@@ -92,7 +94,7 @@
   let falling = 0; function drop() { clearTimeout(falling); const d = app.querySelector('.fall'); if (!d) return; d.classList.add('bye'); setTimeout(() => d.remove(), calm() ? 0 : 260); }
   function arrive(l) {
     l = l.filter((x) => !kids() || !x.k); if (!l.length || document.hidden || box.matches(':popover-open') || document.querySelector('dialog[open]')) return; app.querySelector('.fall')?.remove(); clearTimeout(falling);
-    const x = l[0], d = document.createElement('div'); d.className = 'fall'; d.setAttribute('role', 'status');
+    const x = l[0], d = document.createElement('div'); d.className = 'fall'; say.textContent = `${x.title}. ${x.line}`;
     d.innerHTML = `<button type="button">${/^(signin|done)$/.test(x.kind) ? `<span class="pc">${I.shield}</span>` : `<span class="pc">${x.poster ? `<img src="${esc(x.poster)}" alt="">` : I.bell}</span>`}<span><b>${esc(x.title)}</b><span class="ln">${esc(x.line)}</span>${l.length > 1 ? `<span class="dim">And ${l.length - 1} more</span>` : ''}</span></button>`;
     app.append(d); const go = () => { falling = setTimeout(drop, 7000); }; go(); for (const e of ['pointerenter', 'focusin']) d.addEventListener(e, () => clearTimeout(falling)); for (const e of ['pointerleave', 'focusout']) d.addEventListener(e, () => { clearTimeout(falling); go(); });
     d.addEventListener('click', () => { const b = [...app.querySelectorAll('[data-bell]')].find((y) => y.offsetWidth); if (b) open(b); else drop(); });

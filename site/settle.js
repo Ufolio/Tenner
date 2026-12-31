@@ -83,7 +83,7 @@
   const show = (n) => { step = n; $$('.jn-step').forEach((e) => { e.hidden = +e.dataset.n !== n; }); $(`[data-n="${n}"] h1`).focus({ preventScroll: true }); };
   async function next() {
     if (busy || $('.jn-go').getAttribute('aria-disabled') === 'true') return; busy = true;
-    if (step === 1) { const a = await fall(parts(1)); show(2); a.flat().forEach((x) => x.cancel()); paint(); rise(parts(2), 36); } else await build(); busy = false;
+    if (step === 1) { const a = await fall(parts(1)); show(2); a.flat().forEach((x) => x.cancel()); paint(); rise(parts(2), 36); } else if (step === 2) await build(); busy = false;
   }
   async function build() {
     const mine = pick.map((i) => W[i]), from = slots().map((e) => e.getBoundingClientRect()), fan = $('.jn-fan'); fan.innerHTML = mine.map((x) => `<img src="${IMG}${x.img}" alt="">`).join(''); const im = [...fan.children]; await ready(im);
@@ -114,13 +114,13 @@
     root.insertAdjacentHTML('beforeend', `<div class="jn-foot"></div><header class="jn-top">${brand}<button type="button" class="btn jn-skip">Skip</button></header>
 <section class="jn-step" data-n="2" hidden><h1 tabindex="-1">And what have you got?</h1><p class="jn-lead">We’ll only show you things you can actually watch.</p><div class="jn-svs" role="group" aria-label="Your services">${S.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${have.has(k)}"><img src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span>${n}</span><i>${I.tick}</i></button>`).join('')}</div></section>
 <section class="jn-step jn-end" data-n="3" hidden><div class="jn-fan"></div><h1 tabindex="-1">Excellent taste</h1><p class="jn-lead">Give us a second. We’re moving the furniture.</p></section><section class="jn-step jn-rows" data-n="4" hidden></section>
-<div class="jn-tray jn-gone">${[1, 2, 3].map((n) => `<button type="button" class="jn-slot" aria-label="Nothing here yet" disabled>${n}</button>`).join('')}<button type="button" class="btn jn-go" aria-live="polite"></button></div><button type="button" class="btn pri jn-off" hidden>Go to Home</button>`);
+<div class="jn-tray jn-gone">${[1, 2, 3].map((n) => `<button type="button" class="jn-slot" aria-label="Nothing here yet" disabled>${n}</button>`).join('')}<button type="button" class="btn jn-go" aria-live="polite"></button></div><p class="sr" role="status"></p><button type="button" class="btn pri jn-off" hidden>Go to Home</button>`);
     root.inert = false; paint();
     const done = new Promise((r) => { end = r; }), off = () => { if (!account.token()) end(null); }; running = true; addEventListener('tn:account', off);   // (signed out somewhere else: nothing here would be kept)
     try {
     root.addEventListener('click', (e) => {
       const b = e.target.closest('button,a'); if (!b) return; if (b.nodeName === 'A') { e.preventDefault(); e.stopPropagation(); return; }
-      if (b.matches('.jn-picks button')) { const i = +b.dataset.i, s = pick.indexOf(i); if (busy) return; if (s >= 0) drop(s); else if (full()) $('.jn-tray').animate(still() ? [] : [{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 7px))' }, { transform: 'translateX(calc(-50% + 6px))' }, { transform: 'translateX(calc(-50% - 3px))' }, { transform: 'translateX(-50%)' }], 340); else add(i, b); }
+      if (b.matches('.jn-picks button')) { const i = +b.dataset.i, s = pick.indexOf(i); if (busy) return; if (s >= 0) drop(s); else if (full()) { const p = $('.sr'); p.textContent = ''; setTimeout(() => { p.textContent = 'You’ve picked three. Take one out to swap it'; }, 50); $('.jn-tray').animate(still() ? [] : [{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 7px))' }, { transform: 'translateX(calc(-50% + 6px))' }, { transform: 'translateX(calc(-50% - 3px))' }, { transform: 'translateX(-50%)' }], 340); if (still()) $('.jn-tray').animate([{ outline: '2px solid #fff' }, { outline: '2px solid transparent' }], 600); } else add(i, b); }
       else if (b.matches('.jn-slot')) { if (!busy) drop(slots().indexOf(b)); }
       else if (b.dataset.s) { const k = b.dataset.s; if (have.has(k)) have.delete(k); else have.add(k); b.setAttribute('aria-pressed', have.has(k)); paint(); }
       else if (b.matches('.jn-go')) next().catch(() => end(true)); else if (b.matches('.jn-off')) end(true);
