@@ -12,7 +12,7 @@
 // The hourly run works through subscribers in batches of ten.
 
 import { ukNext } from '../../scripts/uk-day.mjs';
-import { linkAlerts, unlinkAlerts, stillLinked, over, alertsFull, caller, network, sessionUser, capped } from './auth.js';
+import { linkAlerts, unlinkAlerts, stillLinked, over, roomy, alertsFull, caller, network, sessionUser, capped } from './auth.js';
 
 // the site's data, by its domain: Cloudflare won't let one Worker fetch another's workers.dev address in the same account
 export const DATA = 'https://tenner.stream';
@@ -94,7 +94,7 @@ export async function pushRun(env, force = false) {
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
   await env.PUSH.put('meta:trying-new', today);   // if nothing can be written down, nobody's told: they'd be told again every hour
   // a run is only allowed so much (50 requests, 1,000 looks at the store), and the morning's alerts need some: a few hundred devices at a time, carrying on from the last
-  const was = await env.PUSH.get('meta:new-at', 'json'), on = was?.list === list ? was : { list, at: '', left: false }, todo = ids.sort().filter((x) => x > on.at), room = { n: 20 };
+  const was = await env.PUSH.get('meta:new-at', 'json'), on = was?.list === list ? was : { list, at: '', left: false }, todo = ids.sort().filter((x) => x > on.at), room = { n: roomy(env) ? 250 : 20 };
   let left = on.left, i = 0; for (; i < todo.length && i < 300 && room.n > 0; i += 10) left = await sendBatch(env, todo.slice(i, i + 10), today, arrived, room) || left;
   if (i < todo.length) { await env.PUSH.put('meta:new-at', JSON.stringify({ list, at: todo[i - 1], left })); return; }
   await env.PUSH.put('meta:new-at', JSON.stringify({ list, at: '', left: false }));
@@ -118,6 +118,13 @@ export const ukNow = () => {
 // is only kept near whoever asked), and the devices finished with for the day. Whoever's left is carried on with the next hour
 const LAST = 20;   // the hour the day's alerts stop trying
 let book = { day: '', n: {}, f: {}, done: [] };
+// TMDB, asked one thing. After five in a row that it didn't answer it's left alone for five minutes, or waiting on it would use up the whole run
+let down = { n: 0, at: 0 };
+async function tmdb(env, path) {
+  if (down.n >= 5 && Date.now() - down.at < 3e5) throw new Error('TMDB isn’t answering');
+  const r = await fetch(`https://api.themoviedb.org/3${path}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+  down = r && (r.ok || r.status === 404) ? { n: 0, at: 0 } : { n: down.n + 1, at: Date.now() }; if (!r) throw new Error('TMDB isn’t answering'); return r;
+}
 export async function openBook(env) {
   const { day } = ukNow(), b = await env.PUSH.get('meta:book', 'json').catch(() => null), today = b?.day === day; let f = b?.f || {}; if (Object.keys(f).length > 3000) f = {};
   book = { day, n: (today && b.n) || {}, f, done: (today && b.done) || [] };
@@ -134,7 +141,8 @@ export async function pushMorning(env, force = false) {
   let cursor; const ids = [];
   do { const page = await env.PUSH.list({ prefix: 'sub:', cursor }); ids.push(...page.keys.map((k) => k.name)); cursor = page.list_complete ? null : page.cursor; } while (cursor);
   await env.PUSH.put('meta:trying', day);   // if nothing can be written down, nobody's told: they'd be told again every hour
-  await openBook(env); const was = new Set(force ? [] : book.done), left = ids.filter((x) => !was.has(x)).slice(0, 300), more = ids.length - was.size > 300;
+  await openBook(env); const was = new Set(force ? [] : book.done), from = Math.floor(Date.parse(day) / 864e5) * 997 % (ids.length || 1), left = [...ids.slice(from), ...ids.slice(0, from)].filter((x) => !was.has(x)).slice(0, 300),   // (a different place to start each day, so nobody's always last)
+     more = ids.length - was.size > 300;
   const long = [];   // whoever has a lot still to look up goes last, or one long Watchlist would use up every hour's requests
   let missed = false; for (let i = 0; i < left.length; i += 10) missed = await morningBatch(env, left.slice(i, i + 10), fresh, hour, long) || missed;
   if (long.length) missed = await morningBatch(env, long, fresh, hour) || missed;
@@ -166,7 +174,7 @@ async function filmName(env, id) {
   if (book.f[id]) return book.f[id];
   const key = new Request(`https://tenner-cache/film/${id}`), hit = await caches.default.match(key);
   if (hit) return hit.text();
-  const r = await fetch(`https://api.themoviedb.org/3/movie/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+  const r = await tmdb(env, `/movie/${id}`);
   if (r.status === 404) return (book.f[id] = ' ');   // TMDB has taken it down
   if (!r.ok) return '';
   const t = (await r.json()).title || ''; if (t) book.f[id] = t;
@@ -179,7 +187,7 @@ export async function nextEpisode(env, id) {
   const { day } = ukNow(); if (book.day === day && book.n[id]) return book.n[id];
   const key = new Request(`https://tenner-cache/next3/${day}/${id}`), hit = await caches.default.match(key);
   if (hit) { const e = await hit.json(); if (book.day === day) book.n[id] = e; return e; }
-  const r = await fetch(`https://api.themoviedb.org/3/tv/${id}?language=en-GB`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+  const r = await tmdb(env, `/tv/${id}`);
   if (!r.ok) { if (r.status !== 404) return null; const none = { title: '', nx: null }; if (book.day === day) book.n[id] = none; return none; }   // TMDB has taken it down
   const d = await r.json(), { nx, us, e: n } = ukNext(d, day);   // the UK's day, not America's
   const lastSeason = n && n.season_number === Math.max(0, ...(d.seasons || []).map((x) => x.season_number));
@@ -226,7 +234,7 @@ async function morningBatch(env, ids, fresh, hour, long) {
     }
     hits = hits.filter((h) => wants(s, h.tag[0]));
     if (bad) missed = true;
-    if (bad && hour < LAST) continue;   // one alert when everything's known, not several
+    if (bad && hour < (hits.length ? 12 : LAST)) continue;   // one alert when everything's known, not several. By midday, what is known goes
     if (!hits.length) { if (!bad) book.done.push(id); continue; }
     const msg = hits.length === 1 ? { title: hits[0].title, body: hits[0].body, url: `/?t=${hits[0].k}` }
       : { title: `${hits.length} things from your Watchlist today`, body: hits.slice(0, 4).map((h) => h.short).join(', '), url: '/#watchlist' };

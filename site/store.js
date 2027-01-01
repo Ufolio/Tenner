@@ -52,7 +52,7 @@
   };
   // watched, not interested and notes: { k: [value, when, title, year, poster] }
   const marks = (key, MAX = 1000) => ({
-    MAX, map: () => look(key), get(k) { const v = look(key)[k]; return v?.[0] ? v : null; }, has(k) { return !!this.get(k); },
+    MAX, count: () => Object.values(look(key)).filter((v) => v?.[0]).length, map: () => look(key), get(k) { const v = look(key)[k]; return v?.[0] ? v : null; }, has(k) { return !!this.get(k); },
     list: () => Object.entries(look(key)).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => ({ k, v: v[0], at: v[1], title: v[2] || '', year: v[3] || null, poster: v[4] || null, type: k[0] === 'm' ? 'movie' : 'tv' })),
     set(t, v) {
       const m = obj(key), old = Date.now() - MONTHS;
@@ -65,11 +65,13 @@
     },
   });
   const seen = marks('tenner-seen', 3000), hidden = marks('tenner-hidden'), notes = marks('tenner-notes');
+  const lit = (m) => Object.values(m).filter((v) => v?.[0]).length;
   const stars = {
+    MAX: 1900, count: () => lit(stars.map()),   // (an account holds 2,000, counting those lately taken off)
     map: () => obj('tenner-stars'), has: (k) => !!obj('tenner-stars')[k]?.[0],
-    add(l, again) { const m = stars.map(), n = l.filter((k) => again || !m[k]?.[0]); for (const k of n) m[k] = [1, stamp(m[k]?.[1])]; if (!n.length || !put('tenner-stars', JSON.stringify(m))) return 0; say('tn:saved'); return n.length; },   // many at once, from an import or from Settling In (again: those loved already move to the front)
+    add(l, again) { const m = stars.map(); let room = stars.MAX - lit(m); const n = l.filter((k) => m[k]?.[0] ? again : room-- > 0); for (const k of n) m[k] = [1, stamp(m[k]?.[1])]; if (!n.length || !put('tenner-stars', JSON.stringify(m))) return 0; say('tn:saved'); return n.length; },   // many at once, from an import or from Settling In (again: those loved already move to the front)
     toggle(k) {
-      const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
+      const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS; if (on && lit(m) >= stars.MAX) return null; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
       for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
       if (!on && !get('tenner-session')) delete m[k];
       const ok = put('tenner-stars', JSON.stringify(m)); say('tn:saved'); return ok ? on : null;
@@ -114,6 +116,9 @@
   const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here', UNSENT = 'tenner-unsent', LEFT = 'tenner-left', OWED = 'tenner-owed', SENT = 'tenner-sent';
   const dropKeys = () => [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null));   // everything that says who's signed in
   if (Date.now() - obj(LEFT).at > 2592e6) put(LEFT, null);   // kept a month at most, whoever comes back
+  { const ASKED = 'tenner-asked', was = obj(ASKED), is = {};   // an address left by a sign-up that was never finished goes after a month, and one from Forgot Password after a day, counted from when it's first seen here
+    for (const [k, days] of [['tenner-forgot', 1], ['tenner-signup', 30], ['tenner-ticket', 30], ['tenner-want', 30]]) if (get(k)) { if (Date.now() - was[k] > days * 864e5) put(k, null); else is[k] = was[k] || Date.now(); }
+    if (JSON.stringify(is) !== JSON.stringify(was)) put(ASKED, Object.keys(is).length ? JSON.stringify(is) : null); }
   if (!get(SES)) ['tenner-bell', 'tenner-behind', 'tenner-tonight', 'tenner-alike'].forEach((k) => get(k) && put(k, null));   // signed out by an older Tenner, which didn't know about these: they're not the next person's
   const brief = () => get(KEEP) === '0' && !!get(SES);   // signed in without "stay signed in": ends soon after the last window closes
   let beat = 0;
@@ -226,7 +231,7 @@
   // without "stay signed in", the last window closed a while ago: out, with anything unsent sent first
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !(Date.now() - (+get(ALIVE) || 0) < (here ? 432e5 : 18e4))) {   // (a tab brought back by the browser says it was here, so that only counts for half a day; offline counts too: what's unsent waits below)
-      if (owed) put(UNSENT, JSON.stringify({ t: get(SES), who: account.user()?.created, at: Date.now(), data: account.local() }));
+      put(UNSENT, JSON.stringify({ t: get(SES), at: Date.now(), ...(owed ? { who: account.user()?.created, data: account.local() } : {}) }));   // (nothing unsent: the sign-in is still ended at the other end)
       dropKeys(); account.wipe(); uncache();
       addEventListener('load', () => alerts.disable());
     } }
@@ -236,6 +241,7 @@
     const u = obj(UNSENT); if (!u.t || sending) return; if (Date.now() - u.at > 12096e5) { put(UNSENT, null); return; }
     sending = true; const headers = { 'content-type': 'application/json', authorization: `Bearer ${u.t}` };
     try {
+      if (!u.data) { const r = await fetch(`${API}/auth/logout`, { method: 'POST', headers }); if (r.ok || r.status === 401) put(UNSENT, null); else throw new Error(r.status); return; }
       const r = await fetch(`${API}/me/data`, { method: 'PUT', headers, body: JSON.stringify({ data: u.data }) });
       if (r.ok && !Array.isArray((await r.json()).data?.watchlist)) throw 0;
       if (r.ok || r.status === 401) {
@@ -249,7 +255,7 @@
   alive();
   if (get(SES)) setTimeout(account.sync, 600);
   // an account locked or unlocked while a page is open: asked when you come back to it, and every five minutes while you're there
-  let asked = Date.now(), used = asked; const check = (gap = 8e3) => { if (document.hidden || !get(SES) || Date.now() - asked < gap) return; asked = Date.now(); account.sync(); }; account.fresh = () => check();   // (and what your other devices have changed comes with it, so this one can't put it back)
+  let asked = Date.now(), used = asked; const check = (gap = 8e3) => { if (document.hidden || !get(SES) || Math.abs(Date.now() - asked) < gap) return; asked = Date.now(); account.sync(); }; account.fresh = () => check();   // (and what your other devices have changed comes with it, so this one can't put it back)
   // a page left open beside another device keeps up with it, every couple of minutes; one nobody's touched for a quarter of an hour, every five minutes
   document.addEventListener('visibilitychange', () => { used = Date.now(); check(); }); addEventListener('pageshow', (e) => { if (e.persisted) check(); }); for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { const idle = Date.now() - used > 3e4; used = Date.now(); if (idle) check(); }, { passive: true, capture: true });
   setInterval(() => check(Date.now() - used < 9e5 ? 115e3 : 3e5), 3e4);

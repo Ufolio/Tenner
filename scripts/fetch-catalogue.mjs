@@ -14,7 +14,7 @@ import { buildCollections } from './collections.mjs';
 import { AGE, AGES, ageOf, openOn } from './title.mjs';
 import { usual } from './uk-day.mjs';
 import { OCCASIONS, occasionsOn } from './occasions.mjs';
-import { SERVICES, serviceFor, tmdb, pool, savedCopy, warn, answers, sayAnswers } from './fetch-data.mjs';
+import { SERVICES, serviceFor, providersOf, tmdb, pool, savedCopy, warn, answers, sayAnswers } from './fetch-data.mjs';
 
 const OUT = new URL('../site/data/', import.meta.url), began = Date.now(), secs = () => (Date.now() - began) / 1000, today = Math.floor(Date.now() / 864e5);
 const BUSY = 24;
@@ -23,9 +23,7 @@ const age = (Date.now() - Date.parse(old?.generatedAt || 0)) / 36e5;
 if (age < 11 && !process.argv.includes('--now')) { console.log(`The full catalogue is ${age.toFixed(1)} hours old, so it isn't due`); process.exit(0); }
 
 const lists = await Promise.all(['tv', 'movie'].map((t) => tmdb(`/watch/providers/${t}`, { watch_region: 'GB' })));
-const ids = Object.fromEntries(SERVICES.map((s) => [s.key, new Set()]));
-for (const p of lists.flatMap((l) => l.results || [])) { const s = serviceFor(p.provider_name, p.provider_id); if (s) ids[s.key].add(p.provider_id); }
-for (const s of (await savedCopy('trending.json'))?.services || []) if (ids[s.key] && !ids[s.key].size) for (const id of s.providerIds || []) ids[s.key].add(id);   // one TMDB has renamed: its numbers from last time
+const ids = providersOf(lists.flatMap((l) => l.results || []), (await savedCopy('trending.json'))?.services);
 const every = [...new Set(Object.values(ids).flatMap((x) => [...x]))].join('|');
 
 const base = { watch_region: 'GB', with_watch_monetization_types: 'flatrate|free|ads', include_adult: 'false', language: 'en-GB', sort_by: 'popularity.desc', 'vote_count.gte': '5' };
@@ -73,13 +71,13 @@ const before = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Mat
 // service since last time, or is on one by the hourly details and not in the lists, is asked about by itself, and what its own page says stands
 const onNow = (x) => [...(x.f || []), ...(x.fr || [])].reduce((b, id) => { const i = SERVICES.indexOf(serviceFor(hours.providers[id]?.[0] || '', id)); return i < 0 ? b : b | 1 << i; }, 0);
 const doubt = [...new Set([...Object.keys(hourly).filter((k) => onNow(hourly[k]) & ~(all.get(k)?.s || 0)), ...[...before].filter(([k, s]) => s & ~(all.get(k)?.s || 0)).map(([k]) => k)])];
-let put1 = 0, back = 0, unsaid = 0;
+let put1 = 0, back = 0, unsaid = 0; const askTo = Math.min(330, Math.max(150, secs() + 75));   // (time of their own, however long the lists took)
 // one nobody could be asked about stays as it was last time
 const oldAt = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), i])), order = [...all.values()].map((x) => x.p).sort((a, b) => b - a);
 const stay = (k) => { unsaid++; const i = oldAt.get(k), s = before.get(k), x = all.get(k); if (!s) return; if (x) { x.s |= s; return; }
   all.set(k, { k, n: old.n[i], o: old.lk?.[parseInt(old.o?.[i], 36)] || 'en', d: old.d[i], r: old.r[i], v: old.v[i], p: order[Math.min(i, order.length - 1)] || 0, i: `/${old.i[i]}.jpg`, g: [...String(old.g[i])].map((c) => old.gi[parseInt(c, 36)]), s, c: '', m: 0, b: (hourly[k]?.bd || '').slice(1).replace(/\.jpg$/, '') }); };
 await pool(doubt.map((k) => async () => {
-  if (secs() > 150) return stay(k);
+  if (secs() > askTo) return stay(k);
   const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: 'watch/providers' }).catch((e) => { if (!e.said) stay(k); return null; });
   if (!d?.id || !d.poster_path || d.adult || (d.vote_count < 5 && !hourly[k])) return;
   const has = openOn(d['watch/providers']?.results?.GB || {}).flat(), bits = SERVICES.reduce((b, s, i) => has.some((p) => ids[s.key].has(p.provider_id)) ? b | 1 << i : b, 0), had = all.get(k)?.s || 0;
@@ -163,9 +161,9 @@ await writeFile(new URL('all.json', OUT), JSON.stringify({ ...pack(l), lk, o: l.
 const mix = (x) => Math.imul(+x.k.slice(1) ^ today * 7919, 2654435761) >>> 0, score = (x) => (x.r * x.v + 63 * 300) / (x.v + 300), ymd = (days) => +new Date(Date.now() - days * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
 const film = (x) => x.k[0] === 'm', dull = new Set([99, 10402, 10763, 10764, 10767, 10770]), known = new Set(l.slice(0, 1200));   // dull: documentaries, concerts, news, reality, chat and TV films, which score high with few votes
 // everything TMDB files under these words. unknown: whatever's named in occasions.mjs and collections.mjs that nobody knows any more, for check-live.mjs
-const unknown = new Set();
+const unknown = new Set(), kw = memo?.kw || {};   // kw: each word's number, in case TMDB renames it
 const filed = async (words) => {
-  const nums = (await Promise.all(words.map(async (w) => { const f = (await tmdb('/search/keyword', { query: w })).results?.find((x) => x.name.toLowerCase() === w); if (!f) console.log(`  no keyword "${w}"`); return f?.id; }))).filter(Boolean), out = new Set(); if (!nums.length) unknown.add(`“${words.join('” or “')}”`);
+  const nums = (await Promise.all(words.map(async (w) => { const f = (await tmdb('/search/keyword', { query: w })).results?.find((x) => x.name.toLowerCase() === w); if (f) kw[w] = f.id; else console.log(`  no keyword "${w}"${kw[w] ? ', so by its number' : ''}`); return kw[w]; }))).filter(Boolean), out = new Set(); if (!nums.length) unknown.add(`“${words.join('” or “')}”`);
   if (nums.length) for (const type of ['tv', 'movie']) for (const r of await whole(type, { with_watch_providers: every, with_keywords: nums.join('|') })) out.add(type[0] + r.id); return out;
 };
 const festive = await filed(['christmas']);
@@ -204,8 +202,8 @@ await writeFile(new URL('arrived.json', OUT), JSON.stringify({ generatedAt: new 
 const byKey = new Map(l.map((x) => [x.k, x])), news = Object.entries(added).filter(([k]) => byKey.has(k)), some = [...new Set([...Object.values(rows).flat(), ...news.map(([k]) => byKey.get(k))])];
 await writeFile(new URL('picks.json', OUT), JSON.stringify({ ...pack(some), rows: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.map((x) => x.k)])), on, added: news.map(([k, [d, on]]) => on ? [k, d, on] : [k, d]) }));
 console.log(`picks: ${Object.entries(rows).map(([k, r]) => `${k} ${r.length}`).join(', ')}, ${came.length} arrived`);
-await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length, ...(fell.length ? { fell } : {}) }));   // for the About page (and check-live.mjs)
-await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, films, left, len }));
+await writeFile(new URL('count.json', OUT), JSON.stringify({ n: l.length, ...(fell.length ? { fell } : {}), ...(unsaid > 50 ? { unsaid, since: (await savedCopy('count.json'))?.since || new Date().toISOString() } : {}) }));   // for the About page (and check-live.mjs)
+await writeFile(new URL('ratings.json', OUT), JSON.stringify({ generatedAt: new Date().toISOString(), items: had, films, left, len, kw }));
 
 // last, so nothing here can hold up the rest: if it fails, or takes too long, yesterday's collections stay
 try { await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('it took too long')), Math.max(3e4, 48e4 - secs() * 1e3))), buildCollections({ all, whole, filed, base: { with_watch_providers: every }, spare: () => secs() < 270, dir: OUT, today, unknown })]); console.log(`all done after ${secs().toFixed(0)}s`); } catch (e) { warn('Collections', `not made (${e.message}), so the last ones stay`); }

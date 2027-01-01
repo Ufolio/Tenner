@@ -3,7 +3,7 @@
 // the accounts service, and its old address, which older profile photos and pages still open use
 const API = 'https://api.tenner.stream https://tenner-api.danseacroft.workers.dev';
 const GOOGLE = 'https://accounts.google.com/gsi/';   // Google's button is on the account page only
-const VERSION = '4.1.0-b10';   // the same as the pages' own (?v=)
+const VERSION = '4.1.0-b11';   // the same as the pages' own (?v=)
 const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
 const PAGE = {
   'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
@@ -119,7 +119,7 @@ export default {
     if (html) for (const [k, v] of Object.entries(PAGE)) h.set(k, v);
     if (html && tv) h.set('clear-site-data', '"storage"');   // what the guide kept on people's devices, its sign-in too
     if (url.pathname === '/staff') h.set('x-robots-tag', 'noindex, nofollow');
-    if (text !== null) h.set('content-security-policy', await rules(url.pathname.startsWith('/t/') && got.ok ? sendsOn(share?.[1]) : text, url.pathname === '/account'));
+    if (text !== null) h.set('content-security-policy', await rules(url.pathname.startsWith('/t/') && got.ok ? sendsOn(share?.[1]) : own, url.pathname === '/account'));
     // Tenner promises no tracking and no cookies. no-transform stops Cloudflare adding its visitor analytics, and the bot
     // check that sets a cookie, to the pages on their way out. A 304 has no type, and must carry it too
     if (html || got.status === 304) {

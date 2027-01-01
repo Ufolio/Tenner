@@ -117,8 +117,8 @@
   // ---------- what's in it ----------
   let el, pane, box, row, rim, src, tab = '', q = '', settled = '', typing = 0, told = '', telling = 0, due = 0, drawn = '', nearFor = ['', 0], near = [], size = 0, came = null;
   const MOST = 24, art = (p, w = 'w342') => p ? `<img src="${IMG}${w}${esc(p)}" alt="" decoding="async" loading="lazy">` : '';
-  const tile = (key, to, pic, name, sub, ico = '') => [key, `<a class="sk" href="./${esc(to)}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic || `<b>${esc(name)}</b>`}</span><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span></span></a>`];
-  const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0]; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], mine.length && k && !mine.includes(k) ? 'not on your services' : t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : ''); };
+  const tile = (key, to, pic, name, sub, ico = '', more = '') => [key, `<a class="sk" href="./${esc(to)}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic || `<b>${esc(name)}</b>`}</span><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span>${more && `<span class="sr">, ${more}</span>`}</span></a>`];
+  const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0], off = mine.length && k && !mine.includes(k) ? 'not on your services' : ''; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], (!small.matches && off) || t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : '', small.matches ? off : ''); };   // (there's no room for those words on a phone: its logo says where it is)
   const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' || st.prefs.get().no18 ? p.dept : p.known?.[0] || p.dept || '');
   const set = (c) => tile(`set-${c.id}`, `#collection/${c.id}`, art(c.pic, 'w780'), c.name, `${c.n} title${c.n === 1 ? '' : 's'}`);
   const found = new Map();   // what each word found, so deleting a letter doesn't go through every title again
@@ -234,7 +234,7 @@
   }
   function again() {   // Back from something you opened here: what you'd looked for is still found, once any popup over the page has gone
     const c = came, d = document.querySelector('dialog[open]:not(.seek)'); came = null; if (d) { d.addEventListener('close', () => setTimeout(() => { if (location.href === c.at) { came = c; again(); } }), { once: true }); return; }
-    open(c.q); if (!el.open) return; tab = c.tab; show(); box.scrollTo(c.x, c.y); if (small.matches) pane.querySelector('input').blur();   // (a phone's keyboard stays away)
+    open(c.q); if (!el.open) return; tab = c.tab; show(); box.scrollTo(c.x, c.y); if (small.matches) { el.tabIndex = -1; el.focus({ preventScroll: true }); }   // (a phone's keyboard stays away)
   }
   const done = () => { if (location.href === came?.at) { came = null; if (find.source) went = !history.state?.find; } leave(); };   // (it found the page you're already on: there's nothing to go Back from)
   function leave() {   // back up into the edge it came from

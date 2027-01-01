@@ -198,7 +198,7 @@
   // ---------- one arriving while you're here ----------
   let falling = 0; function drop() { clearTimeout(falling); const d = app.querySelector('.fall'); if (!d) return; d.classList.add('bye'); setTimeout(() => d.remove(), calm() ? 0 : 260); }
   function arrive(l) {
-    l = l.filter((x) => !kids() || !x.k); if (!l.length || document.hidden || app.querySelector(':is(.bells,.me-p):popover-open') || document.querySelector('dialog[open]')) return; app.querySelector('.fall')?.remove(); clearTimeout(falling);
+    l = l.filter((x) => !kids() || !x.k); if (!l.length || document.hidden || window.tnSettle?.on() || app.querySelector(':is(.bells,.me-p):popover-open') || document.querySelector('dialog[open]')) return; app.querySelector('.fall')?.remove(); clearTimeout(falling);
     const x = l[0], d = document.createElement('div'); d.className = 'fall'; say.textContent = `${x.title}. ${x.line}`;
     d.innerHTML = `<button type="button">${face0(x)}<span><b>${esc(x.title)}</b><span class="ln">${esc(x.line)}</span>${l.length > 1 ? `<span class="dim">And ${l.length - 1} more</span>` : ''}</span></button>`;
     app.append(d); const go = () => { falling = setTimeout(drop, 7000); }; go(); for (const e of ['pointerenter', 'focusin']) d.addEventListener(e, () => clearTimeout(falling)); for (const e of ['pointerleave', 'focusout']) d.addEventListener(e, () => { clearTimeout(falling); go(); });
@@ -217,7 +217,7 @@
   });
 
   let toldAt = 0; const hear = () => { if (Date.now() - toldAt < 6e5) return; toldAt = Date.now(); fetch('data/news.json').then((r) => (r.ok ? r.json() : null)).then((d) => { if (!Array.isArray(d?.items)) return; st.put(NEWS, JSON.stringify({ items: d.items.slice(0, 20) })); caught(); }).catch(() => { toldAt = 0; }); };
-  const look = () => { if (document.hidden) return; hear(); if (Date.now() - asked > 6e4) load(); };
+  const look = () => { if (document.hidden) return; hear(); if (Math.abs(Date.now() - asked) > 6e4) load(); };
   addEventListener('tn:behind', caught);
   addEventListener('tn:account', () => { caught(); if (!on()) { drop(); face = 'list'; } if (A.token() && !has()) load(); }); addEventListener('tn:locked', () => { face = 'list'; caught(); drop(); }); app.addEventListener('click', (e) => { if (e.target.closest('.fam,.fam-m,[data-a=lock]')) { setTimeout(badge); drop(); } }); addEventListener('tn:prefs', () => { badge(); if (face === 'set' && box.matches(':popover-open')) draw(); });
   addEventListener('storage', (e) => { if ([KEY, NEWS, TOLD, 'tenner-lock', 'tenner-behind'].includes(e.key)) { badge(); if (box.matches(':popover-open')) draw(); } }); document.addEventListener('visibilitychange', look); addEventListener('online', load); setInterval(look, 3e5);

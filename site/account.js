@@ -67,9 +67,10 @@
     });
     const g = d.querySelector('.gbtn'); if (g) google(g, yes, (e) => say(says(e)), (credential) => A.call('POST', '/me/prove', { google: credential }));
   });
+  const halfway = () => { try { return sessionStorage.getItem('tenner-settling'); } catch { return null; } };   // still settling in
   // the Watchlist's own link sent you here (?to=watchlist): that's where signing in ends, by an emailed link too
   const asked = () => { try { return JSON.parse(sessionStorage.getItem('tenner-want')); } catch { return null; } };
-  if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?in\b/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
+  if (new URLSearchParams(location.search).get('to') === 'watchlist') { if (A.token() && !halfway()) { location.replace('./#watchlist'); return; } try { sessionStorage.setItem('tenner-want', '{"list":1}'); } catch {} } else if (/^\?in\b/.test(location.search) && asked()?.list) sessionStorage.removeItem('tenner-want');
   // while somebody's settling in, the page underneath can't be reached; and a reload part way through comes back to it
   const still = (on) => { hold.inert = on; document.querySelectorAll('.mob,.tool').forEach((e) => { e.inert = on; }); };
   const settling = (v) => { try { if (v) sessionStorage.setItem('tenner-settling', v); else sessionStorage.removeItem('tenner-settling'); } catch {} };
@@ -109,7 +110,7 @@
   // owner's idea). It goes by itself, or at a tap
   function nudge(name, why) {
     const e = document.createElement('button'), bye = () => { e.classList.remove('up'); setTimeout(() => e.remove(), 400); };
-    e.type = 'button'; e.className = 'nudge'; e.innerHTML = `<i>${window.tnFrame.ico('watchlist', 1)}</i><span role="status"></span>`; $('.app').append(e); e.addEventListener('click', bye); addEventListener('tn:in', bye); addEventListener('tn:account', bye);
+    e.type = 'button'; e.className = 'nudge'; e.innerHTML = `<i>${window.tnFrame.ico('watchlist', 1)}</i><span role="status"></span>`; $('.app').append(e); if (innerHeight < 840) $('.app').classList.add('noted'); e.addEventListener('click', bye); addEventListener('tn:in', bye); addEventListener('tn:account', bye);
     setTimeout(() => { e.lastChild.innerHTML = `<b>${name}</b> You’ll need to sign\u00a0in to ${why}.`; e.classList.add('up'); setTimeout(bye, 7000); }, 400);
   }
   const field = (id, type, auto, label, x = '') => `<div class="fl"><input class="in" id="${id}" type="${type}" autocomplete="${auto}" placeholder=" " ${x}><label for="${id}">${label}</label>${id === 'pw' ? `<button type="button" class="eye" data-a="peek" aria-pressed="false" aria-label="Show password" title="Show password">${I.eye}</button>` : ''}</div>`;
@@ -240,11 +241,17 @@ ${card('Leave', li('Sign out', 'Your account keeps your Watchlist. This device w
     gOff: () => change('DELETE', '/me/google', undefined, 'Google unlinked'), verify: () => change('POST', '/me/verify', {}, `Sent. Check ${me.waiting || me.password}`),
     pw() { adding = !adding; inside(); if (adding) $(me.password ? '#wPw' : '#wEm').focus(); }, pwOff: () => confirm('Remove your password? You’ll sign in another way.') && change('DELETE', '/me/password', undefined, 'Password removed'),
     again: () => load(true), sesOff: (v) => change('DELETE', `/me/sessions/${+v}`, undefined, 'Signed out on that device'), allOff: () => change('DELETE', '/me/sessions', undefined, 'Signed out everywhere else'),
-    async settle() {
+    async settle(again) {   // again: taken up where a reload left it, so it ends where signing in would have
       if (choosing) return; choosing = true; const sorry = () => toast('The posters didn’t load. Check your connection');
       try {
         if (!await SET.ready()) { sorry(); return; }
-        $('.app').classList.add('way-in'); still(true); const how = await SET.run($('.app'), hold.firstChild).catch(() => null); settling(null);
+        $('.app').classList.add('way-in'); still(true);
+        // opened to change them: Back and Escape put it away, as Cancel does
+        const change = again !== true; let back = false; const away = (e) => { if (e.type === 'keydown' && e.key !== 'Escape') return; back ||= e.type === 'popstate'; $('.jn-skip')?.click(); };
+        if (change) { history.pushState({ pick: 1 }, ''); for (const n of ['popstate', 'keydown']) addEventListener(n, away); }
+        const how = await SET.run($('.app'), hold.firstChild, change).catch(() => null); settling(null);
+        if (change) { for (const n of ['popstate', 'keydown']) removeEventListener(n, away); if (!how && !back) history.back(); }
+        if (again === true && A.token()) { const w = asked(), k = w?.save?.k; if (w) sessionStorage.removeItem('tenner-want'); location.replace(w?.list ? './#watchlist' : /^[mt]\d+$/.test(k) ? './?t=' + k : './'); return; }
         if (how) { location.href = './'; return; }
         $('.app').classList.remove('way-in'); SET.gone(); shown = ''; still(false);
         if (!A.token()) { f.note ||= 'You’ve been signed out on this device'; draw(); return; }
@@ -282,7 +289,7 @@ ${card('Leave', li('Sign out', 'Your account keeps your Watchlist. This device w
   if (h.has('reset')) A.call('POST', '/auth/password/reset', { token: h.get('reset') }).catch((e) => { if (/expired/.test(e.message) && f.mode === 'reset') { mode('in', { email: h.get('e') || '' }); msg('That link has been used or has expired. Press Forgot Password for a new one'); } });
   addEventListener('hashchange', () => { if (/^#(reset|verify)=/.test(location.hash)) location.reload(); });
   draw();
-  try { if (sessionStorage.getItem('tenner-settling') && A.token()) A.sync().then(() => { if (A.token() && !window.tnStore.prefs.get().settled) act.settle(); else settling(null); }); } catch {}
+  if (halfway() && A.token()) A.sync().then(() => { if (A.token() && !window.tnStore.prefs.get().settled) act.settle(true); else { settling(null); if (asked()?.list) location.replace('./#watchlist'); } });
   if (location.hash === '#delete') { history.replaceState(null, '', location.pathname); if (A.token()) window.tnFrame.part(true); }   // from Settings (frame.js)
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify'), ticket: get('tenner-ticket') }).then(async (d) => {
     const asked = !A.user() && !!d.verified && get('tenner-signup') === d.verified;

@@ -124,14 +124,14 @@
   }
   // somebody new, or an account with nothing in it yet. Resolves once they've finished (true), skipped it (false), or it couldn't be shown (null)
   const wanted = () => account.user() && !account.stale && !account.locked() && !prefs.get().settled && ![window.tnStore.saved.all(), Object.keys(stars.map()), window.tnStore.seen.list(), Object.keys(window.tnStore.progress.all())].some((l) => l.length);
-  async function run(app, card) {
+  async function run(app, card, change) {
     await behind(app); await load(); hang(); const was = prefs.get().settled ? {} : window.tnStore.obj(PART); if (!root || $$('.jn-picks button:not([hidden])').length < 12) return null;
     pick = [null, null, null]; have = new Set(services.get()); sort = null; step = 1; bgAt = 0;
-    root.insertAdjacentHTML('beforeend', `<div class="jn-bg" aria-hidden="true"></div><div class="jn-foot"></div><header class="jn-top">${brand}<button type="button" class="btn jn-skip">Skip</button></header>
+    root.insertAdjacentHTML('beforeend', `<div class="jn-bg" aria-hidden="true"></div><div class="jn-foot"></div><header class="jn-top">${brand}<button type="button" class="btn jn-skip">${change ? 'Cancel' : 'Skip'}</button></header>
 <section class="jn-step" data-n="k" hidden><h1 tabindex="-1">What would you like to see?</h1><p class="jn-lead">Home opens on your pick. Switch any time.</p><div class="jn-svs jn-ks" role="group" aria-label="Shows or films">${[['tv', 'Shows', I.tv], ['movie', 'Films', I.film], ['', 'Both', '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6.500" width="14" height="9" rx="2"/><path d="M4 4h10M6 1.800h6"/></svg>']].map(([k, n, i]) => `<button type="button" data-sort="${k}" aria-pressed="false">${i}<span>${n}</span><i>${I.tick}</i></button>`).join('')}</div></section>
 <section class="jn-step" data-n="2" hidden><h1 tabindex="-1">And what have you got?</h1><p class="jn-lead">Your picks will only be things you can actually watch.</p><div class="jn-svs" role="group" aria-label="Your services">${S.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${have.has(k)}"><img src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span>${n}</span><i>${I.tick}</i></button>`).join('')}</div></section>
 <section class="jn-step jn-end" data-n="3" hidden><div class="jn-fan"></div><h1 tabindex="-1">Excellent taste</h1><p class="jn-lead">Give us a second. We’re moving the furniture.</p></section><section class="jn-step jn-rows" data-n="4" hidden></section>
-<div class="jn-tray jn-gone">${[1, 2, 3].map((n) => `<button type="button" class="jn-slot" aria-label="Nothing here yet" disabled>${n}</button>`).join('')}<button type="button" class="btn jn-go" aria-live="polite"></button></div><p class="sr" role="status"></p><button type="button" class="btn pri jn-off" hidden>${(() => { try { return /"save":/.test(sessionStorage.getItem('tenner-want')); } catch { return false; } })() ? 'Done' : 'Go to Home'}</button>`);
+<div class="jn-tray jn-gone">${[1, 2, 3].map((n) => `<button type="button" class="jn-slot" aria-label="Nothing here yet" disabled>${n}</button>`).join('')}<button type="button" class="btn jn-go" aria-live="polite"></button></div><p class="sr" role="status"></p><button type="button" class="btn pri jn-off" hidden>${(() => { try { return /"(save|list)":/.test(sessionStorage.getItem('tenner-want')); } catch { return false; } })() ? 'Done' : 'Go to Home'}</button>`);
     root.inert = false; paint();
     const done = new Promise((r) => { end = r; }), off = () => { if (!account.token()) end(null); }; running = true; addEventListener('tn:account', off);   // (signed out somewhere else: nothing here would be kept)
     try {
@@ -142,6 +142,7 @@
       else if (b.dataset.s) { const k = b.dataset.s; if (have.has(k)) have.delete(k); else have.add(k); b.setAttribute('aria-pressed', have.has(k)); paint(); }
       else if (b.dataset.sort !== undefined) { if (busy) return; sort = b.dataset.sort; $$('[data-sort]').forEach((x) => x.setAttribute('aria-pressed', x === b)); paint(); scene(0); }
       else if (b.matches('.jn-go')) next().catch(() => end(true)); else if (b.matches('.jn-off')) end(true);
+      else if (b.matches('.jn-skip') && change) end(false);
       else if (b.matches('.jn-skip')) { prefs.set('settled', true); window.tnStore.put(PART, null); Promise.race([account.sync(), wait(2500)]).then(() => end(false)); }
     });
     // the card melts, and the wall behind it comes round to face you

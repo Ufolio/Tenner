@@ -41,13 +41,18 @@ const THEMES = [
   ['fifties', 'The Fifties and Before', { fits: years(1900, 1959) }], ['sixties', 'The Sixties', { fits: years(1960, 1969) }], ['seventies', 'The Seventies', { fits: years(1970, 1979) }], ['eighties', 'The Eighties', { fits: years(1980, 1989) }], ['nineties', 'The Nineties', { fits: years(1990, 1999) }], ['noughties', 'The Noughties', { fits: years(2000, 2009) }],
 ];
 
+const shown = (name) => name === 'Joel Coen' ? 'The Coen Brothers' : name;
+
 // all: every title, by key; whole, filed: the catalogue's own searches; unknown: filled in with the names below that TMDB or Wikidata no longer knows; spare(): true while there's time left; dir: site/data/
 export async function buildCollections({ all, whole, filed, base, spare, dir, today, unknown }) {
   const memo = await readFile(new URL('series.json', dir), 'utf8').then(JSON.parse).catch(() => ({})), films = memo.films || {}, sets = memo.sets || {};
   const l = [...all.values()].sort((a, b) => b.p - a.p), rank = new Map(l.map((x, i) => [x.k, i])), byPop = (a, b) => rank.get(a.k) - rank.get(b.k), groups = [], fold = (v) => v.toLowerCase().replace(/[^a-z0-9]+/g, '');
   const titles = (keys) => [...new Set(keys)].map((k) => all.get(k)).filter(Boolean), group = (id, name) => { const g = { id, name, items: [] }; groups.push(g); return g; };
-  const add = (g, id, name, list, min = 5) => { if (list.length >= min) g.items.push({ id, name, l: list }); else console.log(`  ${name}: only ${list.length}`); };
-  const each = async (list, g, f) => { for (const x of list) try { await f(x, g); } catch (e) { warn('Collections', `no ${Array.isArray(x) ? x[1] : x} (${e.message})`); if (e.unknown || /^404\b/.test(e.message)) unknown.add(Array.isArray(x) ? x[1] : x); } };
+  const add = (g, id, name, list, min = 5) => { if (list.length >= min) g.items.push({ id, name, l: list }); else { console.log(`  ${name}: only ${list.length}`); if (!list.length) stay(g, name); } };
+  const each = async (list, g, f) => { for (const x of list) try { await f(x, g); } catch (e) { warn('Collections', `no ${Array.isArray(x) ? x[1] : x} (${e.message})`); if (e.unknown || /^404\b/.test(e.message)) unknown.add(Array.isArray(x) ? x[1] : x); stay(g, Array.isArray(x) ? x[1] : x); } };
+  // one that couldn't be made this time stays as it was last time
+  const last = await readFile(new URL('collections.json', dir), 'utf8').then(JSON.parse).catch(() => null), held = new Set(), before = (g, name) => last?.groups?.find((x) => x.id === g.id)?.items.find((x) => x.name === shown(name));
+  const stay = (g, name) => { const c = before(g, name); if (c && !g.items.some((x) => x.id === c.id)) { g.items.push({ id: c.id, name: c.name, l: titles(c.k) }); held.add(name); } };
   const nobody = (why) => Object.assign(new Error(why), { unknown: true });
 
   // ---------- film series: which one a film belongs to comes one film at a time, so the answers are kept ----------
@@ -68,10 +73,11 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
     if (!got.length) throw new Error('an empty answer');
     for (const [id, name, ...from] of AWARDS) {
       const ok = from.filter(([q, label]) => { const b = got.find((x) => x.a.value.endsWith(`/${q}`)); const right = b && fold(b.l.value) === fold(label); if (!right) { warn('Collections', `${q} is ${b?.l.value || 'nothing'}, not ${label}`); unknown.add(label); } return right; }).map(([q]) => q);
-      add(awards, id, name, titles([...got.filter((x) => ok.some((q) => x.a.value.endsWith(`/${q}`))).flatMap((x) => [x.m && `m${x.m.value}`, x.t && `t${x.t.value}`]).filter((k) => k && !WRONG[id]?.includes(k)), ...l.filter((x) => wonBy(film(x), x.n, Math.floor(x.d / 1e4)).some((w) => w.id === id)).map((x) => x.k)]).filter((x) => x.v >= 20).sort((a, b) => b.d - a.d));
+      const was = ok.length < from.length ? before(awards, name)?.k || [] : []; if (was.length) for (const [, label] of from) held.add(label);   // (an award renamed: last time's winners stay)
+      add(awards, id, name, titles([...was, ...got.filter((x) => ok.some((q) => x.a.value.endsWith(`/${q}`))).flatMap((x) => [x.m && `m${x.m.value}`, x.t && `t${x.t.value}`]).filter((k) => k && !WRONG[id]?.includes(k)), ...l.filter((x) => wonBy(film(x), x.n, Math.floor(x.d / 1e4)).some((w) => w.id === id)).map((x) => x.k)]).filter((x) => x.v >= 20).sort((a, b) => b.d - a.d));
     }
   } catch (e) { warn('Collections', `no awards today (${e.message}); the last ones stay`); awards.keep = true; }
-  const last = await readFile(new URL('collections.json', dir), 'utf8').then(JSON.parse).catch(() => null), awardsAt = awards.keep ? last?.awardsAt || last?.generatedAt : new Date().toISOString();
+  const awardsAt = awards.keep ? last?.awardsAt || last?.generatedAt : new Date().toISOString();
   if (series.items.length) groups.push(series);
 
   // ---------- studios, directors and themes ----------
@@ -83,8 +89,8 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
     add(g, id, name, (await inAll({ with_companies: [num, ...was].join('|') })).filter((x) => x.v >= 20 && (!was.length || has(x, 'animation'))).slice(0, 200));
   });
   await each(DIRECTORS, group('directors', 'Directors'), async (name, g) => {
-    const p = (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name) && x.known_for_department === 'Directing') || (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name)); if (!p) throw nobody('TMDB doesn’t know them');
-    const c = await tmdb(`/person/${p.id}/movie_credits`); add(g, `d${p.id}`, name === 'Joel Coen' ? 'The Coen Brothers' : name, titles((c.crew || []).filter((x) => x.job === 'Director').map((x) => `m${x.id}`)).filter((x) => x.v >= 50 && x.n !== 'The Tragedy of Macbeth' && !has(x, 'documentary', 'music')).sort(byPop), 4);
+    const p = (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name) && x.known_for_department === 'Directing') || (await tmdb('/search/person', { query: name })).results?.find((x) => fold(x.name) === fold(name)); const num = p?.id || before(g, name)?.id.slice(1); if (!num) throw nobody('TMDB doesn’t know them');
+    const c = await tmdb(`/person/${num}/movie_credits`); add(g, `d${num}`, shown(name), titles((c.crew || []).filter((x) => x.job === 'Director').map((x) => `m${x.id}`)).filter((x) => x.v >= 50 && x.n !== 'The Tragedy of Macbeth' && !has(x, 'documentary', 'music')).sort(byPop), 4);
   });
   await each(THEMES, group('themes', 'Themes and Eras'), async ([id, name, o], g) => {
     let t = o.words ? titles(await filed(o.words)) : o.from ? await inAll({ with_origin_country: o.from }, o.foreign ? ['movie'] : undefined) : l;
@@ -106,5 +112,5 @@ export async function buildCollections({ all, whole, filed, base, spare, dir, to
   const live = new Set(Object.values(films).map((f) => String(f[0]))); for (const id of Object.keys(sets)) if (!live.has(id)) delete sets[id];
   await writeFile(new URL('series.json', dir), JSON.stringify({ films, sets }));
   if (out.length < 3) throw new Error('hardly any');
-  await writeFile(new URL('collections.json', dir), JSON.stringify({ generatedAt: new Date().toISOString(), awardsAt, groups: out, unknown: Object.fromEntries([...unknown].map((x) => [x, last?.unknown?.[x] || new Date().toISOString()])) }));
+  await writeFile(new URL('collections.json', dir), JSON.stringify({ generatedAt: new Date().toISOString(), awardsAt, groups: out, ...(held.size ? { held: [...held] } : {}), unknown: Object.fromEntries([...unknown].map((x) => [x, last?.unknown?.[x] || new Date().toISOString()])) }));
 }

@@ -58,7 +58,7 @@ const check = () => new Promise((yes) => execFile(process.execPath, [fileURLToPa
 async function gather(now) {
   let l = await check(); if (l.some((x) => /^FAIL/.test(x))) { await new Promise((r) => setTimeout(r, 45000)); l = await check(); }   // a passing wobble says nothing
   const fails = l.filter((x) => /^FAIL/.test(x)).map((x) => x.replace(/^FAIL\s*/, '')), passed = l.filter((x) => /^\s*ok /.test(x)).length; if (!passed && !fails.length) fails.push('The checks themselves couldn’t be run');
-  const gh = { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }, since = new Date(now - 7 * 864e5).toISOString().slice(0, 19), runs = (q) => get(`https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml/runs?event=schedule&per_page=1&created=%3E%3D${since}Z${q}`, gh).then((d) => d.total_count);
+  const gh = { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }, since = new Date(now - 7 * 864e5).toISOString().slice(0, 19), runs = (q) => get(`https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml/runs?per_page=1&created=%3E%3D${since}Z${q}`, gh).then((d) => d.total_count);
   const [credits, days, ran, accounts] = await Promise.all([
     get('https://api.watchmode.com/v1/status/', { 'X-API-Key': process.env.WATCHMODE_API_KEY || '' }).then((d) => (d.quota > 0 ? [d.quotaUsed, d.quota] : null)).catch(() => null),
     keep(() => get('https://rdap.org/domain/tenner.stream', { accept: 'application/rdap+json' })).then((d) => Math.floor((Date.parse(d.events.find((x) => /expir/i.test(x.eventAction)).eventDate) - now) / 864e5)).catch(() => 0),

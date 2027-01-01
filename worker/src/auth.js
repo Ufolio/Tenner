@@ -267,9 +267,13 @@ export async function over(env, id, max, ms) {
     n = CASE WHEN at < ?3 THEN 1 ELSE n + 1 END, at = CASE WHEN at < ?3 THEN ?2 ELSE at END WHERE n <= ?4 OR at < ?3 RETURNING n`).bind(k, t, t - ms, max).first();
   return !row || row.n > max;   // (already over: nothing's written, so nothing comes back)
 }
-// changes to the alerts store: it takes 1,000 a day, so some are always left for the hourly jobs
+// What each plan allows, in two settings (Cloudflare, tenner-api, Settings, Variables): PAID is yes once Cloudflare's paid plan is on, and MAIL_DAY is how many
+// emails a day the mail service allows, when that's more than its free plan's 100
+export const roomy = (env) => /^(1|yes|true|on)$/i.test(String(env.PAID || '').trim());
+export const mailDay = (env) => Math.max(100, Math.floor(+env.MAIL_DAY) || 0);
+// changes to the alerts store: the free plan takes 1,000 a day, so some are always left for the hourly jobs
 // (and no one connection takes the lot, however many accounts it's signed in to)
-export const alertsFull = async (env, who, conn) => await over(env, `kw:${who}`, 150, DAY) || (conn && conn !== who && await over(env, `kw:${conn}`, 150, DAY)) || await over(env, 'kw', 600, DAY);
+export const alertsFull = async (env, who, conn) => await over(env, `kw:${who}`, 150, DAY) || (conn && conn !== who && await over(env, `kw:${conn}`, 150, DAY)) || await over(env, 'kw', roomy(env) ? 1e5 : 600, DAY);
 const clearTries = async (env, id) => env.DB.prepare('DELETE FROM tries WHERE id = ?').bind(b64u(await sha(`tries|${new Date().toISOString().slice(0, 10)}|${id}`)).slice(0, 22)).run();
 // whose connection it is: one address, or for IPv6 the block a home or phone is given
 export const caller = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? block(ip, 4) : ip; };
@@ -278,10 +282,11 @@ function block(ip, n) { const [a, b] = ip.split('::').map((x) => (x ? x.split(':
 export const network = (req) => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? `${block(ip, 3)}::` : ip; };
 // passwords: a few tries at one account from one connection, then a quarter of an hour's wait; and only so many at any accounts.
 // When others are trying an account, a connection that has hardly tried it still gets a turn, so it's hard for anyone to lock you out (a crowd of connections still can for a while: a password reset gets you in)
-async function tooMany(env, req, email) {
-  const c = caller(req);
-  if (await over(env, `lc:${c}`, 60, 36e5) || await over(env, `ln:${network(req)}`, 300, 36e5) || await over(env, `li:${email}|${c}`, 8, 9e5)) return true;
-  return await over(env, `li:${email}`, 60, 9e5) && (await over(env, `lt:${email}|${c}`, 2, 9e5) || await over(env, `lx:${email}`, 300, 9e5));
+// The count is kept under the password's own salt, so a reset, which changes it, starts every connection afresh
+async function tooMany(env, req, email, salt) {
+  const c = caller(req), at = salt || email;
+  if (await over(env, `lc:${c}`, 60, 36e5) || await over(env, `ln:${network(req)}`, 300, 36e5) || await over(env, `li:${at}|${c}`, 8, 9e5)) return true;
+  return await over(env, `li:${at}`, 60, 9e5) && (await over(env, `lt:${at}|${c}`, 2, 9e5) || await over(env, `lx:${at}`, 300, 9e5));
 }
 // what's run out and will never be used: hourly, with the alerts
 export async function sweep(env, ctx) {
@@ -345,7 +350,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       const name = me ? me.name : str(body.name).trim().slice(0, 40);
       if (!me && origin === BETA) return fail(NOBODY_NEW, 403);
       if (!me && !name) return fail('Add your name first');
-      if (await over(env, `pk:${caller(req)}`, 40, DAY) || await over(env, `pn:${network(req)}`, 120, DAY)) return fail(SLOW, 429);
+      if (me ? await over(env, `pk:${me.id}`, 40, DAY) : await over(env, `pj:${caller(req)}`, 10, DAY) || await over(env, `pn:${network(req)}`, 30, DAY)) return fail(SLOW, 429);   // (new accounts are few from one place: nothing else stands in a program's way)
       await env.DB.prepare('INSERT INTO challenges (id, challenge, user_id, name, expires) VALUES (?, ?, ?, ?, ?)').bind(id, challenge, userId, name, now() + 5 * 60e3).run();
       const existing = me ? (await env.DB.prepare('SELECT id FROM passkeys WHERE user_id = ?').bind(me.id).all()).results.map((r) => ({ type: 'public-key', id: r.id })) : [];
       return ok({ id, options: { challenge, rp: { id: rpId, name: 'Tenner' }, user: { id: b64u(enc.encode(userId)), name: name || 'Tenner', displayName: name || 'Tenner' },
@@ -376,7 +381,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if (p === '/auth/login/start' && m === 'POST') {
       const id = rand(16), challenge = rand(32);
-      if (await over(env, `li:${caller(req)}`, 60, 36e5) || await over(env, `ln:${network(req)}`, 300, 36e5)) return fail(SLOW, 429);
+      if (await over(env, `ps:${caller(req)}`, 60, 36e5) || await over(env, `pt:${network(req)}`, 300, 36e5)) return fail(SLOW, 429);
       await env.DB.prepare('INSERT INTO challenges (id, challenge, expires) VALUES (?, ?, ?)').bind(id, challenge, now() + 5 * 60e3).run();
       return ok({ id, options: { challenge, rpId, timeout: 120000, userVerification: 'preferred', allowCredentials: [] } });
     }
@@ -401,7 +406,9 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
             let titles = 0; try { titles = (JSON.parse(d?.data || '{}').watchlist || []).length; } catch {}
             return json({ error: 'That Google account is already linked to another Tenner account', other: { name: owner.name, created: owner.created, titles } }, 409, cors);
           }
-          await eraseUser(env, ctx, owner.id);
+          if (!(g.iat * 1000 > now() - FRESH)) return fail('Google sign-in has expired. Try again');   // (an account's about to go: it has to be just now that they said so)
+          const was = await addressOf(env, owner.id); await eraseUser(env, ctx, owner.id);
+          if (was) await tell(env, ctx, owner.id, was, 'deletion', goneMail());
         }
         if (!owner || owner.id !== me.id) await tellNew(env, ctx, me.id, 'Google account');   // (to the address it had until now)
         await env.DB.prepare('UPDATE users SET google_sub = ?, email = ?, picture = COALESCE(picture, ?) WHERE id = (SELECT user_id FROM sessions WHERE token = ?)').bind(g.sub, mail, g.picture || null, me.token).run();
@@ -430,9 +437,9 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (mm[1] === 'forgot') {
         const row = email && await env.DB.prepare('SELECT user_id FROM passwords WHERE email = ?').bind(email).first();
         if (email && env.RESEND_API_KEY && !await over(env, `m1:${email}`, 1, 60e3) && !await over(env, `m3:${email}`, 3, 36e5) && row) {
-          const known = await isVerified(env, email, row.user_id), t = rand(32);   // (only while the address is still that account's)
+          const ok1 = await env.DB.prepare('SELECT at FROM verified WHERE email = ? AND user_id = ?').bind(email, row.user_id).first(), known = !!ok1, t = rand(32);   // (only while the address is still that account's)
           await env.DB.prepare('INSERT INTO resets (token, user_id, expires) SELECT ?, user_id, ? FROM passwords WHERE user_id = ? AND email = ?').bind(await hashToken(t), now() + 36e5, row.user_id, email).run();
-          ctx.waitUntil(post(env, email, 'Reset your Tenner password', { ...resetMail(`${known ? placeOf(origin) : SITE}/account.html#reset=${t}&e=${encodeURIComponent(email)}`), reset: known }).catch(() => {}));
+          ctx.waitUntil(post(env, email, 'Reset your Tenner password', { ...resetMail(`${known ? placeOf(origin) : SITE}/account.html#reset=${t}&e=${encodeURIComponent(email)}`), reset: known && ok1.at < now() - DAY }).catch(() => {}));
         }
         return ok({ ok: true });   // the same answer, just as quickly, either way: it never says who has an account
       }
@@ -448,10 +455,11 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         let mine = here?.id === v.user_id || (!!body.ticket && !!await env.DB.prepare('SELECT 1 FROM challenges WHERE id = ? AND user_id = ? AND expires > ?').bind(`t:${await hashToken(str(body.ticket))}`, v.user_id, now()).first());
         if (!mine) {
           if (!validKey(key)) return json({ error: 'Enter your password to confirm this email', needKey: v.email }, 403, cors);
-          if (await tooMany(env, req, v.email)) return fail(SLOW, 429);
+          if (await tooMany(env, req, v.email, next.salt)) return fail(SLOW, 429);
           mine = await pwHash(next.salt, key) === next.hash;
           if (!mine) return json({ error: 'That password doesn’t match', needKey: v.email }, 403, cors);
         }
+        if (here?.id !== v.user_id && await env.DB.prepare('SELECT 1 FROM users WHERE google_sub IS NOT NULL AND lower(email) = ? AND id != ?').bind(v.email, v.user_id).first()) return fail('You already have a Tenner account with this email. Choose Sign in with Google to open it', 409);   // (a second, empty one would look like everything had gone)
         const told = pw && pw.email !== v.email && await isVerified(env, pw.email, v.user_id) ? pw.email : '';
         if (!pw) await tellNew(env, ctx, v.user_id, 'password');
         await claim(env, ctx, v.user_id, v.email, next.salt, next.hash, here?.id === v.user_id ? here.token : '');
@@ -493,7 +501,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         await env.DB.batch([env.DB.prepare('UPDATE passwords SET salt = ?, hash = ? WHERE user_id = ? AND email = ?').bind(salt, hash, uid, r.email),
           env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(uid), ...forgetPending(env, uid), env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
           env.DB.prepare('INSERT OR REPLACE INTO verified (email, user_id, at) SELECT email, user_id, ? FROM passwords WHERE user_id = ? AND email = ?').bind(now(), uid, r.email)]);   // the reset link proved the address
-        await dropAlerts(env, uid); for (const x of ['li', 'lt']) await clearTries(env, `${x}:${r.email}|${caller(req)}`);   // (too many tries at the old password don't count against the new one)
+        await dropAlerts(env, uid);
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         if (!u) return fail('That account has been deleted', 404);
         const pks = (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').bind(uid).first()).n; if (pks || u.google_sub) await tell(env, ctx, uid, r.email, 'reset', stillMail(pks, !!u.google_sub));
@@ -515,10 +523,10 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         return ok({ token: await newSession(env, uid, req), user: publicUser(u) });
       }
-      if (await tooMany(env, req, email)) return fail('Too many tries. Wait a quarter of an hour, or reset your password', 429);
       const row = await env.DB.prepare('SELECT * FROM passwords WHERE email = ?').bind(email).first();
+      if (await tooMany(env, req, email, row?.salt)) return fail('Too many tries. Wait a quarter of an hour, or reset your password', 429);
       if (!row || await pwHash(row.salt, key) !== row.hash) return fail('That email and password don’t match', 401);
-      await clearTries(env, `li:${email}|${caller(req)}`);
+      await clearTries(env, `li:${row.salt}|${caller(req)}`);
       if (env.RESEND_API_KEY && !await isVerified(env, email, row.user_id)) return json({ error: 'Confirm your email first: tap the link we sent you', unverified: email, ticket: await ticket(env, row.user_id) }, 403, cors);
       const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row.user_id).first();
       return ok({ token: await newSession(env, row.user_id, req, row.hash), user: publicUser(u) });
@@ -574,7 +582,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const text = JSON.stringify(merged), t = Math.max(now(), (row?.updated || 0) + 1);
         if (row?.data === text) { done = true; break; }   // nothing's changed: nothing's written
         if (!i && await over(env, `pd:${me.id}`, 900, 36e5)) return fail(SLOW, 429);
-        if (enc.encode(text).length > 15e5) return fail('That’s too much to keep', 413);
+        if (enc.encode(text).length > (me.created > now() - DAY ? 8e5 : 15e5)) return fail('That’s too much to keep', 413);
         const w = row ? env.DB.prepare('UPDATE userdata SET data = ?, updated = ? WHERE user_id = ? AND updated = ?').bind(text, t, me.id, row.updated)
           : env.DB.prepare('INSERT OR IGNORE INTO userdata (user_id, data, updated) SELECT id, ?, ? FROM users WHERE id = ?').bind(text, t, me.id);
         done = !!(await w.run()).meta.changes;
@@ -658,9 +666,9 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (key) {
         const pw = await env.DB.prepare('SELECT p.* FROM passwords p JOIN verified v ON v.email = p.email AND v.user_id = p.user_id WHERE p.user_id = ?').bind(me.id).first();
         if (!pw) return fail('This account doesn’t have a password');
-        if (await tooMany(env, req, pw.email)) return fail('Too many tries. Wait a quarter of an hour, or reset your password', 429);
+        if (await tooMany(env, req, pw.email, pw.salt)) return fail('Too many tries. Wait a quarter of an hour, or reset your password', 429);
         if (await pwHash(pw.salt, key) !== pw.hash) return fail('That password doesn’t match');   // (never a 401: this device is still signed in)
-        await clearTries(env, `li:${pw.email}|${caller(req)}`); sure = true;
+        await clearTries(env, `li:${pw.salt}|${caller(req)}`); sure = true;
       } else if (body.google) {
         const g = await verifyGoogle(body.google, env);
         if (g.sub !== me.google_sub) return fail('That isn’t the Google account linked to this one');
@@ -703,7 +711,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
 // Nobody's shut out by it: a forgotten password is reset by email, an account with no working way in isn't asked, and one without a
 // password, whose passkey or Google may be lost, can ask to go without it on that device: three days on, for a week (`from`)
 const FRESH = 10 * 60e3, LATER = 3 * DAY, OPEN = 7 * DAY;
-async function unproved(env, me) {   // null, or what to answer: which ways it could be, and for pages from before this, what to do
+export async function unproved(env, me) {   // null, or what to answer: which ways it could be, and for pages from before this, what to do
   if (now() - me.since < FRESH) return null;
   const pw = await env.DB.prepare('SELECT p.email FROM passwords p JOIN verified v ON v.email = p.email AND v.user_id = p.user_id WHERE p.user_id = ?').bind(me.id).first(),
     pk = await env.DB.prepare('SELECT 1 FROM passkeys WHERE user_id = ?').bind(me.id).first(), google = !!me.google_sub;
@@ -837,21 +845,26 @@ export async function sendMail(env, to, subject, { html, text, headers, idem, re
   if (!r.ok) console.log('Resend', r.status, (await r.text()).slice(0, 200));
   return r.ok || (idem && r.status === 409) || (r.status === 400 || r.status === 422 ? null : false);   // null: it won't have this address, however often it's asked
 }
-// the mail service sends 100 a day: stop short of it, whoever's asking
+// the mail service sends so many a day (100 on its free plan): stop short of it, whoever's asking, and say so once to the owner
 // (and everything but password resets stops sooner still, so there's always some left for those. Warnings that something about an account changed have a few of their own)
-export const othersFull = (env) => over(env, 'mail-o', 70, DAY);
-export const post = async (env, to, subject, m) => !(!m.reset && await othersFull(env)) && !(m.warns && !await over(env, 'mail-w', 8, DAY) ? false : await over(env, 'mail', 90, DAY)) && await sendMail(env, to, subject, m) === true;
+export const othersFull = async (env) => {
+  const most = Math.floor(mailDay(env) * .7); if (!await over(env, 'mail-o', most, DAY)) return false;
+  if (!await over(env, 'mail-said', 1, DAY)) await sendMail(env, 'support@tenner.stream', 'Tenner has sent all the emails it can today', { text: `Tenner has reached its limit of ${most} sign-up and other emails for today, so anyone joining by email has to wait until tomorrow. Password resets still go. If this keeps happening, move Resend to a bigger plan, then set MAIL_DAY in Cloudflare (tenner-api, Settings, Variables) to how many a day it allows.` }).catch(() => {});
+  return true;
+};
+export const post = async (env, to, subject, m) => !(!m.reset && await othersFull(env)) && !(m.warns && !await over(env, 'mail-w', Math.floor(mailDay(env) * .08), DAY) ? false : await over(env, 'mail', Math.floor(mailDay(env) * .9), DAY)) && await sendMail(env, to, subject, m) === true;
+// (an address confirmed only today has its resets sent from everybody's share, so made-up accounts can't use up what's kept for real ones)
 // emails asked for from one connection, and from one network
-const tooMuchMail = async (env, req) => await over(env, `ml:${caller(req)}`, 12, DAY) || await over(env, `mn:${network(req)}`, 30, DAY);
+const tooMuchMail = async (env, req) => await over(env, `ml:${caller(req)}`, 6, DAY) || await over(env, `mn:${network(req)}`, 15, DAY);
 // The Contact page's form: it goes to support once they've confirmed their address, with Reply going to whoever wrote it.
-// Five a day from one connection, and twenty-five in all, so there's always post left for people's accounts
+// Three a day from one connection, and thirty in all, so there's always post left for people's accounts
 export async function feedback(req, env, json, cors) {
   const b = await capped(req, 8000), text = typeof b?.text === 'string' ? b.text.trim().slice(0, 1000) : '';
   if (!text) return json({ error: 'Write something first' }, 400, cors);
   const w = b.contact && typeof b.contact === 'object' ? b.contact : {}, line = (v, n) => typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').trim().slice(0, n) : '';
   const name = line(w.name, 50), at = line(w.email, 200), reply = normEmail(at), body = (typeof w.text === 'string' && w.text.trim().slice(0, 1000)) || text;
   if (!reply) return json({ error: 'Check your email address' }, 400, cors);   // (a slip isn't one of the day's few)
-  if (await over(env, `fb|${caller(req)}`, 5, DAY) || await over(env, `fn|${network(req)}`, 10, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
+  if (await over(env, `fb|${caller(req)}`, 3, DAY) || await over(env, `fn|${network(req)}`, 6, DAY)) return json({ error: 'That’s a lot for one day. Try again tomorrow' }, 429, cors);
   // signed in, with the address their account has already confirmed: it goes straight away. Otherwise it waits, for a day,
   // until the link in an email to that address is tapped, so nobody can write to us as somebody else
   const me = req.headers.get('authorization') ? await sessionUser(req, env).catch(() => null) : null;
@@ -887,7 +900,7 @@ const isVerified = async (env, email, userId) => !!(await env.DB.prepare('SELECT
 // whether it went: the welcome email with its "Confirm your email" link (a day to use it; at most one a minute and five a day for an account)
 async function sendVerify(env, userId, email, origin, change = false) {   // change: for an account that's already in use
   if (await over(env, `v1:${email}|${userId}`, 1, 60e3) && await env.DB.prepare('SELECT 1 FROM verifies WHERE user_id = ? AND email = ? AND expires > ?').bind(userId, email, now()).first()) return true;   // it's only just gone, and its link still works
-  if (await over(env, `v5:${email}|${userId}`, 5, DAY) || await over(env, `v9:${email}`, 15, DAY)) return false;
+  if (await over(env, `v5:${email}|${userId}`, 5, DAY) || await over(env, `${change ? 'vc' : 'v9'}:${email}`, change ? 3 : 15, DAY)) return false;   // (counted apart, so somebody asking to move to your address can't stop you signing up with it)
   const t = rand(32);
   await env.DB.prepare('INSERT INTO verifies (token, user_id, email, created, expires) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), userId, email, now(), now() + 864e5).run();
   const sent = await post(env, email, 'Confirm your email for Tenner', verifyMail(`${placeOf(origin)}/account.html#verify=${t}`, change)).catch(() => false);

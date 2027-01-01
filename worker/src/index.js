@@ -19,7 +19,7 @@ import { ukNext, usual } from '../../scripts/uk-day.mjs';
 import { ageOf, openOn, wideOf } from '../../scripts/title.mjs';
 import { mailPage } from '../../scripts/mail.mjs';
 import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
-import { feedback, noteSent, authRoute, photoGet, caller, over, sweep, post, BETA } from './auth.js';
+import { feedback, noteSent, authRoute, photoGet, caller, sweep, post, sendMail, roomy, BETA } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
 import { staffRoute } from './staff.js';
@@ -28,10 +28,11 @@ import { ratedRun } from './rated.js';
 const TMDB = 'https://api.themoviedb.org/3', IMG = 'https://image.tmdb.org/t/p', REGION = 'GB';
 
 export default {
-  // every hour: what's run out is cleared (auth.js); Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
-  // Sunday morning, the Sunday email (digest.js)
+  // every quarter of an hour: the charts are seen to. Once an hour, at twenty-three minutes past, the rest: what's run out is cleared (auth.js); Watchlist alerts for
+  // anything new; once each morning, new episodes and titles leaving (push.js); on Sunday morning, the Sunday email (digest.js). On Cloudflare's paid plan the alerts go every quarter too
   async scheduled(event, env, ctx) {   // (one after another: two at once would write over each other's notes of who's been told)
-    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, healthMail, pushRun, pushMorning, digestRun, ratedRun]) await (f === sweep ? f(env, ctx) : f(env)).catch((e) => console.log(f.name, e.message)); })());
+    const m = new Date(event.scheduledTime || Date.now()).getUTCMinutes(), hourly = m >= 15 && m < 30, steps = { charts: startCharts, ...(hourly ? { 'clean-up': (e) => sweep(e, ctx), 'charts watch': chartsMoving, 'health email': healthMail } : {}), ...(hourly || roomy(env) ? { 'arrival alerts': pushRun, 'morning alerts': pushMorning } : {}), ...(hourly ? { 'Sunday email': digestRun, 'ratings': ratedRun } : {}) };
+    ctx.waitUntil((async () => { const went = {}; for (const [name, f] of Object.entries(steps)) went[name] = await f(env).then(() => '', (e) => { console.log(name, e.message); return String(e.message || 'failed').slice(0, 200); }); await keepNote(env, went).catch((e) => console.log('notes', e.message)); })());
   },
   // whatever goes wrong, the page gets an answer it can read
   async fetch(req, env, ctx) {
@@ -41,22 +42,45 @@ export default {
     }
   },
 };
-// The charts are made by GitHub, which can't say so if it stops altogether. This runs somewhere else, so it can: an email a day while they're over six hours old
+// An email to the owner when something needs a person: once a day at most for each thing. It doesn't go near the database, which may be what's wrong
+async function alarm(env, what, head, text) {
+  const day = new Date().toISOString().slice(0, 10), key = `meta:said:${what}`; if (!env.RESEND_API_KEY || !env.PUSH || await env.PUSH.get(key) === day) return;
+  if (await sendMail(env, 'support@tenner.stream', head, { text, html: mailPage(head, text, ''), idem: `alarm/${what}/${day}` })) await env.PUSH.put(key, day, { expirationTtl: 172800 });
+}
+// Which steps failed this run, and how many runs in a row (meta:trouble, for /status). The third time, the owner's told
+async function keepNote(env, went) {
+  if (!env.PUSH) return; const was = (await env.PUSH.get('meta:trouble', 'json')) || {}, is = { ...was };
+  for (const [name, why] of Object.entries(went)) if (why) is[name] = { n: (was[name]?.n || 0) + 1, at: new Date().toISOString(), why }; else delete is[name];
+  if (JSON.stringify(is) !== JSON.stringify(was)) await env.PUSH.put('meta:trouble', JSON.stringify(is));
+  const bad = Object.entries(is).filter(([name, x]) => went[name] && x.n >= 3);
+  if (bad.length) await alarm(env, 'trouble', 'Tenner’s accounts service needs a look', `Something it does by itself has failed at least three times running: ${bad.map(([name, x]) => `${name} (${x.why})`).join('; ')}. It keeps trying. Cloudflare’s dashboard shows more, under tenner-api, Logs.`);
+}
+// GitHub runs its timetable when it can, and has left hours out: once the charts are over 45 minutes old, it's asked for them now. CHARTS_TOKEN is a GitHub key that
+// can only start this repository's jobs. It runs out one day, so how long it has left is kept, and the owner's told in good time
+async function startCharts(env) {
+  if (!env.CHARTS_TOKEN || !env.PUSH) return;
+  const made = await chartsMade(), was = (await env.PUSH.get('meta:kick', 'json')) || {}; if (made && Date.now() - made < 27e5) return;   // (they can't be read: asked for anyway, as it may be what puts them back)
+  if (was.ok && Date.now() - Date.parse(was.at || 0) < 15e5) return;   // it's only just been asked
+  const r = await fetch('https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml/dispatches', { method: 'POST', signal: AbortSignal.timeout(10000),
+    headers: { authorization: `Bearer ${env.CHARTS_TOKEN}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'tenner-api', 'content-type': 'application/json' }, body: '{"ref":"main"}' });
+  const ends = Date.parse(String(r.headers.get('github-authentication-token-expiration') || '').replace(' UTC', 'Z').replace(' ', 'T')) || was.ends || 0, left = ends ? Math.floor((ends - Date.now()) / 864e5) : null;
+  await env.PUSH.put('meta:kick', JSON.stringify({ at: new Date().toISOString(), ok: r.ok, status: r.status, ends }));
+  const how = 'Make a new one on GitHub (Settings, Developer settings, Fine-grained tokens: this repository only, Actions set to Read and write), then put it in Cloudflare under tenner-api, Settings, Variables and Secrets, as CHARTS_TOKEN.';
+  if (r.status === 401 || r.status === 403 || r.status === 404) return await alarm(env, 'key', 'The key that starts Tenner’s charts has stopped working', `GitHub turned it away (${r.status}), so the charts are relying on GitHub’s own timetable, which often runs late. ${how}`);
+  else if (left !== null && [14, 7, 3, 1, 0].includes(left)) await alarm(env, 'key', `The key that starts Tenner’s charts runs out ${left < 1 ? 'today' : left === 1 ? 'tomorrow' : `in ${left} days`}`, how);
+  if (!r.ok) throw new Error(`the charts weren’t started (${r.status})`);
+}
+// The charts are made by GitHub, which can't say so if it stops altogether. This runs somewhere else, so it can: an email a day while they're over three hours old
 const chartsMade = () => fetch(`${DATA}/data/trending.json?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }).then((r) => r.json()).then((d) => Date.parse(d.generatedAt) || 0).catch(() => 0);
 async function chartsMoving(env) {
   if (!env.PUSH) return;
   await env.PUSH.put('meta:ran', new Date().toISOString()).catch(() => {});   // (notes that can't be kept don't stop the look)
   const made = await chartsMade(), old = Math.floor((Date.now() - made) / 36e5), missed = made ? 0 : (+await env.PUSH.get('meta:missed') || 0) + 1;
-  // GitHub runs its timetable when it can, and has left hours out: over 45 minutes old at the hourly look, it's asked for now. CHARTS_TOKEN is a GitHub token that can only start this repository's jobs
-  if (env.CHARTS_TOKEN && made && Date.now() - made > 27e5) await fetch('https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml/dispatches', { method: 'POST', signal: AbortSignal.timeout(10000),
-    headers: { authorization: `Bearer ${env.CHARTS_TOKEN}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'tenner-api', 'content-type': 'application/json' }, body: '{"ref":"main"}' })
-    .then((r) => { if (!r.ok) console.log('charts weren’t started:', r.status); }).catch((e) => console.log('charts weren’t started:', e.message));
   if (missed || await env.PUSH.get('meta:missed')) await (missed ? env.PUSH.put('meta:missed', String(missed)) : env.PUSH.delete('meta:missed')).catch(() => {});
-  if (old < 6 || missed === 1 || !env.RESEND_API_KEY) return;   // one missed look can be a passing fault: two in a row can't
-  const day = new Date().toISOString().slice(0, 10); if (await env.PUSH.get('meta:stuck') === day || (env.DB && await over(env, 'alarm', 3, 864e5))) return;
-  const [head, text] = made ? ['Tenner’s charts have stopped', `Tenner’s charts are ${old} hours old. They should be made every hour by “Hourly charts”: https://github.com/Ufolio/Tenner/actions`]
+  if (old < 3 || missed === 1) return;   // one missed look can be a passing fault: two in a row can't
+  const [head, text] = made ? ['Tenner’s charts have stopped', `Tenner’s charts are ${old} hours old. They should be made every hour by “Hourly charts”: https://github.com/Ufolio/Tenner/actions. If those runs look fine, Cloudflare hasn’t put them on the site: look at tenner-site, Deployments.`]
     : ['Tenner’s charts can’t be read', `The accounts service has tried ${missed} times, an hour apart, and can’t read the charts from tenner.stream. Open Tenner to see whether it’s working.`];
-  if (await post(env, 'support@tenner.stream', head, { text, html: mailPage(head, text, ''), reset: true })) await env.PUSH.put('meta:stuck', day);
+  await alarm(env, 'charts', head, text);
 }
 // The weekly health email: the hourly job writes it (scripts/health.mjs) and this, which holds the email key, sends each week's once
 async function healthMail(env) {
@@ -65,10 +89,13 @@ async function healthMail(env) {
   if (!/^\d{4}-\d\d-\d\d$/.test(d?.week) || !d.subject || !d.text || !d.html || !(Date.now() - Date.parse(d.generatedAt) < 6 * 864e5) || await env.PUSH.get('meta:health') >= d.week) return;
   if (await post(env, 'support@tenner.stream', d.subject, { text: d.text, html: d.html, idem: `health-${d.week}`, reset: true })) await env.PUSH.put('meta:health', d.week);
 }
-// for check-live.mjs: when the hourly run last went, and how new the charts are as this service sees them
+// for check-live.mjs: when the hourly run last went, how new the charts are as this service sees them, when the alerts and the Sunday email were last finished,
+// which steps are failing, and whether the key that starts the charts works. It asks the accounts database something too: if that's down, so is signing in, and this says so
 let looked = [0, null];
 async function status(env) {
-  if (Date.now() - looked[0] > 6e4) looked = [Date.now(), { ran: await env.PUSH?.get('meta:ran') || null, health: await env.PUSH?.get('meta:health') || null, charts: new Date(await chartsMade()).toISOString() }];
+  const ok = !env.DB || await env.DB.prepare('SELECT 1 FROM users LIMIT 1').all().then(() => true, () => false); if (!ok) return null;
+  const k = await env.PUSH?.get('meta:kick', 'json').catch(() => null);
+  if (Date.now() - looked[0] > 6e4) looked = [Date.now(), { ...Object.fromEntries(await Promise.all(['morning', 'digest'].map(async (x) => [x, await env.PUSH?.get(`meta:${x}`) || null]))), trouble: Object.entries(await env.PUSH?.get('meta:trouble', 'json') || {}).filter(([, x]) => x.n > 2).map(([x]) => x), key: k ? { ok: k.ok, days: k.ends ? Math.floor((k.ends - Date.now()) / 864e5) : null } : null, ran: await env.PUSH?.get('meta:ran') || null, health: await env.PUSH?.get('meta:health') || null, charts: new Date(await chartsMade()).toISOString() }];
   return looked[1];
 }
 const sites = (env) => `${env.ALLOWED_ORIGINS || ''},${BETA}`.split(',').map((s) => s.trim()).filter(Boolean);
@@ -95,7 +122,7 @@ async function answer(req, env, ctx) {
   if (url.pathname === '/contact/confirm' && req.method === 'POST') return noteSent(req, env, json, cors);   // the link in the Contact form's email (auth.js)
   if (url.pathname === '/feedback' && req.method === 'POST') return feedback(req, env, json, cors);   // the Contact page's form (auth.js)
   if (req.method !== 'GET') return json({ error: 'GET only' }, 405, cors);
-  if (url.pathname === '/status') return json(await status(env), 200, cors);
+  if (url.pathname === '/status') { const s = await status(env); return s ? json(s, 200, cors) : json({ error: 'The accounts database isn’t answering' }, 503, cors); }
   if (!env.TMDB_TOKEN) return json({ error: 'Not set up yet' }, 503, cors);
   let path, params, shape, ttl, links = false, fix = null;
   if (url.pathname === '/search') {

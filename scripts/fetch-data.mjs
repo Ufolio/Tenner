@@ -38,8 +38,8 @@ export const SERVICES = [
   { key: 'paramount', label: 'Paramount+',  match: /^paramount plus/ },
   // TMDB's 350 is the subscription (Apple TV+ until Apple renamed it "Apple TV"); its 2, also "Apple TV", is the store
   { key: 'appletv',   label: 'Apple TV',    match: /^apple ?tv plus/, ids: [350] },
-  // the free UK services together (Channel 4, BBC iPlayer, ITVX, 5), found by TMDB's numbers only
-  { key: 'free',      label: 'Free to Watch', match: /(?!)/, ids: [103, 38, 41, 333], logo: 'free.svg' },
+  // the free UK services together, found by TMDB's numbers, or by their exact names should those change
+  { key: 'free',      label: 'Free to Watch', match: /^(bbc iplayer|itvx|channel 4|channel 5|my5|5)$/, ids: [103, 38, 41, 333], logo: 'free.svg' },
   // new ones go at the end. Eleven is the most there can be until the accounts service keeps more than ten choices (worker/src/auth.js)
   { key: 'now',       label: 'NOW',         match: /^now( tv.*)?$/ },
   { key: 'discovery', label: 'Discovery+',  match: /^discovery ?plus/ },
@@ -55,6 +55,13 @@ export const serviceFor = (name, id) => {
   if (RESELLER.test(n)) return null;
   return SERVICES.find((s) => s.match.test(n) || s.ids?.includes(id)) || null;
 };
+// Each service's numbers in TMDB's lists, with any it had last time that are still there under a name nobody knows: TMDB has renamed them
+export function providersOf(list, last) {
+  const ids = Object.fromEntries(SERVICES.map((s) => [s.key, new Set()])), was = new Map((last || []).flatMap((s) => (s.providerIds || []).map((id) => [id, s.key])));
+  for (const p of list) { const k = serviceFor(p.provider_name, p.provider_id)?.key || (!RESELLER.test(norm(p.provider_name)) && was.get(p.provider_id)); ids[k]?.add(p.provider_id); }
+  for (const s of last || []) if (ids[s.key] && !ids[s.key].size) for (const id of s.providerIds || []) ids[s.key].add(id);   // none at all: last time's, whatever the list says
+  return ids;
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Eight minutes for all the asking in one run. After that every request gives up at once and the last good copies carry on,
@@ -161,21 +168,18 @@ async function buildTrending() {
     tmdb('/watch/providers/movie', { watch_region: REGION }),
     tmdb('/watch/providers/tv', { watch_region: REGION }),
   ]);
-  const ids = Object.fromEntries(SERVICES.map((s) => [s.key, new Set()]));
+  // The site has its own choice of logo for each service: keep it, and use TMDB's only for a service without one.
+  const last = (await liveCopy('trending.json'))?.services || [], kept = Object.fromEntries(last.map((s) => [s.key, s.logo]));
+  const list = [...pm.results, ...pt.results], ids = providersOf(list, last);
   const logos = {}; // the service's main plan has the best (lowest) display priority
   const seen = {};
-  for (const p of [...pm.results, ...pt.results]) {
-    const s = serviceFor(p.provider_name, p.provider_id);
+  for (const p of list) {
+    const s = SERVICES.find((x) => ids[x.key].has(p.provider_id));
     if (!s) continue;
-    ids[s.key].add(p.provider_id); seen[p.provider_id] = p.provider_name;
+    seen[p.provider_id] = p.provider_name;
     const prio = p.display_priorities?.[REGION] ?? p.display_priority ?? 999;
     if (p.logo_path && (!logos[s.key] || prio < logos[s.key].prio)) logos[s.key] = { prio, url: `${IMG}/w154${p.logo_path}` };
   }
-
-  // The site has its own choice of logo for each service: keep it, and use TMDB's only for a service without one.
-  const last = (await liveCopy('trending.json'))?.services || [], kept = Object.fromEntries(last.map((s) => [s.key, s.logo]));
-  // a service TMDB has renamed is still found by the numbers it had last time
-  for (const s of last) if (ids[s.key] && !ids[s.key].size) for (const id of s.providerIds || []) { ids[s.key].add(id); seen[id] = s.label; }
   const logoOf = (s) => s.logo || kept[s.key] || logos[s.key]?.url || null;
 
   // 2. Most popular titles currently streaming on each service in the UK.
@@ -341,12 +345,12 @@ export async function useFlix(data, flix, cands) {
   const was = new Map(); for (const l of (await liveCopy('trending.json'))?.services || []) for (const type of ['tv', 'movie']) for (const it of l[type] || []) if (typeof it.id === 'number') { const { mv, top, ...x } = it; for (const k of [`${type[0]}${it.id}`, `${type}|${norm(it.title)}`]) was.set(k, plain(x)); }
   const want = new Map(); for (const c of Object.values(flix)) for (const type of ['tv', 'movie']) for (const [id, title] of c[type]) want.set(`${type}${id}|${title}`, { type, id, title });
   await pool([...want.values()].map((w) => async () => {
-    const { type, id, title } = w, k = `${type[0]}${id}`, words = (v) => norm(v || '').split(' ').filter((x) => x.length > 2 && !/^(the|and|for|with|from)$/.test(x)), alike = (x) => same(x?.title || x?.name, title) || words(title).some((v) => words(`${x?.title || x?.name} ${x?.original_title || x?.original_name || ''}`).includes(v)) || !words(title).length;
-    if (id && known.has(k) && alike(known.get(k))) { w.it = known.get(k); return; }
-    let d = id ? await tmdb(`/${type}/${id}`, { language: 'en-GB' }).catch(() => null) : null, odd = d && !alike(d) ? d : null; if (odd) d = null;   // a number that's another title's: by name, then
+    const { type, id, title } = w, k = `${type[0]}${id}`, like = (x) => alike(x, title);
+    if (id && known.has(k) && like(known.get(k))) { w.it = known.get(k); return; }
+    let d = id ? await tmdb(`/${type}/${id}`, { language: 'en-GB' }).catch(() => null) : null, odd = d && !like(d) ? d : null; if (odd) d = null;   // a number that's another title's: by name, then
     // now and then the number is IMDb's rather than TMDB's (Neagley, Off Campus), or belongs to nothing: look it up as that, then by name
-    if (!d && id) { const f = await tmdb(`/find/tt${String(id).padStart(7, '0')}`, { external_source: 'imdb_id', language: 'en-GB' }).catch(() => null); d = (f?.[`${type}_results`] || []).find(alike); }
-    const old = [was.get(k), was.get(`${type}|${norm(title)}`)].find((x) => x && alike(x)); if (!d && !odd && old) { w.it = old; return; }   // no answer this hour: as it was last time
+    if (!d && id) { const f = await tmdb(`/find/tt${String(id).padStart(7, '0')}`, { external_source: 'imdb_id', language: 'en-GB' }).catch(() => null); d = (f?.[`${type}_results`] || []).find(like); }
+    const old = [was.get(k), was.get(`${type}|${norm(title)}`)].find((x) => x && like(x)); if (!d && !odd && old) { w.it = old; return; }   // no answer this hour: as it was last time
     d ||= await matchTmdb(title, type).catch(() => null); d ||= odd; if (d && !d.adult) w.it = toItem(d, type);
   }));
   for (const s of data.services) {
@@ -431,10 +435,13 @@ const NETFLIX_V = 5;   // bump when the reader changes, so the next run re-reads
 const NETFLIX_TSV = 'https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv';
 const getText = (url, tries = 3) => call(url, { tries, timeout: 90000, headers: { 'user-agent': 'Mozilla/5.0 (compatible; Tenner/1.0; +https://tenner.stream/)', accept: 'text/tab-separated-values,text/plain,*/*' }, read: (t) => t });
 const same = (a, b) => norm(a || '') === norm(b || '');
+// a word of the name in common at least: a search's first answer can be something else entirely
+const wordsOf = (v) => norm(v || '').split(' ').filter((x) => x.length > 2 && !/^(the|and|for|with|from)$/.test(x));
+const alike = (x, title) => same(x?.title || x?.name, title) || !wordsOf(title).length || wordsOf(title).some((v) => wordsOf(`${x?.title || x?.name} ${x?.original_title || x?.original_name || ''}`).includes(v));
 const ownNetflix = (d) => (d.networks || []).some((n) => n.id === 213);   // TMDB's number for Netflix as the maker
 async function matchTmdb(title, type, year) {
   const r = await tmdb(`/search/${type}`, { query: title, language: 'en-GB', include_adult: 'false' });
-  const list = r.results || [];
+  const list = r.results || [], guess = list[0] && alike(list[0], title) ? list[0] : null;
   const yearOf = (x) => Number(String((type === 'movie' ? x.release_date : x.first_air_date) || '').slice(0, 4)) || null;
   // an exact title match (from the right year, when Netflix says which), the most popular if several; else TMDB's best guess
   const exact = list.filter((x) => same(type === 'movie' ? x.title : x.name, title) || same(type === 'movie' ? x.original_title : x.original_name, title));
@@ -452,12 +459,12 @@ async function matchTmdb(title, type, year) {
       const i = [d.findIndex((x) => ownNetflix(x) && airs(x)), d.findIndex(airs)].find((n) => n >= 0);
       if (i !== undefined) return c[i];
     }
-    return c[0] || list[0] || null;
+    return c[0] || guess;
   }
   if (best && gap(best) <= 1) return best;
   // Netflix can add to a film's name ("Dr. Seuss' The Grinch" is "The Grinch"): the same year, and one name inside the other
   const within = (x) => { const a = ` ${norm(title)} `, b = ` ${norm(x.title || '')} `; return b.length > 4 && (a.includes(b) || b.includes(a)); };
-  return year ? list.find((x) => gap(x) <= 1 && within(x)) || null : best || list[0] || null;
+  return year ? list.find((x) => gap(x) <= 1 && within(x)) || null : best || guess;
 }
 // Netflix's Top 10 page is a week ahead of the data file, so it's read first. Its chart is embedded in the page as
 // (escaped) JSON: one "PulseTop10ItemEntity" per entry, with weekEndDate, category (MOVIES or SERIES), weeklyRank,

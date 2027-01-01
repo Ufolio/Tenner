@@ -104,7 +104,7 @@
     const lift = (e) => { const w = g; if (!w || e.pointerId !== w.id) return; g = null; if (!w.on) return; box.style.transition = box.style.transform = ''; const v = e.timeStamp - w.at > 90 ? 0 : w.v; if (e.type === 'pointerup' && (v > .5 || (w.last > 110 && v > -.3)) && open()) box.hidePopover(); };
     box.addEventListener('pointerup', lift); box.addEventListener('pointercancel', lift); box.addEventListener('toggle', (e) => { if (e.newState === 'closed') { g = null; shut = performance.now(); box.style.transition = box.style.transform = ''; } });
     // the page behind it is out of reach of VoiceOver and the Tab key too, until it starts to go
-    const pane = document.querySelector('.pane'); box.addEventListener('toggle', (e) => { if (e.newState === 'open' && low()) pane.inert = true; }); box.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') pane.inert = false; });
+    const pane = document.querySelector('.pane'); box.addEventListener('toggle', (e) => { if (e.newState === 'open' && low()) pane.inert = true; }); box.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') pane.inert = false; }); addEventListener('resize', () => { if (open()) pane.inert = low(); });
     addEventListener('pointerdown', (e) => { ate = low() && !box.contains(e.target) && (open() || (performance.now() - shut < 400 && !e.target.closest('[data-bell],[data-me]'))) ? e.timeStamp : 0; }, true);
     addEventListener('click', (e) => { if (ate && e.detail && e.timeStamp - ate < 900) { e.preventDefault(); e.stopPropagation(); } ate = 0; }, true);
   };
@@ -147,9 +147,11 @@
   const chartWall = () => charts().catch(() => null).then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20), w = document.querySelector('.wall'); if (l.length && w) w.outerHTML = wall(l); });   // (no connection: the page does without them)
   window.tnFrame = { SERVICES, num, many, bytes, chartWall, flow, sheet, back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, splash, dear, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
+  // resolves once every picture on the screen is in (looked at ten times a second), or after so long
+  const quiet = window.tnFrame.quiet = (most) => new Promise((done) => { const end = Date.now() + most, look = () => { if (Date.now() > end || ![...document.images].some((i) => { if (i.complete) return false; const r = i.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; })) done(); else setTimeout(look, 100); }; look(); });
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
-    if (lite() || document.hidden) return;
+    await quiet(2e4); if (lite() || document.hidden) return;
     try {
       const p = aboutPics(await charts({ cache: 'force-cache' }));
       fetch(src.replace('frame.js', 'about.js'), { priority: 'low' }).catch(() => {});
@@ -350,6 +352,8 @@
   // the page scrolls inside .body, and a popup inside its .sh-b, so the scrolling keys need the focus there: after a click in the menu or the strip, or as a popup opens, it's given it
   addEventListener('keydown', (e) => {
     if (!/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const p = HTMLElement.prototype.showPopover && [...document.querySelectorAll('[popover]:not(.tip)')].find((x) => x.matches(':popover-open'));   // a panel's open: the keys are for its own list, never the page behind it
+    if (p) { const l = [p, ...p.querySelectorAll('*')].find((x) => x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY)) || p; if (!l.contains(document.activeElement)) { l.tabIndex = -1; l.focus({ preventScroll: true }); } return; }
     const d = [...document.querySelectorAll('dialog[open]')].at(-1), box = (d || document).querySelector(d ? '.sh-b' : '.body'), a = document.activeElement;
     if (!box || box.contains(a) || a.matches('input,select,textarea') || (e.key === ' ' && a.matches('button'))) return;
     if (d) box.tabIndex = -1; box.focus({ preventScroll: true });
@@ -381,14 +385,14 @@
     const up = () => !!box.showPopover && box.matches(':popover-open'), draw = () => { if (up()) box.hidePopover(); wide.innerHTML = me(0, on); app.classList.toggle('guest', !st.account.user()); };
     draw(); addEventListener('tn:account', draw);
     let shutAt = 0; if (box.showPopover) sheet(box, '.me-c');
-    box.addEventListener('toggle', (e) => { app.querySelectorAll('[data-me]').forEach((b) => b.setAttribute('aria-expanded', e.newState === 'open')); if (e.newState === 'closed') shutAt = performance.now(); else flow(box.querySelectorAll('.me-c,.nav>:is(a,button)')); });
+    box.addEventListener('toggle', (e) => { app.querySelectorAll('[data-me]').forEach((b) => b.setAttribute('aria-expanded', e.newState === 'open')); if (e.newState === 'closed') shutAt = performance.now(); });
     app.addEventListener('pointerover', (e) => { if (e.target.closest('[data-me]')) art().forEach((p) => { new Image().src = p; }); });   // its posters are on their way before it's pressed
     app.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-me]'); if (b) b.dataset.was = up() ? '1' : ''; }, true);
     app.addEventListener('click', (e) => {
       if (e.target.closest('.me-p :is(a,button)')) { box.hidePopover(); return; }
       const b = e.target.closest('[data-me]'), u = b && st.account.user(); if (!u) return; if (!box.showPopover) { location.href = 'account.html'; return; }   /* (an iPhone from before iOS 17 has no panels) */ const was = b.dataset.was === '1'; b.dataset.was = '';
       if (was || up() || performance.now() - shutAt < 60) { if (up()) box.hidePopover(); return; }
-      const r = b.getBoundingClientRect(), right = innerWidth < 761 ? 8 : innerWidth - r.right; app.querySelector('.fall')?.remove(); fill(u); box.style.cssText = `--my:${Math.round(r.bottom + 8)}px;--mx:${Math.round(right)}px;--mo:${Math.round(innerWidth - right - r.left - r.width / 2)}px`; box.showPopover(); box.focus({ preventScroll: true });
+      const r = b.getBoundingClientRect(), right = innerWidth < 761 ? 8 : innerWidth - r.right; app.querySelector('.fall')?.remove(); fill(u); box.style.cssText = `--my:${Math.round(r.bottom + 8)}px;--mx:${Math.round(right)}px;--mo:${Math.round(innerWidth - right - r.left - r.width / 2)}px`; box.showPopover(); flow(box.querySelectorAll('.me-c,.nav>:is(a,button)')); box.focus({ preventScroll: true });   // (at once: its toggle event comes after it's been seen)
     });
     app.addEventListener('focusin', (e) => { if (up() && !box.contains(e.target) && !e.target.closest('[data-me]')) box.hidePopover(); });   // (Tab past Sign Out)
     document.addEventListener('pointerdown', (e) => { if (up() && !box.contains(e.target) && !e.target.closest('[data-me]')) box.hidePopover(); }, true);   // (iPhones before iOS 18.3 leave it open)
