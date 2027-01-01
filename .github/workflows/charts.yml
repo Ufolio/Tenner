@@ -138,7 +138,7 @@ jobs:
         if: steps.gate.outputs.go == 'yes' && hashFiles('scripts/fetch-catalogue.mjs') != ''
         timeout-minutes: 11
         env: { TMDB_TOKEN: '${{ secrets.TMDB_TOKEN }}', NOW: "${{ inputs.full && '--now' || '' }}" }
-        run: timeout 600 node scripts/fetch-catalogue.mjs $NOW || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json site/data/collections.json site/data/series.json site/data/picks.json site/data/count.json 2>/dev/null || true; }
+        run: timeout 600 node scripts/fetch-catalogue.mjs $NOW || { echo "::warning title=Full catalogue::It could not be made, so the last one stays"; git checkout -q -- site/data/all.json site/data/ratings.json site/data/collections.json site/data/series.json site/data/picks.json site/data/count.json 2>/dev/null; git checkout -q -- site/data/arrived.json 2>/dev/null || true; }
 
       # Once a week, from Monday morning: the email saying Tenner is healthy, or what isn't, which the accounts service sends (the script stops at once if it isn't due)
       - name: Write the weekly health email
