@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.0';
+  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.0.1';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1824,13 +1824,22 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
   // ---------- doing things ----------
   let tt = 0;
   const heed = () => st.alerts.state().then((a) => { if (a !== s.alerts) { s.alerts = a; draw(); } });   // whether this device's alerts are on: Remind Me and what saving says depend on it
-  // watched, and on your Watchlist: does it stay? (the owner's; a choice in Settings, seenask.) It's kept until you say otherwise, so closing the card loses nothing
-  const keepIt = (t) => {
-    const [d, shut] = window.tnFrame.note(`<h2 id="noteH">Keep It on Your Watchlist?</h2><p class="dim" id="noteP">You’ve watched ${esc(t.title)}. Keep it if you’${t.type === 'tv' ? 're waiting for more' : 'll watch it again'} or just want to keep an eye on it, or remove it.</p><div class="acts"><button type="button" class="btn pri" data-p="stay">Keep</button><button type="button" class="btn" data-p="go">Remove</button></div>`);
-    d.className = 'ask'; d.setAttribute('aria-describedby', 'noteP'); let gone = false; const away = () => shut(); addEventListener('popstate', away);
-    d.addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b || d.classList.contains('bye')) return; gone = b.dataset.p === 'go'; shut(); });
-    d.addEventListener('close', () => { removeEventListener('popstate', away); if (!gone || !st.saved.has(t.k)) { say('Marked as watched, and still on your Watchlist'); return; }
-      st.saved.toggle(asSaved(t)); st.seen.set(asSaved(t), 1); say('Marked as watched, and off your Watchlist'); });   /* (marked again, so that taking the mark off straight after puts it back: see took) */
+  // just marked as watched: what would you rate it, and if it's on your Watchlist, does it stay? One card for both (the owner's). Rating is for members, and only
+  // asked if it has none; the other is a choice in Settings (seenask). It's kept until you say otherwise, so closing the card loses nothing
+  const ended = (t, stay, done, tick) => {   // (tick: ticked off in a Watch Order, often several in a row, so no stars)
+    const stars = !tick && !!st.account.token() && !st.rates.get(t.k), name = esc(t.title); if (!stars && !stay) { say(done); return; }
+    const more = `Keep it if you’${t.type === 'tv' ? 're waiting for more' : 'll watch it again'} or just want to keep an eye on it, or remove it.`;
+    const [d, shut] = window.tnFrame.note(`<h2 id="noteH">${stars ? `Now That You’ve Watched ${name}, What Would You Rate It?` : 'Keep It on Your Watchlist?'}</h2>${stars ? `<div class="rate" role="group" aria-label="Your rating"><div>${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" style="--i:${n}" aria-pressed="false" aria-label="${many(n, 'star')}">${I.star}</button>`).join('')}</div></div>` : ''}<p class="dim" id="noteP">${stay ? stars ? `It’s on your Watchlist. ${more}` : `You’ve watched ${name}. ${more}` : 'It helps us suggest what’s next.'}</p><div class="acts">${stay ? '<button type="button" class="btn pri" data-p="stay">Keep</button><button type="button" class="btn" data-p="go">Remove</button>' : '<button type="button" class="btn" data-p="later">Not Now</button>'}</div>`);
+    d.className = 'ask'; d.setAttribute('aria-describedby', 'noteP'); let gone = false, n = 0; const away = () => shut(); addEventListener('popstate', away);
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || d.classList.contains('bye')) return; if (b.dataset.p) { gone = b.dataset.p === 'go'; shut(); return; }
+      n = +b.dataset.n; d.querySelectorAll('[data-n]').forEach((x) => { x.classList.toggle('on', +x.dataset.n <= n); x.setAttribute('aria-pressed', +x.dataset.n === n); }); if (!stay) setTimeout(shut, 650);   /* (long enough to see them light up) */
+    });
+    d.addEventListener('close', () => {
+      removeEventListener('popstate', away); const full = n && !st.rates.set(t.k, n), on = st.saved.has(t.k);
+      if (gone && on) { st.saved.toggle(asSaved(t)); st.seen.set(asSaved(t), 1); }   /* (marked again, so that taking the mark off straight after puts it back: see took) */
+      say(full ? FULL : n ? `You gave it ${many(n, 'star')}${!stay ? '' : gone ? ', and it’s off your Watchlist' : ', and it’s still on your Watchlist'}` : !stay ? done : `Marked as watched, and ${gone ? 'off' : 'still on'} your Watchlist`);
+    });
   };
   const toMenu = () => { if (s.view !== 'title') return; now(); $('[data-a=menu]', body)?.focus({ preventScroll: true }); };   // the choice you made has gone with its menu
   const toastIt = () => { const had = live.contains(document.activeElement); if (!s.toast) live.classList.remove('kept'); paint(live, s.toast ? `<div class="toast${s.bye ? ' bye' : ''}">${esc(s.toast)}${s.undo ? `<button type="button" class="und" ${act('undo')}>Undo</button>` : ''}</div>` : ''); if (had && !live.contains(document.activeElement)) toPage(); };   // (going again, it's drawn by itself: the page under it may be scrolling)
@@ -1929,7 +1938,7 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     both() { const x = bills[0]; if (!x) return; const l = [x.a, x.b]; if (!st.account.token()) { signIn({ saves: l.map((k) => asSaved(T.get(k))) }); return; } keepAll(l.map((k) => asSaved(T.get(k))), !l.every((k) => st.saved.has(k))); },
     weekly(k) { if (!st.account.token()) { signIn({ weekly: k }); return; } const l = weekly(), on = !l.includes(k); st.prefs.set('weekly', (on ? [...l, k] : l.filter((x) => x !== k)).join()); if (String(st.prefs.get().weekly).split(',').includes(k) !== on) { say(FULL); return; } remember(); tellBehind(catching()); draw(); say(on && locked ? 'You’ll see it in the bell when Family Mode is off' : on ? `Every Monday, the bell will tell you what’s ${k === 'free' ? 'new and free' : `new on ${NAME[k]}`}` : 'Weekly reminder off'); },
     shareNew(k) { share({ title: newOn(k), url: `https://tenner.stream/new-on-${k}` }); },
-    ord(v) { soften(() => { s.ord = v; now(); place(); }); }, tick(k) { const at = () => $(`.wo-s[data-k="${k}"]`, body)?.getBoundingClientRect().top, y = at(); A.seen(k); now(); const z = at(); if (z !== undefined && y !== undefined && z !== y) body.scrollTop += z - y; },
+    ord(v) { soften(() => { s.ord = v; now(); place(); }); }, tick(k) { const at = () => $(`.wo-s[data-k="${k}"]`, body)?.getBoundingClientRect().top, y = at(); A.seen(k, null, 2); now(); const z = at(); if (z !== undefined && y !== undefined && z !== y) body.scrollTop += z - y; },
     save, mode(v) { s.mode = v; draw(); toTop(); }, who(v) { s.who = v; draw(); unspin(); }, wl(v) { s.wl = v; draw(); place(); }, as(v) { s.as = v; st.put('tenner-browse-view', v); soften(now); },
     left: (_, e) => slide(e, -1), right: (_, e) => slide(e, 1),
     spin, allDoors, skip: (k) => toss(k, false), want: (k) => toss(k, true), again() { st.swipes.clear(); draw(); },
@@ -1937,10 +1946,10 @@ ${/^(browse|collection)$/.test(s.view) ? `<div class="box"><div class="li"><span
     menu(_, e) { s.menu = s.menu ? '' : e.getBoundingClientRect().bottom + (small.matches ? 264 : 200) > innerHeight ? 'up' : 'down'; draw(); }, long() { s.long = !s.long; draw(); }, more() { s.more = !s.more; draw(); }, full(id) { s.full = s.full.includes(id) ? s.full.replace(id, '') : s.full + id; draw(); }, fold(n) { const b = $(`[data-k="s${n}"] [aria-expanded]`, body); const l = $('.level:not(.held)', body); if (l) s.held = [$('[data-k=cast]', l) || l.firstElementChild.lastElementChild, l.lastElementChild.lastElementChild].map((e) => e?.offsetHeight || 0);   // the boxes beside and under it keep the size they were stretched to
       s.season = b?.getAttribute('aria-expanded') === 'true' ? 0 : +n; window.tnFrame.fold(b?.closest('.fold-s'), () => { now(); return $('.eps-l', body); }); },
     seenKeep: (k) => A.seen(k, null, 1),
-    seen(k, _, keep) { const t = T.get(k), had = prog[k], y = !seen(k), took = !y && Math.abs((st.obj('tenner-sync').removed?.[k] || 0) - (seenMap[k]?.[1] || 0)) < 2000; if (!st.seen.set(asSaved(t), y ? 1 : 0)) { s.menu = ''; say(fullOf(st.seen)); return; } const asks = y && keep !== 1 && P.seenask && P.seenoff !== false && savedSet.has(k); if (asks) keep = 1; const stays = savedSet.has(k) && (keep === 1 || P.seenoff === false), off = y && savedSet.has(k) && !stays;
+    seen(k, _, keep) { const t = T.get(k), had = prog[k], y = !seen(k), took = !y && Math.abs((st.obj('tenner-sync').removed?.[k] || 0) - (seenMap[k]?.[1] || 0)) < 2000; if (!st.seen.set(asSaved(t), y ? 1 : 0)) { s.menu = ''; say(fullOf(st.seen)); return; } const asks = y && keep !== 1 && P.seenask && P.seenoff !== false && savedSet.has(k); const tick = keep === 2; if (asks) keep = 1; const stays = savedSet.has(k) && (keep === 1 || P.seenoff === false), off = y && savedSet.has(k) && !stays;
       const r = off || (took && !savedSet.has(k)) ? st.saved.toggle(asSaved(t)) : 0; if (y && stays && keep === 1) st.saved.keep(k); if (y) catchUp(t);
       if (!y) { const b = before(); if (k in b) { if (had && `${had}` === `${lastOut(t)}`) st.progress.set(k, b[k]); setBefore(k); } if (!st.progress.get(k) && st.rates.get(k)) st.rates.set(k, 0); }   // not watched after all: back to how far you were
-      s.menu = ''; if (asks) { draw(); toMenu(); keepIt(t); return; } say(r === null ? keepOf(r) : off ? 'Marked as watched, and off your Watchlist' : y && stays ? 'Marked as watched, and still on your Watchlist' : y ? 'Marked as watched' : took ? 'Back on your Watchlist' : 'Marked as not watched'); toMenu(); },
+      s.menu = ''; const did = r === null ? keepOf(r) : off ? 'Marked as watched, and off your Watchlist' : y && stays ? 'Marked as watched, and still on your Watchlist' : y ? 'Marked as watched' : took ? 'Back on your Watchlist' : 'Marked as not watched'; if (y && r !== null && (asks || !tick)) { draw(); toMenu(); ended(t, asks, did, tick); } else { say(did); toMenu(); } },
     rate(v) { const [k, n] = v.split('-'), was = st.rates.get(k), to = +n === was ? 0 : +n; if (!st.rates.set(k, to)) { say(FULL); return; } say(to ? `You gave it ${many(to, 'star')}. ${to > 3 ? 'We’ll suggest more like this' : to < 3 ? 'We’ll suggest less like this' : 'Thanks, that helps your suggestions'}` : 'Rating removed'); },
     star(k) { const y = st.stars.toggle(k); s.menu = ''; say(y === null ? FULL : y ? 'We’ll suggest more like this' : 'Removed'); },
     hide(k) { const y = !st.hidden.has(k), done = st.hidden.set(asSaved(T.get(k)), y ? 1 : 0); s.menu = ''; say(!done ? fullOf(st.hidden) : y ? savedSet.has(k) ? 'Hidden, but still on your Watchlist' : 'Hidden everywhere on Tenner' : 'Showing again', done && y ? () => A.hide(k) : null); toMenu(); },
