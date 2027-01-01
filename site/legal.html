@@ -25,7 +25,7 @@
   addEventListener("DOMContentLoaded",function(){removeEventListener("error",heard,true);if(!bad)return;const again=function(){location.reload()};
     document.body.innerHTML='<main class="app" style="display:grid;place-content:center;min-height:100vh;padding:16px;text-align:center;font-family:system-ui,sans-serif"><div class="none" role="alert"><h1 style="font-size:24px;margin:0">Tenner Couldn’t Load</h1><p class="dim">Check your connection, then try again.</p><button type="button" class="btn">Try Again</button></div></main>';
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
-  <link rel="stylesheet" href="tenner.css?v=4.1.0-b3">
+  <link rel="stylesheet" href="tenner.css?v=4.1.0-b4">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -50,6 +50,7 @@
             <ul class="rows"><li><strong>Your name and picture</strong><br>The name you type, or your name from Google, the colour of your initial, and a photo if you add one. A photo has a long random address, and anyone who has that address can open it.</li><li><strong>How you sign in</strong><br>With a password: your email address, whether you’ve confirmed it, and a scrambled copy of your password. It’s scrambled on your device before it’s sent and again by us, so we never see the password itself. With Google: your email address, your picture’s address and Google’s number for your account. With a passkey: its public half and a label. The private half, and your face or fingerprint, never leave your device or password manager.</li><li><strong>What you save</strong><br>Your Watchlist, the titles you love, rate, swipe past, mark as watched or hide (with the three you pick when you join), the titles you’ve asked for less of, whether you’d rather see shows or films, where you’re up to in shows and your plan for catching up, your notes, your streaming services and your settings. If you used Tenner TV before it closed in December 2026: the channels you starred and your reminders, until we clear them away.</li><li><strong>Where you’re signed in</strong><br>The kind of device, such as “iPhone”, when you signed in and when it was last used, with a scrambled copy of the code that keeps it signed in.</li><li><strong>Your shared list</strong><br>A private link, if you turn sharing on. Anyone with the link can see your name, picture and Watchlist until you turn it off.</li><li><strong>Your notifications</strong><br>What’s been under the bell, whether you’ve read it, and what you’ve asked to be told about. One of them tells you when somebody signs in to your account.</li><li><strong>Titles you’ve looked at</strong><br>While you’re signed in, which titles you open and how many times, so we can tell you when one you keep coming back to has news. Only you can see them, and we use them for nothing else. Turn this off, or clear them, in the bell’s settings.</li></ul>
             <p><strong>If you turn on alerts,</strong> we keep the address your browser gives us for sending notifications to that device, the titles on your Watchlist (as numbers), your alert choices and quiet hours, and which alerts you’ve had. Alerts are encrypted so only your device can read them.</p>
             <p><strong>If you tap Remind Me Weekly</strong> on a service’s New page, we keep which services you chose with your settings. The reminder itself is made on your device.</p>
+            <p><strong>While you’re setting up a new account</strong>, your picks are kept on your device, so a closed tab doesn’t lose them. They’re cleared once you finish or skip.</p>
             <p><strong>If you turn on the Sunday email,</strong> we use your confirmed email address, Watchlist and services to write it, and note the last one we sent. Every one has an unsubscribe link.</p>
             <p><strong>If you contact us,</strong> we get your name, your email address and what you write. We may first email you a link to check the address is yours: your message waits until you tap it, and is deleted after a day if you don’t.</p>
             <p><strong>If you import a file</strong> from Letterboxd, IMDb, Trakt or Netflix, it’s read on your device and never uploaded. Only the titles and IMDb numbers in it are sent to our search service, to find each one.</p>
@@ -121,7 +122,7 @@
             <p>Tenner keeps your choices, and your sign-in if you have an account, in your browser’s own storage. It’s there to give you what you asked for, never to follow you or show you adverts, and it can’t be read by other websites. The full list is under <a href="#device">What’s Kept on Your Device</a>.</p>
           </div></details>
           <details><summary>Cookies From Other Companies</summary><div class="tx">
-            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page while you’re signed out, or while Google isn’t linked to your account, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
+            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page while you’re signed out, or while Google isn’t linked to your account, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure. Its button can also keep a small one at Tenner’s address (called g_state), which remembers whether you closed it. Tenner doesn’t read it.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
             <p>We can’t read any of these. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s</a> and <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s</a> privacy policies.</p>
           </div></details>
           <details><summary>Turning Them Off</summary><div class="tx">
@@ -277,11 +278,11 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=4.1.0-b3"></script>
-  <script src="frame.js?v=4.1.0-b3"></script>
-  <script src="bell.js?v=4.1.0-b3"></script>
-  <script src="search.js?v=4.1.0-b3"></script>
-  <script src="legal.js?v=4.1.0-b3"></script>
+  <script src="store.js?v=4.1.0-b4"></script>
+  <script src="frame.js?v=4.1.0-b4"></script>
+  <script src="bell.js?v=4.1.0-b4"></script>
+  <script src="search.js?v=4.1.0-b4"></script>
+  <script src="legal.js?v=4.1.0-b4"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

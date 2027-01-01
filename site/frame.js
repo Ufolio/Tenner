@@ -55,11 +55,9 @@
 
   const NAV = [['home', 'Home'], ['top10', 'Top 10'], ['new', 'New'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
-  // the left menu has Collections too, and the calendar once you're signed in (the owner's). Phones reach them from Browse and New, as their bar is full
-  const menu = () => pages().flatMap((x) => x[0] === 'new' && window.tnStore?.account.token() ? [x, ['calendar', 'Calendar']] : x[0] === 'browse' ? [x, ['collections', 'Collections']] : [x]);
   const to = (k) => k === 'home' ? '' : `#${k}`, count = () => window.tnStore?.get('tenner-lock') === '1' ? 0 : window.tnStore?.saved.due().length || 0;
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
-  const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${ico(k, now === k)}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${TI[k] ? ico(k, now === k) : I[k] || I.gear}${n}${c}</a>`;
+  const link = (k, n, now) => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${ico(k, now === k)}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${TI[k] ? ico(k, now === k) : I[k] || I.gear}${n}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner Beta</a>';
   // the bell (bell.js), for everybody
   const bell = (l = window.tnFrame.bells?.()) => { return l ? `<button type="button" class="btn sq" data-bell aria-haspopup="dialog" aria-expanded="false" aria-label="${l}" title="Notifications">${I.bell}</button>` : ''; };
@@ -77,9 +75,11 @@
     return `<div class="sums">${[[m.films, m.films === 1 ? 'film watched' : 'films watched'], [m.eps, m.eps === 1 ? 'episode watched' : 'episodes watched'], [m.hours, m.hours === 1 ? 'hour watched' : 'hours watched'], [m.saved, 'on your Watchlist']].map(([n, w]) => `<div><b>${(+n || 0).toLocaleString('en-GB')}</b><span class="dim">${w}</span></div>`).join('')}</div>${m.genres.length ? `<div class="favs">${bars('Favourite Genres', m.genres, (g) => `<span class="cp">${esc(g.replace(' & ', ' and '))}</span>`)}${bars('Where You Watch Most', m.on, service)}</div>` : '<p class="dim">Mark what you’ve watched, or tick off episodes, and your favourites build up here.</p>'}`;
   };
   const family = () => { const on = window.tnStore?.get('tenner-lock') === '1'; return `<button type="button" class="fam-m" role="switch" aria-checked="${on}" data-a="lock" data-v="" aria-describedby="fam-tip">${I.family}<span>Family Mode</span><span class="sw"></span></button>`; };
-  const INSTA = 'https://www.instagram.com/tenner.stream/';   // Tenner's own account
+  const NAMES = { m81: 'Nausicaä of the Valley of the Wind' };   // what a title's known as here, where the film database has it under another name
+  const INSTA = 'https://www.instagram.com/tenner.stream/';   // Tenner's own account: in the left menu, and on phones at the top beside Search
+  const insta = `<a class="btn sq" href="${INSTA}" target="_blank" rel="noopener" aria-label="Tenner on Instagram" title="Instagram">${I.insta}</a>`;
   const foot = (now) => `${link('settings', 'Settings', now)}<a href="about.html"${/^(about|contact)$/.test(now) ? ' aria-current="page"' : ''}>${I.about}About</a><a href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>${family()}`;
-  const nav = (now) => { const c = count(); return menu().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join(''); };
+  const nav = (now) => pages().filter(([k]) => k !== 'watchlist').map(([k, n]) => link(k, n, now)).join('');   // (the Watchlist, the Calendar and Collections are in your picture's panel, the owner's. Phones have the Watchlist in their bar)
   // the buttons at the end of a named line say what they're for: Remove isn't enough when it's one of three. n is the line's name, b its buttons
   const named = (n, b) => b.replace(/>([^<>]+)<\/button>/g, (m, l) => { const w = l.replace('…', ''); n = n.replace(/<[^>]*>/g, ''); return ` aria-label="${n.toLowerCase().startsWith(w.toLowerCase()) ? n : `${w}: ${n}`}"${m}`; });
   // the search box's last word changes every few seconds: not while you're in it, out of sight, or with animations off
@@ -116,9 +116,7 @@
     const on = (d.services || []).map(only), all = (k) => [...new Map([only(d.overall), ...on].flatMap((x) => x[k]).map((x) => [x.id, x])).values()];   // (few of the ten are: each service's own fill it up)
     return { ...d, first: d.overall?.tv?.[0], overall: { tv: all('tv'), movie: all('movie') }, services: on };
   }
-  // on phones, which don't have the menu, Tenner's Instagram is pinned above the bar on every page
-  document.querySelector('.tabs[aria-label="Pages"]')?.insertAdjacentHTML('beforebegin', `<a class="btn ig" href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>`);
-  window.tnFrame = { back, ico, esc, curl, unshout, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, bell, me, wall, tally, named, still, aboutPics, alike, charts };
+  window.tnFrame = { back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -232,6 +230,14 @@
     const l = document.querySelector('.live'); clearTimeout(said); l.innerHTML = `<div class="toast">${esc(m)}</div>`;
     said = setTimeout(() => { l.firstChild.classList.add('bye'); said = setTimeout(() => { l.innerHTML = ''; }, still() ? 0 : 240); }, 4000);
   };
+  // turning Family Mode off takes a sum, so it takes a grown-up. Resolves with whether they got it right
+  window.tnFrame.grown = () => new Promise((done) => {
+    const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 7); let ok = false;
+    const [d, shut] = note(`<h2 id="noteH">Ask a Grown-Up</h2><p class="dim" id="noteP">To turn Family Mode off, what’s ${a} times ${b}?</p><form novalidate><input class="in" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="${a} times ${b}"><p class="dim" role="status"></p><div class="both"><button class="btn pri">Turn Off</button><button type="button" class="btn" data-p="no">Cancel</button></div></form>`);
+    d.className = 'ask part sure'; d.setAttribute('aria-describedby', 'noteP'); const i = d.querySelector('input'); i.focus(); d.addEventListener('close', () => done(ok));
+    d.addEventListener('click', (e) => { if (e.target.closest('[data-p]')) shut(); });
+    d.addEventListener('submit', (e) => { e.preventDefault(); if (+i.value === a * b) { ok = true; shut(); } else { d.querySelector('[role=status]').textContent = i.value ? 'Not quite. Have another go' : 'Type the answer'; i.select(); } });
+  });
   // every popup opens the same way: over the page, with the focus on the popup itself, so no button's outlined until Tab is pressed
   const show = window.tnFrame.show = (d) => { document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); };
   const note = window.tnFrame.note = (html, may) => {
@@ -324,9 +330,9 @@
     wide.className = 'me-d'; app.querySelector('.pane').prepend(wide); box.className = 'me-p'; box.setAttribute('popover', 'auto'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Your account'); box.tabIndex = -1; app.append(box);
     const art = () => locked() ? [] : [...new Set([...st.saved.due(), ...st.seen.list()].map((x) => /\/[\w-]+\.(?:jpg|png|webp)$/.exec(x.poster || '')?.[0]).filter(Boolean))].slice(0, 5).map((p) => `https://image.tmdb.org/t/p/w185${p}`);
     const fill = (u) => {
-      const pics = art(), n = count(), row = (to, icon, h, c) => `<a href="${to}"${to[0] === '.' ? ` data-a="go" data-v="${to.slice(2)}"` : ''}>${icon}${h}${c && !locked() ? `<span class="ct">${many(c)}</span>` : ''}</a>`;
+      const pics = art(), n = count(), row = (to, icon, h, c) => `<a href="${to}"${to[0] === '.' ? ` data-a="go" data-v="${to.slice(2)}"${!on && location.hash === to.slice(2) ? ' aria-current="page"' : ''}` : ''}>${icon}${h}${c && !locked() ? `<span class="ct">${many(c)}</span>` : ''}</a>`;
       box.innerHTML = `<div class="me-c${pics.length > 2 ? ' pics' : ''}">${pics.length > 2 ? `<div aria-hidden="true">${pics.map((p) => `<img src="${p}" alt="">`).join('')}</div>` : ''}${face(u, 'big')}<p><b>${esc(u.name || 'Your Account')}</b><span>${locked() ? 'Family Mode is on' : `${many(n)} saved, ${many(st.seen.list().length)} watched`}</span></p></div>
-<nav class="nav" aria-label="Your account">${row('account.html', I.user, 'My Account')}${row('./#watchlist', I.watchlist, 'Watchlist and Ratings', n)}${row('./#settings', I.gear, 'Settings')}<hr><button type="button" class="out" data-out>${I.out}Sign Out</button></nav>`;
+<nav class="nav" aria-label="Your account">${row('account.html', I.user, 'My Account')}${row('./#calendar', I.calendar, 'Calendar')}${row('./#collections', I.collections, 'Collections')}${row('./#watchlist', I.watchlist, 'Watchlist', n)}<hr><button type="button" class="out" data-out>${I.out}Sign Out</button></nav>`;
     };
     const draw = () => { if (box.matches(':popover-open')) box.hidePopover(); wide.innerHTML = me(0, on); app.classList.toggle('guest', !st.account.user()); };
     draw(); addEventListener('tn:account', draw);
@@ -348,12 +354,12 @@
   addEventListener('error', (e) => { const i = e.target; if (i.nodeName === 'IMG' && !i.src.startsWith('data:')) i.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='; }, true);
   const on = document.body.dataset.page, page = on === 'legal' ? 'settings' : on;   // what's lit in the menu: Privacy and Terms are part of Settings, and somebody else's list is nowhere in it
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
-  app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
+  app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}${insta}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
   addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelectorAll('.mob>:is([href^=account],[data-me],[data-bell])').forEach((x) => x.remove()); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A page with titles on it, and nothing you could be typing, is drawn again without what it hides
   const shows = /^(list|about|settings)$/.test(page);
-  app.addEventListener('click', (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (shows) location.reload(); });
+  app.addEventListener('click', async (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; if (!on && !await window.tnFrame.grown()) return; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (shows) location.reload(); });
   const was = locked(); if (shows) addEventListener('pageshow', (e) => { if (e.persisted && was !== locked()) location.reload(); });   // back here after it was changed on another page
   addEventListener('storage', (e) => { if (e.key === 'tenner-motion') app.classList.toggle('still', still()); if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); if (shows) location.reload(); });
   for (const n of ['tn:account', 'tn:saved', 'tn:marks', 'tn:prefs']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });

@@ -10,7 +10,7 @@
   [...form.querySelectorAll('.seg button')].find((x) => x.textContent === history.state?.about)?.click();   // back here: the boxes keep their words, and this its choice
   const me = window.tnStore.account.user()?.name || ''; $('#cName').value = me; addEventListener('tn:account', () => { if (me && !window.tnStore.account.user() && $('#cName').value === me) $('#cName').value = ''; });
   // a line that needs something says so, until it's put right
-  const wrong = (el, t) => { el.setAttribute('aria-invalid', 'true'); say.textContent = t; el.focus(); };
+  const wrong = (el, t) => { el.setAttribute('aria-invalid', 'true'); say.textContent = t; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); say.scrollIntoView({ block: 'nearest' }); };   // (what's wrong is read where you're looking, even in a short window)
   form.addEventListener('input', (e) => { if (e.target.getAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); say.textContent = calm; } const n = 750 - box.value.length; left.textContent = n < 150 ? `${n} left` : ''; });
   // what the sheet turns into: it stays the size it was, so nothing below it moves
   const done = (h, p, icon = 'tick', more = '') => { const w = $('#write'), I = window.tnFrame.I; w.style.minHeight = `${w.offsetHeight}px`; w.classList.add('sent'); w.innerHTML = `<span class="ok ${icon}" aria-hidden="true">${icon === 'tick' ? I.tick : $('.you .av').innerHTML}</span><h2 tabindex="-1">${h}</h2><p class="dim">${p}</p>${more}`; w.querySelector('h2').focus({ preventScroll: true }); w.scrollIntoView({ block: 'nearest', behavior: window.tnFrame.still() ? 'auto' : 'smooth' }); };

@@ -11,7 +11,7 @@ window.tnTransfer = (say) => {
   const item = (k, title, year, poster) => ({ k, type: k[0] === 'm' ? 'movie' : 'tv', title: String(title || '').slice(0, 200), year: +year || null, poster: /^https:\/\/image\.tmdb\.org\//.test(poster || '') ? poster : null, at: Date.now() });
   function rest(p, s) { const n = progress.fill(Object.fromEntries(Object.entries(p && typeof p === 'object' ? p : {}).filter(([k, v]) => good(k) && k[0] === 't' && spot(v)).slice(0, 1500))), l = KEYS.filter((k) => Array.isArray(s) && s.includes(k)); if (l.length && !services.get().length) (services.fill || services.set)(l); return n; }
 
-  async function find({ k, imdb, title, year, type }) {   // null: not found. 0: something got no answer, so it can't say
+  async function find({ k, imdb, title, year, type, exact }) {   // null: not found. 0: something got no answer, so it can't say
     let cut = false;
     const j = async (u, n = 0) => { const r = await fetch(API + u).catch(() => null); if (r?.status === 429 && n < 8) { await new Promise((y) => setTimeout(y, 1e4)); return j(u, n + 1); } if (!r?.ok && r?.status !== 404) cut = true; return r?.ok ? r.json().catch(() => null) : null; };   // asked too fast: wait, then carry on
     if (good(k)) { const x = await j(`/title/${k}`); return { k, title, year, poster: x?.info?.poster }; }   // (known already: just its picture)
@@ -19,7 +19,7 @@ window.tnTransfer = (say) => {
     if (!title) return cut ? 0 : null;
     const l = ((await j(`/search?q=${encodeURIComponent([...String(title)].slice(0, 80).join(''))}`))?.results || []).filter((x) => !type || x.type === type), same = l.filter((x) => fold(x.title) === fold(title)), near = (x) => year && x.year && Math.abs(x.year - year) <= 1;
     const like = (x) => { const [a, b] = [fold(x.title), fold(title)]; return a.includes(b) || b.includes(a); };   // never just whatever came first
-    const x = same.find(near) || same[0] || l.find((x) => like(x) && (!year || near(x))); return !x ? cut ? 0 : null : { ...x, poster: x.poster ? IMG + x.poster : null };
+    const x = same.find(near) || same[0] || !exact && l.find((x) => like(x) && (!year || near(x))); return !x ? cut ? 0 : null : { ...x, poster: x.poster ? IMG + x.poster : null };
   }
   function csv(t) {
     const rows = []; let row = [], c = '', q = false;
@@ -30,7 +30,7 @@ window.tnTransfer = (say) => {
     row.push(c); if (row.some(Boolean)) rows.push(row);
     const h = (rows.shift() || []).map((x) => x.replace(/^\uFEFF/, '').trim()); return rows.map((r) => Object.fromEntries(h.map((x, i) => [x, (r[i] || '').trim()])));
   }
-  function other(t, name = '') {   // love: liked, rated highly or watched a lot, for For You. seen: films watched (Letterboxd's lists only say which they are in their names). Otherwise: onto the Watchlist
+  function other(t, name = '') {   // love: liked, rated highly or watched a lot, for For You. seen: films watched (Letterboxd's lists only say which they are in their names). Otherwise: onto the Watchlist. Netflix's file doesn't say what's a film: a name with no season in it is taken as one only if a film has just that name (exact)
     const out = [];
     if (/^\s*\[/.test(t)) {
       const l = JSON.parse(t).filter((x) => x?.movie || x?.show), of = (x) => { const v = x.movie || x.show; return `${!!x.movie}|${v.ids?.trakt || v.ids?.tmdb || v.title}`; }, n = new Map(); for (const x of l) if (x.plays || x.watched_at) n.set(of(x), (n.get(of(x)) || 0) + (+x.plays || 1));
@@ -38,9 +38,9 @@ window.tnTransfer = (say) => {
       return ['Trakt', out];
     }
     const l = csv(t), a = l[0] || {};
-    if ('Letterboxd URI' in a) { const seen = /watched/i.test(name), liked = /^films/i.test(name); for (const x of l) { const r = 'Rating' in x; if (x.Name && !(r && !(+x.Rating >= 4))) out.push({ title: x.Name, year: +x.Year || null, type: 'movie', love: r || liked, seen: seen && !r }); } return ['Letterboxd', out]; }
+    if ('Letterboxd URI' in a) { const seen = /watched/i.test(name), liked = /^films/i.test(name); for (const x of l) { const r = 'Rating' in x; if (x.Name) out.push({ title: x.Name, year: +x.Year || null, type: 'movie', love: r ? +x.Rating >= 4 : liked, seen: seen || r }); } return ['Letterboxd', out]; }
     if ('Const' in a) { for (const x of l) { const r = x['Your Rating']; if (!(r && +r < 8) && !/episode|game|podcast|music/i.test(x['Title Type'])) out.push({ imdb: x.Const, title: x.Title, year: +x.Year || null, type: /series/i.test(x['Title Type']) ? 'tv' : 'movie', love: !!r }); } return ['IMDb', out]; }
-    if ('Title' in a && 'Date' in a) { const n = new Map(); for (const x of l) { const m = x.Title.match(/^(.+?): (?:Season|Series|Limited Series|Part|Volume|Chapter|Collection|Book) /); if (m) n.set(m[1], (n.get(m[1]) || 0) + 1); } for (const [title, c] of n) if (c >= 3) out.push({ title, type: 'tv', love: true }); return ['Netflix', out]; }
+    if ('Title' in a && 'Date' in a) { const n = new Map(); for (const x of l) { const m = x.Title.match(/^(.+?): (?:Season|Series|Limited Series|Part|Volume|Chapter|Collection|Book) /) || x.Title.match(/^(.+?): .+: /); if (m) n.set(m[1], (n.get(m[1]) || 0) + 1); else if (x.Title) out.push({ title: x.Title, type: 'movie', seen: true, exact: true }); } for (const [title, c] of n) if (c >= 3) out.push({ title, type: 'tv', love: true }); return ['Netflix', out]; }
     return null;
   }
   const idOf = (x) => x.k || x.imdb || `${x.type}|${fold(x.title)}|${x.year || ''}`, done = new Set();   // done: matched already, so a long file's next 1,000 are new ones

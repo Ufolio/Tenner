@@ -589,7 +589,8 @@ export function addMovement(data, prev, now = new Date()) {
     const [sk, t] = c.split(':'), fl = src[c] === 'flix' && data.services.find((s) => s.key === sk)?.flix, on = fl && (fl.at?.[t] || fl.date);
     const l = on ? (h.lists ||= {})[c] ||= Object.fromEntries(Object.entries(h.days).filter(([d, x]) => d < on && d >= (h.from[c] || '') && x[c]).map(([d, x]) => [d, x[c]])) : null;
     if (l) { l[on] = snap[c]; for (const d of Object.keys(l).sort().slice(0, -4)) delete l[d]; } else delete h.lists?.[c];
-    const eve = l && age(on) < 48 && Object.keys(l).filter((d) => d < on).sort().at(-1), before = eve ? l[eve] : ref && h.hours[ref][c];
+    const eve = l && age(on) < 48 && Object.keys(l).filter((d) => d < on).sort().at(-1),
+      yes = !l && sk !== 'all' && Object.keys(h.days).filter((d) => d < day && age(d) < 48 && d >= (h.from[c] || '') && h.days[d][c]).sort().at(-1), before = eve ? l[eve] : yes ? h.days[yes][c] : ref && h.hours[ref][c];   // (any other service's: yesterday's chart, as the site shows it, so the arrows always agree with it)
     list.forEach((it, i) => {
       delete it.mv; delete it.top;
       // (Netflix can list two seasons of a show: its second place is compared with its second place before)
