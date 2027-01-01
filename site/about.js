@@ -61,14 +61,19 @@
   // how many titles there are to browse, to the nearest thousand below: counted once a day with the catalogue
   const lot = $('.nall .n'); let titles = 32000; const count = (n) => { lot.textContent = n.toLocaleString('en-GB'); };
   fetch('data/count.json').then((r) => r.json()).then((d) => { if (d.n >= 1000) { titles = Math.floor(d.n / 1000) * 1000; if (!going.has(lot)) count(titles); } }).catch(() => {});
+  // a big title's picture behind each box from nine down to one, fetched as you get near it. Family Mode and Hide Titles Rated 18 count here too
+  async function behind(l) {
+    const S = window.tnStore, family = S.get('tenner-lock') === '1', no18 = S.prefs.get().no18;
+    if (family || no18) { const t = (await fetch('data/titles.json').then((r) => r.json()).catch(() => null))?.items || {}; l = l.filter((x) => { const c = t[x.k]?.c; return family ? /^(U|PG)$/.test(c) : c && c !== '18'; }); }
+    ['n8', 'n9', 'n7', 'n6', 'n5', 'n4', 'n3', 'n2', 'n1'].forEach((n, i) => { if (!l[i]) return; const b = document.createElement('div'), p = pic(''); b.className = 'pic'; b.setAttribute('aria-hidden', 'true'); p.loading = 'lazy'; p.onload = () => p.classList.add('on'); p.src = l[i].src; b.append(p); $(`.c.${n}`).prepend(b); });
+  }
   const unpack = (i) => Promise.race([i.decode(), new Promise((_, no) => setTimeout(no, 6000))]).catch(() => {});
   window.tnFrame.charts().then((d) => {
     made = Date.parse(d.generatedAt) || 0; dial();
     const p = aboutPics(d); top(p);
     $('.nall').insertAdjacentHTML('afterbegin', window.tnFrame.wall(p.many));   // more posters, drifting behind the biggest number
     const cards = p.posters.map((u) => pic(u)); Promise.all(cards.map(unpack)).then(() => { $('.fan').append(...cards); });   // all together, or not yet
-    if (!p.big) return;
-    $('.big8').append(pic(p.big, 'on'));
+    behind(p.wides);
   }).catch(() => {});   // no connection and nothing kept: the page stands without its pictures
 
   if (quiet || !('IntersectionObserver' in window)) return;

@@ -3,7 +3,7 @@
 // and signing up (account.js), so joining straightens it into the picker. Its styles are in join.css.
 (() => {
   const { API, account, stars, services, prefs } = window.tnStore, { esc, curl, brand, still, alike, I } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/w342';
-  const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['free', 'Free to Watch']];
+  const S = window.tnFrame.SERVICES;
   const PART = 'tenner-part';   // how far you've got, kept until you've finished: shutting the page halfway loses nothing
   const E = 'cubic-bezier(.22,1,.36,1)', wait = (ms) => new Promise((r) => setTimeout(r, still() ? Math.min(ms, 60) : ms)), ready = (l) => Promise.race([Promise.all(l.map((e) => e.decode().catch(() => {}))), wait(2500)]);
   let root = null, W = [], pool = [], $ = null, $$ = null, drawn = null, running = false;

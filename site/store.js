@@ -112,6 +112,7 @@
 
   // ---------- the account ----------
   const SES = 'tenner-session', ACC = 'tenner-account', KEEP = 'tenner-keep', HELD = 'tenner-held', ALIVE = 'tenner-alive', HERE = 'tenner-here', UNSENT = 'tenner-unsent', LEFT = 'tenner-left', OWED = 'tenner-owed', SENT = 'tenner-sent';
+  const dropKeys = () => [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null));   // everything that says who's signed in
   if (Date.now() - obj(LEFT).at > 2592e6) put(LEFT, null);   // kept a month at most, whoever comes back
   if (!get(SES)) ['tenner-bell', 'tenner-behind', 'tenner-tonight', 'tenner-alike'].forEach((k) => get(k) && put(k, null));   // signed out by an older Tenner, which didn't know about these: they're not the next person's
   const brief = () => get(KEEP) === '0' && !!get(SES);   // signed in without "stay signed in": ends soon after the last window closes
@@ -138,7 +139,7 @@
     locked: () => !!get(SES) && get(HELD) === '1',
     lock(on) { if (on === account.locked()) return; put(HELD, on ? '1' : null); say('tn:locked'); if (!on) { say('tn:saved'); soon(); } },
     // signed out, however it came about: your Watchlist and the rest leave with you (the account keeps them), and so do this device's alerts
-    forget() { [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); alive(); account.wipe(); alerts.disable(); uncache(); say('tn:locked'); say('tn:account'); },
+    forget() { dropKeys(); alive(); account.wipe(); alerts.disable(); uncache(); say('tn:locked'); say('tn:account'); },
     // Sign Out: anything not in the account yet goes there first. If it can't, you choose. True once you're out
     leave() {
       return leaving ||= (async () => {
@@ -226,7 +227,7 @@
   { let here = null; try { here = sessionStorage.getItem(HERE); } catch {}
     if (brief() && !(Date.now() - (+get(ALIVE) || 0) < (here ? 432e5 : 18e4))) {   // (a tab brought back by the browser says it was here, so that only counts for half a day; offline counts too: what's unsent waits below)
       if (owed) put(UNSENT, JSON.stringify({ t: get(SES), who: account.user()?.created, at: Date.now(), data: account.local() }));
-      [SES, ACC, KEEP, ALIVE, HELD, OWED, SENT, 'tenner-staff', 'tenner-signup', 'tenner-ticket', 'tenner-forgot'].forEach((k) => put(k, null)); account.wipe(); uncache();
+      dropKeys(); account.wipe(); uncache();
       addEventListener('load', () => alerts.disable());
     } }
   // what that left behind waits here until the account has it, however long the connection takes (two weeks at most)

@@ -2,16 +2,15 @@
 // ways to sign in, devices, sharing and deleting it all. The accounts Worker is worker/src/auth.js; what's kept in step
 // is store.js's job.
 (() => {
-  const SET = window.tnSettle, { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, curl, I, brand, wall, tally, named, wait, toast } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main');
+  const SET = window.tnSettle, { API, account: A, saved, seen, stars, progress, get, put } = window.tnStore, { esc, curl, I, brand, splash, dear, tally, named, wait, toast } = window.tnFrame, $ = (q) => document.querySelector(q), main = $('#main');
   const GOOGLE = '573684167951-69isfjep31v7kl8hs0083228flhbq53e.apps.googleusercontent.com';
   const HUES = { 210: 'Blue', 265: 'Purple', 330: 'Pink', 5: 'Red', 30: 'Orange', 145: 'Green', 175: 'Teal' };
-  const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
-  const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
+  const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), { bytes: dec, many } = window.tnFrame;
   const day = (t) => { const at = (x) => new Date(x).setHours(12, 0, 0, 0), d = Math.round((at(Date.now()) - at(t)) / 864e5); return isNaN(d) ? 'a while ago' : d < 1 ? 'today' : d < 2 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d > 300 ? { year: 'numeric' } : {}) }); };
   const says = (e) => e?.name === 'NotAllowedError' ? 'Cancelled' : e?.name === 'InvalidStateError' ? 'This device already has a passkey for your account' : e instanceof TypeError ? (navigator.onLine ? 'Couldn’t reach Tenner. Check your connection, then try again' : 'You’re offline. Try again when you’re back online') : e?.message || 'Something went wrong';
   const isMail = (x) => /^\S+@\S+\.\S+$/.test(x);
   const fail = (e, say = toast) => { if (e?.status !== 401 && e?.status !== 423) say(says(e)); };   // (signed out from elsewhere, or locked: the page has changed to say so already)
-  const NAME = { netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', free: 'Free to Watch' };
+  const NAME = Object.fromEntries(window.tnFrame.SERVICES);
 
   // ---------- the ways in ----------
   // the password never leaves the device: only a key stretched from it does
@@ -103,10 +102,10 @@
     hold.classList.toggle('same', shown === name); hold.classList.toggle('turn', shown !== name && name !== 'me' && !!hold.querySelector('.way')); const same = shown === name; shown = name; hold.innerHTML = html;
     for (const [id, v] of typed) if (v && $('#' + id)) $('#' + id).value = v; if (same && at) (hold.querySelector(at) || main).focus({ preventScroll: true });
   };
-  window.tnFrame.charts().catch(() => null).then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20); if (l.length) $('.wall').outerHTML = wall(l); });
+  window.tnFrame.chartWall();
 
   // ---------- signed out ----------
-  // on phones, a note over the picture names the page you were after, as the bar's icons have no words, and says it needs signing in (the
+  // on phones, a note over the picture names the page you were after, and says it needs signing in (the
   // owner's idea). It goes by itself, or at a tap
   function nudge(name, why) {
     const e = document.createElement('button'), bye = () => { e.classList.remove('up'); setTimeout(() => e.remove(), 400); };
@@ -150,7 +149,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
   });
 
   // ---------- signed in ----------
-  let adding = false, stats = '';
+  let adding = false, stats = '', loves = null;   // loves: the titles you love, the newest three, with a picture from one of them for the top of the page
   const sw = (a, on, name, note) => `<button type="button" class="li" role="switch" aria-checked="${!!on}" data-a="${a}"><span class="cp">${name}<span class="dim nt">${note}</span></span><span class="sw"></span></button>`;
   const li = (name, note, b = '') => `<div class="li"><span class="cp">${name}${note ? `<span class="dim nt">${note}</span>` : ''}</span>${named(name, b)}</div>`, bt = (a, l, v = '') => `<button type="button" class="btn" data-a="${a}" data-v="${esc(v)}">${l}</button>`;
   // the devices you're signed in on, beside the pointer when it's over "Synced on every device" (a tap on phones). The server notes each one once a day, so it's a day and never a time
@@ -170,18 +169,27 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     const at = box?.id === 'acName' ? [box.selectionStart, box.selectionEnd] : null;
     const lost = !me && load.said, u = me?.user || A.user() || {}, share = u.share_id && `${BETA ? 'https://tenner.stream' : location.origin}/list.html?u=${u.share_id}`, typed = document.activeElement?.id === 'acName' ? $('#acName').value : null;
     const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`, joined = new Date(u.created || NaN), since = isNaN(joined) ? 'Signed in' : `With Tenner since ${joined.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
-    putIn('me', `<main class="page acct"><section class="you">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...(u.name || '?').trim()][0]?.toUpperCase())}</span>`}<h1>${esc(u.name || 'You')}</h1><p>${esc(u.email || me?.password || since)}</p><div class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : me?.sessions.length ? `<button type="button" data-a="devs" aria-describedby="devs">${I.tick}Synced on every device</button>${devices()}` : `${I.tick}Synced on every device`}</div></section>
-<div class="glance one">${stats || !lost ? `<section class="box mine"><h2>What You’ve Watched</h2>${stats || '<div class="gh" style="height:72px;margin:12px 0"></div>'}</section>` : ''}
+    putIn('me', `<main class="page acct glc">${splash(loves?.pic)}<section class="you">${/^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...(u.name || '?').trim()][0]?.toUpperCase())}</span>`}<h1>${esc(u.name || 'You')}</h1><p>${esc(u.email || me?.password || since)}</p><div class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : me?.sessions.length ? `<button type="button" data-a="devs" aria-describedby="devs">${I.tick}Synced on every device</button>${devices()}` : `${I.tick}Synced on every device`}</div></section>
+<div class="glance">${stats || !lost ? `<section class="box mine"><h2>What You’ve Watched</h2>${stats || '<div class="gh" style="height:72px;margin:12px 0"></div>'}</section>` : ''}${me ? `<section class="box dear"><div class="hd"><h2>Three You Love</h2><button type="button" class="link" data-a="settle" aria-label="Change the three you love">${dear().length ? 'Change' : 'Choose'}</button></div>${!loves ? `<div class="trio">${'<span class="ps gh"></span>'.repeat(3)}</div>` : loves.l.length ? `<div class="trio">${loves.l.map((x) => `<a href="./?t=${x.k}"><img src="https://image.tmdb.org/t/p/w342${esc(x.img)}" alt="${esc(x.title)}" loading="lazy" decoding="async"></a>`).join('')}</div>` : `<p class="dim">${loves.why}</p>`}</section>` : ''}
 <div class="cards">${lost ? `<div><section class="box"><div class="none" role="alert"><h2>Your Account Didn’t Load</h2><p class="dim">Check your connection, then try again.</p>${bt('again', 'Try Again')}</div></section></div>` : ''}<div>${card('Profile', `<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
-${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues" role="group" aria-label="Colour">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>${li('Three You Love', 'Home is built around them', bt('settle', 'Choose…'))}`)}
-${me ? card('Watchlist Link', sw('share', share, 'Activate your Watchlist link', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(esc(share.replace('https://', '')).replace('?', '<wbr>?'), '', bt('copy', 'Copy', share)) : '')) : ''}
-${card('Leave', li('Sign out', 'Your account keeps your Watchlist. This device won’t', bt('signOut', 'Sign Out')) + li('Delete account', 'Removes everything for good', '<button type="button" class="btn red" data-a="del">Delete…</button>'))}</div>${lost ? '' : `<div>
+${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues" role="group" aria-label="Colour">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div><div class="on-ph">${li('Three You Love', 'Home is built around them', bt('settle', 'Choose…'))}</div>`)}</div>${lost ? '' : `<div>
 ${me ? `${card('Ways to Sign In', me.passkeys.map((p) => li(esc(p.label || 'Passkey'), `Added ${day(p.created)}${p.used ? `, last used ${day(p.used)}` : ''}`, bt('pkOff', 'Remove', p.id))).join('') + (u.google ? li('Google', esc(u.email || 'Linked'), bt('gOff', 'Unlink')) : '') + (me.password || me.waiting ? li('Email and password', me.password ? `${esc(me.password)}${me.waiting && me.waiting !== me.password ? `, changing to ${esc(me.waiting)} once you tap the link` : me.password_ok ? '' : ', not confirmed yet'}` : `${esc(me.waiting)}, not confirmed yet`, `<span class="acts">${me.password_ok && !me.waiting ? '' : bt('verify', 'Send Link')}${bt('pw', 'Change')}${me.password ? bt('pwOff', 'Remove') : ''}</span>`) : li('Password', 'Sign in with your email too', bt('pw', 'Add…')))
  + (adding ? `<form class="li pwf" id="pwForm"><input class="in" id="wEm" type="email" autocomplete="username" placeholder="Email" aria-label="Email" value="${esc(me.password || '')}"><input class="in" id="wPw" type="password" autocomplete="new-password" placeholder="Password, new or the same" aria-label="Password, new or the same"><button class="btn pri">Save</button></form>` : '') + li('Passkey', 'Face ID, Touch ID or a password manager', bt('pkNew', 'Add…')) + (u.google ? '' : '<div class="li"><span class="cp">Google</span><div class="gbtn"></div></div>'))}
-${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This device' : `Last used ${day(x.seen)}`, x.here || !x.id ? '' : bt('sesOff', 'Sign Out', x.id))).join('') + (me.sessions.length > 1 ? li('Everywhere else', '', bt('allOff', 'Sign Out All')) : ''))}` : '<div class="gh" style="height:240px"></div>'}</div>`}</div></div></main>`);
+${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This device' : `Last used ${day(x.seen)}`, x.here || !x.id ? '' : bt('sesOff', 'Sign Out', x.id))).join('') + (me.sessions.length > 1 ? li('Everywhere else', '', bt('allOff', 'Sign Out All')) : ''))}` : '<div class="gh" style="height:240px"></div>'}</div>`}<div>${me ? card('Watchlist Link', sw('share', share, 'Activate your Watchlist link', share ? 'Anyone with the link can see it' : 'Only you can see it') + (share ? li(esc(share.replace('https://', '')).replace('?', '<wbr>?'), '', bt('copy', 'Copy', share)) : '')) : ''}
+${card('Leave', li('Sign out', 'Your account keeps your Watchlist. This device won’t', '<button type="button" class="btn" data-out>Sign Out</button>') + li('Delete account', 'Removes everything for good', '<button type="button" class="btn red" data-a="del">Delete…</button>'))}</div></div></div></main>`);
     if (at && document.activeElement?.id === 'acName') document.activeElement.setSelectionRange(...at);
     const g = $('.gbtn'); if (g) google(g, () => { toast('Google linked'); load(); }, fail);
   }
+  let nth = 0;
+  async function adored() {   // (Family Mode and Hide Titles Rated 18 count here too)
+    const now = ++nth, mine3 = dear().slice(0, 3); let missed = 0;
+    const was = me, p = window.tnStore.prefs.get(), fits = (c) => get('tenner-lock') === '1' ? /^(U|PG)$/.test(c) : !p.no18 || (c && c !== '18'), bare = (x) => String(x || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0];
+    const l = (await Promise.all(mine3.map((k) => fetch(`${API}/title/${k}`).then((r) => r.json()).then((d) => ({ k, title: d.info.title, img: bare(d.info.poster), pic: bare(d.info.backdrop), c: d.items?.[k]?.c })).catch(() => { missed++; return null; })))).filter((x) => x?.img && fits(x.c));
+    if (now !== nth || (missed && loves)) return;   // a newer look is on its way, or this one lost its connection: what's up stays up
+    const own = l.find((x) => x.pic)?.pic, [c, t] = own ? [] : await Promise.all([window.tnFrame.charts().catch(() => null), data('titles')]), pic = own || bare(['tv', 'movie'].flatMap((w) => c?.overall?.[w] || []).find((x) => x.backdrop && fits(t?.items?.[x.type[0] + x.id]?.c))?.backdrop);
+    if (now === nth && me && was && was.user.created === me.user.created) { loves = { l, pic, why: !mine3.length ? 'Pick three, and Home is built around them.' : missed ? 'These didn’t load. Check your connection.' : 'Yours are hidden by your age settings.' }; inside(); }
+  }
+  addEventListener('tn:lock', () => { loves = null; if (me) adored(); });   // Family Mode, from the menu or another tab
   let sum = 0, later = 0; const data = (n) => fetch(`data/${n}.json`).then((r) => r.ok ? r.json() : null).catch(() => null);
   const WHO = [['netflix', /^netflix/i], ['disney', /^disney/i], ['prime', /^amazon prime/i], ['hbomax', /^hbo max/i], ['paramount', /^paramount/i], ['appletv', /^apple tv/i], ['now', /^now\b/i], ['discovery', /^discovery/i]];
   async function counted() {   // what you've watched, from the hourly data's running times: the same sums as Settings (myTenner in tenner.js)
@@ -193,14 +201,14 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
     for (const [k, p] of Object.entries(progress.all())) { if (!Array.isArray(p)) continue; const n = (T[k]?.sz || []).slice(0, p[0] - 1).reduce((x, y) => x + y, 0) + p[1]; eps += n; m += n * (T[k]?.rt || 45); if (!had.has(k)) like(k, 3); }
     for (const x of films) m += T[x.k]?.rt || 110;
     l.forEach((x) => like(x.k, 3)); Object.entries(stars.map()).forEach(([k, v]) => v?.[0] && like(k, 2)); saved.all().forEach((x) => like(x.k, 1));
-    const top = (o) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 3);
+    const top = (o) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 5);
     if (now !== sum || !me) return; stats = tally({ films: films.length, eps, hours: Math.round(m / 60), saved: saved.due().length, genres: top(genres), on: top(on) }, (k) => `<img class="ico" src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span class="cp">${NAME[k]}</span>`);
     if (me) inside();
   }
   // on a new device the account's own things arrive after the page has drawn, so it's counted again when they do
-  for (const n of ['tn:saved', 'tn:marks']) addEventListener(n, () => { clearTimeout(later); later = setTimeout(() => { if (me) counted(); }, 300); });
+  for (const n of ['tn:saved', 'tn:marks']) addEventListener(n, () => { clearTimeout(later); later = setTimeout(() => { if (me) { counted(); adored(); } }, 300); });
   async function load(again) {
-    const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); load.said = 0; const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; const old = get('tenner-account') !== JSON.stringify(d.user); put('tenner-account', JSON.stringify(d.user)); if (old) dispatchEvent(new Event('tn:account')); inside(); if (first) counted(); if (A.stale) A.sync().then(() => me && inside()); }
+    const t = A.token(); try { const d = await A.call('GET', '/me'); if (A.token() !== t) return; if (!d?.user) throw new Error(); load.said = 0; const first = !me, some = (l) => (Array.isArray(l) ? l : []).filter((x) => x && typeof x === 'object'); me = { ...d, passkeys: some(d.passkeys), sessions: some(d.sessions) }; const old = get('tenner-account') !== JSON.stringify(d.user); put('tenner-account', JSON.stringify(d.user)); if (old) dispatchEvent(new Event('tn:account')); inside(); if (first) { counted(); adored(); } if (A.stale) A.sync().then(() => me && inside()); }
     catch (e) { if (e.status === 401) { if (!e.data.deleted) f.note = 'You’ve been signed out on this device. Sign in again to carry on'; draw(); } else { A.stale = true; const told = load.said; load.said = 1; if (me || !told) inside(); if (e.status === 423) return; if (me || again) toast(`Your account ${again ? 'still ' : ''}didn’t load. Check your connection`); clearTimeout(load.next); load.next = setTimeout(() => { if (A.token() === t && !me) load(); }, 15e3); } }
   }
   let asks = 0; const change = async (method, path, body, done) => { const n = ++asks, d = await A.call(method, path, body); if (d.user && n < asks) return; if (d.user && me) { me.user = d.user; put('tenner-account', JSON.stringify(d.user)); dispatchEvent(new Event('tn:account')); inside(); } else await load(); if (done) toast(done); };
@@ -243,7 +251,6 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
         if (how === null) sorry(); inside(); $('[data-a=settle]')?.focus({ preventScroll: true });
       } finally { choosing = false; still(false); }
     },
-    signOut: () => A.leave(),
     del: () => window.tnFrame.part(),
   };
   const going = new Set();   // pressed again before it's been answered, a button does nothing: two presses were two emails
@@ -260,8 +267,8 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   });
   addEventListener('storage', (e) => { if (e.key === 'tenner-session' && (A.token() || shown === 'me')) fresh(); });
 
-  const draw = () => { if (A.token() && f.mode !== 'reset' && f.mode !== 'confirm') { inside(); if (!me) load(); } else { me = null; load.said = 0; stats = ''; adding = false; out(); } };
-  const fresh = () => { me = null; stats = ''; adding = false; draw(); };   // somebody else may be signed in now
+  const draw = () => { if (A.token() && f.mode !== 'reset' && f.mode !== 'confirm') { inside(); if (!me) load(); } else { me = null; load.said = 0; stats = ''; loves = null; adding = false; out(); } };
+  const fresh = () => { me = null; stats = ''; loves = null; adding = false; draw(); };   // somebody else may be signed in now
   // an account you didn't ask for: someone else's link, or a family's shared computer. Yes, or straight back out of it
   const theirs = (d, who) => {
     const u = A.user(); if (u && u.created === d.user.created) return true;

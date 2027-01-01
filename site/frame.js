@@ -69,6 +69,9 @@
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
   const wall = (l) => { const n = Math.ceil(l.length / 2), row = (x) => x.length > 5 ? `<div>${[...x, ...x, ...x, ...x].map((p) => `<img src="https://image.tmdb.org/t/p/w342${esc(p)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''; return `<div class="wall" aria-hidden="true">${row(l.slice(0, n))}${row(l.slice(n))}</div>`; };
+  // the picture across the top of Settings and the account page on computers (the owner's): one of the titles you love. dear: the newest of them first
+  const splash = (bd) => `<div class="splash" aria-hidden="true">${bd ? `<img src="https://image.tmdb.org/t/p/w1280${esc(bd)}" alt="" loading="lazy" decoding="async">` : ''}</div>`;
+  const dear = () => Object.entries(window.tnStore.stars.map()).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k]) => k);
   // What You've Watched: { films, eps, hours, saved, genres: [[name, score]], on: [[service, score]] }
   const tally = (m, service) => {
     const bars = (h, l, name) => l.length ? `<div><h3>${h}</h3>${l.map(([k, n]) => `<div class="li" data-k="${esc(k)}">${name(k)}<span class="bar"><i style="transform:scaleX(${(n / l[0][1]).toFixed(3)})"></i></span></div>`).join('')}</div>` : '';
@@ -100,22 +103,26 @@
     });
     const lift = (e) => { const w = g; if (!w || e.pointerId !== w.id) return; g = null; if (!w.on) return; box.style.transition = box.style.transform = ''; const v = e.timeStamp - w.at > 90 ? 0 : w.v; if (e.type === 'pointerup' && (v > .5 || (w.last > 110 && v > -.3)) && open()) box.hidePopover(); };
     box.addEventListener('pointerup', lift); box.addEventListener('pointercancel', lift); box.addEventListener('toggle', (e) => { if (e.newState === 'closed') { g = null; shut = performance.now(); box.style.transition = box.style.transform = ''; } });
+    // the page behind it is out of reach of VoiceOver and the Tab key too, until it starts to go
+    const pane = document.querySelector('.pane'); box.addEventListener('toggle', (e) => { if (e.newState === 'open' && low()) pane.inert = true; }); box.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') pane.inert = false; });
     addEventListener('pointerdown', (e) => { ate = low() && !box.contains(e.target) && (open() || (performance.now() - shut < 400 && !e.target.closest('[data-bell],[data-me]'))) ? e.timeStamp : 0; }, true);
     addEventListener('click', (e) => { if (ate && e.detail && e.timeStamp - ate < 900) { e.preventDefault(); e.stopPropagation(); } ate = 0; }, true);
   };
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}<span>Back</span></button>`;
   const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
-  // the phone's bar is icons alone. The name's still there for VoiceOver
+  // the phone's bar: an icon with its word under it (the owner's: people asked for the words back)
   const tabs = (now) => NAV.map(([k, n]) => `${link(k, '', now).split('>')[0]}>${ico(k, k === now, 24)}<span>${n}</span></a>`).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
-  // About's pictures: the No. 1 for the top, the title on box 8's, ten posters, and more for the wall
+  // About's pictures: the No. 1 for the top, one for each box from nine to one, ten posters, and more for the wall
   function aboutPics(d = {}) {
     const art = (u, size) => { const m = /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[\w-]+\.(?:jpg|png|webp))$/.exec(u || ''); return m && `https://image.tmdb.org/t/p/${size}${m[1]}`; };
-    const shows = d.overall?.tv || [], wide = (d.overall?.movie || []).concat(shows).map((x) => art(x.backdrop, 'w1280')).filter(Boolean);
-    const one = shows.find((x) => art(x.backdrop, 'w300')), top = d.first || shows[0];   // the UK's No. 1 show, inside About's big 1
+    const shows = d.overall?.tv || [];
+    const one = shows.find((x) => art(x.backdrop, 'w300')), phone = matchMedia('(max-width: 760px)').matches, had = new Set(one && [one.backdrop]);   // a phone's boxes stand tall, so theirs are cropped round whoever's in them
+    const wides = [d.overall?.movie, shows, ...(d.services || []).flatMap((c) => [c.movie, c.tv])].flatMap((l) => l || []).filter((x) => x.backdrop && !had.has(x.backdrop) && had.add(x.backdrop)).map((x) => ({ k: x.type[0] + x.id, src: art(x.backdrop, phone ? 'w600_and_h900_face' : 'w1280') })).filter((x) => x.src);
+    const top = d.first || shows[0];   // the UK's No. 1 show, inside About's big 1
     return { one: one?.id === top?.id ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
-      posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
+      posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), wides };
   }
   // titles like this one, best first, out of pool: the ones TMDB's members liked as well (also: their keys), then the closest in kind, of the same sort and about the same age
   const kinds = (t) => new Set(t.g.flatMap((g) => g.split(/ & | and /)).map((g) => g === 'Science Fiction' ? 'Sci-Fi' : g));
@@ -133,7 +140,12 @@
     const on = (d.services || []).map(only), all = (k) => [...new Map([only(d.overall), ...on].flatMap((x) => x[k]).map((x) => [x.id, x])).values()];   // (few of the ten are: each service's own fill it up)
     return { ...d, first: d.overall?.tv?.[0], overall: { tv: all('tv'), movie: all('movie') }, services: on };
   }
-  window.tnFrame = { flow, sheet, back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, tally, named, still, aboutPics, alike, charts };
+  // said once, for every page: the services in their usual order, a count with its word, what Base64 from a link or a passkey holds, and the UK chart's posters
+  const SERVICES = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['free', 'Free to Watch']];
+  const num = (n) => n >= 0 && n < 1000 && n % 1 === 0 ? `${n}` : n.toLocaleString('en-GB'), many = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
+  const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const chartWall = () => charts().catch(() => null).then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20), w = document.querySelector('.wall'); if (l.length && w) w.outerHTML = wall(l); });   // (no connection: the page does without them)
+  window.tnFrame = { SERVICES, num, many, bytes, chartWall, flow, sheet, back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, splash, dear, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -141,7 +153,7 @@
     try {
       const p = aboutPics(await charts({ cache: 'force-cache' }));
       fetch(src.replace('frame.js', 'about.js'), { priority: 'low' }).catch(() => {});
-      const todo = [p.screen, p.haze, ...p.posters, p.big].filter(Boolean);
+      const todo = [p.screen, p.haze, ...p.posters, p.wides[0]?.src].filter(Boolean);
       const next = () => { const u = todo.shift(); if (!u) return; const i = new Image(); i.fetchPriority = 'low'; if (u === p.haze) i.crossOrigin = 'anonymous'; i.onload = i.onerror = next; i.src = u; };
       next(); next();   // two at a time, behind anything the page itself wants
     } catch { /* no connection: About fetches its own */ }
@@ -261,11 +273,20 @@
     d.addEventListener('click', (e) => { if (e.target.closest('[data-p]')) shut(); });
     d.addEventListener('submit', (e) => { e.preventDefault(); if (+i.value === a * b) { ok = true; shut(); } else { d.querySelector('[role=status]').textContent = i.value ? 'Not quite. Have another go' : 'Type the answer'; i.select(); } });
   });
+  // a phone's bar holds a different set of buttons on each page: whatever doesn't fit gives way, the least needed first, until the rest does (the rules are beside .in-now in tenner.css)
+  const GIVES = ['word', 'xmas', 'ig', 'back', 'bell'];
+  window.tnFrame.fit = (top) => {
+    const m = top.querySelector('.mob'); if (!m?.offsetWidth) return;
+    const id = [innerWidth, document.fonts?.status, ...[...m.children].map((x) => x.className + (x.getAttribute('href') || '') + x.textContent)].join('|'); if (top.fitFor === id) return; top.fitFor = id;
+    const last = [...m.children].filter((x) => !x.matches('.tt')).at(-1), over = () => last.offsetLeft + last.offsetWidth > m.offsetWidth - 7; let n = 0;   // (8px is the bar's own margin)
+    top.dataset.tight = ''; while (n < GIVES.length && over()) top.dataset.tight = GIVES.slice(0, ++n).join(' ');
+  };
   // every popup opens the same way: over the page, with the focus on the popup itself, so no button's outlined until Tab is pressed
   const show = window.tnFrame.show = (d) => { document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); };
   const note = window.tnFrame.note = (html, may) => {
     document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
-    const shut = soft(d, may); d.addEventListener('close', () => d.remove()); show(d); return [d, shut];
+    const shut = soft(d, may), away = () => { if (may?.() ?? true) shut(); }; addEventListener('popstate', away);   // (Back: a question never stays up over another page)
+    d.addEventListener('close', () => { removeEventListener('popstate', away); d.remove(); }); show(d); return [d, shut];
   };
   // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
   const card = (h, t) => {
@@ -281,7 +302,7 @@
   // Delete Account, from Settings or the Account page: first what you'd be giving up, then the device's own question, then it's gone and you're back on Home
   // (it has to be sure it's you first, which only the Account page can ask: from Settings you're taken there, to `go` on with it)
   window.tnFrame.part = (go) => {
-    const st = window.tnStore, A = st.account, n = st.saved.due().length, far = Object.keys(st.progress.all()).length, many = (x, w) => `${x.toLocaleString('en-GB')} ${w}${x === 1 ? '' : 's'}`;
+    const st = window.tnStore, A = st.account, n = st.saved.due().length, far = Object.keys(st.progress.all()).length;
     let busy = false; const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up. You can save a backup first, under Your Data in Settings.</p><ul>${[
       [I.watchlist, 'Your Watchlist', n ? `${many(n, 'title')}, on every device` : 'Save anything, and see it on every device'],
       [I.tv, 'Your place in every show', far ? `You’re following ${many(far, 'show')}` : 'Pick up where you left off'],
@@ -293,8 +314,8 @@
     // while it's deleting it stays put: a second Escape (or Android's Back) closes a dialog whatever 'cancel' says, so it comes straight back
     d.addEventListener('cancel', (e) => { if (busy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     d.addEventListener('close', (e) => { if (busy) { e.stopImmediatePropagation(); d.style.animation = 'none'; d.showModal(); d.focus(); } }, true);
-    const off = (e) => { if (!busy && (e.type === 'popstate' || !A.token())) shut(); };   // Back, or signed out in another window
-    addEventListener('popstate', off); addEventListener('tn:account', off); d.addEventListener('close', () => { removeEventListener('popstate', off); removeEventListener('tn:account', off); });
+    const off = () => { if (!busy && !A.token()) shut(); };   // signed out in another window
+    addEventListener('tn:account', off); d.addEventListener('close', () => removeEventListener('tn:account', off));
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-p]'); if (busy || d.classList.contains('bye')) return; if (b?.dataset.p === 'stay') { shut(); return; } if (!b) return;
       busy = true; d.querySelectorAll('.btn').forEach((x) => { x.disabled = true; }); say('One moment…');
@@ -379,12 +400,13 @@
   const on = document.body.dataset.page, page = on === 'legal' ? 'settings' : on;   // what's lit in the menu: Privacy and Terms are part of Settings, and somebody else's list is nowhere in it
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}${insta}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
+  const fits = () => window.tnFrame.fit(app.querySelector('.top')); fits(); addEventListener('resize', fits); document.fonts?.ready.then(fits);
   const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
-  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelectorAll('.mob>:is([href^=account],[data-me],[data-bell])').forEach((x) => x.remove()); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
+  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelectorAll('.mob>:is([href^=account],[data-me],[data-bell])').forEach((x) => x.remove()); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); fits(); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A page with titles on it, and nothing you could be typing, is drawn again without what it hides
-  const shows = /^(list|about|settings)$/.test(page);
-  app.addEventListener('click', async (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; if (!on && !await window.tnFrame.grown()) return; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (shows) location.reload(); });
+  const shows = /^(list|about|settings)$/.test(page), again = () => { if (shows) location.reload(); else dispatchEvent(new Event('tn:lock')); };   // (My Account has boxes to type in, so it only changes its pictures)
+  app.addEventListener('click', async (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; if (!on && !await window.tnFrame.grown()) return; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); again(); });
   const was = locked(); if (shows) addEventListener('pageshow', (e) => { if (e.persisted && was !== locked()) location.reload(); });   // back here after it was changed on another page
-  addEventListener('storage', (e) => { if (e.key === 'tenner-motion') app.classList.toggle('still', still()); if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); if (shows) location.reload(); });
+  addEventListener('storage', (e) => { if (e.key === 'tenner-motion') app.classList.toggle('still', still()); if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); again(); });
   for (const n of ['tn:account', 'tn:saved', 'tn:marks', 'tn:prefs']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
 })();

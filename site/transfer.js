@@ -71,10 +71,9 @@ window.tnTransfer = (say) => {
 
   // ---------- another device: everything packed into a link's # part, which browsers never send anywhere ----------
   const b64 = (u) => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-  const un = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
   const pack = async (t) => { try { return `z${b64(new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()))}`; } catch { return `j${b64(new TextEncoder().encode(t))}`; } };   // (older browsers can't squeeze it)
   async function unpack(s) {
-    if (s.length > 1e5) throw 0; const b = un(s.slice(1)); if (s[0] === 'j') return new TextDecoder().decode(b);
+    if (s.length > 1e5) throw 0; const b = window.tnFrame.bytes(s.slice(1)); if (s[0] === 'j') return new TextDecoder().decode(b);
     const r = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), out = [];
     for (let n = 0; ;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > 524288) { r.cancel().catch(() => {}); throw 0; } out.push(value); }
     return new Blob(out).text();
@@ -85,7 +84,9 @@ window.tnTransfer = (say) => {
   return {
     save() {
       const o = { tenner: 1, exported: new Date().toISOString(), watchlist: saved.all(), progress: progress.all(), services: services.get(), settings: prefs.get(), ...Object.fromEntries(['seen', 'notes', 'hidden', 'stars', 'rates'].map((n) => [n, window.tnStore[n].map()])) }, a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })); a.download = `tenner-${new Date().toLocaleDateString('en-CA')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Backup saved');
+      const blob = new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' }); a.download = `tenner-${new Date().toLocaleDateString('en-CA')}.json`;
+      if (navigator.standalone) { const files = [new File([blob], a.download, { type: blob.type })]; if (navigator.canShare?.({ files })) { navigator.share({ files }).then(() => say('Backup saved'), (e) => { if (e.name !== 'AbortError') say('That didn’t open. Try again'); }); return; } }   // (on an iPhone's Home Screen a download can leave no way back)
+      a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Backup saved');
     },
     async file(f) {
       const t = f.size > 2e7 ? '' : await f.text().catch(() => ''); let o = null; try { o = JSON.parse(t); } catch {}
