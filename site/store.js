@@ -82,6 +82,7 @@
       const m = obj('tenner-rates'), old = Date.now() - MONTHS; m[k] = [n, stamp(m[k]?.[1])]; for (const [x, v] of Object.entries(m)) if (!v?.[0] && v?.[1] < old) delete m[x];
       if (Object.values(m).filter((v) => v?.[0]).length > 3000) return false; const ok = put('tenner-rates', JSON.stringify(m)); say('tn:marks'); return ok;
     },
+    add(o) { const m = rates.map(), n = Object.entries(o).filter(([k]) => !m[k]?.[0]), room = 3000 - Object.values(m).filter((v) => v?.[0]).length, l = n.slice(0, Math.max(0, room)), to = { ...m }; for (const [k, v] of l) to[k] = [v, stamp(m[k]?.[1])]; if (!l.length || !put('tenner-rates', JSON.stringify(to))) return 0; say('tn:marks'); return l.length; },   // many at once, from an import: the ones you've given here stay
   };
   const swipes = {
     map: () => obj('tenner-swipes'),
@@ -161,7 +162,7 @@
       const t = get(SES), lost = () => { throw new TypeError('No answer'); };   // (too slow, dropped half way, or not our service's own answer: all the same as no connection)
       const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout?.(method === 'PUT' ? 6e4 : 3e4) }).catch(lost);
       const d = await r.json().catch(() => r.ok ? lost() : {});
-      if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) { if (owed && !d.deleted && !leaving && account.user()) put(LEFT, JSON.stringify({ who: account.user().created, at: Date.now(), data: account.local() })); account.forget(); if (d.deleted && !dropping) say('tn:gone'); }   // (a wrong password isn't the end of a session)
+      if (r.status === 401 && t && get(SES) === t && !path.startsWith('/auth/password/')) { if (owed && !d.deleted && !leaving && account.user()) put(LEFT, JSON.stringify({ who: account.user().created, at: Date.now(), data: account.local() })); account.forget(); if (!d.deleted) say('tn:outed'); else if (!dropping) say('tn:gone'); }   // (a wrong password isn't the end of a session)
       if (t && get(SES) === t) { if (r.status === 423) account.lock(true); else if (r.ok && path.startsWith('/me')) account.lock(false); }
       if (r.status === 403 && d.prove && account.prove) {   // it has to be sure it's you first: the account page asks (account.js), then this is tried again
         if (await account.prove(d.prove, path)) return account.call(method, path, body); d.error = 'Cancelled';
@@ -247,7 +248,7 @@
   alive();
   if (get(SES)) setTimeout(account.sync, 600);
   // an account locked or unlocked while a page is open: asked when you come back to it, and every five minutes while you're there
-  let asked = Date.now(); const check = () => { if (document.hidden || !get(SES) || Date.now() - asked < 6e4) return; asked = Date.now(); account.sync(); };   // (and what your other devices have changed comes with it, so this one can't put it back)
+  let asked = Date.now(); const check = () => { if (document.hidden || !get(SES) || Date.now() - asked < 8e3) return; asked = Date.now(); account.sync(); }; account.fresh = check;   // (and what your other devices have changed comes with it, so this one can't put it back)
   document.addEventListener('visibilitychange', check); setInterval(check, 3e5);
   // another window changed something
   addEventListener('storage', (e) => {

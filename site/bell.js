@@ -3,7 +3,7 @@
 // accounts service (worker/src/bell.js). This only shows them, in one list. tenner-told is how far through the news you've read and cleared.
 // tenner-bell keeps the last answer, so the panel opens at once and still opens with no connection: { list, looks, top }
 (() => {
-  const st = window.tnStore, F = window.tnFrame, { esc, I } = F, A = st.account, KEY = 'tenner-bell', app = document.querySelector('.app'), main = !('page' in document.body.dataset);
+  const st = window.tnStore, F = window.tnFrame, { esc, I } = F, A = st.account, KEY = 'tenner-bell', app = document.querySelector('.app');
   if (!('popover' in HTMLElement.prototype)) return;   // (a browser too old for it goes without, as it does with the services list)
   const NEWS = 'tenner-news', TOLD = 'tenner-told', beta = /^beta\./.test(location.hostname), told = (n) => Math.max(+st.obj(TOLD)[n] || 0, A.user() ? st.prefs.get()[n] : 0);
   const tell = (n, t) => { if (t <= told(n)) return; st.put(TOLD, JSON.stringify({ ...st.obj(TOLD), [n]: t })); if (A.user() && !A.locked()) st.prefs.set(n, t); };   // (kept with your settings too, so it's read on every device)
@@ -21,7 +21,7 @@
   const label = (n) => (n ? `Notifications, ${n} new` : 'Notifications');
   let drawn = '';
   function badge() {
-    const mob = app.querySelector('.mob'); if (mob && !mob.querySelector('[data-bell]')) { const b = document.createElement('div'); b.innerHTML = F.bell('Notifications'); mob.insertBefore(b.firstChild, mob.querySelector('[href^=account]')); drawn = ''; }
+    const mob = app.querySelector('.mob'); if (mob && !mob.querySelector('[data-bell]')) { const b = document.createElement('div'); b.innerHTML = F.bell('Notifications'); mob.insertBefore(b.firstChild, mob.querySelector('[data-me],[href^=account]')); drawn = ''; }
     const n = news(); if (`${n}` === drawn) return; drawn = `${n}`;
     app.querySelectorAll('.top,.bell-d').forEach((e) => e.style.setProperty('--bells', n ? `"${n > 9 ? '9+' : n}"` : 'none'));   // (only where it's read: on the whole page, every part of it is restyled)
     app.querySelectorAll('[data-bell]').forEach((b) => b.setAttribute('aria-label', label(n)));
@@ -211,6 +211,5 @@
   addEventListener('tn:behind', caught);
   addEventListener('tn:account', () => { caught(); if (!on()) { drop(); face = 'list'; } if (A.token() && !has()) load(); }); addEventListener('tn:locked', () => { face = 'list'; caught(); drop(); }); app.addEventListener('click', (e) => { if (e.target.closest('.fam,.fam-m,[data-a=lock]')) { setTimeout(badge); drop(); } }); addEventListener('tn:prefs', () => { badge(); if (face === 'set' && box.matches(':popover-open')) draw(); });
   addEventListener('storage', (e) => { if ([KEY, NEWS, TOLD, 'tenner-lock', 'tenner-behind'].includes(e.key)) { badge(); if (box.matches(':popover-open')) draw(); } }); document.addEventListener('visibilitychange', look); addEventListener('online', load); setInterval(look, 3e5);
-  if (main) addEventListener('popstate', () => { if (box.matches(':popover-open')) box.hidePopover(); });
   badge(); setTimeout(() => { hear(); load(); }, 1500);
 })();

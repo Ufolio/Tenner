@@ -378,3 +378,5 @@ Tenner as finding something to watch. Mix in other posts. Every page links to it
 button pinned above the bar (`.ig`, made in `frame.js`; the owner asked for it there, on phones only, with the site's usual corners). The daily check looks for the workflow's step named "Today's post is up".
 
 FlixPatrol corrects a day's chart after it first comes out (Netflix's is a first draft until mid-afternoon), so `flixpatrol.mjs` asks again at set times: never treat the first copy of the day as final.
+
+- **Back with a panel or menu open closes that and stays on the page** (the services box, the bell, your picture's panel, a title's menu: `openOne()` in tenner.js, which undoes the step). Going back more than two episodes asks first (`sureOf()`). Lists brought in from Letterboxd, IMDb and Trakt keep their stars as ratings (`rates.add`). A title's year is the earliest any source gives.

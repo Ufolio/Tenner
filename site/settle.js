@@ -88,7 +88,7 @@
     go.classList.toggle('pri', on); go.setAttribute('aria-disabled', !on); go.textContent = step === 1 ? ['Pick Three', 'Two More', 'One More', 'Next'][n] : step === 'k' ? on ? 'Next' : 'Pick One' : on ? 'Build My Home' : 'Pick at Least One';
   }
   function add(i, b) {
-    const s = pick.indexOf(null); if (s < 0) return; pick[s] = i; const x = W[i], e = slots()[s], g = $$('.jn-glow i')[s]; b.setAttribute('aria-pressed', 'true'); paint(); tint(i).then((c) => { if (pick[s] === i) { g.style.setProperty('--c', c); g.classList.add('on'); } }); more(x.k);
+    const s = pick.indexOf(null); if (s < 0) return; pick[s] = i; const x = W[i], e = slots()[s], g = $$('.jn-glow i')[s]; b.setAttribute('aria-pressed', 'true'); paint(); if (full() && b.matches(':focus-visible')) $('.jn-go').focus({ preventScroll: true }); tint(i).then((c) => { if (pick[s] === i) { g.style.setProperty('--c', c); g.classList.add('on'); } }); more(x.k);
     fly(IMG + x.img, b.getBoundingClientRect(), e.getBoundingClientRect(), { done() { if (pick[s] !== i || !root) return; e.innerHTML = `<img src="${IMG}${x.img}" alt="">`; e.disabled = false; e.setAttribute('aria-label', `Remove ${x.title}`); settleOn(e); } });
   }
   function drop(s) {

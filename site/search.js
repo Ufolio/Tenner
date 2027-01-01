@@ -25,9 +25,10 @@
   const answers = (t, q) => { const h = hit(t.title, q), e = !h || (h < 3.5 && h > 2 && t.type === 'movie') ? ending(q) : {}; if (h) return e.n && !e.season && !/\d/.test(sameName(t.title)[sameAs(q).length]) ? 3.3 : h;   // (star trek 2 is Star Trek II: The Wrath of Khan before it's a second season)
     return !e.name || !(e.year ? Math.abs(t.year - e.year) < 2 : t.type === 'tv' && known(t)) || hit(t.title, e.name) < 3.5 ? h : 3.2; };
   // the titles that answer it, best first; the most popular of each kind first
-  const core = (q) => q.replace(/\s+(the\s+)?(tv\s+)?(films?|movies?|shows?|series|programmes?)$/i, '');   // 'christmas films' is a search for Christmas, when nothing's called that
+  const core = (q) => q.replace(/^(les?|la|los|las|el|il|der|die|das)\s+(?=\S{4})/i, '').replace(/\s+(the\s+)?(tv\s+)?(films?|movies?|shows?|series|programmes?)$/i, '');   // 'christmas films' is a search for Christmas, when nothing's called that
+  const famous = (t, q) => t.v > 5000 && t.r >= 7.5 && foldName(t.title).startsWith(`${q} `);   // leon is Léon: The Professional before it's Leonard and Hungry Paul
   const sift = (from, q) => {
-    const l = [], sort = () => l.sort((a, b) => b[1] - a[1] || (b[0].pop || 0) - (a[0].pop || 0)); for (const t of from) { const h = answers(t, q); if (h) l.push([t, h]); } sort();
+    const l = [], sort = () => l.sort((a, b) => b[1] - a[1] || famous(b[0], q) - famous(a[0], q) || (b[0].pop || 0) - (a[0].pop || 0)); for (const t of from) { const h = answers(t, q); if (h) l.push([t, h]); } sort();
     // one that isn't letter for letter leads only if it's better known than all that start with what's typed: half way through Con Air, The Con would
     let one = 0; const n = (x) => x[0].v || 0, most = l.reduce((m, x) => x[1] === 3.5 ? Math.max(m, n(x)) : m, 0), top = l.reduce((m, x) => x[1] < 3.5 && x[1] > 2.5 ? Math.max(m, n(x)) : m, 0); if (l.some((x) => x[1] === 4 && n(x) * 10 < most)) { for (const x of l) if (x[1] === 4 && n(x) * 10 < most) x[1] = 3.5; sort(); }   // (nor does a little-known Ocean's 11 come before Ocean's Eleven)
     for (const x of l) { if (x[1] < 3.5) break; if (foldName(x[0].title) !== q && (one++ || n(x) < top)) { x[1] = 3; one = 2; } }
@@ -52,7 +53,7 @@
   }
   // someone comes before the titles when their name answers it better than any well-known title's: tom hank, tarantino, leo dicaprio
   function star(p, l, q) {
-    if (!p) return false; const h = hit(p.name, q), of = l.filter((t) => known(t) && (t.v >= 100 || t.pop > 1)), best = Math.max(0, ...of.map((t) => answers(t, q)));
+    if (!p) return false; const h = hit(p.name, q); if (!(p.pop > 5) && l.some((t) => famous(t, q) || (h < 4 && hit(t.title, q) === 4 && t.r >= 6.5))) return false; const of = l.filter((t) => known(t) && (t.v >= 100 || t.pop > 1)), best = Math.max(0, ...of.map((t) => answers(t, q)));
     return h === 4 ? q.includes(' ') || best < 4 : h >= 2 ? h > best || (best === 2 && !of.some((t) => t.v > 1000)) : q.includes(' ') && !of.length;
   }
   // nothing here answers it: names a slip or two away (wensday, succesion), the closest first
@@ -135,10 +136,10 @@
     if (busy && settled === q) {
       const path = `/search?q=${encodeURIComponent(words)}`, r = ask(path), p = ask(`/people?q=${encodeURIComponent(words)}`); busy = r === undefined || p === undefined; failed = r === null || p === null;
       const said = (asked.get(path)?.l || []).filter(src.ok); l = merge(l, said, now); if (!busy) l = [...new Set([...slips(src.titles(), n, now, l).filter(src.ok), ...l])];
-      people = (p?.results || []).filter((x) => file(x.photo) && x.pop > 1).slice(0, 12);
+      people = (p?.results || []).filter((x) => file(x.photo) && (x.pop > 1 || fold(x.name) === now)).slice(0, 12);
     }
     if (now.length > 1) l = series(l, src.sets(), (k) => { const t = src.get(k); return src.ok(t) ? t : null; }, now); const sets = now.length > 1 ? src.sets().filter((c) => hit(c.name, now) > 1 && c.n).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
-    const lead = l.slice(0, star(people[0], l, now) ? 0 : 6), top = l.some((t) => known(t) && hit(t.title, now) >= 3.5) ? [] : sets.filter((c) => c.in !== 'series' && hit(c.name, now) >= 3.5).slice(0, 1), by = { all: () => [...(lead.length ? top : []).map(set), ...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).filter((c) => !lead.length || !top.includes(c)).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
+    const lead = l.slice(0, star(people[0], l, now) || (people[0]?.pop > 5 && !l.some((t) => hit(t.title, now) >= 3)) ? 0 : 6), top = l.some((t) => known(t) && hit(t.title, now) >= 3.5) ? [] : sets.filter((c) => c.in !== 'series' && hit(c.name, now) >= 3.5).slice(0, 1), by = { all: () => [...(lead.length ? top : []).map(set), ...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).filter((c) => !lead.length || !top.includes(c)).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
     const tabs = [['all', 'All', l.length + people.length + sets.length], ['tv', 'Shows', tv.length], ['movie', 'Films', films.length], ['people', 'People', people.length], ['sets', 'Collections', sets.length]].filter((x) => x[2]), on = tabs.some((x) => x[0] === tab) ? tab : 'all';
     return { tabs, on, tiles: tabs.length ? by[on]() : [], wait: (busy || src.busy()) && !tabs.length, failed };
   }

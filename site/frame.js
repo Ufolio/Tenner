@@ -259,7 +259,7 @@
   // (it has to be sure it's you first, which only the Account page can ask: from Settings you're taken there, to `go` on with it)
   window.tnFrame.part = (go) => {
     const st = window.tnStore, A = st.account, n = st.saved.due().length, far = Object.keys(st.progress.all()).length, many = (x, w) => `${x.toLocaleString('en-GB')} ${w}${x === 1 ? '' : 's'}`;
-    let busy = false; const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up:</p><ul>${[
+    let busy = false; const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up. You can save a backup first, under Your Data in Settings.</p><ul>${[
       [I.watchlist, 'Your Watchlist', n ? `${many(n, 'title')}, on every device` : 'Save anything, and see it on every device'],
       [I.tv, 'Your place in every show', far ? `You’re following ${many(far, 'show')}` : 'Pick up where you left off'],
       [I.bell, 'Alerts worth having', 'New episodes, new arrivals and what’s leaving soon'],
@@ -284,7 +284,7 @@
         d.querySelectorAll('.btn').forEach((y) => { y.disabled = false; }); b.focus(); if (x.status === 423) { shut(); return; }
         say(x.data?.prove ? 'Your account hasn’t been deleted.' : x.status === 401 ? 'You’ve been signed out on this device, so nothing was deleted. Sign in again first.' : `Your account hasn’t been deleted. ${x.status ? x.message : 'Check your connection, then try again'}.`); return;
       }
-      try { sessionStorage.setItem('tenner-gone', '1'); sessionStorage.removeItem('tenner-want'); } catch { /* storage off */ } location.replace('./');
+      try { sessionStorage.setItem('tenner-gone', '1'); sessionStorage.removeItem('tenner-draft'); sessionStorage.removeItem('tenner-want'); } catch { /* storage off */ } location.replace('./');
     });
     if (go) d.querySelector('[data-p=go]').click();
   };
