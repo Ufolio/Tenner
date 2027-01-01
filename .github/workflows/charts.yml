@@ -234,6 +234,27 @@ jobs:
           # Instagram's only if it was GitHub that paused it: switched off by hand, it stays off
           [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/instagram.yml" --jq .state)" != disabled_inactivity ] || gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/instagram.yml/enable"
 
+  # GitHub often skips instagram.yml's own times, so the hourly update, which Cloudflare starts, sees that the day's post goes out.
+  # Once it has gone up today it's left alone, even if the owner takes it down again
+  instagram:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - name: See that today's Instagram post goes out
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          h=$(TZ=Europe/London date +%-H); [ "$h" -ge 17 ] && [ "$h" -le 21 ] || exit 0
+          from=$(date -u -d "$(TZ=Europe/London date +'%F 00:00 %z')" +%FT%TZ)
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/instagram.yml/runs?per_page=30&created=%3E%3D$from" --jq '.workflow_runs[].id')
+          for id in $ids; do
+            up=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.name == "Today\u0027s post is up" and .conclusion == "success").name')
+            [ -z "$up" ] || { echo "Today's post is already up"; exit 0; }
+          done
+          gh workflow run instagram.yml -R "$GITHUB_REPOSITORY" --ref main -f post=true
+
   # Everything looked over once a day. A failed run makes GitHub email the owner.
   check:
     if: always() && github.ref == 'refs/heads/main' && (github.event.schedule == '35 9,14 * * *' || inputs.full)
