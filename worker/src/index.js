@@ -47,8 +47,8 @@ async function chartsMoving(env) {
   if (!env.PUSH) return;
   await env.PUSH.put('meta:ran', new Date().toISOString()).catch(() => {});   // (notes that can't be kept don't stop the look)
   const made = await chartsMade(), old = Math.floor((Date.now() - made) / 36e5), missed = made ? 0 : (+await env.PUSH.get('meta:missed') || 0) + 1;
-  // GitHub runs its timetable when it can, and has left hours out: over 80 minutes old, it's asked for now. CHARTS_TOKEN is a GitHub token that can only start this repository's jobs
-  if (env.CHARTS_TOKEN && made && Date.now() - made > 48e5) await fetch('https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml/dispatches', { method: 'POST', signal: AbortSignal.timeout(10000),
+  // GitHub runs its timetable when it can, and has left hours out: over 45 minutes old at the hourly look, it's asked for now. CHARTS_TOKEN is a GitHub token that can only start this repository's jobs
+  if (env.CHARTS_TOKEN && made && Date.now() - made > 27e5) await fetch('https://api.github.com/repos/Ufolio/Tenner/actions/workflows/charts.yml/dispatches', { method: 'POST', signal: AbortSignal.timeout(10000),
     headers: { authorization: `Bearer ${env.CHARTS_TOKEN}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'tenner-api', 'content-type': 'application/json' }, body: '{"ref":"main"}' })
     .then((r) => { if (!r.ok) console.log('charts weren’t started:', r.status); }).catch((e) => console.log('charts weren’t started:', e.message));
   if (missed || await env.PUSH.get('meta:missed')) await (missed ? env.PUSH.put('meta:missed', String(missed)) : env.PUSH.delete('meta:missed')).catch(() => {});

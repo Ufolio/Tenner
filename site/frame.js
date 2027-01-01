@@ -79,13 +79,16 @@
   const INSTA = 'https://www.instagram.com/tenner.stream/';   // Tenner's own account: in the left menu, and on phones at the top beside Search
   const insta = `<a class="btn sq" href="${INSTA}" target="_blank" rel="noopener" aria-label="Tenner on Instagram" title="Instagram">${I.insta}</a>`;
   const foot = (now) => `${link('settings', 'Settings', now)}<a href="about.html"${/^(about|contact)$/.test(now) ? ' aria-current="page"' : ''}>${I.about}About</a><a href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>${family()}`;
-  const nav = (now) => pages().filter(([k]) => k !== 'watchlist').map(([k, n]) => link(k, n, now)).join('');   // (the Watchlist, the Calendar and Collections are in your picture's panel, the owner's. Phones have the Watchlist in their bar)
+  const nav = (now) => pages().map(([k, n]) => link(k, n, now)).join('');   // (the Calendar and Collections are in your picture's panel, the owner's. The Watchlist is in both: visitors couldn't find it there alone)
   // the buttons at the end of a named line say what they're for: Remove isn't enough when it's one of three. n is the line's name, b its buttons
   const named = (n, b) => b.replace(/>([^<>]+)<\/button>/g, (m, l) => { const w = l.replace('…', ''); n = n.replace(/<[^>]*>/g, ''); return ` aria-label="${n.toLowerCase().startsWith(w.toLowerCase()) ? n : `${w}: ${n}`}"${m}`; });
   // the search box's last word changes every few seconds: not while you're in it, out of sight, or with animations off
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i class="hw">${x}</i>`).join('')}</span></span>`;
+  // what's in a panel arrives a moment after it, one after another from the top, on a spring
+  const GLIDE = CSS.supports('transition-timing-function', 'linear(0,1)') ? 'linear(0,.23 9%,.62 20%,.88 30%,1.01 41%,1.035 52%,1.02 68%,1)' : 'cubic-bezier(.3,1.25,.4,1)';
+  const flow = (l) => { if (still()) return; [...l].slice(0, 12).forEach((e, i) => { e.animate([{ opacity: 0, transform: 'translateY(-14px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60 + i * 32, easing: GLIDE, fill: 'backwards' }); const p = e.querySelector('.pc'); if (p) p.animate([{ transform: 'scale(.6)' }, { transform: 'none' }], { duration: 700, delay: 110 + i * 32, easing: GLIDE, fill: 'backwards' }); }); };
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}<span>Back</span></button>`;
   const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   // the phone's bar is icons alone. The name's still there for VoiceOver
@@ -116,7 +119,7 @@
     const on = (d.services || []).map(only), all = (k) => [...new Map([only(d.overall), ...on].flatMap((x) => x[k]).map((x) => [x.id, x])).values()];   // (few of the ten are: each service's own fill it up)
     return { ...d, first: d.overall?.tv?.[0], overall: { tv: all('tv'), movie: all('movie') }, services: on };
   }
-  window.tnFrame = { back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, tally, named, still, aboutPics, alike, charts };
+  window.tnFrame = { flow, back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -343,7 +346,7 @@
     const draw = () => { if (box.matches(':popover-open')) box.hidePopover(); wide.innerHTML = me(0, on); app.classList.toggle('guest', !st.account.user()); };
     draw(); addEventListener('tn:account', draw);
     const up = () => box.matches(':popover-open'); let shutAt = 0;
-    box.addEventListener('toggle', (e) => { app.querySelectorAll('[data-me]').forEach((b) => b.setAttribute('aria-expanded', e.newState === 'open')); if (e.newState === 'closed') shutAt = performance.now(); });
+    box.addEventListener('toggle', (e) => { app.querySelectorAll('[data-me]').forEach((b) => b.setAttribute('aria-expanded', e.newState === 'open')); if (e.newState === 'closed') shutAt = performance.now(); else flow(box.querySelectorAll('.me-c,.nav>:is(a,button)')); });
     app.addEventListener('pointerover', (e) => { if (e.target.closest('[data-me]')) art().forEach((p) => { new Image().src = p; }); });   // its posters are on their way before it's pressed
     app.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-me]'); if (b) b.dataset.was = up() ? '1' : ''; }, true);
     app.addEventListener('click', (e) => {

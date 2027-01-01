@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.0-b7';
+  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.0-b8';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -304,10 +304,13 @@
 
   // ---------- which titles count ----------
   // the genres: TMDB files shows and films differently ("Science Fiction", "Sci-Fi and Fantasy"), so ones that belong together share a name
-  const HALLS = { Drama: 0, Comedy: 0, 'Action and Adventure': ['Action', 'Adventure', 'Action and Adventure'], 'Sci-Fi and Fantasy': ['Science Fiction', 'Fantasy', 'Sci-Fi and Fantasy'], Crime: 0, 'Mystery and Thriller': ['Mystery', 'Thriller'], Animation: 0, 'Family and Kids': ['Family', 'Kids'], Romance: 0, Horror: 0, Documentary: 0, 'Reality and Talk': ['Reality', 'Talk', 'News'], 'History and War': ['History', 'War', 'War and Politics'], Music: 0, Soaps: ['Soap'], Western: 0 };
+  const HALLS = { Drama: 0, Comedy: 0, 'Action and Adventure': ['Action', 'Adventure', 'Action and Adventure'], 'Sci-Fi and Fantasy': ['Science Fiction', 'Fantasy', 'Sci-Fi and Fantasy'], Crime: 0, 'Mystery and Thriller': ['Mystery', 'Thriller'], Animation: 0, 'Family and Kids': ['Family', 'Kids'], Romance: 0, Horror: 0, Documentary: 0, 'Reality and Talk': ['Reality', 'Talk', 'News'], 'History and War': ['History', 'War', 'War and Politics'], Music: 0, Soaps: ['Soap'], Sport: [], Western: 0 };
   const hallIn = new Map(); for (const g in HALLS) for (const x of HALLS[g] || [g]) hallIn.set(x, [...(hallIn.get(x) || []), g]);
   const hallMemo = new WeakMap(), hallsIn = (l) => { let h = hallMemo.get(l); if (!h) hallMemo.set(l, h = new Set(l.flatMap((x) => hallIn.get(x) || []))); return h; };   // the genres a title's in, worked out once
-  const inGenre = (t, g = s.genre) => !g || (g in HALLS ? hallsIn(t.g).has(g) : t.g.includes(g));
+  // Sport isn't one of TMDB's genres: it's what TMDB's keywords say is about sport (the collection of that name, cartoons aside), and the documentaries and shows named after one
+  const SPORTY = /\b(football|soccer|boxing|wrestl\w*|wwe|ufc|olympics?|cricket|rugby|tennis|formula 1|f1|grand prix|nba|nfl|golf|premier league|world cup|fifa|quarterback|tour de france|six nations|ryder cup|all or nothing:|last dance|wrexham|sunderland|maradona|messi|ronaldo|full swing|break point|hard knocks|30 for 30)\b|^untold:/i, NOSPORT = /bombing|murder|cocaine|esports/i, isSport = new WeakMap();
+  const sporty = (t) => { loadSets(); if (setOf.get('sport')?.k.includes(t.k)) return !t.g.includes('Animation'); let y = isSport.get(t); if (y === undefined && t.g.length) isSport.set(t, y = t.g.some((g) => /^(Documentary|Reality|Talk)$/.test(g)) && SPORTY.test(t.title) && !NOSPORT.test(t.title)); return !!y; };
+  const inGenre = (t, g = s.genre) => !g || (g === 'Sport' ? sporty(t) : g in HALLS ? hallsIn(t.g).has(g) : t.g.includes(g));
   const slug = (g) => g.toLowerCase().replace(/[^a-z]+/g, '-');
   let P = st.prefs.get(), mine = [],   /* the services switched on at the top: nothing is every one of them */
     savedSet = new Set(), keptSet = new Set(), seenMap = {}, hiddenMap = {}, hiddenN = '', prog = {};
@@ -343,7 +346,7 @@
     if (id === popKey) return popList;
     popKey = id; return popList = ranked();
   }
-  const popId = (g) => [today(), mine, s.kind, g, P.no18, locked, stock, hiddenN].join('|');
+  const popId = (g) => [today(), mine, s.kind, g, P.no18, locked, stock, hiddenN, g === 'Sport' && setsAt].join('|');
   function ranked() {
     const rank = new Map(), from = mine.length ? mine : ['all', ...S.map((x) => x[0])]; if (mine.length > 1) for (const w of ['tv', 'movie']) blend(w).forEach((x, i) => rank.set(x.k, i));
     for (const c of from) for (const w of ['tv', 'movie']) (ch[c]?.[w] || []).forEach((x, i) => { const v = i + (c === 'all' || mine.length === 1 ? 0 : 10); if (!(rank.get(x.k) <= v)) rank.set(x.k, v); });
@@ -401,9 +404,9 @@
   // the free UK services a title's on. TMDB files BBC iPlayer under subscriptions as often as not, so they're known by name
   const freeOn = (t) => [...new Set([...(t.info?.fr || []), ...(t.info?.f || [])])].map((id) => prov[id]).concat(!t.info?.fr?.length && !t.info?.f?.length && t.ch ? [Object.values(prov).find((p) => p[0] === t.ch) || [t.ch, '']] : []).filter((p) => p && FREE.has(p[0]));
   function watch(t, on) {   // on: the service whose chart it's in
-    const k = nowAt(t).includes(on) ? on : best(t); if (!k || t.soon) return null;
-    if (k !== 'free') return { label: `Watch on ${NAME[k]}`, face: `${im(ico(k), 'ico')}Watch`, href: link(t, NAME[k]) };
-    const n = freeOn(t)[0]?.[0] || (t.info?.fr || []).map((id) => prov[id]?.[0]).find(Boolean);
+    let k = nowAt(t).includes(on) ? on : best(t); if (!k || t.soon) return null;   // (free first, among the ones you have)
+    const n = k === 'free' && (freeOn(t)[0]?.[0] || (t.info?.fr || []).map((id) => prov[id]?.[0]).find(Boolean)); if (k === 'free' && !n) k = everyOn(t).find((v) => v !== 'free');   // (free, but nobody's said where: the next one)
+    if (k && k !== 'free') return { label: `Watch on ${NAME[k]}`, face: `${im(ico(k), 'ico')}Watch`, href: link(t, NAME[k]) };
     return n ? { label: `Watch Free on ${brand(n)}`, face: 'Watch Free', href: link(t, n) } : null;
   }
 
@@ -413,7 +416,7 @@
   const ps = (t, w = CARD, n = 0) => `<span class="ps">${t.img ? im(IMG + w + t.img) : `<b>${esc(t.title)}</b>`}${n ? `<span class="rk">${n}</span>` : ''}</span>`;
   const badge = (t, on) => { const k = t.s.includes(on) ? on : best(t); return k ? im(ico(k), 'ico') : ''; };
   // every service it's on, your own first (or on: the one its words name)
-  const everyOn = (t, on) => { const own = order(); return [...nowAt(t)].sort((a, b) => (b === on) - (a === on) || own.includes(b) - own.includes(a) || S.findIndex((x) => x[0] === a) - S.findIndex((x) => x[0] === b)); };
+  const everyOn = (t, on) => { const own = order(); return [...nowAt(t)].sort((a, b) => (b === on) - (a === on) || own.includes(b) - own.includes(a) || (b === 'free') - (a === 'free') || S.findIndex((x) => x[0] === a) - S.findIndex((x) => x[0] === b)); };
   // the first at an app's size, the rest tucked behind it: they glide out as you hover, or at a tap on a phone
   const onIt = (k) => k === 'free' ? 'Free to Watch' : `on ${NAME[k] || 'streaming'}`, OnIt = (k) => k === 'free' ? 'Free to Watch' : `On ${NAME[k] || 'streaming'}`;   // (nobody says 'on Free to Watch')
   const marks = (t, c = '', on = '', only = 0) => { const l = only && t.s.includes(on) ? [on] : everyOn(t, on), most = l.filter((k) => k !== 'free').map((k) => NAME[k]).join(', '), say = most && `On ${most}${l.includes('free') ? ' and free to watch' : ''}` || 'Free to Watch'; return l.length ? `<span class="svs${l.length > 1 ? ' many' : ''} ${c}" role="img" aria-label="${esc(say)}" title="${esc(say)}">${l.map((k, n) => `<i style="z-index:${9 - n}">${im(ico(k), 'ico')}</i>`).join('')}</span>` : ''; };
@@ -455,7 +458,7 @@
   };
   // what's left of a title, in minutes, and how much of it you've seen. A length Tenner doesn't know yet is a usual one, as in What You've Watched
   // a season that lands all at once says only that its first is out today: its own list knows the rest
-  const outNow = (t) => { const e = lastOut(t), nx = t.info?.nx; if (!e || !nx || nx[0] !== today() || t.info.us) return e; const l = ask(`/season/${t.k}/${nx[1]}`)?.eps || [], n = l.filter((x) => x.date && x.date <= nx[0]).length; return e[0] === nx[1] && n > e[1] ? [e[0], n] : e; };
+  const outNow = (t) => { const e = lastOut(t), nx = t.info?.nx; if (!e || !nx || nx[0] !== today() || t.info.us) return e; const l = ask(`/season/${t.k}/${snOf(t, nx[1])}`)?.eps || [], n = l.filter((x) => x.date && x.date <= nx[0]).length; return e[0] === nx[1] && n > e[1] ? [e[0], n] : e; };
   function toGo(t) {
     if (t.type === 'movie') return { m: t.rt || 110, pc: 0 };
     const sz = t.sz || [], p = prog[t.k] && fit(sz, prog[t.k]), to = ([a, b]) => sz.slice(0, a - 1).reduce((x, y) => x + y, 0) + b, end = outNow(t), all = end ? to(end) : t.info?.nx ? 0 : sz.reduce((x, y) => x + y, 0), done = p ? to(p) : 0;
@@ -671,7 +674,13 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
 
   // ---------- the calendar: what's out and what's coming, day by day (#calendar) ----------
   const toCal = () => fresh.length ? `<a class="link" href="#calendar" ${act('go', '#calendar')}>Calendar</a>` : '';
-  const due = () => { const l = [...arrived(), ...coming()], had = new Set(l.map((x) => x.k + x.date)); return [...l, ...[...new Set([...savedSet, ...Object.keys(prog)])].map((k) => T.get(k)).filter((t) => t?.info?.nx && !t.info.us && ok(t) && nextOn(t.info) >= today() && !had.has(t.k + nextOn(t.info))).map((t) => ({ k: t.k, t, date: nextOn(t.info), on: best(t), ep: t.info.nx }))]; }, sortsOf = (x) => x.ep ? `Season ${snOf(x.t, x.ep[1])}, Episode ${x.ep[2]}` : x.t.type === 'movie' ? 'Film' : x.season > 1 ? `Season ${x.season}` : x.season === 1 ? 'New series' : 'Show';
+  // every episode still to come of the shows you follow, from each season's own list. Ones that land together are one line
+  function epsLater(had) {
+    const out = [], l = [...new Set([...savedSet, ...Object.keys(prog)])].map((k) => T.get(k)).filter((t) => t?.info?.nx && !t.info.us && ok(t) && nextOn(t.info) >= today()).sort((a, b) => nextOn(a.info).localeCompare(nextOn(b.info))).slice(0, 40);
+    for (const t of l) { const [d0, sn] = t.info.nx, by = new Map(); for (const e of ask(`/season/${t.k}/${snOf(t, sn)}`)?.eps || []) if (e.date > d0 && !had.has(t.k + e.date)) by.set(e.date, [e.date, sn, Math.min(e.n, by.get(e.date)?.[2] ?? e.n), Math.max(e.n, by.get(e.date)?.[3] ?? e.n)]); for (const [date, ep] of by) out.push({ k: t.k, t, date, on: best(t), ep }); }
+    return out;
+  }
+  const due = () => { const l = [...arrived(), ...coming()], had = new Set(l.map((x) => x.k + x.date)); return [...l, ...[...new Set([...savedSet, ...Object.keys(prog)])].map((k) => T.get(k)).filter((t) => t?.info?.nx && !t.info.us && ok(t) && nextOn(t.info) >= today() && !had.has(t.k + nextOn(t.info))).map((t) => ({ k: t.k, t, date: nextOn(t.info), on: best(t), ep: t.info.nx })), ...epsLater(had)]; }, sortsOf = (x) => x.ep ? `Season ${snOf(x.t, x.ep[1])}, ${x.ep[3] > x.ep[2] ? `Episodes ${x.ep[2]} to ${x.ep[3]}` : `Episode ${x.ep[2]}`}` : x.t.type === 'movie' ? 'Film' : x.season > 1 ? `Season ${x.season}` : x.season === 1 ? 'New series' : 'Show';
   const mineOf = (t) => savedSet.has(t.k) ? 'On your Watchlist' : prog[t.k] ? 'You’ve started this' : st.stars.map()[t.k]?.[0] ? 'You loved this' : '';
   function calPage() {
     const l = due(), on = new Map(); for (const x of l) { if (!on.has(x.date)) on.set(x.date, []); on.get(x.date).push(x); } for (const v of on.values()) v.sort((a, b) => !!mineOf(b.t) - !!mineOf(a.t) || (b.t.pop || 0) - (a.t.pop || 0));
@@ -679,7 +688,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     const at = new Date(`${m}-01T12:00Z`), lead = (at.getUTCDay() + 6) % 7, n = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate(), name = at.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const cell = (d) => { const v = on.get(d) || [], y = v.some((x) => mineOf(x.t)), num = +d.slice(8), c = `cl-d${d === now ? ' now' : ''}${y ? ' y' : ''}`; if (!v.length) return `<div class="${c}"><b>${num}</b></div>`;
       return `<button type="button" class="${c}" data-k="${d}" ${act('day1', d)} aria-pressed="${d === pick}"${d === now ? ' aria-current="date"' : ''} aria-label="${esc(`${DATE.format(new Date(d + 'T12:00Z'))}: ${many(v.length, 'title')}${y ? ', with something of yours' : ''}`)}"><b>${num}</b><i>${v.length}</i><span class="cl-p">${v.slice(0, 3).map((x) => im(`${IMG}w154${x.t.img}`)).join('')}</span></button>`; };
-    const row = (x) => { const why = mineOf(x.t), soon = x.date >= now; return `<div class="cl-r" data-k="cl-${x.k}"><a href="?t=${x.k}" ${act('go', '?t=' + x.k)} tabindex="-1" aria-hidden="true">${ps(x.t, 'w154')}</a><div><b><a href="?t=${x.k}" ${act('go', '?t=' + x.k)}>${esc(x.t.title)}</a></b><p class="dim">${esc(`${sortsOf(x)} ${onIt(x.on)}`)}</p><div class="acts">${soon && !x.ep ? `<a class="btn${why ? ' pri' : ''}" href="cal/${x.k}${x.season ? `-${x.season}` : ''}.ics" aria-label="${esc(`Add to Calendar: ${x.t.title}`)}">Add to Calendar</a>` : ''}${why ? `<em>${why}</em>` : ''}</div></div></div>`; };
+    const row = (x) => { const why = mineOf(x.t), soon = x.date >= now; return `<div class="cl-r" data-k="cl-${x.k}"><a href="?t=${x.k}" ${act('go', '?t=' + x.k)} tabindex="-1" aria-hidden="true">${ps(x.t, 'w154')}</a><div><b><a href="?t=${x.k}" ${act('go', '?t=' + x.k)}>${esc(x.t.title)}</a></b><p class="dim">${esc(`${sortsOf(x)} ${onIt(x.on)}`)}</p><div class="acts">${soon && x.ep ? btn('epCal', 'Add to Calendar', { v: `${x.k}~${x.date}~${sortsOf(x)}`, c: why ? 'pri' : '', al: 'Add to Calendar', say: `Add to Calendar: ${x.t.title}, ${sortsOf(x)}` }) : soon ? `<a class="btn${why ? ' pri' : ''}" href="cal/${x.k}${x.season ? `-${x.season}` : ''}.ics" aria-label="${esc(`Add to Calendar: ${x.t.title}`)}">Add to Calendar</a>` : ''}${why ? `<em>${why}</em>` : ''}</div></div></div>`; };
     const got = on.get(pick) || [];
     return `<main class="page cl" data-k="calendar"><div class="hd"><h1>${small.matches ? name.split(' ')[0] : name}</h1><div class="r">${btn('month', I.prev, { c: 'sq', v: '-1', al: 'Previous month' }).replace('>', m > first.slice(0, 7) ? '>' : ' aria-disabled="true">')}${btn('month', 'Today', { v: '0' })}${btn('month', I.next, { c: 'sq', v: '1', al: 'Next month' }).replace('>', m < last.slice(0, 7) ? '>' : ' aria-disabled="true">')}</div></div>${l.length ? `<div class="cl-w"><div class="cl-g" data-k="m-${m}">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => `<span class="cl-h" aria-hidden="true">${w[0]}<u>${w.slice(1)}</u></span>`).join('')}${'<div class="cl-d off"></div>'.repeat(lead)}${Array.from({ length: n }, (_, i) => cell(`${m}-${String(i + 1).padStart(2, '0')}`)).join('')}</div>
 <section class="cl-l" aria-live="polite">${got.length ? `<h2>${new Date(pick + 'T12:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '')}</h2>${got.map(row).join('')}` : s.cal === now && l.length ? `<h2>Today</h2><p class="dim">Nothing new lands today.${coming1 ? ` Next up: ${esc(on.get(coming1)[0].t.title)}, ${esc(low(coming1))}.` : ''}</p>` : `<h2>Nothing Dated</h2><p class="dim">${inWay() ? `Nothing in ${name.split(' ')[0]} fits ${inWay()}.` : `Nothing’s been dated for ${name.split(' ')[0]} yet. It fills in by itself as the services announce things.`}</p>`}</section></div>` : mine.length && !fresh.some((x) => mine.includes(x.on)) ? none('No Dates Yet', `${list(mine.map((k) => k === 'free' ? 'The free channels' : NAME[k]))} ${mine.length > 1 || mine[0] === 'free' ? 'don’t' : 'doesn’t'} give dates ahead, so there’s nothing to put here. What’s just arrived is on New.`, `<a class="btn pri" href="#new" ${act('go', '#new')}>New</a>`) : noneFit()}</main>`;
@@ -756,7 +765,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   // Double Bill: two films that go together, with a cup of tea in the middle. The next one or two of a series, or two by the same director or of the same sort,
   // neither watched, both well liked and on your services, and done in the time you've got
   const TEA = 15, SORTED = { 'Based on a True Story': 'Both based on true stories', Whodunnits: 'Two whodunnits. No guessing out loud', Heists: 'Two heists for the price of one', 'Time Travel': 'Both mess about with time', Space: 'Two trips to space', Superheroes: 'Superheroes, twice over', Spies: 'Two lots of spies', 'The End of the World': 'The end of the world, twice', 'Growing Up': 'Two about growing up', 'Robots and AI': 'Robots, then more robots', Zombies: 'Zombies, then more zombies', 'Dinosaurs and Monsters': 'Two with something big in them', 'Martial Arts': 'Two with a lot of kicking', 'Road Trips': 'Two road trips, no service stations', 'In the Courtroom': 'Two days in court', Musicals: 'Two musicals. Singing along optional', 'For the Love of Sport': 'Two for the love of sport', 'Best of British': 'Two of Britain’s best', 'The Fifties and Before': 'Two proper oldies', 'The Sixties': 'Both from the sixties', 'The Seventies': 'Both from the seventies', 'The Eighties': 'Both from the eighties', 'The Nineties': 'Both from the nineties', 'The Noughties': 'Both from the noughties' };
-  let bills = [], billFor = '', billPool = []; const billed = [];   // the pair on show and the one after it (so its pictures are here in time), and the films shown lately
+  let bills = [], billFor = '', billPool = [], billsWas = []; const billed = [];   // the pair on show and the one after it (so its pictures are here in time), and the films shown lately
   const billOk = (k) => { const t = T.get(k); return !!t && t.type === 'movie' && t.rt >= 60 && t.s.length > 0 && allowed(t) && inGenre(t) && !seen(k) && (!mine.length || t.s.some((x) => mine.includes(x))) && t.r >= 6.5 && !(t.far && t.v < 300) && jolly(t); };
   const billFits = (a, b) => { const n = a.rt + TEA + b.rt; return n <= s.len && (s.len < 420 || n > 240); }, young = (t) => /^(U|PG)$/.test(t.c);
   // two from one series are watched in its order; any others, the shorter first
@@ -783,7 +792,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
   function billOf() {
     const top = (why, two) => `<div class="db-h" data-k="db-h"><div><h2>Double Bill</h2><p class="dim" role="status">${esc(why)}${two ? `<span class="sr">: ${esc(two)}</span>` : ''}</p></div><div class="seg" role="group" aria-label="How long have you got?">${Object.entries(LENS).map(([v, [n, name, say]]) => `<button type="button" ${act('len', v)} aria-pressed="${s.len === +v}" aria-label="${say}" title="${cap(say)}">${n ? `<b class="db-n" aria-hidden="true">${n}</b>` : cho(CHO.night)}<span class="sl"><span>${name}</span></span></button>`).join('')}</div></div>`;
     loadSets(); if ((setsAt === 1 && !lost.has('collections')) || full < 2 && filling()) return `${top('Finding two that go together')}<div class="db" aria-hidden="true"><div class="db-f gh"></div><i class="db-p"></i><div class="db-f gh"></div></div>`;
-    const id = [mine, s.genre, locked, P.no18, s.len, hiddenN, full].join('|'); if (id !== billFor) { billFor = id; bills = pairWas?.a && pairWas.b ? [pairWas] : []; pairWas = null; billPool = everything().filter((t) => billOk(t.k) && t.r >= 7 && t.rt <= s.len - TEA - 60).slice(0, 900); }
+    const id = [mine, s.genre, locked, P.no18, s.len, hiddenN, full].join('|'); if (id !== billFor) { billFor = id; billsWas = []; bills = pairWas?.a && pairWas.b ? [pairWas] : []; pairWas = null; billPool = everything().filter((t) => billOk(t.k) && t.r >= 7 && t.rt <= s.len - TEA - 60).slice(0, 900); }
     bills = bills.filter((x) => billOk(x.a) && billOk(x.b)); while (bills.length < 2) { const x = pairUp(); if (!x) break; billed.push(x.a, x.b); if (billed.length > 60) billed.splice(0, 2); bills.push(x); }
     for (const x of bills) for (const k of [x.a, x.b]) if (!T.get(k).bd) ask(`/title/${k}`); else ready(T.get(k));
     const x = bills[0]; if (!x) return `${top('Two that go together, with tea in the middle')}${none('No Pair Fits', s.len < 420 ? 'Give it a bit longer, or switch on another service.' : 'Switch on another service, or clear your filters.', wayOut())}`;
@@ -792,7 +801,7 @@ ${soon ? `<div class="cdw" role="timer" aria-label="${n.map(([v, u]) => many(v, 
     return `${top(x.why, `${a.title} and ${b.title}`)}<div class="db" data-k="db">${film(a)}<i class="db-p" aria-hidden="true">${I.plus}</i>${film(b)}</div>
 <div class="db-t" data-k="db-t" style="grid-template-columns:${a.rt}fr minmax(44px,${TEA}fr) ${b.rt}fr" role="img" aria-label="${esc(`${a.title}, ${mins(a.rt)}. Then 15 minutes for tea. Then ${b.title}, ${mins(b.rt)}.`)}"><span>${esc(small.matches ? 'First' : a.title)}</span><i>Tea</i><span>${esc(small.matches ? 'Second' : b.title)}</span></div>
 <p class="db-c dim" data-k="db-c"><span>${late ? 'Start now' : 'Start at 19:30'}</span><span>Done by ${clock(new Date(+start + (a.rt + TEA + b.rt) * 6e4))}</span></p>
-<div class="acts db-a" data-k="db-a">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(`Watch the First: ${a.title}`)}">${w.face.replace(/Watch( Free)?$/, 'Watch the First')}</a>` : ''}${btn('pair', 'Another Pair')}${btn('both', both ? `${I.tick}Both Saved` : 'Save Both', { al: both ? 'Both Saved: take them off your Watchlist' : 'Save Both to your Watchlist' })}</div>`;
+<div class="acts db-a" data-k="db-a">${w?.href ? `<a class="btn pri" href="${esc(w.href)}" target="_blank" rel="noopener" aria-label="${esc(`Watch the First: ${a.title}`)}">${w.face.replace(/Watch( Free)?$/, 'Watch the First')}</a>` : ''}${billsWas.length ? btn('lastPair', 'Last Pair', { al: 'Last Pair: back to the one before' }) : ''}${btn('pair', 'Another Pair')}${btn('both', both ? `${I.tick}Both Saved` : 'Save Both', { al: both ? 'Both Saved: take them off your Watchlist' : 'Save Both to your Watchlist' })}</div>`;
   }
   const N = 14;   // the reel repeats every 14 posters, four times over, so it can drift and spin without an end showing. Another 14 of the best known 60 each day
   let reel = [], reelFor = '', reelAll = 0;
@@ -1301,7 +1310,7 @@ ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div 
       const wh = ([n, logo], how, on, bare) => { const b = brand(n), sv = S.find((v) => v[1] === b), h = !bare && link(t, n);   // bare: free, but nobody's said which channel
          return `<div class="li${on ? ' here' : ''}" data-k="${esc(b + how)}">${sv ? im(ico(sv[0]), 'ico') : file(logo) ? im(`${IMG}w92${file(logo)}`, 'ico') : ''}<span class="cp">${on ? `<b>${esc(b)}</b>` : esc(b)}<span class="dim nt">${on ? `<b>${how}</b>` : how}</span></span>${h ? `<a class="btn${on ? ' pri' : ''}" href="${esc(h)}" target="_blank" rel="noopener" aria-label="Open ${esc(b)}">Open</a>` : ''}</div>`; };
       const cost = (n, type) => { const b = { 'Prime Video Store': 'Amazon', 'Prime Video': 'Amazon', 'Apple TV': 'AppleTV' }[brand(n)] || brand(n); return Math.min(...(prices[k]?.o || []).filter((p) => p[0] === b && p[1] === type).map((p) => p[2])); };
-      const free = [...new Map(freeOn(t).map((p) => [p[0], p])).values()], known = (l, [n]) => l.some(([m]) => brand(m) === brand(n)), lit = mine.includes('free') && !t.soon;   // lit: Free to Watch is switched on, so the free ones come first and stand out
+      const free = [...new Map(freeOn(t).map((p) => [p[0], p])).values()], known = (l, [n]) => l.some(([m]) => brand(m) === brand(n)), lit = (!mine.length || mine.includes('free')) && !t.soon;   // lit: Free to Watch is switched on, so the free ones come first and stand out
       const f = names(i.f).filter((p) => !known(free, p)), fr = names(i.fr).filter((p) => !known(f, p) && !known(free, p)), pay = names([...(i.re || []), ...(i.bu || [])]);
       const payL = pay.map((p) => { const r = cost(p[0], 'rent'), b = cost(p[0], 'buy'); return { p, v: Math.min(r, b), how: [Number.isFinite(r) ? `Rent from £${r.toFixed(2)}` : '', Number.isFinite(b) ? `${Number.isFinite(r) ? 'buy' : 'Buy'} from £${b.toFixed(2)}` : ''].filter(Boolean).join(', ') || 'Rent or buy' }; }).sort((a, b) => a.v - b.v || 0), either = (p, how) => { const at = payL.findIndex((x) => brand(x.p[0]) === brand(p[0])); if (at < 0) return how; const o = payL.splice(at, 1)[0].how.replace(/^./, (c) => c.toLowerCase()); return o === 'rent or buy' ? `${how}, rent or buy` : `${how}, or ${o}`; };   // either: a service that has it both ways is one line
       const plain = !f.length && !fr.length && !free.length ? t.s.map((v) => wh([NAME[v], ''], either([NAME[v]], t.soon ? `From ${low(t.soon)}` : v === 'free' ? 'Free' : 'Subscription'), false, v === 'free')) : [];
@@ -1800,9 +1809,9 @@ ${s.view === 'collection' ? `<div class="box"><div class="li"><span class="cp">S
   let gl = [], glN = '';
   function allGenres() {
     const id = `${T.size}|${!!data.titles}`;
-    if (glN !== id && gl.length < Object.keys(HALLS).length) {   // (once they're all there, more titles can't add one)
+    if (glN !== id && gl.length < Object.keys(HALLS).length - 1) {   // (once they're all there, more titles can't add one)
       glN = id; const n = {}; for (const t of T.values()) for (const g of hallsIn(t.g)) n[g] = (n[g] || 0) + 1; gl = Object.keys(n).filter((g) => n[g] > 3).sort(); }
-    return s.genre && !gl.includes(s.genre) ? [...gl, s.genre].sort() : gl;
+    return gl.length ? [...new Set([...gl, 'Sport', ...(s.genre ? [s.genre] : [])])].sort() : s.genre ? [s.genre] : gl;
   }
   // more titles go on while the page is still, so a flick never waits for them; mid-scroll only if you're about to run out
   const seenEnd = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { root: body, rootMargin: '5200px' });
@@ -1929,8 +1938,12 @@ ${s.view === 'collection' ? `<div class="box"><div class="li"><span class="cp">S
     whole(v) { s.whole = s.whole.includes(v) ? s.whole.replace(v, '') : s.whole + v; now(); $(`[data-a=whole][data-v="${v}"]`, body)?.focus({ preventScroll: true }); },
     bul(v, el) { if (+v === s.bul) go(el.getAttribute('href')); else bulTo(+v, 0, 1); }, blt: (v) => bulTo(+v, Math.sign(+v - s.bul), 1), flick: (v) => flick(+v), dot: (v) => show(+v), pause() { if (calm()) { st.put('tenner-motion', null); s.still = false; } else s.still = !s.still; arm(); draw(); },
     day1(v) { s.cal = v; draw(); place(); if (small.matches) setTimeout(() => { const l = $('.cl-l', body)?.getBoundingClientRect(), c = $('.cl-d[aria-pressed=true]', body)?.getBoundingClientRect(), by = l && c ? Math.min(l.bottom - innerHeight + 136, c.top - topEl.offsetHeight - 8) : 0; if (by > 0) body.scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' }); }, 30); /* (never so far that the day you tapped goes) */ },
+    epCal(v) {   // one episode, for the device's own calendar (a whole season's comes from site-worker/index.js, laid out the same way)
+      const [k, date, what] = v.split('~'), t = T.get(k), d = date.replaceAll('-', ''), next = iso(Date.parse(`${date}T12:00Z`) + DAY).replaceAll('-', ''), say1 = (x) => x.replace(/[\\;,]/g, '\\$&').replace(/\s+/g, ' '), a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tenner//Release Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${k}-${d}@tenner.stream`, `DTSTAMP:${d}T000000Z`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next}`, `SUMMARY:${say1(`${t.title}, ${what}`)}`, `URL:https://tenner.stream/?t=${k}`, 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${say1(`${t.title} is out`)}`, 'TRIGGER:PT18H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'], { type: 'text/calendar' }));
+      a.download = `${t.title.replace(/[^\w ]+/g, '').trim() || 'episode'}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); },
     month(v, e) { if (e?.getAttribute?.('aria-disabled')) return; const m = $('.cl-g', body).dataset.k.slice(2); s.cal = +v ? iso(Date.parse(`${m}-15T12:00Z`) + v * 30 * DAY).slice(0, 7) : today(); if (+v) s.cal = due().map((x) => x.date).sort().find((d) => d.startsWith(s.cal) && (d >= today() || v < 0)) || s.cal; draw(); place(); },
-    len(v) { s.len = +v; draw(); }, pair() { bills.shift(); draw(); },
+    len(v) { s.len = +v; draw(); }, pair() { if (bills[0]) billsWas = [...billsWas, bills[0]].slice(-30); bills.shift(); draw(); }, lastPair() { const x = billsWas.pop(); if (x) bills.unshift(x); draw(); if (!billsWas.length) $('[data-a=pair]', body)?.focus({ preventScroll: true }); },
     both() { const x = bills[0]; if (!x) return; const l = [x.b, x.a]; /* the last one added goes on top, so the first film does */ if (!st.account.token()) { signIn({ saves: l.map((k) => asSaved(T.get(k))) }); return; } keepAll(l.map((k) => asSaved(T.get(k))), !l.every((k) => st.saved.has(k))); },
     weekly(k) { if (!st.account.token()) { signIn({ weekly: k }); return; } const l = weekly(), on = !l.includes(k); st.prefs.set('weekly', (on ? [...l, k] : l.filter((x) => x !== k)).join()); if (String(st.prefs.get().weekly).split(',').includes(k) !== on) { say(FULL); return; } remember(); tellBehind(catching()); draw(); say(on && locked ? 'You’ll see it in the bell when Family Mode is off' : on ? `Every Monday, the bell will tell you what’s ${k === 'free' ? 'new and free' : `new on ${NAME[k]}`}` : 'Weekly reminder off'); },
     shareNew(k) { share({ title: newOn(k), url: `https://tenner.stream/new-on-${k}` }); },

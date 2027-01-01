@@ -493,7 +493,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         await env.DB.batch([env.DB.prepare('UPDATE passwords SET salt = ?, hash = ? WHERE user_id = ? AND email = ?').bind(salt, hash, uid, r.email),
           env.DB.prepare('DELETE FROM resets WHERE user_id = ?').bind(uid), ...forgetPending(env, uid), env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
           env.DB.prepare('INSERT OR REPLACE INTO verified (email, user_id, at) SELECT email, user_id, ? FROM passwords WHERE user_id = ? AND email = ?').bind(now(), uid, r.email)]);   // the reset link proved the address
-        await dropAlerts(env, uid);
+        await dropAlerts(env, uid); for (const x of ['li', 'lt']) await clearTries(env, `${x}:${r.email}|${caller(req)}`);   // (too many tries at the old password don't count against the new one)
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         if (!u) return fail('That account has been deleted', 404);
         const pks = (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').bind(uid).first()).n; if (pks || u.google_sub) await tell(env, ctx, uid, r.email, 'reset', stillMail(pks, !!u.google_sub));
@@ -515,7 +515,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(uid).first();
         return ok({ token: await newSession(env, uid, req), user: publicUser(u) });
       }
-      if (await tooMany(env, req, email)) return fail('Too many tries. Wait a few minutes, or reset your password', 429);
+      if (await tooMany(env, req, email)) return fail('Too many tries. Wait a quarter of an hour, or reset your password', 429);
       const row = await env.DB.prepare('SELECT * FROM passwords WHERE email = ?').bind(email).first();
       if (!row || await pwHash(row.salt, key) !== row.hash) return fail('That email and password don’t match', 401);
       await clearTries(env, `li:${email}|${caller(req)}`);
@@ -617,7 +617,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
         if (await tooMuchMail(env, req)) return fail(SLOW, 429);
         await env.DB.batch([env.DB.prepare('INSERT OR REPLACE INTO challenges (id, challenge, user_id, name, expires) SELECT ?, ?, user_id, ?, ? FROM sessions WHERE token = ?').bind(`pw:${me.id}`, `${salt}|${hash}`, email, now() + DAY, me.token),
           env.DB.prepare('DELETE FROM verifies WHERE user_id = ? AND email != ?').bind(me.id, email)]);
-        return await sendVerify(env, me.id, email, origin).catch(() => false) ? ok({ verify: email }) : fail('We couldn’t send the email. Try again later', 502);
+        return await sendVerify(env, me.id, email, origin, true).catch(() => false) ? ok({ verify: email }) : fail('We couldn’t send the email. Try again later', 502);
       }
       await claim(env, ctx, me.id, email, salt, hash, me.token);
       await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').bind(me.id, me.token).run(); await dropAlerts(env, me.id, me.token);
@@ -629,7 +629,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (email && env.RESEND_API_KEY && !await isVerified(env, email, me.id)) {
         if (await tooMuchMail(env, req)) return fail(SLOW, 429);
         await env.DB.prepare('UPDATE challenges SET expires = ? WHERE id = ?').bind(now() + DAY, `pw:${me.id}`).run();
-        if (!await sendVerify(env, me.id, email, origin).catch(() => false)) return fail('We couldn’t send the email. Try again later', 502);
+        if (!await sendVerify(env, me.id, email, origin, true).catch(() => false)) return fail('We couldn’t send the email. Try again later', 502);
       }
       return ok({ ok: true });
     }
@@ -658,7 +658,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       if (key) {
         const pw = await env.DB.prepare('SELECT p.* FROM passwords p JOIN verified v ON v.email = p.email AND v.user_id = p.user_id WHERE p.user_id = ?').bind(me.id).first();
         if (!pw) return fail('This account doesn’t have a password');
-        if (await tooMany(env, req, pw.email)) return fail('Too many tries. Wait a few minutes, or reset your password', 429);
+        if (await tooMany(env, req, pw.email)) return fail('Too many tries. Wait a quarter of an hour, or reset your password', 429);
         if (await pwHash(pw.salt, key) !== pw.hash) return fail('That password doesn’t match');   // (never a 401: this device is still signed in)
         await clearTries(env, `li:${pw.email}|${caller(req)}`); sure = true;
       } else if (body.google) {
@@ -684,7 +684,8 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
     }
     if (p === '/me' && m === 'DELETE') {
       const ask = await unproved(env, me); if (ask) return json(ask, 403, cors);
-      await eraseUser(env, ctx, me.id);
+      const to = await addressOf(env, me.id); await eraseUser(env, ctx, me.id);
+      if (to) await tell(env, ctx, me.id, to, 'deletion', goneMail());
       return ok({ ok: true });
     }
     return fail('Not found', 404);
@@ -884,16 +885,17 @@ export async function noteSent(req, env, json, cors) {
 }
 const isVerified = async (env, email, userId) => !!(await env.DB.prepare('SELECT 1 FROM verified WHERE email = ? AND user_id = ?').bind(email, userId).first());
 // whether it went: the welcome email with its "Confirm your email" link (a day to use it; at most one a minute and five a day for an account)
-async function sendVerify(env, userId, email, origin) {
+async function sendVerify(env, userId, email, origin, change = false) {   // change: for an account that's already in use
   if (await over(env, `v1:${email}|${userId}`, 1, 60e3) && await env.DB.prepare('SELECT 1 FROM verifies WHERE user_id = ? AND email = ? AND expires > ?').bind(userId, email, now()).first()) return true;   // it's only just gone, and its link still works
   if (await over(env, `v5:${email}|${userId}`, 5, DAY) || await over(env, `v9:${email}`, 15, DAY)) return false;
   const t = rand(32);
   await env.DB.prepare('INSERT INTO verifies (token, user_id, email, created, expires) VALUES (?, ?, ?, ?, ?)').bind(await hashToken(t), userId, email, now(), now() + 864e5).run();
-  const sent = await post(env, email, 'Confirm your email for Tenner', verifyMail(`${placeOf(origin)}/account.html#verify=${t}`)).catch(() => false);
+  const sent = await post(env, email, 'Confirm your email for Tenner', verifyMail(`${placeOf(origin)}/account.html#verify=${t}`, change)).catch(() => false);
   if (!sent) await clearTries(env, `v1:${email}|${userId}`);   // (it didn't go, so asking again isn't too soon)
   return sent;
 }
-function verifyMail(link) {
+function verifyMail(link, change) {
+  if (change) return { text: `Confirm this is your email address, and it becomes the one you sign in to Tenner with: ${link}\n\nUntil then, nothing about your account changes. The link works for a day. If you didn’t ask for this, ignore this email.\n\nTenner · tenner.stream`, html: mailShell('Confirm Your Email', 'Tap below to confirm this is your email address, and it becomes the one you sign in to Tenner with.', link, 'Confirm My Email', 'Until then, nothing about your account changes. The link works for a day. If you didn’t ask for this, ignore this email.') };
   const text = `Welcome to Tenner.\n\nConfirm this is your email address to finish making your account: ${link}\n\nThe link works for a day. If you didn’t sign up, ignore this email and nothing happens.\n\nTenner · tenner.stream`;
   const html = mailShell('Confirm Your Email', 'Welcome to Tenner. Tap below to confirm this is your email address and finish making your account. Your Watchlist and settings will be kept in step on every device you sign in on.', link, 'Confirm My Email', 'The link works for a day. If you didn’t sign up, ignore this email and nothing happens.');
   return { html, text };
@@ -925,6 +927,11 @@ function outMail() {
   return { subject: 'Was this you? Your devices were signed out', text: `${lede}\n\n${yes} ${no}\n\nYour account: ${SITE}/account.html\n\nTenner · tenner.stream`, html: mailShell('Was This You?', `${lede} ${yes}`, `${SITE}/account.html`, 'Open My Account', no) };
 }
 const addressOf = async (env, id) => (await env.DB.prepare('SELECT COALESCE((SELECT p.email FROM passwords p JOIN verified v ON v.email = p.email AND v.user_id = p.user_id WHERE p.user_id = ?1), (SELECT email FROM users WHERE id = ?1)) AS email').bind(id).first())?.email;
+// an account's been deleted: the last email it's sent, as the address goes with it
+function goneMail() {
+  const lede = 'Your Tenner account has been deleted, with your Watchlist, ratings and everything else in it. Thanks for giving us a go.', no = 'If that wasn’t you, tell us at support@tenner.stream. We can’t bring the account back, but we’d want to know. You’re welcome to make a new one any time.';
+  return { subject: 'Your Tenner account has been deleted', text: `${lede}\n\n${no}\n\nTenner · tenner.stream`, html: mailShell('Your Account Is Gone', lede, SITE, 'Open Tenner', no) };
+}
 // a new password doesn't stop the account's other ways in, so what they are is said
 function stillMail(n, google) {
   const l = [n && (n > 1 ? `${n} passkeys` : 'a passkey'), google && 'Google'].filter(Boolean).join(' and '), lede = `Your Tenner password was just reset, and every device was signed out. Your account can still be opened with ${l}.`, no = 'If you don’t recognise one of those, open your account and remove it.';
