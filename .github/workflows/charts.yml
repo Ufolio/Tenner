@@ -21,7 +21,7 @@ jobs:
   charts:
     if: github.ref == 'refs/heads/main'
     concurrency: { group: charts, cancel-in-progress: false }   # one at a time (here, not on the whole file, so a new run can't push the daily check out of the queue)
-    outputs: { go: '${{ steps.gate.outputs.go }}' }
+    outputs: { go: '${{ steps.gate.outputs.go }}', daily: '${{ steps.gate.outputs.daily }}' }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -29,11 +29,11 @@ jobs:
         id: gate
         run: |
           go=yes
-          if [ "${{ github.event_name }}" = schedule ]; then
-            mins=$(curl -s -m 20 "https://tenner.stream/data/trending.json?v=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(Math.round((Date.now()-Date.parse(JSON.parse(s).generatedAt))/60000))}catch{console.log(99999)}})')
-            if [ "$mins" -lt 40 ] 2>/dev/null; then go=no; echo "The live chart is $mins minutes old, so this try isn't needed"; fi
-          fi
+          mins=$(curl -s -m 20 "https://tenner.stream/data/trending.json?v=$(date +%s)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(Math.round((Date.now()-Date.parse(JSON.parse(s).generatedAt))/60000))}catch{console.log(99999)}})')
+          if [ "${{ github.event_name }}" = schedule ] && [ "$mins" -lt 40 ] 2>/dev/null; then go=no; echo "The live chart is $mins minutes old, so this try isn't needed"; fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
+          # the daily check goes with any update in these hours, whoever started it, so it doesn't wait on GitHub's own timetable
+          case $go-$(date -u +%H) in yes-09|yes-10|yes-14|yes-15) echo "daily=yes" >> "$GITHUB_OUTPUT";; esac
           echo "mins=${mins:-}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
@@ -157,7 +157,7 @@ jobs:
       # The site itself: three tries, a minute apart, so a passing wobble says nothing. A failed run makes GitHub email the owner,
       # so a fault that lasts is said once every six hours, not every run.
       - name: Is the site up?
-        if: always() && github.event_name == 'schedule'
+        if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           for i in 1 2 3; do
@@ -170,7 +170,7 @@ jobs:
 
       # Said after about three hours, then about twice a day while it lasts.
       - name: Say so if the charts have stopped moving
-        if: github.event_name == 'schedule' && steps.gate.outputs.go == 'yes'
+        if: steps.gate.outputs.go == 'yes'
         env: { GH_TOKEN: '${{ github.token }}', LIVE: '${{ steps.gate.outputs.mins }}', SAVED: '${{ steps.last.outputs.mins }}' }
         run: |
           told=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/charts.yml/runs?status=failure&created=%3E%3D$(date -u -d '6 hours ago' +%FT%TZ)" --jq '.workflow_runs[].id' | while read -r id; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.conclusion == "failure").name'; done | grep -cx 'Say so if the charts have stopped moving') || told=0
@@ -221,7 +221,7 @@ jobs:
 
   # GitHub pauses scheduled workflows after 60 days without a commit; re-enabling it every run keeps it going
   awake:
-    if: github.event_name == 'schedule'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { actions: write }
@@ -243,7 +243,6 @@ jobs:
     permissions: { actions: write }
     steps:
       - name: See that today's Instagram post goes out
-        continue-on-error: true
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           h=$(TZ=Europe/London date +%-H); [ "$h" -ge 17 ] && [ "$h" -le 21 ] || exit 0
@@ -253,11 +252,13 @@ jobs:
             up=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.name == "Today\u0027s post is up" and .conclusion == "success").name')
             [ -z "$up" ] || { echo "Today's post is already up"; exit 0; }
           done
-          gh workflow run instagram.yml -R "$GITHUB_REPOSITORY" --ref main -f post=true
+          gh workflow run instagram.yml -R "$GITHUB_REPOSITORY" --ref main -f post=true || echo "::warning title=Instagram::It couldn't be started this time; the next update tries again"
+          # a post this job starts that fails tells nobody, as GitHub only emails the person who started a run: so it's said here, late in the evening
+          [ "$h" -lt 20 ] || [ -z "$ids" ] || { echo "::error title=Instagram::Today's post hasn't gone up after several tries: look at the last run of Instagram"; exit 1; }
 
   # Everything looked over once a day. A failed run makes GitHub email the owner.
   check:
-    if: always() && github.ref == 'refs/heads/main' && (github.event.schedule == '35 9,14 * * *' || inputs.full)
+    if: always() && github.ref == 'refs/heads/main' && (github.event.schedule == '35 9,14 * * *' || inputs.full || needs.charts.outputs.daily == 'yes')
     needs: charts
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -281,6 +282,6 @@ jobs:
         if: always()
         run: |
           days=$(curl -s -L -m 30 --retry 4 --retry-delay 20 --retry-all-errors -H 'Accept: application/rdap+json' https://rdap.org/domain/tenner.stream | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const e=(JSON.parse(s).events||[]).find(x=>/expir/i.test(x.eventAction));console.log(e?Math.floor((Date.parse(e.eventDate)-Date.now())/864e5):"")}catch{console.log("")}})')
-          [ -n "$days" ] || { [ "$(date -u +%u)" = 1 ] && [ "$(date -u +%H)" -lt 13 ] && { echo "::error title=Tenner's renewal date::It couldn't be read, so nothing is watching for it running out"; exit 1; }; echo "::warning::The renewal date for tenner.stream couldn't be read"; exit 0; }
+          [ -n "$days" ] || { [ "$(date -u +%u)" = 1 ] && [ "$(date -u +%H)" = 10 ] && { echo "::error title=Tenner's renewal date::It couldn't be read, so nothing is watching for it running out"; exit 1; }; echo "::warning::The renewal date for tenner.stream couldn't be read"; exit 0; }
           echo "tenner.stream is registered for another $days days"
           [ "$days" -ge 14 ] || { echo "::error title=Renew tenner.stream::It runs out in $days days. Renew it, or turn on auto-renew, with its registrar."; exit 1; }
