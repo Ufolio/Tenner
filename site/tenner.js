@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.0-b1';
+  const st = window.tnStore, { API } = st, { esc, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.0-b2';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -243,6 +243,7 @@
     s.q = ''; if (s.hall) { s.genre = ''; s.hall = false; }   // a genre opened from Browse stays there
     if (h.startsWith('browse/')) { s.view = 'browse'; s.genre = Object.keys(HALLS).find((g) => slug(g) === h.slice(7)) || ''; s.hall = true; return; }
     if (h.startsWith('collection/')) { s.view = 'collection'; s.set = h.slice(11); return; }
+    if (h === 'watchlist/rated') { s.wl = 'rated'; history.replaceState({ ...history.state, wl: 'rated' }, '', addr('#watchlist')); shown = urlOf(); h = 'watchlist'; }   // Your Ratings, from your picture's panel: read once, as it's one of the Watchlist's three
     if (h === 'collections' || h === 'calendar') { s.view = h; return; }
     if (h.startsWith('new/')) { s.view = NAME[h.slice(4)] ? 'newon' : 'new'; s.on = h.slice(4); return; }
     if (h.startsWith('q=')) { s.view = 'browse'; s.q = cut80(h.slice(2)); return; }
@@ -408,7 +409,7 @@
     movie: '<path d="M2 8.400h14v5.100a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 8.400l-.6-2.900 13-3.400.7 2.700zM6 4.300l2 2.300M10.300 3.200l2 2.300"/>', posters: '<rect x="2.500" y="2.500" width="5" height="5" rx="1.300"/><rect x="10.500" y="2.500" width="5" height="5" rx="1.300"/><rect x="2.500" y="10.500" width="5" height="5" rx="1.300"/><rect x="10.500" y="10.500" width="5" height="5" rx="1.300"/>',
     list: '<path d="M6.500 4.200h9M6.500 9h9M6.500 13.800h9M2.700 4.200h.01M2.700 9h.01M2.700 13.800h.01"/>', time: '<circle cx="9" cy="9" r="6.800"/><path d="M9 5.200V9l2.600 1.600"/>', deck: '<rect x="5.800" y="2.200" width="9.400" height="12" rx="2"/><path d="M3 5.200v8.600a2 2 0 0 0 2 2h6.500"/>',
     me: '<circle cx="9" cy="5.600" r="3"/><path d="M3.200 15.600c.4-3.400 2.500-5 5.800-5s5.400 1.600 5.800 5"/>', two: '<circle cx="6.300" cy="6.200" r="2.500"/><path d="M1.600 15c.3-2.900 1.900-4.300 4.700-4.300S10.700 12.100 11 15"/><path d="M11.500 3.900a2.500 2.500 0 0 1 0 4.600M13 11c2 .5 3.100 1.800 3.400 4"/>',
-    todo: '<path d="M5 2.500h8a1 1 0 0 1 1 1v12L9 12.200 4 15.500v-12a1 1 0 0 1 1-1z"/>', seen: '<path d="M3.500 9.500l3.700 3.700 7.300-8"/>',
+    todo: '<path d="M5 2.500h8a1 1 0 0 1 1 1v12L9 12.200 4 15.500v-12a1 1 0 0 1 1-1z"/>', seen: '<path d="M3.500 9.500l3.700 3.700 7.300-8"/>', rated: '<path d="M9 2.200l2.050 4.250 4.650.62-3.400 3.230.85 4.620L9 12.650l-4.150 2.270.85-4.620L2.300 7.070l4.650-.62z"/>',
     bill: '<path d="M2.500 5.500h8v8.500h-8zM7.500 5.500V3.500h8V12h-5"/>', night: '<path d="M14.500 10.800A6.300 6.300 0 1 1 7.200 3.500a5 5 0 0 0 7.300 7.300z"/>',
     story: '<path d="M9 4.600C7.400 3.300 5.200 2.900 2.500 3v11c2.700-.1 4.900.3 6.500 1.600 1.600-1.300 3.800-1.700 6.500-1.600V3C12.800 2.900 10.600 3.300 9 4.600zM9 4.600v11"/>', release: '<path d="M5 2.500v12.500M2.200 12.200L5 15l2.800-2.800M10.500 4h5M10.500 8.500h4M10.500 13h3"/>',
     hot: '<path d="M2.500 13l4.300-4.500 3 2.800L15.500 5.300M11.300 5h4.200v4.200"/>', soon: '<rect x="2.500" y="3.500" width="13" height="12" rx="2"/><path d="M2.500 7.500h13M6 1.900v3M12 1.900v3"/>' };
@@ -422,7 +423,9 @@
   const splashWait = `<main class="home" data-k="wait"><section class="hero gh"></section><div class="page" aria-hidden="true">${[1, 2].map(() => `<section class="shelf"><div class="hd"><span class="gh" style="width:130px;height:18px"></span></div><div class="row">${'<span class="card"><span class="ps gh"></span></span>'.repeat(9)}</div></section>`).join('')}</div></main>`;
 
   // ---------- the Watchlist on computers: how long it'll take, then what's next, in the order you've put it ----------
-  const listHead = () => `<div class="hd"><h1>Watchlist</h1><div class="r">${seg('wl', s.wl, [['todo', 'To Watch'], ['seen', 'Watched']], 'List')}${btn('shareList', I.share, { c: 'sq', al: 'Share Watchlist' })}</div></div>`;
+  // what you've given stars to, your favourites first. Each keeps its name where it was marked as watched, or saved
+  const rated = () => { const m = st.rates.map(), by = new Map([...st.saved.all(), ...st.seen.list()].map((x) => [x.k, x])); const l = Object.entries(m).filter(([, v]) => v?.[0]); l.filter(([k]) => !by.has(k) && !T.has(k)).slice(0, 24).forEach(([k]) => ask(`/title/${k}`)); return l.filter(([k]) => by.has(k) || T.has(k)).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).map(([k]) => by.get(k) || { k }); };
+  const listHead = () => `<div class="hd"><h1>Watchlist</h1><div class="r">${seg('wl', s.wl, [['todo', 'To Watch'], ['seen', 'Watched'], ['rated', 'Rated']], 'List')}${btn('shareList', I.share, { c: 'sq', al: 'Share Watchlist' })}</div></div>`;
   const TINT = { netflix: '#f0323c', disney: '#19b5c5', prime: '#1f9bff', hbomax: '#8f7bff', paramount: '#2a5cff', appletv: '#98989d', now: '#0e9a86', discovery: '#6b7cff', free: '#2fb35a' };
   // the day a title you can't watch yet arrives: a new title, or the next episode of a show you've caught up with
   const waits = (t) => {
@@ -1268,14 +1271,14 @@ ${band()}<section data-k="fits"><div class="hd"><h2${locked && small.matches ? '
     },
     watchlist() {
       if (!st.account.token()) return `<main class="page" data-k="wl">${wallOf(chartWall())}<div class="hd"><h1>Watchlist</h1></div>${none('Start Your Watchlist', 'Save shows and films to watch later. It’s free, and only you can see it unless you share it.', '<a class="btn pri" href="account.html?in&amp;to=watchlist">Sign In</a>')}</main>`;
-      const all = s.wl === 'seen' ? st.seen.list() : st.saved.due();
+      const all = s.wl === 'seen' ? st.seen.list() : s.wl === 'rated' ? rated() : st.saved.due();
       const every = all.map((x) => T.get(x.k) ? { t: T.get(x.k), x } : { t: put(x.k, { title: curl(x.title || ''), year: x.year, img: file(x.poster) }), x }), l = every.filter(({ t }) => fits(t) && (!s.kind || t.type === s.kind) && inGenre(t));
       (locked ? every : l).filter(({ t }) => (!t.info || (t.out && t.info.by)) && !t.s.length).slice(0, 24).forEach(({ t }) => ask(`/title/${t.k}`));   // not in the hourly lists: where it's streaming is looked up
       const day = (d) => when(d).replace(/^(\d+ \w{3})\w*/, '$1').replace(/^(\d+) (\w+)$/, '$1\u00a0$2').replace(small.matches ? /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\w*$/ : /$^/, '$1');   // short enough for a phone's three posters
-      const sub = (t) => { if (s.wl === 'seen') return t.year || 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${snOf(t, n[0])}\u00a0E${n[1]}` : `Season ${snOf(t, n[0])}, Episode ${n[1]}`) : nx && nextOn(t.info) >= today() ? `${small.matches && t.info.us ? '' : 'New '}${day(nextOn(t.info))}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : rests(t) ? 'Watched' : undefined; };
+      const sub = (t) => { if (s.wl !== 'todo') return t.year || 'Watched'; const n = waits(t) ? null : nextUp(t), nx = t.info?.nx; return n ? (small.matches ? `S${snOf(t, n[0])}\u00a0E${n[1]}` : `Season ${snOf(t, n[0])}, Episode ${n[1]}`) : nx && nextOn(t.info) >= today() ? `${small.matches && t.info.us ? '' : 'New '}${day(nextOn(t.info))}${t.info.us ? ' (US)' : ''}` : t.soon ? day(t.soon) : rests(t) ? 'Watched' : undefined; };
       if (l.length && s.wl === 'todo' && !small.matches) return queue(l.map(({ t }) => t), sub);
-      const grid = (v) => `<div class="grid">${v.map(({ t }) => cardOf(t, { sub: sub(t), mine: s.wl === 'seen' ? st.rates.get(t.k) : 0 })).join('')}</div>`, of = s.wl !== 'todo' ? [] : [['Up Next', (t) => !waits(t) && !rests(t)], ['Coming Soon', (t) => waits(t) && !rests(t)], [SEEN, rests]].map(([h, f]) => [h, l.filter(({ t }) => f(t))]).filter((x) => x[1].length);   // (on phones: the same three as on computers, in posters)
-      return `<main class="page" data-k="wl">${listHead()}${s.wl === 'todo' ? catchUps() : ''}${of.length ? of.map(([h, v]) => `<section data-k="w-${h[0]}"><div class="hd"><h2>${h}</h2></div>${grid(v)}</section>`).join('') : l.length ? grid(l) : all.length ? noneFit(`Nothing here fits ${inWay()}.`) : st.account.stale && st.get('tenner-owed') !== '0' ? none('Your Watchlist Hasn’t Loaded', 'We couldn’t reach your account just now. Check your connection, and we’ll keep trying.', btn('resync', 'Try Again'), 1) : none('No Titles', s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
+      const grid = (v) => `<div class="grid">${v.map(({ t }) => cardOf(t, { sub: sub(t), mine: s.wl !== 'todo' ? st.rates.get(t.k) : 0 })).join('')}</div>`, of = s.wl !== 'todo' ? [] : [['Up Next', (t) => !waits(t) && !rests(t)], ['Coming Soon', (t) => waits(t) && !rests(t)], [SEEN, rests]].map(([h, f]) => [h, l.filter(({ t }) => f(t))]).filter((x) => x[1].length);   // (on phones: the same three as on computers, in posters)
+      return `<main class="page" data-k="wl">${listHead()}${s.wl === 'todo' ? catchUps() : ''}${of.length ? of.map(([h, v]) => `<section data-k="w-${h[0]}"><div class="hd"><h2>${h}</h2></div>${grid(v)}</section>`).join('') : l.length ? grid(l) : all.length ? noneFit(`Nothing here fits ${inWay()}.`) : st.account.stale && st.get('tenner-owed') !== '0' ? none('Your Watchlist Hasn’t Loaded', 'We couldn’t reach your account just now. Check your connection, and we’ll keep trying.', btn('resync', 'Try Again'), 1) : none(s.wl === 'rated' ? 'Nothing Rated Yet' : 'No Titles', s.wl === 'rated' ? 'Mark a title as watched, give it up to five stars, and it’s kept here.' : s.wl === 'seen' ? 'Mark a title as watched and it moves here.' : 'Add a title and it waits for you here.', `<a class="btn pri" href="#browse" ${act('go', '#browse')}>Browse</a>`)}</main>`;
     },
     christmas() {
       const y = today().slice(0, 4), d = dayN(), doors = st.obj(`tenner-advent-${y}`).doors || {};

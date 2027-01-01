@@ -63,11 +63,11 @@
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner Beta</a>';
   // the bell (bell.js), for everybody
   const bell = (l = window.tnFrame.bells?.()) => { return l ? `<button type="button" class="btn sq" data-bell aria-haspopup="dialog" aria-expanded="false" aria-label="${l}" title="Notifications">${I.bell}</button>` : ''; };
-  // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
+  // your account, at the top right beside the bell on every page: Sign In, then your picture, which opens the panel below (small: in the phone's header)
+  const face = (u, c) => /^https:|^data:image/.test(u.picture || '') ? `<img class="av ${c}" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av ${c}" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...String(u.name || 'Account').trim()][0]?.toUpperCase() || '?')}</span>`;
   const me = (small, now) => {
-    const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? `${bell()}<a class="btn in-now" href="account.html?in">Sign In</a>` : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
-    const name = String(u.name || 'Account'), face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...name.trim()][0]?.toUpperCase() || '?')}</span>`;
-    return small ? `${bell()}<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a><button type="button" class="sign-in out" data-out>${I.out}Sign Out</button>`;
+    const u = window.tnStore?.account.user(), b = small ? bell() : ''; if (!u) return now === 'account' ? '' : `${b}<a class="btn pri in-now" href="account.html?in">Sign In</a>`;
+    return `${b}<button type="button" class="btn sq" data-me aria-haspopup="dialog" aria-expanded="false" aria-label="Your account" title="Your Account">${face(u, 'who')}</button>`;
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
   const wall = (l) => { const n = Math.ceil(l.length / 2), row = (x) => x.length > 5 ? `<div>${[...x, ...x, ...x, ...x].map((p) => `<img src="https://image.tmdb.org/t/p/w342${esc(p)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''; return `<div class="wall" aria-hidden="true">${row(l.slice(0, n))}${row(l.slice(n))}</div>`; };
@@ -78,7 +78,7 @@
   };
   const family = () => { const on = window.tnStore?.get('tenner-lock') === '1'; return `<button type="button" class="fam-m" role="switch" aria-checked="${on}" data-a="lock" data-v="" aria-describedby="fam-tip">${I.family}<span>Family Mode</span><span class="sw"></span></button>`; };
   const INSTA = 'https://www.instagram.com/tenner.stream/';   // Tenner's own account
-  const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}<a href="about.html"${/^(about|contact)$/.test(now) ? ' aria-current="page"' : ''}>${I.about}About</a><a href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>${family()}`;
+  const foot = (now) => `${link('settings', 'Settings', now)}<a href="about.html"${/^(about|contact)$/.test(now) ? ' aria-current="page"' : ''}>${I.about}About</a><a href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>${family()}`;
   const nav = (now) => { const c = count(); return menu().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join(''); };
   // the buttons at the end of a named line say what they're for: Remove isn't enough when it's one of three. n is the line's name, b its buttons
   const named = (n, b) => b.replace(/>([^<>]+)<\/button>/g, (m, l) => { const w = l.replace('…', ''); n = n.replace(/<[^>]*>/g, ''); return ` aria-label="${n.toLowerCase().startsWith(w.toLowerCase()) ? n : `${w}: ${n}`}"${m}`; });
@@ -145,8 +145,12 @@
     const g = tap; tap = null; if (!g || !e.isTrusted || !e.detail) return;   // a mouse, a key, or our own code
     if (g.no || g.what !== what(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } else opened = { t: Date.now(), from: location.href, x: g.x, y: g.y, what: g.what };
   }, true);
-  // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
-  addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
+  // Sign Out, on every page: it asks first. Your Watchlist and the rest go with you (leave() in store.js)
+  addEventListener('click', (e) => {
+    const u = e.target.closest?.('[data-out]') && window.tnStore.account.user(); if (!u) return;
+    const [d, shut] = window.tnFrame.note(`${face(u, 'big')}<h2 id="noteH">Sign Out of Tenner?</h2><p class="dim" id="noteP">Everything’s saved to your account, ready for when you’re back.</p><div class="both"><button type="button" class="btn" data-p="stay">Stay</button><button type="button" class="btn pri" data-p="go">Sign Out</button></div>`);
+    d.classList.add('outs'); d.setAttribute('aria-describedby', 'noteP'); d.addEventListener('click', (x) => { const b = x.target.closest('[data-p]'); if (!b) return; shut(); if (b.dataset.p === 'go') window.tnStore.account.leave(); });
+  });
   // the picture behind a computer's frosted sidebar: the splash on Home now, and every other page keeps the last one
   let want = '';
   const wash = window.tnFrame.wash = (p) => {
@@ -314,6 +318,31 @@
     const off = () => { clearTimeout(t); if (tip.matches('[style]')) { tip.hidePopover?.(); tip.removeAttribute('style'); } }, on = (b, wait) => { clearTimeout(t); t = setTimeout(() => { if (!b.isConnected || tip.matches('[style]') || !tip.showPopover) return; tip.showPopover(); const w = b.querySelector('span').getBoundingClientRect(), r = b.getBoundingClientRect(), slim = r.width < 100; tip.style.cssText = slim ? `left:${r.right + 12}px;top:${r.top + (r.height - tip.offsetHeight) / 2}px` : `left:${w.left + (w.width - tip.offsetWidth) / 2}px;top:${r.top - tip.offsetHeight - 6}px`; }, wait); };
     app.addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest('.fam-m'); if (b) { if (!b.contains(e.relatedTarget)) on(b, 250); } else off(); });
     app.addEventListener('focusin', (e) => { if (e.target.matches('.fam-m:focus-visible')) on(e.target, 0); }); app.addEventListener('focusout', off); addEventListener('keydown', (e) => { if (e.key === 'Escape') off(); }); addEventListener('resize', off); app.addEventListener('pointerleave', off); }
+  // your picture's panel: a card made of your own Watchlist's posters, then your pages and Sign Out. It grows out of the picture, as the notifications do from the bell
+  if (window.tnStore && !app.classList.contains('staff')) {
+    const st = window.tnStore, wide = document.createElement('div'), box = document.createElement('div'), many = (n) => n.toLocaleString('en-GB'), on = document.body.dataset.page;
+    wide.className = 'me-d'; app.querySelector('.pane').prepend(wide); box.className = 'me-p'; box.setAttribute('popover', 'auto'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Your account'); box.tabIndex = -1; app.append(box);
+    const art = () => locked() ? [] : [...new Set([...st.saved.due(), ...st.seen.list()].map((x) => /\/[\w-]+\.(?:jpg|png|webp)$/.exec(x.poster || '')?.[0]).filter(Boolean))].slice(0, 5).map((p) => `https://image.tmdb.org/t/p/w185${p}`);
+    const fill = (u) => {
+      const pics = art(), n = count(), kept = Object.values(st.rates.map()).filter((v) => v?.[0]).length, row = (to, icon, h, c) => `<a href="${to}"${to[0] === '.' ? ` data-a="go" data-v="${to.slice(2)}"` : ''}>${icon}${h}${c && !locked() ? `<span class="ct">${many(c)}</span>` : ''}</a>`;
+      box.innerHTML = `<div class="me-c${pics.length > 2 ? ' pics' : ''}">${pics.length > 2 ? `<div aria-hidden="true">${pics.map((p) => `<img src="${p}" alt="">`).join('')}</div>` : ''}${face(u, 'big')}<p><b>${esc(u.name || 'Your Account')}</b><span>${locked() ? 'Family Mode is on' : `${many(n)} saved, ${many(st.seen.list().length)} watched`}</span></p></div>
+<nav class="nav" aria-label="Your account">${row('account.html', I.user, 'My Account')}${row('./#watchlist', I.watchlist, 'Watchlist', n)}${row('./#watchlist/rated', I.star, 'Your Ratings', kept)}${row('./#settings', I.gear, 'Settings')}<hr><button type="button" class="out" data-out>${I.out}Sign Out</button></nav>`;
+    };
+    const draw = () => { if (box.matches(':popover-open')) box.hidePopover(); wide.innerHTML = me(0, on); app.classList.toggle('guest', !st.account.user()); };
+    draw(); addEventListener('tn:account', draw);
+    const up = () => box.matches(':popover-open'); let shutAt = 0;
+    box.addEventListener('toggle', (e) => { app.querySelectorAll('[data-me]').forEach((b) => b.setAttribute('aria-expanded', e.newState === 'open')); if (e.newState === 'closed') shutAt = performance.now(); });
+    app.addEventListener('pointerover', (e) => { if (e.target.closest('[data-me]')) art().forEach((p) => { new Image().src = p; }); });   // its posters are on their way before it's pressed
+    app.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-me]'); if (b) b.dataset.was = up() ? '1' : ''; }, true);
+    app.addEventListener('click', (e) => {
+      if (e.target.closest('.me-p :is(a,button)')) { box.hidePopover(); return; }
+      const b = e.target.closest('[data-me]'), u = b && st.account.user(); if (!u) return; const was = b.dataset.was === '1'; b.dataset.was = '';
+      if (was || up() || performance.now() - shutAt < 60) { if (up()) box.hidePopover(); return; }
+      const r = b.getBoundingClientRect(), right = Math.max(8, innerWidth - r.right); app.querySelector('.fall')?.remove(); fill(u); box.style.cssText = `--my:${Math.round(r.bottom + 8)}px;--mx:${Math.round(right)}px;--mo:${Math.round(innerWidth - right - r.left - r.width / 2)}px`; box.showPopover(); box.focus({ preventScroll: true });
+    });
+    document.addEventListener('pointerdown', (e) => { if (up() && !box.contains(e.target) && !e.target.closest('[data-me]')) box.hidePopover(); }, true);   // (iPhones before iOS 18.3 leave it open)
+    addEventListener('resize', () => { if (up()) box.hidePopover(); });
+  }
   if (!('page' in document.body.dataset)) return;
   // a picture that won't load leaves a space, never the browser's torn one (tenner.js does the same)
   addEventListener('error', (e) => { const i = e.target; if (i.nodeName === 'IMG' && !i.src.startsWith('data:')) i.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='; }, true);
@@ -321,7 +350,7 @@
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
-  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelectorAll('.mob>:is([href^=account],[data-bell])').forEach((x) => x.remove()); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
+  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelectorAll('.mob>:is([href^=account],[data-me],[data-bell])').forEach((x) => x.remove()); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A page with titles on it, and nothing you could be typing, is drawn again without what it hides
   const shows = /^(list|about|settings)$/.test(page);
   app.addEventListener('click', (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (shows) location.reload(); });
