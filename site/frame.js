@@ -65,7 +65,7 @@
   const face = (u, c) => /^https:|^data:image/.test(u.picture || '') ? `<img class="av ${c}" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av ${c}" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...String(u.name || 'Account').trim()][0]?.toUpperCase() || '?')}</span>`;
   const me = (small, now) => {
     const u = window.tnStore?.account.user(), b = small ? bell() : ''; if (!u) return now === 'account' ? '' : `${b}<a class="btn pri in-now" href="account.html?in">Sign In</a>`;
-    return `${b}<button type="button" class="btn sq" data-me aria-haspopup="dialog" aria-expanded="false" aria-label="Your account" title="Your Account">${face(u, 'who')}</button>`;
+    return `${b}<button type="button" class="btn sq" data-me aria-haspopup="dialog" aria-expanded="false" aria-label="Your account" title="Your Account">${I.user}</button>`;
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
   const wall = (l) => { const n = Math.ceil(l.length / 2), row = (x) => x.length > 5 ? `<div>${[...x, ...x, ...x, ...x].map((p) => `<img src="https://image.tmdb.org/t/p/w342${esc(p)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''; return `<div class="wall" aria-hidden="true">${row(l.slice(0, n))}${row(l.slice(n))}</div>`; };
@@ -88,7 +88,21 @@
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i class="hw">${x}</i>`).join('')}</span></span>`;
   // what's in a panel arrives a moment after it, one after another from the top, on a spring
   const GLIDE = CSS.supports('transition-timing-function', 'linear(0,1)') ? 'linear(0,.23 9%,.62 20%,.88 30%,1.01 41%,1.035 52%,1.02 68%,1)' : 'cubic-bezier(.3,1.25,.4,1)';
-  const flow = (l) => { if (still()) return; [...l].slice(0, 12).forEach((e, i) => { e.animate([{ opacity: 0, transform: 'translateY(-14px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60 + i * 32, easing: GLIDE, fill: 'backwards' }); const p = e.querySelector('.pc'); if (p) p.animate([{ transform: 'scale(.6)' }, { transform: 'none' }], { duration: 700, delay: 110 + i * 32, easing: GLIDE, fill: 'backwards' }); }); };
+  const flow = (l) => { if (still()) return; const low = innerWidth < 761;   /* (a sheet comes up, so what's in it does too) */ [...l].slice(0, 12).forEach((e, i) => { e.animate([{ opacity: 0, transform: `translateY(${low ? 22 : -14}px) scale(.97)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60 + i * 32, easing: GLIDE, fill: 'backwards' }); const p = e.querySelector('.pc'); if (p) p.animate([{ transform: 'scale(.6)' }, { transform: 'none' }], { duration: 700, delay: 110 + i * 32, easing: GLIDE, fill: 'backwards' }); }); };
+  // a panel that's a sheet on phones: dragged down by its top it follows the finger, and shuts if it's thrown or pulled far enough. A tap beside it only shuts it
+  const sheet = (box, top) => {
+    let g = null, ate = 0, shut = -1e4; const low = () => innerWidth < 761, open = () => box.matches(':popover-open');
+    box.addEventListener('pointerdown', (e) => { g = low() && e.isPrimary && e.target.closest(top) && !e.target.closest('button,a') ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, d: 0 } : null; });
+    box.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id) return; const dy = e.clientY - g.y;
+      if (!g.on) { if (Math.abs(e.clientX - g.x) > 10 || dy < -10) { g = null; return; } if (dy < 5) return; g.on = true; g.from = new DOMMatrix(getComputedStyle(box).transform).m42; box.style.transition = 'none'; try { box.setPointerCapture(g.id); } catch { /* already lifted */ } }
+      const ms = Math.max(1, e.timeStamp - (g.at || g.t)); g.v = (g.v || 0) * .4 + (dy - (g.last || 0)) / ms * .6; g.last = dy; g.at = e.timeStamp; g.d = Math.max(0, g.from + dy); box.style.transform = `translateY(${g.d}px)`;
+    });
+    const lift = (e) => { const w = g; if (!w || e.pointerId !== w.id) return; g = null; if (!w.on) return; box.style.transition = box.style.transform = ''; const v = e.timeStamp - w.at > 90 ? 0 : w.v; if (e.type === 'pointerup' && (v > .5 || (w.last > 110 && v > -.3)) && open()) box.hidePopover(); };
+    box.addEventListener('pointerup', lift); box.addEventListener('pointercancel', lift); box.addEventListener('toggle', (e) => { if (e.newState === 'closed') { g = null; shut = performance.now(); box.style.transition = box.style.transform = ''; } });
+    addEventListener('pointerdown', (e) => { ate = low() && !box.contains(e.target) && (open() || (performance.now() - shut < 400 && !e.target.closest('[data-bell],[data-me]'))) ? e.timeStamp : 0; }, true);
+    addEventListener('click', (e) => { if (ate && e.detail && e.timeStamp - ate < 900) { e.preventDefault(); e.stopPropagation(); } ate = 0; }, true);
+  };
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}<span>Back</span></button>`;
   const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   // the phone's bar is icons alone. The name's still there for VoiceOver
@@ -119,7 +133,7 @@
     const on = (d.services || []).map(only), all = (k) => [...new Map([only(d.overall), ...on].flatMap((x) => x[k]).map((x) => [x.id, x])).values()];   // (few of the ten are: each service's own fill it up)
     return { ...d, first: d.overall?.tv?.[0], overall: { tv: all('tv'), movie: all('movie') }, services: on };
   }
-  window.tnFrame = { flow, back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, tally, named, still, aboutPics, alike, charts };
+  window.tnFrame = { flow, sheet, back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -146,7 +160,7 @@
   let first = null, face1 = ''; const ctl = 'button,a,summary,label,input,select,textarea';
   addEventListener('click', (e) => {
     if (!e.isTrusted) return; const b = e.target.closest?.(ctl) || null; if (e.detail < 2) { first = b; face1 = b?.innerHTML; return; }
-    if (b && (b !== first || b.innerHTML !== face1)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    if (b && !b.matches('[data-do=step]') && (b !== first || b.innerHTML !== face1)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   addEventListener('click', (e) => {
     const g = tap; tap = null; if (!g || !e.isTrusted || !e.detail) return;   // a mouse, a key, or our own code
@@ -341,20 +355,21 @@
     const fill = (u) => {
       const pics = art(), n = count(), row = (to, icon, h, c) => `<a href="${to}"${to[0] === '.' ? ` data-a="go" data-v="${to.slice(2)}"${!on && location.hash === to.slice(2) ? ' aria-current="page"' : ''}` : ''}>${icon}${h}${c && !locked() ? `<span class="ct">${many(c)}</span>` : ''}</a>`;
       box.innerHTML = `<div class="me-c${pics.length > 2 ? ' pics' : ''}">${pics.length > 2 ? `<div aria-hidden="true">${pics.map((p) => `<img src="${p}" alt="">`).join('')}</div>` : ''}${face(u, 'big')}<p><b>${esc(u.name || 'Your Account')}</b><span>${locked() ? 'Family Mode is on' : `${many(n)} saved, ${many(st.seen.list().length)} watched`}</span></p></div>
-<nav class="nav" aria-label="Your account">${row('account.html', I.user, 'My Account')}${row('./#calendar', I.calendar, 'Calendar')}${row('./#collections', I.collections, 'Collections')}${row('./#watchlist', I.watchlist, 'Watchlist', n)}<hr><button type="button" class="out" data-out>${I.out}Sign Out</button></nav>`;
+<button type="button" class="btn sq bl-q0" aria-label="Close" title="Close">${I.x}</button><nav class="nav" aria-label="Your account">${row('account.html', I.user, 'My Account')}${row('./#calendar', I.calendar, 'Calendar')}${row('./#collections', I.collections, 'Collections')}${row('./#watchlist', I.watchlist, 'Watchlist', n)}<hr><button type="button" class="out" data-out>${I.out}Sign Out</button></nav>`;
     };
-    const draw = () => { if (box.matches(':popover-open')) box.hidePopover(); wide.innerHTML = me(0, on); app.classList.toggle('guest', !st.account.user()); };
+    const up = () => !!box.showPopover && box.matches(':popover-open'), draw = () => { if (up()) box.hidePopover(); wide.innerHTML = me(0, on); app.classList.toggle('guest', !st.account.user()); };
     draw(); addEventListener('tn:account', draw);
-    const up = () => box.matches(':popover-open'); let shutAt = 0;
+    let shutAt = 0; if (box.showPopover) sheet(box, '.me-c');
     box.addEventListener('toggle', (e) => { app.querySelectorAll('[data-me]').forEach((b) => b.setAttribute('aria-expanded', e.newState === 'open')); if (e.newState === 'closed') shutAt = performance.now(); else flow(box.querySelectorAll('.me-c,.nav>:is(a,button)')); });
     app.addEventListener('pointerover', (e) => { if (e.target.closest('[data-me]')) art().forEach((p) => { new Image().src = p; }); });   // its posters are on their way before it's pressed
     app.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-me]'); if (b) b.dataset.was = up() ? '1' : ''; }, true);
     app.addEventListener('click', (e) => {
       if (e.target.closest('.me-p :is(a,button)')) { box.hidePopover(); return; }
-      const b = e.target.closest('[data-me]'), u = b && st.account.user(); if (!u) return; const was = b.dataset.was === '1'; b.dataset.was = '';
+      const b = e.target.closest('[data-me]'), u = b && st.account.user(); if (!u) return; if (!box.showPopover) { location.href = 'account.html'; return; }   /* (an iPhone from before iOS 17 has no panels) */ const was = b.dataset.was === '1'; b.dataset.was = '';
       if (was || up() || performance.now() - shutAt < 60) { if (up()) box.hidePopover(); return; }
       const r = b.getBoundingClientRect(), right = innerWidth < 761 ? 8 : innerWidth - r.right; app.querySelector('.fall')?.remove(); fill(u); box.style.cssText = `--my:${Math.round(r.bottom + 8)}px;--mx:${Math.round(right)}px;--mo:${Math.round(innerWidth - right - r.left - r.width / 2)}px`; box.showPopover(); box.focus({ preventScroll: true });
     });
+    app.addEventListener('focusin', (e) => { if (up() && !box.contains(e.target) && !e.target.closest('[data-me]')) box.hidePopover(); });   // (Tab past Sign Out)
     document.addEventListener('pointerdown', (e) => { if (up() && !box.contains(e.target) && !e.target.closest('[data-me]')) box.hidePopover(); }, true);   // (iPhones before iOS 18.3 leave it open)
     addEventListener('resize', () => { if (up()) box.hidePopover(); });
   }

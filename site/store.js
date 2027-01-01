@@ -146,7 +146,7 @@
           const done = (async () => { await busy; for (let i = 0; i < 3 && owed; i++) await account.sync(); return !owed; })();   // (again if something changed on the way)
           if (!await Promise.race([done, new Promise((r) => setTimeout(r, 6000))]) && get(SES) && !confirm('Your latest changes haven’t reached your account. If you sign out now, they’ll be lost. Sign out anyway?')) return false;
         }
-        if (get(SES)) { fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` } }).catch(() => {}); account.forget(); }
+        if (get(SES)) { fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` } }).catch(() => {}); account.forget(); } try { sessionStorage.removeItem('tenner-draft'); } catch { /* storage blocked */ }
         say('tn:out'); return true;
       })().finally(() => { leaving = null; });
     },
@@ -172,7 +172,7 @@
     },
     wipe() {
       clearTimeout(timer);
-      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-rates', 'tenner-others', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-alike', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes', 'tenner-before-all', 'tenner-place', 'tenner-bell', 'tenner-tonight', 'tenner-behind', 'tenner-part'].forEach((k) => put(k, null));
+      ['tenner-watchlist', 'tenner-progress', 'tenner-services', 'tenner-stars', 'tenner-rates', 'tenner-others', 'tenner-swipes', 'tenner-sync', 'tenner-settings', 'tenner-recent-finds', 'tenner-like-cache', 'tenner-featured', 'tenner-alike', 'tenner-tips', 'tenner-seen', 'tenner-hidden', 'tenner-notes', 'tenner-before-all', 'tenner-place', 'tenner-bell', 'tenner-tonight', 'tenner-behind', 'tenner-part', 'tenner-kind'].forEach((k) => put(k, null));
       if (get('tenner-told')) { const t = obj('tenner-told'); for (const n of ['seen', 'off']) t[n] = (Array.isArray(t[n]) ? t[n] : []).filter((x) => /^n-/.test(x)); put('tenner-told', JSON.stringify(t)); }   // (what's been read of Tenner's own news stays: the rest was yours)
       KINDS.forEach(say);
     },
@@ -249,9 +249,9 @@
   if (get(SES)) setTimeout(account.sync, 600);
   // an account locked or unlocked while a page is open: asked when you come back to it, and every five minutes while you're there
   let asked = Date.now(), used = asked; const check = (gap = 8e3) => { if (document.hidden || !get(SES) || Date.now() - asked < gap) return; asked = Date.now(); account.sync(); }; account.fresh = () => check();   // (and what your other devices have changed comes with it, so this one can't put it back)
-  // a page left open beside another device keeps up with it, every half a minute or so; one nobody's touched for a quarter of an hour, every five minutes
+  // a page left open beside another device keeps up with it, every couple of minutes; one nobody's touched for a quarter of an hour, every five minutes
   document.addEventListener('visibilitychange', () => { used = Date.now(); check(); }); addEventListener('pageshow', (e) => { if (e.persisted) check(); }); for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { const idle = Date.now() - used > 3e4; used = Date.now(); if (idle) check(); }, { passive: true, capture: true });
-  setInterval(() => check(Date.now() - used < 9e5 ? 25e3 : 3e5), 3e4);
+  setInterval(() => check(Date.now() - used < 9e5 ? 115e3 : 3e5), 3e4);
   // another window changed something
   addEventListener('storage', (e) => {
     const n = { 'tenner-watchlist': 'tn:saved', 'tenner-progress': 'tn:saved', 'tenner-stars': 'tn:saved', 'tenner-rates': 'tn:marks', 'tenner-swipes': 'tn:swiped', 'tenner-services': 'tn:mine', 'tenner-settings': 'tn:prefs', 'tenner-seen': 'tn:marks', 'tenner-hidden': 'tn:marks', 'tenner-notes': 'tn:marks', 'tenner-session': 'tn:account', 'tenner-held': 'tn:locked', 'tenner-account': 'tn:account' }[e.key];

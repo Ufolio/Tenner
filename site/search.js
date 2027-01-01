@@ -121,6 +121,7 @@
   const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0]; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], mine.length && k && !mine.includes(k) ? 'not on your services' : t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : ''); };
   const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' || st.prefs.get().no18 ? p.dept : p.known?.[0] || p.dept || '');
   const set = (c) => tile(`set-${c.id}`, `#collection/${c.id}`, art(c.pic, 'w780'), c.name, `${c.n} title${c.n === 1 ? '' : 's'}`);
+  const found = new Map();   // what each word found, so deleting a letter doesn't go through every title again
   function look() {   // [the buttons, the tiles for the one that's on, a note when there are none]
     let words = aka(q.trim()), now = fold(words) || words.toLowerCase();
     if (!now) {
@@ -129,7 +130,7 @@
       return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && !src.tabs().some((x) => x[2].some(Boolean)) };   // (with Family Mode on, there may be plenty and none of it shown)
     }
     src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come, or it now means something else: seve, seven, 7)
-    if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n, words]; near = sift(was && had === n && !ending(now).name && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); }
+    if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n, words]; if (had !== n || found.size > 40) found.clear(); let l = found.get(now); if (!l) { l = sift(was && had === n && !ending(now).name && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); found.set(now, l); } near = l; }
     if (!near.length && core(words) !== words) { nearFor[2] = core(words); near = sift(src.titles(), fold(nearFor[2]) || nearFor[2].toLowerCase()); }
     if (nearFor[2] !== words && core(words) === nearFor[2]) { words = nearFor[2]; now = fold(words) || words.toLowerCase(); }
     let l = near.filter(src.ok), people = [], busy = now.length > 1, failed = false;

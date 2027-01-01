@@ -77,7 +77,7 @@ let put1 = 0, back = 0, unsaid = 0;
 // one nobody could be asked about stays as it was last time
 const oldAt = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), i])), order = [...all.values()].map((x) => x.p).sort((a, b) => b - a);
 const stay = (k) => { unsaid++; const i = oldAt.get(k), s = before.get(k), x = all.get(k); if (!s) return; if (x) { x.s |= s; return; }
-  all.set(k, { k, n: old.n[i], o: 'en', d: old.d[i], r: old.r[i], v: old.v[i], p: order[Math.min(i, order.length - 1)] || 0, i: `/${old.i[i]}.jpg`, g: [...String(old.g[i])].map((c) => old.gi[parseInt(c, 36)]), s, c: '', m: 0, b: (hourly[k]?.bd || '').slice(1).replace(/\.jpg$/, '') }); };
+  all.set(k, { k, n: old.n[i], o: old.lk?.[parseInt(old.o?.[i], 36)] || 'en', d: old.d[i], r: old.r[i], v: old.v[i], p: order[Math.min(i, order.length - 1)] || 0, i: `/${old.i[i]}.jpg`, g: [...String(old.g[i])].map((c) => old.gi[parseInt(c, 36)]), s, c: '', m: 0, b: (hourly[k]?.bd || '').slice(1).replace(/\.jpg$/, '') }); };
 await pool(doubt.map((k) => async () => {
   if (secs() > 150) return stay(k);
   const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: 'watch/providers' }).catch((e) => { if (!e.said) stay(k); return null; });
@@ -154,7 +154,10 @@ const pack = (l) => ({ generatedAt: new Date().toISOString(), gi, sk: SERVICES.m
   t: l.map((x) => (x.k[0] === 't' ? -1 : 1) * x.k.slice(1)), n: l.map((x) => x.n), d: l.map((x) => x.d), r: l.map((x) => x.r), v: l.map((x) => x.v), m: l.map((x) => x.m),
   i: l.map((x) => x.i.slice(1).replace(/\.jpg$/, '')), g: l.map((x) => x.g.slice(0, 4).map((g) => ABC[gi.indexOf(g)]).join('')), s: l.map((x) => x.s), c: l.map((x) => ck.indexOf(x.c)) });
 await mkdir(OUT, { recursive: true });
-await writeFile(new URL('all.json', OUT), JSON.stringify({ ...pack(l), pi: SERVICES.map((s) => [...ids[s.key]]) }));   // pi: TMDB's numbers for each service, so one it has just gained isn't taken for a hundred arrivals
+// the language each was made in, a letter a title: the 35 commonest here, and 0 for the rest
+const said = new Map(); for (const x of l) if (x.o) said.set(x.o, (said.get(x.o) || 0) + 1);
+const lk = ['', ...[...said].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, ABC.length - 1).map(([o]) => o)];
+await writeFile(new URL('all.json', OUT), JSON.stringify({ ...pack(l), lk, o: l.map((x) => ABC[lk.indexOf(x.o)] || '0').join(''), pi: SERVICES.map((s) => [...ids[s.key]]) }));   // pi: TMDB's numbers for each service, so one it has just gained isn't taken for a hundred arrivals
 
 // today's picks: 14 for each service from the best 150 that qualify, shuffled by the date, taking turns so every service has some near the front
 const mix = (x) => Math.imul(+x.k.slice(1) ^ today * 7919, 2654435761) >>> 0, score = (x) => (x.r * x.v + 63 * 300) / (x.v + 300), ymd = (days) => +new Date(Date.now() - days * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
