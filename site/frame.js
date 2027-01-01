@@ -324,9 +324,9 @@
     wide.className = 'me-d'; app.querySelector('.pane').prepend(wide); box.className = 'me-p'; box.setAttribute('popover', 'auto'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Your account'); box.tabIndex = -1; app.append(box);
     const art = () => locked() ? [] : [...new Set([...st.saved.due(), ...st.seen.list()].map((x) => /\/[\w-]+\.(?:jpg|png|webp)$/.exec(x.poster || '')?.[0]).filter(Boolean))].slice(0, 5).map((p) => `https://image.tmdb.org/t/p/w185${p}`);
     const fill = (u) => {
-      const pics = art(), n = count(), kept = Object.values(st.rates.map()).filter((v) => v?.[0]).length, row = (to, icon, h, c) => `<a href="${to}"${to[0] === '.' ? ` data-a="go" data-v="${to.slice(2)}"` : ''}>${icon}${h}${c && !locked() ? `<span class="ct">${many(c)}</span>` : ''}</a>`;
+      const pics = art(), n = count(), row = (to, icon, h, c) => `<a href="${to}"${to[0] === '.' ? ` data-a="go" data-v="${to.slice(2)}"` : ''}>${icon}${h}${c && !locked() ? `<span class="ct">${many(c)}</span>` : ''}</a>`;
       box.innerHTML = `<div class="me-c${pics.length > 2 ? ' pics' : ''}">${pics.length > 2 ? `<div aria-hidden="true">${pics.map((p) => `<img src="${p}" alt="">`).join('')}</div>` : ''}${face(u, 'big')}<p><b>${esc(u.name || 'Your Account')}</b><span>${locked() ? 'Family Mode is on' : `${many(n)} saved, ${many(st.seen.list().length)} watched`}</span></p></div>
-<nav class="nav" aria-label="Your account">${row('account.html', I.user, 'My Account')}${row('./#watchlist', I.watchlist, 'Watchlist', n)}${row('./#watchlist/rated', I.star, 'Your Ratings', kept)}${row('./#settings', I.gear, 'Settings')}<hr><button type="button" class="out" data-out>${I.out}Sign Out</button></nav>`;
+<nav class="nav" aria-label="Your account">${row('account.html', I.user, 'My Account')}${row('./#watchlist', I.watchlist, 'Watchlist and Ratings', n)}${row('./#settings', I.gear, 'Settings')}<hr><button type="button" class="out" data-out>${I.out}Sign Out</button></nav>`;
     };
     const draw = () => { if (box.matches(':popover-open')) box.hidePopover(); wide.innerHTML = me(0, on); app.classList.toggle('guest', !st.account.user()); };
     draw(); addEventListener('tn:account', draw);
@@ -338,7 +338,7 @@
       if (e.target.closest('.me-p :is(a,button)')) { box.hidePopover(); return; }
       const b = e.target.closest('[data-me]'), u = b && st.account.user(); if (!u) return; const was = b.dataset.was === '1'; b.dataset.was = '';
       if (was || up() || performance.now() - shutAt < 60) { if (up()) box.hidePopover(); return; }
-      const r = b.getBoundingClientRect(), right = Math.max(8, innerWidth - r.right); app.querySelector('.fall')?.remove(); fill(u); box.style.cssText = `--my:${Math.round(r.bottom + 8)}px;--mx:${Math.round(right)}px;--mo:${Math.round(innerWidth - right - r.left - r.width / 2)}px`; box.showPopover(); box.focus({ preventScroll: true });
+      const r = b.getBoundingClientRect(), right = innerWidth < 761 ? 8 : innerWidth - r.right; app.querySelector('.fall')?.remove(); fill(u); box.style.cssText = `--my:${Math.round(r.bottom + 8)}px;--mx:${Math.round(right)}px;--mo:${Math.round(innerWidth - right - r.left - r.width / 2)}px`; box.showPopover(); box.focus({ preventScroll: true });
     });
     document.addEventListener('pointerdown', (e) => { if (up() && !box.contains(e.target) && !e.target.closest('[data-me]')) box.hidePopover(); }, true);   // (iPhones before iOS 18.3 leave it open)
     addEventListener('resize', () => { if (up()) box.hidePopover(); });
