@@ -77,7 +77,7 @@ let put1 = 0, back = 0, unsaid = 0;
 // one nobody could be asked about stays as it was last time
 const oldAt = new Map((old?.t || []).map((id, i) => [(id < 0 ? 't' : 'm') + Math.abs(id), i])), order = [...all.values()].map((x) => x.p).sort((a, b) => b - a);
 const stay = (k) => { unsaid++; const i = oldAt.get(k), s = before.get(k), x = all.get(k); if (!s) return; if (x) { x.s |= s; return; }
-  all.set(k, { k, n: old.n[i], o: 'en', d: old.d[i], r: old.r[i], v: old.v[i], p: order[Math.min(i, order.length - 1)] || 0, i: `/${old.i[i]}.jpg`, g: [...String(old.g[i])].map((c) => old.gi[parseInt(c, 36)]), s, c: '', m: 0, b: (hourly[k]?.bd || '').slice(1).replace(/\.jpg$/, '') }); };
+  all.set(k, { k, n: old.n[i], o: old.lk?.[parseInt(old.o?.[i], 36)] || 'en', d: old.d[i], r: old.r[i], v: old.v[i], p: order[Math.min(i, order.length - 1)] || 0, i: `/${old.i[i]}.jpg`, g: [...String(old.g[i])].map((c) => old.gi[parseInt(c, 36)]), s, c: '', m: 0, b: (hourly[k]?.bd || '').slice(1).replace(/\.jpg$/, '') }); };
 await pool(doubt.map((k) => async () => {
   if (secs() > 150) return stay(k);
   const type = k[0] === 'm' ? 'movie' : 'tv', d = await tmdb(`/${type}/${k.slice(1)}`, { language: 'en-GB', append_to_response: 'watch/providers' }).catch((e) => { if (!e.said) stay(k); return null; });
