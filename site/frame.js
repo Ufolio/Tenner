@@ -139,6 +139,12 @@
   }, { capture: true, passive: true });
   addEventListener('pointermove', (e) => { if (tap && e.isPrimary && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap.no = true; }, { capture: true, passive: true });
   addEventListener('scroll', (e) => { const now = Date.now(); rolled = [...rolled.filter(([el, t]) => el !== e.target && now - t < 100), [e.target, now]]; }, { capture: true, passive: true });
+  // the second click of a double click is for what was there at the first: never for something that's only just come up in its place
+  let first = null, face1 = ''; const ctl = 'button,a,summary,label,input,select,textarea';
+  addEventListener('click', (e) => {
+    if (!e.isTrusted) return; const b = e.target.closest?.(ctl) || null; if (e.detail < 2) { first = b; face1 = b?.innerHTML; return; }
+    if (b && (b !== first || b.innerHTML !== face1)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   addEventListener('click', (e) => {
     const g = tap; tap = null; if (!g || !e.isTrusted || !e.detail) return;   // a mouse, a key, or our own code
     if (g.no || g.what !== what(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } else opened = { t: Date.now(), from: location.href, x: g.x, y: g.y, what: g.what };

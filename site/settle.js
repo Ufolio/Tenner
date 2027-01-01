@@ -10,11 +10,11 @@
 
   // forty-eight titles most people will know: half shows and half films, one from each series, no more than a few of a kind, and some of ours among the shows
   function known(d) {
-    const of = (type, n, ours) => {
+    const of = (type, n, ours, some) => {
       const had = new Set(), kinds = {}, out = [], take = (l, most) => { for (const x of l) { const g = x.g[0], f = x.title.toLowerCase().replace(/^the /, '').split(/[:,–]| \d| and the | vol/)[0].replace(/^(\S{6,}) .*/, '$1'); if (out.length >= most) return; if (had.has(f) || (kinds[g] || 0) > 5) continue; had.add(f); kinds[g] = (kinds[g] || 0) + 1; out.push(x); } };
-      const l = d.filter((x) => x.type === type && x.r >= 7.3 && x.g[0] !== 'Horror').sort((a, b) => b.v - a.v); take(l, n - ours); take(l.filter((x) => x.s.includes('free')), n); return out;
+      const l = d.filter((x) => x.type === type && x.r >= 7.3 && x.g[0] !== 'Horror').sort((a, b) => b.v - a.v); if (some) take(l.filter((x) => x.g.includes(some)), 5); take(l, n - ours); take(l.filter((x) => x.s.includes('free')), n); return out;
     };
-    const a = of('tv', 24, 7), b = of('movie', 24, 0), mix = a.slice(0, 17); a.slice(17).forEach((x, i) => mix.splice(2 + i * 3, 0, x)); return mix.flatMap((x, i) => [x, b[i]]).filter(Boolean);
+    const a = of('tv', 24, 7), b = of('movie', 24, 0, 'Romance').sort((a, b) => b.v - a.v), mix = a.slice(0, 17); a.slice(17).forEach((x, i) => mix.splice(2 + i * 3, 0, x)); return mix.flatMap((x, i) => [x, b[i]]).filter(Boolean);
   }
   // Family Mode and Hide 18s, as they stand now: signing in can bring them, so they're asked for again as the picker opens
   const limit = () => { try { if (localStorage.getItem('tenner-lock') === '1') return 'U PG'; } catch {} return prefs.get().no18 ? 'U PG 12A 12 15' : ''; };
@@ -125,7 +125,7 @@
   // somebody new, or an account with nothing in it yet. Resolves once they've finished (true), skipped it (false), or it couldn't be shown (null)
   const wanted = () => account.user() && !account.stale && !account.locked() && !prefs.get().settled && ![window.tnStore.saved.all(), Object.keys(stars.map()), window.tnStore.seen.list(), Object.keys(window.tnStore.progress.all())].some((l) => l.length);
   async function run(app, card) {
-    await behind(app); await load(); hang(); const was = window.tnStore.obj(PART); if (!root || $$('.jn-picks button:not([hidden])').length < 12) return null;
+    await behind(app); await load(); hang(); const was = prefs.get().settled ? {} : window.tnStore.obj(PART); if (!root || $$('.jn-picks button:not([hidden])').length < 12) return null;
     pick = [null, null, null]; have = new Set(services.get()); sort = null; step = 1; bgAt = 0;
     root.insertAdjacentHTML('beforeend', `<div class="jn-bg" aria-hidden="true"></div><div class="jn-foot"></div><header class="jn-top">${brand}<button type="button" class="btn jn-skip">Skip</button></header>
 <section class="jn-step" data-n="k" hidden><h1 tabindex="-1">What would you like to see?</h1><p class="jn-lead">Home opens on your pick. Switch any time.</p><div class="jn-svs jn-ks" role="group" aria-label="Shows or films">${[['tv', 'Shows', I.tv], ['movie', 'Films', I.film], ['', 'Both', '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6.500" width="14" height="9" rx="2"/><path d="M4 4h10M6 1.800h6"/></svg>']].map(([k, n, i]) => `<button type="button" data-sort="${k}" aria-pressed="false">${i}<span>${n}</span><i>${I.tick}</i></button>`).join('')}</div></section>
