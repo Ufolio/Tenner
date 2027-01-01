@@ -336,10 +336,9 @@ main[data-k=ton],main[data-k=deck]{overflow-x:clip}
 /* Phones: the page runs under a glass header and tab bar, and the header folds to the services as you scroll down */
 @media(max-width:760px){
 .app{--m:16px;--g:12px;--n:3;--sa:max(4px,env(safe-area-inset-top));--hd:calc(var(--sa) + 48px);--tl:max(12px,env(safe-area-inset-bottom) - 8px);--tb:calc(68px + var(--tl))}.app.tools{--hd:calc(var(--sa) + 48px)}.app.tools:not(.slimmed){--hd:calc(var(--sa) + 116px)}
-.top{transition:transform .32s cubic-bezier(.3,.8,.3,1)}.mob{padding-top:var(--sa);padding-bottom:4px}.top.slim .tool{display:none}
+.top{pointer-events:none}.top>*{pointer-events:auto}.app .top:before{bottom:auto;height:calc(var(--sa) + 48px)}.app .tool{z-index:-2;transform:translateY(var(--up,0));opacity:var(--seen,1)}.app.tools .body{scroll-padding-top:calc(var(--sa) + 56px)}.mob{padding-top:var(--sa);padding-bottom:4px}.top.slim .tool{display:none}
 .top:has(*):before{transition:opacity .25s ease}
-.mob{transition:opacity .22s ease,visibility .22s}
-.fold .top:not(.slim){transform:translateY(-44px)}.fold .top:not(.slim) .mob{opacity:0;visibility:hidden}
+.fold .tool{visibility:hidden}   /* the bar is one size on every page, 48px under the clock: the services beneath it go with the page */
 .app .body{padding-bottom:var(--tb);scroll-padding-bottom:calc(var(--tb) + 8px)}
 /* the phone's bar: a capsule of frosted glass floating over the page, its edge catching the light. The page you're on is solid, in a true circle */
 .pane>.tabs{--pill:rgba(255,255,255,.17);--accink:#fff;--dim:rgba(255,255,255,.74);position:absolute;left:0;right:0;bottom:var(--tl);z-index:5;width:calc(100% - 24px);max-width:400px;margin:0 auto;padding:5px 4px;border-radius:30px;background:var(--glass);-webkit-backdrop-filter:blur(49px) saturate(2.4) brightness(.8);backdrop-filter:blur(49px) saturate(2.4) brightness(.8);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),inset 0 1px 1px -.5px rgba(255,255,255,.34),0 8px 28px rgba(0,0,0,.36)}
@@ -416,7 +415,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 /* ---------- signing in, from every page ---------- */
 
 .app .mob .in-now{width:auto;height:36px;padding:0 12px;margin:0 8px 0 4px;font-size:14px;font-weight:600;position:relative}.app .mob .in-now:after{content:"";position:absolute;inset:-4px 0}.app .mob .who{width:30px;height:30px;font-size:14px}
-@media(max-width:380px){.app .mob .brand{font-size:0;gap:0}}@media(max-width:430px){.app .mob:has(.fam):has(.in-now) :is([href*=instagram],[href="#christmas"]){display:none}}@media(max-width:380px){.app .mob:has(.fam):has(.in-now):has(.flt-b) [data-bell]{display:none}}@media(max-width:340px){.app .mob:has(.flt-b) [href*=instagram]{display:none}}@media(max-width:360px){.mob{gap:0}.mob .fam~[href="#christmas"]{display:none}}
+@media(max-width:380px){.app .mob .brand{font-size:0;gap:0}}@media(max-width:760px){.app .mob:not(:has(.in-now)) .brand{font-size:0;gap:0}.app main[data-k=wl] .hd .r>.btn.sq{width:36px}}@media(max-width:430px){.app .mob:has(.fam):has(.in-now) :is([href*=instagram],[href="#christmas"]){display:none}}@media(max-width:380px){.app .mob:has(.fam):has(.in-now):has(.flt-b) [data-bell]{display:none}}@media(max-width:340px){.app .mob:has(.flt-b) [href*=instagram]{display:none}}@media(max-width:360px){.mob{gap:0}.mob .fam~[href="#christmas"]{display:none}}
 @media(max-width:430px){.app .mob:has(.flt-b):has(.fam,[href="#christmas"]) .brand{font-size:0;gap:0}}
 .app .sheet .sh-b>h2{margin-bottom:12px}
 /* Rows inside a box never light up when pointed at: only the switch, tick or button in them does */
@@ -671,7 +670,7 @@ dialog::backdrop{transition:opacity .3s ease}@starting-style{dialog[open]::backd
 .app .page[data-k=br]>.band,.app .page[data-k=br]>.band+.find{margin:16px 0 0}
 /* Browse's top on computers (the owner's pick): the promo over the search box on the left, every genre on the right. With no promo the box leads the genres instead; in a search the promo's a slip beside the box */
 /* Browse's picture, the same as Home's: behind the headline, melting away under the banner and the search box */
-@media(max-width:384px){.app main[data-k=wl] .hd h1+.r{margin:8px auto 0 0}}
+@media(max-width:424px){.app main[data-k=wl] .hd h1+.r{flex:1 0 100%;justify-content:space-between;margin:4px 0 8px}}
 @media(min-width:761px) and (max-width:1000px){.app .hallp .hd:has(.r){flex-wrap:wrap}.app .hallp .hd:has(.r)>h2{flex:1 0 100%}}
 /* a person: their picture in a circle over their best-known title's, and the rest of the cast along the foot */
 .whoh{position:relative}.whoh .art{height:clamp(300px,44vh,400px);margin:0 calc(var(--m)*-1);-webkit-mask-image:linear-gradient(#000 40%,rgba(0,0,0,.5) 70%,transparent);mask-image:linear-gradient(#000 40%,rgba(0,0,0,.5) 70%,transparent)}.whoh .art img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
@@ -1066,3 +1065,8 @@ transform:scale(.06);opacity:0;transform-origin:calc(100% - var(--mo,16px)) -24p
 .app .svs{margin-left:-1px}.app .vids button{border-radius:var(--rp)}.box>.li:last-child:not(:has(.btn,.in,.sw,.pop)){margin-bottom:-8px}@media(max-width:384px){.app .togo b{font-size:72px}}@media(max-width:760px){.app .wop .acts>.btn.pri{height:36px}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.app.app :is(.bells,.fall,.me-p){background:var(--menu);-webkit-backdrop-filter:none;backdrop-filter:none}}
 .app .bells{--accink:#9fd0ff}.app .me-p{--red:#ff9a94}
+/* Browse on phones (the owner's): its name, how many, Collections and the buttons stay put, and only the titles scroll, melting into the black as they pass under */
+@media(max-width:760px){.app.browsing .page>.hd{align-items:baseline;margin:0;padding:12px 0;flex-wrap:nowrap}.browsing .hall-n{display:block;min-width:0}.app.browsing .hall-n.lg{zoom:1}.app.browsing .hall-n.lg h1{font-size:min(22px,5.4vw)}.app.browsing .hall-n h1{margin:0;line-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app.browsing .hall-n p{margin:2px 0 0;font-size:14px;line-height:20px}.browsing .hd .r{flex:none;margin:0 0 0 auto}.browsing .hd .r .btn{align-self:flex-start}}
+@media(max-width:760px){.app:not(.down,.moved) .top:has(*):before{opacity:0}}   /* (no strip of grey over a page that hasn't moved, on phones too) */
+@media(max-width:760px) and (min-height:501px){.app.browsing .top:has(*):before{opacity:0}.app.browsing{--bh:calc(var(--sa) + 134px)}.app.browsing .body{padding-top:0;scroll-padding-top:calc(var(--bh) + 52px)}.app.browsing .page{padding-top:0}.app.browsing .page>.hd{position:sticky;top:0;z-index:3;height:var(--bh);box-sizing:border-box;margin-inline:calc(var(--m)*-1);padding:calc(var(--sa) + 60px) var(--m) 12px;background:var(--win)}
+.app.browsing .page>.fb{position:sticky;top:var(--bh);z-index:3;margin-bottom:-28px;padding-bottom:40px;background:linear-gradient(var(--win) calc(100% - 40px),color-mix(in srgb,var(--win) 86%,transparent) calc(100% - 28px),color-mix(in srgb,var(--win) 50%,transparent) calc(100% - 15px),color-mix(in srgb,var(--win) 16%,transparent) calc(100% - 5px),transparent)}.app.browsing .page>.hd:first-child+.fb{margin-top:0}.app.browsing .page[data-k=br]>.fb+*{margin-top:8px}}
