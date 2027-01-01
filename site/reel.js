@@ -39,7 +39,7 @@ window.tnReel = (x) => {
 
   // ---------- the player ----------
   const cmd = (func, args = []) => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args, id: 1, channel: 'widget' }), YT);
-  const still = () => { waits.forEach(clearTimeout); waits = []; }, after = (ms, f) => waits.push(setTimeout(f, ms));
+  let skip = 0; const still = () => { clearTimeout(skip); waits.forEach(clearTimeout); waits = []; }, after = (ms, f) => waits.push(setTimeout(f, ms));
   const cover = (on, mode = '') => { seatOf.classList.toggle('on', !on); for (const c of reel.children) delete c.dataset.is; if (cur()) cur().dataset.is = mode; };
   const tell = (m) => { const p = cur() && $('.rl-m', cur()); if (p) p.textContent = m; };
   const drop = () => { still(); frame?.remove(); frame = null; talking = played = false; state = -9; };
@@ -64,7 +64,8 @@ window.tnReel = (x) => {
     if (!frame || e.source !== frame.contentWindow || e.origin !== YT) return; let d; try { d = JSON.parse(e.data); } catch { return; }
     if (!talking) { talking = true; cmd('addEventListener', ['onStateChange']); cmd('addEventListener', ['onError']); }
     const v = d.event === 'onStateChange' ? (typeof d.info === 'object' ? d.info?.data : d.info) : d.info?.playerState;
-    if (d.event === 'onError') { still(); cover(true, 'fail'); tell('YouTube can’t show this trailer here'); if (i < list.length - 1) after(1800, () => turn(1)); return; }
+    if (d.event === 'onError') { still(); cover(true, 'fail'); tell('YouTube can’t show this trailer here'); if (i < list.length - 1) skip = setTimeout(() => { if (open) turn(1); }, 1800); return; }
+    if (played && typeof d.info?.muted === 'boolean' && d.info.muted !== (muted || hushed) && Date.now() - pressed > 1500) { hushed = false; muted = d.info.muted; x.put(MUTED, muted ? '1' : null); dressAll(); }   // the sound changed with YouTube's own button
     if (typeof v === 'number' && v !== state) moved(v);
   });
 
@@ -75,12 +76,12 @@ window.tnReel = (x) => {
   let near = -1;
   function settle(n) {   // stopped at one: the player moves over its picture
     going = -1; if (n === i && settled) { if (resting) { resting = false; if (state === 2) cmd('playVideo'); } return; }
-    settled = true; resting = false; i = n; const t = list[i], held = reel.contains(document.activeElement); if (!t) return; cover(true, quietly() ? 'ask' : 'load'); [...reel.children].forEach((c, m) => { c.inert = m !== i; }); if (held) el.focus({ preventScroll: true });
+    settled = true; resting = false; i = n; const t = list[i], held = reel.contains(document.activeElement) || (frame && document.activeElement === frame); if (!t) return; cover(true, quietly() ? 'ask' : 'load'); [...reel.children].forEach((c, m) => { c.inert = m !== i; }); if (held) el.focus({ preventScroll: true });
     seat(); pass(i); light(t); x.at(t.k); $('.rl-say').textContent = `${t.title}, ${i + 1} of ${list.length}`; if (quietly()) { if (frame) drop(); } else play();
   }
   let settled = false, resting = false;
   const soften = () => { if (!x.calm()) reel.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease' }); };   // a jump, or another list: it fades in where it lands
-  function to(n) {
+  function to(n) { clearTimeout(skip);
     if (!list[n]) return; const far = Math.abs(n - (going < 0 ? i : going)) > 1; going = n; pass(n);
     if (x.calm() || far) { win.scrollTo({ top: n * high(), behavior: 'instant' }); soften(); settle(n); } else win.scrollTo({ top: n * high(), behavior: 'smooth' });
   }
@@ -95,8 +96,8 @@ window.tnReel = (x) => {
   }, { passive: true });
   win.addEventListener('scrollend', done);
   // pulled down from the first one: that closes it
-  let pull = null; win.addEventListener('touchstart', (e) => { touching = true; going = -1; pull = i === 0 && win.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
-  const up = (e) => { touching = false; const d = pull === null ? 0 : e.changedTouches[0].clientY - pull; pull = null; if (e.type === 'touchend' && d > 100 && win.scrollTop <= 0) x.back(); else { clearTimeout(rest); rest = setTimeout(done, 160); } };
+  let pull = null; win.addEventListener('touchstart', (e) => { touching = true; going = -1; pull = i === 0 && win.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+  const up = (e) => { touching = false; const d = pull === null ? 0 : e.changedTouches[0].clientY - pull.clientY, over = pull && Math.abs(e.changedTouches[0].clientX - pull.clientX); pull = null; if (e.type === 'touchend' && d > 100 && d > over && win.scrollTop <= 0) x.back(); else { clearTimeout(rest); rest = setTimeout(done, 160); } };
   win.addEventListener('touchend', up); win.addEventListener('touchcancel', up);
   // one turn of a wheel, or one push on a trackpad, is one trailer, however long it glides on for
   let sum = 0, quiet = 0, held = 0, size = 0;
@@ -110,7 +111,7 @@ window.tnReel = (x) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return; const d = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
     if (d) { e.preventDefault(); turn(d); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); to(e.key === 'Home' ? 0 : list.length - 1); } else if (e.key.toLowerCase() === 'm') sound(); else if (e.key === ' ' && !e.target.closest('button,a')) { e.preventDefault(); if (state === 1) cmd('pauseVideo'); else if (seatOf.classList.contains('on')) cmd('playVideo'); else play(); }
   });
-  function sound() { const off = muted || hushed; hushed = false; muted = !off; x.put(MUTED, muted ? '1' : null); cmd(muted ? 'mute' : 'unMute'); if (off) { cmd('setVolume', [100]); cmd('playVideo'); } dressAll(); }
+  let pressed = 0; function sound() { pressed = Date.now(); const off = muted || hushed; hushed = false; muted = !off; x.put(MUTED, muted ? '1' : null); cmd(muted ? 'mute' : 'unMute'); if (off) { cmd('setVolume', [100]); cmd('playVideo'); } dressAll(); }
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-r]'); if (!b) return; e.stopPropagation();
     ({ shut: leave, sound, play, to: () => to(+b.dataset.n) })[b.dataset.r]?.();
@@ -121,20 +122,21 @@ window.tnReel = (x) => {
   new ResizeObserver(() => { if (!open || !list.length) return; going = -1; win.scrollTo({ top: i * high(), behavior: 'instant' }); seat(); centre(false); }).observe(win);
 
   // ---------- opening, closing and keeping up ----------
+  let behind = 0, madeBy = ''; const by = () => x.stamp().split('|').slice(4).join('|');   // services, Family Mode, kind and genre
   function fill() {
-    list = x.list(x.kind()); const k = x.from(); i = Math.max(0, list.findIndex((t) => t.k === k)); faced = x.kind(); settled = false; going = near = -1;
+    list = x.list(x.kind()); const k = x.from(); i = Math.max(0, list.findIndex((t) => t.k === k)); faced = x.kind(); madeBy = by(); settled = false; going = near = -1;
     el.classList.toggle('none-here', !list.length); put(reel, list.length ? list.map(slide).join('') : x.empty()); dressAll(); if (!list.length) { drop(); return; }
     win.scrollTo({ top: i * high(), behavior: 'instant' }); settle(i); centre(false);
   }
   return {
     show() {
       clearTimeout(closing); closing = 0; el.classList.remove('bye');
-      if (!open) { open = true; if (!el.isConnected) app.append(el); if (!el.open) { el.style.animation = ''; el.showModal(); el.focus({ preventScroll: true }); } fill(); } else if (faced !== x.kind() || (!list.length && drawn !== x.stamp())) { fill(); soften(); }
+      if (!open) { open = true; if (!el.isConnected) app.append(el); if (!el.open) { el.style.animation = ''; el.showModal(); el.focus({ preventScroll: true }); } behind = setTimeout(() => app.classList.add('reeled'), x.calm() ? 0 : 300); fill(); } else if (faced !== x.kind() || madeBy !== by() || (!list.length && drawn !== x.stamp())) { fill(); soften(); }
       else list.forEach((t, n) => { const c = $('.rl-t', reel.children[n]), h = words(t); if (c._h === h) return; const a = c.contains(document.activeElement) && document.activeElement.dataset.a; put(c, h); if (a) $(`[data-a="${a}"]`, c)?.focus({ preventScroll: true }); });
       drawn = x.stamp(); if (x.live.parentNode !== el) el.append(x.live);
     },
     hide() {
-      if (!open) return; open = hushed = false; clearTimeout(rest); drop(); seatOf.classList.remove('on'); x.home(); window.tnFrame.bye(el); closing = setTimeout(() => { el.close(); if (document.activeElement === document.body || el.contains(document.activeElement)) app.querySelector('.body')?.focus({ preventScroll: true }); el.classList.remove('bye'); bg.textContent = ''; put(reel, ''); }, x.calm() ? 0 : 220);
+      if (!open) return; clearTimeout(behind); app.classList.remove('reeled'); open = hushed = false; clearTimeout(rest); drop(); seatOf.classList.remove('on'); x.home(); window.tnFrame.bye(el); closing = setTimeout(() => { el.close(); if (document.activeElement === document.body || el.contains(document.activeElement)) app.querySelector('.body')?.focus({ preventScroll: true }); el.classList.remove('bye'); bg.textContent = ''; put(reel, ''); }, x.calm() ? 0 : 220);
     },
   };
 };

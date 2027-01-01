@@ -7,7 +7,7 @@
 //   GET /find/tt123   the film or show with that IMDb number (for imports and links shared from IMDb)
 //   GET /more/m123    the rest of TMDB's page for a title, for the sheet: its logo, More Like This, trailers and extras,
 //                     seasons, the film series it's part of, reviews, the Information section and its IMDb number
-//   GET /season/t123/2  one season's episodes (name, date, running time, still, description)
+//   GET /season/t123/2  one season's episodes (name, date, running time)
 //   /push/…           Watchlist alerts (push.js)
 //   /auth/…, /me…, /share/…  accounts: passkeys, Google, sync, shared lists (auth.js)
 //   /digest/off       the Sunday email's unsubscribe link (digest.js)
@@ -19,10 +19,11 @@ import { ukNext, usual } from '../../scripts/uk-day.mjs';
 import { ageOf, openOn, wideOf } from '../../scripts/title.mjs';
 import { mailPage } from '../../scripts/mail.mjs';
 import { pushRoute, pushRun, pushMorning, DATA } from './push.js';
-import { feedback, noteSent, authRoute, photoGet, caller, over, sweep, post } from './auth.js';
+import { feedback, noteSent, authRoute, photoGet, caller, over, sweep, post, BETA } from './auth.js';
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
 import { staffRoute } from './staff.js';
+import { ratedRun } from './rated.js';
 
 const TMDB = 'https://api.themoviedb.org/3', IMG = 'https://image.tmdb.org/t/p', REGION = 'GB';
 
@@ -30,7 +31,7 @@ export default {
   // every hour: what's run out is cleared (auth.js); Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
   // Sunday morning, the Sunday email (digest.js)
   async scheduled(event, env, ctx) {   // (one after another: two at once would write over each other's notes of who's been told)
-    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, healthMail, pushRun, pushMorning, digestRun]) await (f === sweep ? f(env, ctx) : f(env)).catch((e) => console.log(f.name, e.message)); })());
+    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, healthMail, pushRun, pushMorning, digestRun, ratedRun]) await (f === sweep ? f(env, ctx) : f(env)).catch((e) => console.log(f.name, e.message)); })());
   },
   // whatever goes wrong, the page gets an answer it can read
   async fetch(req, env, ctx) {
@@ -66,7 +67,7 @@ async function status(env) {
   if (Date.now() - looked[0] > 6e4) looked = [Date.now(), { ran: await env.PUSH?.get('meta:ran') || null, health: await env.PUSH?.get('meta:health') || null, charts: new Date(await chartsMade()).toISOString() }];
   return looked[1];
 }
-const sites = (env) => (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+const sites = (env) => `${env.ALLOWED_ORIGINS || ''},${BETA}`.split(',').map((s) => s.trim()).filter(Boolean);
 // 900 requests a minute for one connection, more than bringing in a long list needs. Counted in memory, so it costs nothing
 // (Searches ask others up to seven things each, so those have a limit of their own: about four a second)
 const calls = new Map(); let since = 0;
@@ -127,14 +128,14 @@ async function answer(req, env, ctx) {
   }
 
   // the edge cache, keyed on the request without its origin
-  const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v10' : 'v9'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
+  const cache = caches.default, key = new Request(`https://tenner-cache/${fix ? 'v10' : 'v11'}${url.pathname}?${new URLSearchParams(params)}`);   // bump v when a shape changes
   const last = new Request(key.url.replace('/tenner-cache/', '/tenner-last/'));
   let hit = await cache.match(key);
   if (!hit) {
-    const r = await fromTmdb(env, path, params).catch(() => null), raw = r?.ok ? await r.json().catch(() => null) : null;
+    const was = await cache.match(last), r = await fromTmdb(env, path, params, was && 4000).catch(() => null), raw = r?.ok ? await r.json().catch(() => null) : null;
     if (r?.status === 404) return json({ error: 'TMDB 404' }, 404, cors);
     if (!raw) {   // TMDB is down: the last good answer, up to a week old, is better than none
-      const was = await cache.match(last); if (!was) return json({ error: `TMDB ${r?.status || 'didn’t answer'}` }, 502, cors);
+      if (!was) return json({ error: `TMDB ${r?.status || 'didn’t answer'}` }, 502, cors);
       return new Response(was.body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60', ...cors } });
     }
     let body = shape(raw);
@@ -150,9 +151,9 @@ async function answer(req, env, ctx) {
 }
 
 // TMDB turns some away when it's busy (429) or has a hiccup, and takes the same question a moment later: it's asked up to twice more (once, if it didn't answer at all)
-async function fromTmdb(env, path, params) {
+async function fromTmdb(env, path, params, most) {   // most: there's an answer to fall back on, so one try, this long
   for (let i = 0; ; i++) {
-    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(i ? 5000 : 8000) }).catch((e) => { if (i) throw e; });
+    const r = await fetch(`${TMDB}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: 'application/json' }, signal: AbortSignal.timeout(most || (i ? 5000 : 8000)) }).catch((e) => { if (i || most) throw e; });
     if (r && ((r.status !== 429 && r.status < 500) || i === 2)) return r;
     await r?.body?.cancel(); await new Promise((done) => setTimeout(done, 400 + 600 * i));
   }
@@ -172,7 +173,7 @@ function searchShape(d) {
 }
 
 function findShape(d) {
-  const x = d.movie_results?.[0] || d.tv_results?.[0]; if (!x) return {};
+  const x = d.movie_results?.[0] || d.tv_results?.[0]; if (!x) return { poor: true };
   const type = d.movie_results?.[0] ? 'movie' : 'tv';
   return { k: `${type === 'movie' ? 'm' : 't'}${x.id}`, type, title: x.title || x.name, year: (x.release_date || x.first_air_date || '').slice(0, 4) || null,
     poster: x.poster_path ? `${IMG}/w342${x.poster_path}` : null };
@@ -187,7 +188,7 @@ function titleShape(d, type, k) {
   const runtime = type === 'movie' ? d.runtime : usual(d);
   const nx = type === 'tv' ? ukNext(d, new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' })) : {};   // the UK's day, not America's
   const item = Object.fromEntries(Object.entries({
-    nx: nx.nx, us: nx.us, dl: type === 'tv' ? nx.dl || 0 : undefined,
+    nx: nx.nx, us: nx.us, ap: nx.ap, dl: type === 'tv' ? nx.dl || 0 : undefined,
     sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
     sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,
     en: type === 'tv' && /Ended|Canceled/.test(d.status || '') ? 1 : undefined,
@@ -228,7 +229,7 @@ function moreShape(d, type) {
   const reviews = (d.reviews?.results || []).filter((r) => (r.content || '').trim().length > 60)
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 4).map((r) => ({
       by: r.author_details?.name || r.author || r.author_details?.username || 'TMDB member', stars: r.author_details?.rating ?? null,
-      text: r.content.replace(/\r/g, '').replace(/<\/?[a-z][^<>]*>/gi, '').replace(/^#+\s*/gm, '').replace(/[*_>`]+/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 600),
+      text: r.content.slice(0, 4000).replace(/\r/g, '').replace(/<\/?[a-z][^<>]*>/gi, '').replace(/^#+\s*/gm, '').replace(/[*_>`]+/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 600),
       at: (r.created_at || '').slice(0, 10), url: /^https:\/\/www\.themoviedb\.org\//.test(r.url || '') ? r.url : null }));
   const names = (l, n = 3) => (l || []).map((x) => x.name || x.english_name).filter(Boolean).slice(0, n);
   const lang = (d.spoken_languages || []).find((l) => l.iso_639_1 === d.original_language)?.english_name || null;
@@ -255,11 +256,7 @@ function moreShape(d, type) {
   return out;
 }
 function seasonShape(d) {
-  return {
-    n: d.season_number, name: d.name || null, overview: (d.overview || '').trim(),
-    eps: (d.episodes || []).map((e) => ({ n: e.episode_number, name: e.name || `Episode ${e.episode_number}`, date: e.air_date || null, rt: e.runtime || null,
-      still: e.still_path ? `${IMG}/w300${e.still_path}` : null, ov: (e.overview || '').trim().slice(0, 500), rating: e.vote_count >= 5 ? Math.round(e.vote_average * 10) / 10 : null })),
-  };
+  return { eps: (d.episodes || []).map((e) => ({ n: e.episode_number, name: e.name || `Episode ${e.episode_number}`, date: e.air_date || null, rt: e.runtime || null })) };
 }
 // Each title's own page on Netflix, Disney+, Prime Video, HBO Max and Apple TV, from Wikidata (as the hourly job does):
 // found by its TMDB ID or its IMDb ID, keeping the first ID of each kind in the shape that service's addresses take
@@ -325,8 +322,8 @@ function personShape(p) {
   // the score: how widely seen (votes) × how big their part was × how well liked
   const score = (x) => x.votes * x.w * Math.min(1.25, Math.max(0.6, x.avg / 7));
   const known = [...cast, ...crew].filter((x) => x.poster && x.votes > 20 && !x.talk && !self(x)).sort((a, b) => score(b) - score(a))
-    .filter((x, i, l) => l.findIndex((y) => y.k === x.k) === i).slice(0, 12).map(({ w, avg, talk, ...x }) => x);
-  const slim = ({ bd, w, avg, talk, ...x }) => x;
+    .filter((x, i, l) => l.findIndex((y) => y.k === x.k) === i).slice(0, 12).map(({ w, avg, talk, votes, eps, pop, type, ...x }) => x);
+  const slim = ({ bd, w, avg, talk, votes, eps, pop, type, ...x }) => x;
   const byYear = (l) => l.sort((a, b) => (b.year || '9999').localeCompare(a.year || '9999'));
   return {
     id: p.id, name: p.name, dept: p.known_for_department || null, photo: p.profile_path ? `${IMG}/h632${p.profile_path}` : null,

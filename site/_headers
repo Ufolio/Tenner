@@ -8,13 +8,19 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /frame.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/bell.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /search.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /transfer.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /links.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/orders.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /reel.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/settle.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /contact.js
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400

@@ -20,7 +20,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plus, ukLate, ukNext, usual } from './uk-day.mjs';
-import { ageOf, wideOf, openOn } from './title.mjs';
+import { ageOf, wideOf, openOn, calm } from './title.mjs';
 import { buildFlix, flixNow } from './flixpatrol.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -614,6 +614,7 @@ function lifeDay(life, snap, day, svcs) {
     list.forEach((k, i) => {
       if (k[0] === 'x') return;
       const e = life[k] ||= {}; e.l = day; if (i) return;
+      for (const [o, x] of Object.entries(life)) if (o !== k && o[0] === k[0] && x.w?.[sv]?.[1] === day) { if (--x.w[sv][0]) x.w[sv][1] = ''; else delete x.w[sv]; }   // the day's list came in after midnight with another at the top: the day is theirs
       const w = (e.w ||= {})[sv] ||= [0, '']; if (w[1] !== day) { w[0]++; w[1] = day; }
     });
   }
@@ -709,7 +710,7 @@ function linkStats(titles) {
 // honours.json: items[key] = { aw: [[award, category, year]…], n: weeks at No. 1 on Netflix in the UK, w: weeks in its Top 10,
 // o: [days at No. 1, chart] since Tenner began counting }. Awards are the ones Wikidata records as won (P166; nominations
 // are kept apart there), re-checked weekly. The Netflix weeks are from its own data file, which goes back to July 2021.
-const AWARDS = [['an Oscar', /^Academy (Award|Juvenile)/], ['a BAFTA', /^(BAFTA|British Academy)/], ['an Emmy', /Emmy Award/], ['a Golden Globe', /^Golden Globe/], ['the Palme d’Or', /^Palme d.Or/],
+const AWARDS = [['an Oscar', /^Academy (Award|Juvenile)/], ['a BAFTA', /^(BAFTA|British Academy)/], ['an Emmy', /^(?!International).*Emmy Award/], ['a Golden Globe', /^Golden Globe/], ['the Palme d’Or', /^Palme d.Or/],
   ['the Golden Lion', /^Golden Lion/], ['the Golden Bear', /^Golden Bear/], ['a National Television Award', /^National Television Award/], ['a Critics’ Choice Award', /^Critics. Choice/], ['a Screen Actors Guild Award', /^(Screen Actors Guild|Actor) Award/], ['a Grammy', /^Grammy/], ['a Hugo Award', /^Hugo Award/], ['a Peabody Award', /^Peabody/]];
 const TOP_PRIZE = [/Best Picture|Best Film$|Outstanding Drama Series|Best Drama Series|Outstanding Comedy Series|Best Television Series/i, /Series|Limited|Animated|Motion Picture|Ensemble|Cast/i, /Direct|Screenplay|Writing/i];
 export function readAwards(rows) {   // rows: [label, date]; the best-known prize from each body
@@ -772,7 +773,7 @@ export async function buildHonours(items, named, life, prev) {
   for (const k of keys) {
     const was = old?.items?.[k] || {}, e = { at: wd[k] ? Date.now() : was.at, aw: wd[k] || was.aw, n: was.n, w: was.w, nm: named[k]?.nm || was.nm };   // nm: what Netflix calls it, when that isn't its name here (Dr. Seuss' The Grinch)
     if (weeks) [e.n, e.w] = theirs[k] ? [theirs[k].n, theirs[k].w] : [];
-    const top = Object.entries(life?.[k]?.w || {}).sort((a, b) => (b[0] === 'all') - (a[0] === 'all') || b[1][0] - a[1][0])[0]; if (top && top[1][0] > 1) e.o = [top[1][0], top[0]];
+    const top = Object.entries(life?.[k]?.w || {}).filter(([s]) => s === 'all' || SERVICES.some((v) => v.key === s)).sort((a, b) => (b[0] === 'all') - (a[0] === 'all') || b[1][0] - a[1][0])[0]; if (top && top[1][0] > 1) e.o = [top[1][0], top[0]];
     if (!e.aw?.length) delete e.aw; if (!e.n) delete e.n; if (!e.w) delete e.w; if (!e.nm) delete e.nm; if (!e.at) delete e.at;
     if (Object.keys(e).length) out[k] = e;
   }
@@ -836,7 +837,7 @@ export async function buildTitles(chartKeys, catalogueKeys, prev, newKeys = new 
     items[k] = Object.fromEntries(Object.entries({
       la: newKeys.has(k) ? (type === 'movie' ? d.release_date || 0 : d.last_episode_to_air?.air_date ? [d.last_episode_to_air.air_date, d.last_episode_to_air.season_number] : 0) : undefined,   // the newest episode out, or a film's day (0: none): see really()
       cn: newKeys.has(k) && type === 'movie' ? (d.release_dates?.results || []).find((r) => r.iso_3166_1 === REGION)?.release_dates?.filter((r) => r.type === 2 || r.type === 3).map((r) => r.release_date.slice(0, 10)).sort().at(-1) : undefined,   // its day in UK cinemas
-      nx: uk.nx, dl: uk.dl, us: uk.us,   // dl: how many days after America's date it gets here (uk-day.mjs). us: only America's date is known
+      nx: uk.nx, dl: uk.dl, us: uk.us, ap: uk.ap,   // dl: how many days after America's date it gets here (uk-day.mjs). us: only America's date is known
       sz: type === 'tv' ? (d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.episode_count) : undefined,
       sn: type === 'tv' ? ((l) => l.some((n, i) => n !== i + 1) ? l : undefined)((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => s.season_number)) : undefined,   // which seasons those are, when some are empty
       lo: type === 'tv' && d.last_episode_to_air ? ((l, e) => { const i = l.findIndex((s) => s.season_number === e.season_number); return i < 0 ? undefined : [i + 1, e.episode_number]; })((d.seasons || []).filter((s) => s.season_number > 0 && s.episode_count > 0), d.last_episode_to_air) : undefined,   // the last episode out, its season by its place in sz: a season only announced has a number of episodes too
@@ -1221,12 +1222,12 @@ export async function buildTitlePages() {
     const img = art.replace(/\/w(185|342)\//, '/w500/') || 'https://tenner.stream/og.jpg?v=2';
     const html = `<!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(t.title)} · Tenner</title>
+<title>${esc(calm(t.title))} · Tenner</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png?v=2">
 <meta property="og:type" content="${k[0] === 'm' ? 'video.movie' : 'video.tv_show'}"><meta property="og:site_name" content="Tenner">
-<meta property="og:title" content="${esc(t.title)}${t.year ? ` (${esc(t.year)})` : ''}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:title" content="${esc(calm(t.title))}${t.year ? ` (${esc(t.year)})` : ''}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="${tall ? 'summary' : 'summary_large_image'}">
 <style>html{background:#000;color-scheme:dark}</style>

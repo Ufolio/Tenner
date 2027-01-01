@@ -5,6 +5,8 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // outside words in the site's own quotes and apostrophes: ’90s, ‘’Allo ’Allo!’, 5′11″
   const curl = (s) => /['"]/.test(s) ? s.replace(/''/g, '"').replace(/(\d)'(\s?\d{1,2})"/g, '$1′$2″').replace(/(^|[\s([{—–/‘'-])"/g, '$1“').replace(/"/g, '”').replace(/(^|[^\p{L}\d])'(?=(\d0s|til|tis|twas|em|cause|allo|ave|bout|n)(?![\p{L}\d])|\d\d(?!['\p{L}\d]|[^']*\S'(?![\p{L}\d])))/giu, '$1’').replace(/(^|[\s([{—–/“-])'(?=\S)/g, '$1‘').replace(/'/g, '’') : s;
+  // a long name that comes in capitals is written like the rest (site-worker/index.js and scripts/title.mjs do the same)
+  const unshout = (x) => x.length < 12 || !/ /.test(x) || x !== x.toUpperCase() || x === x.toLowerCase() ? x : x.toLowerCase().replace(/(^|[^\p{L}’'])(\p{L}+)/gu, (m, a, w, i) => /^(bts|lego|tv|uk|usa?|ufc|wwe|bbc|nba|nfl|dc|fbi|cia|ii|iii|iv|vi|vii|viii)$/.test(w) ? a + w.toUpperCase() : i && a === ' ' && /^(a|an|and|at|for|in|of|on|or|the|to)$/.test(w) ? m : a + w[0].toUpperCase() + w.slice(1));
   let xAt, xmas;   // (worked out once a minute)
   // the day it is in the UK, 2026-12-25: an hour on from Greenwich between the last Sundays of March and October. (The browser's own date tools take
   // a slower computer a tenth of a second to get ready, so nothing on the way to the first page asks for them)
@@ -18,12 +20,14 @@
     filter: svg('<path d="M2.500 5h13M5 9h8M7.500 13h3"/>'), all: svg(GRID, 20), prev: svg('<path d="M11 4L6 9l5 5"/>', 16), next: svg('<path d="M7 4l5 5-5 5"/>', 16), grip: svg('<path d="M2 5.500h14M2 9h14M2 12.500h14"/>', 18), phone: svg('<rect x="5" y="1.800" width="8" height="14.400" rx="2"/><path d="M8 13.800h2"/>'), tablet: svg('<rect x="3.200" y="1.800" width="11.600" height="14.400" rx="2"/><path d="M7.500 13.800h3"/>'), laptop: svg('<rect x="3.200" y="3.500" width="11.600" height="8" rx="1.500"/><path d="M1.500 14.300h15"/>'), share: svg('<path d="M9 11V2.500M6 5l3-3 3 3M5.500 8h-2v7.500h11V8h-2"/>', 16),
     user: svg('<circle cx="9" cy="6.200" r="3"/><path d="M3.200 15.200c.7-3 2.900-4.400 5.800-4.400s5.100 1.400 5.800 4.400"/>'), tv: svg('<rect x="1.900" y="5.700" width="14.200" height="9.800" rx="2.200"/><path d="M5.700 1.900L9 5.500l3.300-3.600"/>'), film: svg('<path d="M2 8.400h14v5.100a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 8.400l-.6-2.900 13-3.400.7 2.700zM6 4.300l2 2.300M10.300 3.200l2 2.300"/>'),
     out: svg('<path d="M11 5.500V4a1.500 1.500 0 0 0-1.500-1.500h-5A1.500 1.500 0 0 0 3 4v10a1.500 1.500 0 0 0 1.500 1.500h5A1.500 1.500 0 0 0 11 14v-1.500M7.500 9H16M13.500 6.500 16 9l-2.500 2.500"/>'),
-    bell: svg('<path d="M9 2.500c2.700 0 4.200 2 4.200 4.600 0 2.800 1.300 3.500 1.300 5.200h-11c0-1.700 1.300-2.400 1.300-5.200C4.800 4.500 6.300 2.500 9 2.500zM7.500 15h3"/>'), data: svg('<path d="M9 2.500v8M5.800 7.500L9 10.700l3.200-3.200M3 12v3h12v-3"/>'), key: svg('<circle cx="7" cy="5.200" r="2.800"/><path d="M1.800 15c.3-3 2.400-4.800 5.200-4.800 1 0 1.900.2 2.700.7"/><circle cx="13.500" cy="9.800" r="2"/><path d="M13.500 11.800v4.400M13.500 14.300h1.600"/>'), x: svg('<path d="M5 5l8 8M13 5l-8 8"/>', 16),
-    heart: svg('<path d="M9 15S2.500 11.300 2.500 6.900A3.400 3.400 0 0 1 9 5.500a3.400 3.400 0 0 1 6.500 1.400C15.500 11.300 9 15 9 15z"/>', 16), cup: svg('<path d="M5.500 2.500h7v5a3.500 3.500 0 0 1-7 0zM5.500 4H3v1.200a2.500 2.500 0 0 0 2.700 2.500M12.500 4H15v1.200a2.500 2.500 0 0 1-2.700 2.500M9 11v4M6 15.500h6"/>', 20),
+    shield: svg('<path d="M9 2.500l5.500 2v4c0 3.600-2.300 6-5.500 7.200C5.800 14.500 3.500 12.100 3.500 8.500v-4z"/><path d="M9 6.300v3M9 11.600v.1"/>'), bell: svg('<path d="M9 2.500c2.700 0 4.200 2 4.200 4.600 0 2.800 1.300 3.500 1.300 5.200h-11c0-1.700 1.300-2.400 1.300-5.200C4.800 4.500 6.300 2.500 9 2.500zM7.500 15h3"/>'), data: svg('<path d="M9 2.500v8M5.800 7.500L9 10.700l3.200-3.200M3 12v3h12v-3"/>'), key: svg('<circle cx="7" cy="5.200" r="2.800"/><path d="M1.800 15c.3-3 2.400-4.800 5.200-4.800 1 0 1.900.2 2.700.7"/><circle cx="13.500" cy="9.800" r="2"/><path d="M13.500 11.800v4.400M13.500 14.300h1.600"/>'), x: svg('<path d="M5 5l8 8M13 5l-8 8"/>', 16),
+    down: svg('<path d="M5.500 10V3h7a1.600 1.600 0 0 1 1.600 1.300l.9 4A1.600 1.600 0 0 1 13.400 10.200H10l.5 3.100c.2 1-.4 1.700-1.200 1.700L5.500 10zM5.500 3h-3v7h3"/>', 16), loved: svg('<path fill="currentColor" d="M9 15S2.500 11.300 2.500 6.900A3.400 3.400 0 0 1 9 5.500a3.400 3.400 0 0 1 6.500 1.400C15.500 11.300 9 15 9 15z"/>', 16),
+    star: svg('<path fill="currentColor" d="M9 1.900l2.150 4.450 4.900.65-3.580 3.400.89 4.860L9 12.900l-4.360 2.360.89-4.860L1.950 7l4.900-.65z"/>', 18), heart: svg('<path d="M9 15S2.500 11.300 2.500 6.900A3.400 3.400 0 0 1 9 5.500a3.400 3.400 0 0 1 6.500 1.400C15.500 11.300 9 15 9 15z"/>', 16), cup: svg('<path d="M5.500 2.500h7v5a3.500 3.500 0 0 1-7 0zM5.500 4H3v1.200a2.500 2.500 0 0 0 2.700 2.500M12.500 4H15v1.200a2.500 2.500 0 0 1-2.700 2.500M9 11v4M6 15.500h6"/>', 20),
     family: svg('<circle cx="6.500" cy="5.300" r="2.600"/><path d="M1.800 15.200c.2-3.600 1.900-5.300 4.700-5.300 1.200 0 2.200.3 3 .9"/><circle cx="12.900" cy="9.600" r="1.800"/><path d="M9.600 15.200c.2-2.100 1.400-3.200 3.300-3.200s3.100 1.100 3.300 3.200"/>'),
     insta: svg('<rect x="2.500" y="2.500" width="13" height="13" rx="3.800"/><circle cx="9" cy="9" r="3.100"/><path d="M12.600 5.400v.01"/>'),
     eye: svg('<path d="M1.800 9S4.400 4 9 4s7.200 5 7.200 5-2.600 5-7.200 5S1.800 9 1.800 9z"/><circle cx="9" cy="9" r="2.200"/>'), shut: svg('<path d="M1.800 9S4.400 4 9 4s7.200 5 7.200 5-2.600 5-7.200 5S1.800 9 1.800 9z"/><circle cx="9" cy="9" r="2.200"/><path d="M3 15.500L15 2.500"/>'),
     tick: svg('<path d="M4 9.500l3.500 3.500L14 5.500"/>', 14), plus: svg('<path d="M9 3.500v11M3.500 9h11"/>', 14),
+    dots: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>',
     more: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.400"/><circle cx="8" cy="8" r="1.400"/><circle cx="13" cy="8" r="1.400"/></svg>',
     play: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.200v9.600L10.500 6z"/></svg>', pause: '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.500 1.500h2.500v9H2.500zM7 1.500h2.500v9H7z"/></svg>',
   };
@@ -47,15 +51,17 @@
 
   const NAV = [['home', 'Home'], ['top10', 'Top 10'], ['new', 'New'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
-  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => window.tnStore?.saved.due().length || 0;
+  const to = (k) => k === 'home' ? '' : `#${k}`, count = () => window.tnStore?.get('tenner-lock') === '1' ? 0 : window.tnStore?.saved.due().length || 0;
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
   const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${ico(k, now === k)}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${TI[k] ? ico(k, now === k) : I[k] || I.gear}${n}${c}</a>`;
-  const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" srcset="icon-96.png 2x, icon-192.png 3x" alt="">Tenner</a>';
+  const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
+  // the bell (bell.js), for everybody
+  const bell = (l = window.tnFrame.bells?.()) => { return l ? `<button type="button" class="btn sq" data-bell aria-haspopup="dialog" aria-expanded="false" aria-label="${l}" title="Notifications">${I.bell}</button>` : ''; };
   // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
   const me = (small, now) => {
-    const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? '<a class="btn in-now" href="account.html?in">Sign In</a>' : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
-    const name = u.name || 'Account', face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...name.trim()][0]?.toUpperCase() || '?')}</span>`;
-    return small ? `<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a><button type="button" class="sign-in out" data-out>${I.out}Sign Out</button>`;
+    const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? `${bell()}<a class="btn in-now" href="account.html?in">Sign In</a>` : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
+    const name = String(u.name || 'Account'), face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...name.trim()][0]?.toUpperCase() || '?')}</span>`;
+    return small ? `${bell()}<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a><button type="button" class="sign-in out" data-out>${I.out}Sign Out</button>`;
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
   const wall = (l) => { const n = Math.ceil(l.length / 2), row = (x) => x.length > 5 ? `<div>${[...x, ...x, ...x, ...x].map((p) => `<img src="https://image.tmdb.org/t/p/w342${esc(p)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''; return `<div class="wall" aria-hidden="true">${row(l.slice(0, n))}${row(l.slice(n))}</div>`; };
@@ -73,9 +79,9 @@
   // the search box's last word changes every few seconds: not while you're in it, out of sight, or with animations off
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
-  const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i>${x}</i>`).join('')}</span></span>`;
+  const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i class="hw">${x}</i>`).join('')}</span></span>`;
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}<span>Back</span></button>`;
-  const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><a class="trybeta" href="https://beta.tenner.stream/" target="_blank" rel="noopener">Try the <span>New Tenner </span>Beta</a><div class="nav foot">${foot(now)}</div>`;   // the beta's link goes when 4.0 comes out
+  const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
   // the phone's bar is icons alone. The name's still there for VoiceOver
   const tabs = (now) => NAV.map(([k, n]) => `${link(k, '', now).split('>')[0]}>${ico(k, k === now, 26)}<span>${n}</span></a>`).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
@@ -88,6 +94,14 @@
     return { one: one?.id === top?.id ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
   }
+  // titles like this one, best first, out of pool: the ones TMDB's members liked as well (also: their keys), then the closest in kind, of the same sort and about the same age
+  const kinds = (t) => new Set(t.g.flatMap((g) => g.split(/ & | and /)).map((g) => g === 'Science Fiction' ? 'Sci-Fi' : g));
+  // (said: what else is known of each, added to its score)
+  function alike(me, pool, also = [], said = () => 0) {
+    const mine = kinds(me), at = new Map(also.map((k, i) => [k, i])), need = Math.min(2, mine.size), out = [];
+    for (const t of pool) { if (t.k === me.k) continue; const g = kinds(t), n = [...g].filter((x) => mine.has(x)).length, i = at.get(t.k); if (i === undefined && (n < need || !(t.r >= 6.5))) continue; out.push([t, (i === undefined ? 0 : 60 - i) + n * 14 / (mine.size + g.size - n) + (t.type === me.type ? 2 : 0) + (+t.r || 5) + said(t.k) - Math.min(3, Math.abs((t.year || 2000) - (me.year || 2000)) / 12)]); }
+    return out.sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  }
   // the charts, for the pages of their own: with Family Mode on, only what's rated U or PG
   const locked = () => window.tnStore?.get('tenner-lock') === '1';
   async function charts(o) {
@@ -98,7 +112,7 @@
   }
   // on phones, which don't have the menu, Tenner's Instagram is pinned above the bar on every page
   document.querySelector('.tabs[aria-label="Pages"]')?.insertAdjacentHTML('beforebegin', `<a class="btn ig" href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>`);
-  window.tnFrame = { back, ico, esc, curl, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, me, wall, tally, named, still, aboutPics, charts };
+  window.tnFrame = { back, ico, esc, curl, unshout, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, bell, me, wall, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
@@ -128,12 +142,23 @@
   // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
   addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
   // the picture behind a computer's frosted sidebar: the splash on Home now, and every other page keeps the last one
-  const wash = window.tnFrame.wash = (p) => { const a = document.querySelector('.glows'), to = /^\/[\w-]+\.(jpg|png)$/.test(p || '') && `url("https://image.tmdb.org/t/p/w300${p}")`; if (!to || a.style.getPropertyValue('--wash') === to) return; a.style.setProperty('--wash', to); a.classList.add('on'); try { sessionStorage.setItem('tenner-wash', p); } catch { /* storage off */ } };
+  let want = '';
+  const wash = window.tnFrame.wash = (p) => {
+    const a = document.querySelector('.glows'), src = /^\/[\w-]+\.(jpg|png)$/.test(p || '') && `https://image.tmdb.org/t/p/w300${p}`, to = `url("${src}")`, had = () => a.style.getPropertyValue('--wash');
+    if (!src || to === (want || had())) return; want = to;
+    const put = () => {
+      if (want !== to) return; const old = had(); a.style.setProperty('--wash', to); a.classList.add('on'); if (!old || still() || innerWidth < 761) return;
+      const x = document.createElement('i'); x.className = 'was'; x.style.setProperty('--wash', old); a.append(x);   // the old colour fades out over the new: only its opacity changes, so nothing is blurred again on the way
+      const f = x.animate({ opacity: [1, 0] }, { duration: 800, easing: 'ease' }); f.onfinish = f.oncancel = () => x.remove();
+    };
+    if (!had()) put(); else { const i = new Image(); i.src = src; i.decode().then(put, put); }
+    try { sessionStorage.setItem('tenner-wash', p); } catch { /* storage off */ }
+  };
   try { wash(sessionStorage.getItem('tenner-wash')); } catch { /* storage off */ }
   // the lit button's pill flows to the one you pick, wherever buttons stand in a group: it reaches for its new place before it lets go of the old one, then
   // springs back to size. The pill is the button's own :before, so at rest there's nothing to keep in step. Between two lines of buttons it goes straight over
   const SPRING = window.tnFrame.SPRING = /* past its place by a little, and back */ !window.CSS?.supports?.('transition-timing-function', 'linear(0,1)') ? 'cubic-bezier(.2,1.1,.3,1)' : 'linear(0,.014,.053,.111,.184,.266,.354,.443,.53,.612,.688,.757,.817,.868,.911,.945,.973,.993,1.008,1.018,1.025,1.028,1.028,1.027,1.024,1.021,1.017,1.014,1.01,1.008,1.005,1.003,1.001,1)';
-  const GROUPS = '.sh-n,.gens,.tabs', LIT = '[aria-pressed=true],[aria-current=page]', SIDES = ['left', 'top', 'width', 'height'];
+  const GROUPS = '.sh-n,.gens,.tabs,.bl-o', LIT = '[aria-pressed=true],[aria-current=page]', SIDES = ['left', 'top', 'width', 'height'];
   const pill = (b, by) => { const c = getComputedStyle(b, ':before'), r = b.getBoundingClientRect(), [x, y, w, h] = SIDES.map((k) => parseFloat(c[k])); return [x + r.left - by.left, y + r.top - by.top, w, h]; };
   const calmly = (b) => b.getAnimations({ subtree: true }).forEach((a) => { if (a.id === 'pill') a.cancel(); });
   new MutationObserver((l) => {
@@ -271,16 +296,15 @@
   }, true);
   // Tab to something half out of a row that scrolls sideways, and the row brings the rest of it in (the browser only does that for what's wholly out of sight)
   addEventListener('focusin', (e) => { const x = e.target; if (!x.matches('a:focus-visible,button:focus-visible')) return; x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (x.getBoundingClientRect().right > innerWidth) x.scrollIntoView({ block: 'nearest', inline: 'start' }); });   // (start: where the row's own snapping would keep it)
-  addEventListener('tn:out', () => card('Thanks for stopping by.', 'You have been signed out safely.'));
   // signing in leaves a mark (account.js), so the page you come back to can welcome you
   const gone = () => card('Your account has been deleted.', 'Thanks for being part of Tenner.'); addEventListener('tn:gone', gone);   // (tn:gone: it was deleted on another device)
-  const hello = () => { try { if (sessionStorage.getItem('tenner-gone')) { sessionStorage.removeItem('tenner-gone'); gone(); return; } if (!sessionStorage.getItem('tenner-hello')) return; sessionStorage.removeItem('tenner-hello'); } catch { return; } if (window.tnStore.account.locked()) return; if (window.tnStore.account.user()) card('You’re signed in.', 'Welcome to Tenner!'); };
+  const hello = () => { try { if (sessionStorage.getItem('tenner-gone')) { sessionStorage.removeItem('tenner-gone'); gone(); return; } } catch { /* storage off */ } };
   addEventListener('tn:in', hello); addEventListener('pageshow', (e) => { if (e.persisted) dispatchEvent(new Event('tn:account')); hello(); });
   // a page change can overtake the last one's fade, which the browser then drops: nothing to report
   for (const n of ['pageswap', 'pagereveal']) addEventListener(n, (e) => { for (const k of ['ready', 'finished']) e.viewTransition?.[k].catch(() => {}); });
   const app = document.querySelector('.app'); app.classList.toggle('still', still());   // Settings → Animations, on every page
   // what Family Mode does, in a tip beside its words
-  { const tip = document.createElement('div'); let t = 0; tip.className = 'tip fam-t'; tip.id = 'fam-tip'; tip.setAttribute('role', 'tooltip'); tip.setAttribute('popover', 'manual'); tip.textContent = 'U and PG only'; app.append(tip);
+  { const tip = document.createElement('div'); let t = 0; tip.className = 'tip fam-t'; tip.id = 'fam-tip'; tip.setAttribute('role', 'tooltip'); tip.setAttribute('popover', 'manual'); tip.dataset.nosnippet = ''; tip.textContent = 'U and PG only'; app.append(tip);
     const off = () => { clearTimeout(t); if (tip.matches('[style]')) { tip.hidePopover?.(); tip.removeAttribute('style'); } }, on = (b, wait) => { clearTimeout(t); t = setTimeout(() => { if (!b.isConnected || tip.matches('[style]') || !tip.showPopover) return; tip.showPopover(); const w = b.querySelector('span').getBoundingClientRect(), r = b.getBoundingClientRect(), slim = r.width < 100; tip.style.cssText = slim ? `left:${r.right + 12}px;top:${r.top + (r.height - tip.offsetHeight) / 2}px` : `left:${w.left + (w.width - tip.offsetWidth) / 2}px;top:${r.top - tip.offsetHeight - 6}px`; }, wait); };
     app.addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest('.fam-m'); if (b) { if (!b.contains(e.relatedTarget)) on(b, 250); } else off(); });
     app.addEventListener('focusin', (e) => { if (e.target.matches('.fam-m:focus-visible')) on(e.target, 0); }); app.addEventListener('focusout', off); addEventListener('keydown', (e) => { if (e.key === 'Escape') off(); }); addEventListener('resize', off); app.addEventListener('pointerleave', off); }
@@ -291,7 +315,7 @@
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
   app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
   const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
-  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelector('.mob').lastElementChild.matches('[href^=account]') && app.querySelector('.mob').lastElementChild.remove(); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
+  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelectorAll('.mob>:is([href^=account],[data-bell])').forEach((x) => x.remove()); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A page with titles on it, and nothing you could be typing, is drawn again without what it hides
   const shows = /^(list|about|settings)$/.test(page);
   app.addEventListener('click', (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (shows) location.reload(); });

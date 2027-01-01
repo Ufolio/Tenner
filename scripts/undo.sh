@@ -11,10 +11,11 @@ now=$(grep -oP "VER = '\K[\d.]+" site/tenner.js)
 [ "$now" != "$ver" ] && [ "$(printf '%s\n' "$now" "$ver" | sort -V | tail -1)" = "$ver" ] || { echo "$ver must be higher than the live $now"; exit 1; }
 if [[ $to =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then to=$(git log --format=%h -1 --fixed-strings --grep="($to)"); fi
 git cat-file -e "$to^{commit}" 2>/dev/null || { echo "That update can't be found (a shallow copy? git fetch --unshallow)"; exit 1; }
-# the site's own code and how it's served. Not the data, which stays today's, nor scripts/ and worker/, which run elsewhere
+# the site's own code and how it's served. Not the data, which stays today's, nor worker/ and the rest of scripts/, which run elsewhere
 new=$(git diff --diff-filter=A --name-only "$to" HEAD -- site site-worker wrangler.jsonc ':!site/data' ':!site/t')
 [ -z "$new" ] || echo "$new" | xargs git rm -q --
 git checkout -q "$to" -- site site-worker wrangler.jsonc ':!site/data' ':!site/t'
 old=$(grep -oP "VER = '\K[\d.]+" site/tenner.js); sed -i "s/${old//./\\.}/$ver/g" site/*.html site/tenner.js site/sw.js site-worker/index.js
+git checkout -q "$to" -- scripts/check-live.mjs scripts/check-look.mjs   # the checks that go with that code
 git add site/*.html site/*.js site-worker; git commit -qm "Back to how Tenner was in $old ($ver)"
 echo "Ready: $old's code as $ver, with today's charts. Check it, then: git push origin HEAD:live-site"

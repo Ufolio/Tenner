@@ -1,0 +1,61 @@
+{
+ "items": [
+  {
+   "id": "four",
+   "at": "2027-01-01T09:40:00Z",
+   "title": "Tenner 4.0 Is Here",
+   "line": "Our biggest update yet, with lots that’s new once you’re signed in.",
+   "hero": "news-beta.webp",
+   "text": [
+    "Our biggest update yet. This bell is new, and so is most of what’s below. You’ll need to be signed in for some of it.",
+    "Your Rating: give anything you’ve watched one to five stars, and Tenner gets better at suggesting what’s next.",
+    "Picked for You and Catch Up: suggestions chosen for you on Home, and help on your Watchlist to get through a show before its next season.",
+    "Watch Order, Double Bill and the Release Calendar: the big series in story order, two films for one evening, and what’s coming, day by day.",
+    "Everything should feel quicker and smoother too. Something not right? [Tell us](contact.html) and we’ll fix it."
+   ],
+   "buttons": [
+    {
+     "text": "See What’s Coming",
+     "to": "#calendar",
+     "main": true
+    },
+    {
+     "text": "My Account",
+     "to": "account.html"
+    }
+   ]
+  },
+  {
+   "id": "beta",
+   "only": "beta",
+   "at": "2026-12-31T19:00:00Z",
+   "title": "Welcome to the Tenner 4.0 Beta",
+   "line": "You’re seeing the next Tenner early.",
+   "hero": "news-beta.webp",
+   "text": [
+    "You’re seeing the next Tenner early, before it goes on the main site.",
+    "Notifications: this bell is new. Everyone gets news about Tenner, and once you’re signed in it tells you when a new season has a date, when something you like lands on one of your services, and when someone signs in to your account.",
+    "Settling In: on your Account page, press Choose beside Three You Love. Tenner uses your three to choose what goes on your Home.",
+    "Signing in has a new look as well.",
+    "It’s your real account here, so whatever you save shows up on the main site too. Something not right? [Tell us](contact.html) and we’ll fix it."
+   ],
+   "buttons": [
+    {
+     "text": "Send Feedback",
+     "to": "contact.html",
+     "main": true
+    },
+    {
+     "text": "See the Top 10",
+     "to": "#top10"
+    }
+   ]
+  },
+  {
+   "id": "bell",
+   "at": "2026-12-31T18:00:00Z",
+   "title": "Meet Your Notifications",
+   "line": "News about Tenner lands here for everyone. Sign in, and it’ll look out for your shows as well, and titles you keep coming back to. You can turn any of that off in its settings."
+  }
+ ]
+}

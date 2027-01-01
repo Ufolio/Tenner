@@ -11,6 +11,12 @@
   <url><loc>https://tenner.stream/now</loc><changefreq>daily</changefreq></url>
   <url><loc>https://tenner.stream/discovery</loc><changefreq>daily</changefreq></url>
   <url><loc>https://tenner.stream/free</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/new-on-netflix</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/new-on-disney</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/new-on-prime</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/new-on-hbomax</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/new-on-paramount</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://tenner.stream/new-on-appletv</loc><changefreq>daily</changefreq></url>
   <url><loc>https://tenner.stream/about.html</loc></url>
   <url><loc>https://tenner.stream/contact.html</loc></url>
   <url><loc>https://tenner.stream/legal.html</loc></url>
