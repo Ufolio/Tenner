@@ -45,6 +45,8 @@
       '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6.7 3.05h10.6a3.65 3.65 0 0 1 3.65 3.65v7.4a3.65 3.65 0 0 1-3.65 3.65H6.7a3.65 3.65 0 0 1-3.65-3.65V6.7A3.65 3.65 0 0 1 6.7 3.05zM11.2 6a4 4 0 1 0 4.48 5.28a3.44 3.44 0 0 1 -4.48 -5.28z"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M8.4 19.25h7.2a.85.85 0 0 1 0 1.7H8.4a.85.85 0 0 1 0-1.7z"/>'],
     browse: ['<rect x="3.9" y="3.9" width="6.3" height="6.3" rx="1.7"/><rect x="3.9" y="13.8" width="6.3" height="6.3" rx="1.7"/><rect x="13.8" y="13.8" width="6.3" height="6.3" rx="1.7"/><rect x="14.15" y="4.35" width="5.5" height="5.5" rx="1.7" transform="rotate(45 16.9 7.1)"/>',
       '<rect x="3.05" y="3.05" width="7.95" height="7.95" rx="2.4" fill="currentColor" stroke="none"/><rect x="3.05" y="13" width="7.95" height="7.95" rx="2.4" fill="currentColor" stroke="none"/><rect x="13" y="13" width="7.95" height="7.95" rx="2.4" fill="currentColor" stroke="none"/><rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2.5" transform="rotate(45 16.9 7.1)" fill="currentColor" stroke="none"/>'],
+    collections: ['<rect x="3.9" y="7.6" width="11.4" height="12.5" rx="2.6"/><path d="M8.3 4.7c.5-.5 1.200-.8 2-.8h7a2.800 2.800 0 0 1 2.800 2.800v7.600c0 1.100-.6 2-1.500 2.500"/>',
+      '<rect x="3.05" y="7" width="12.700" height="13.950" rx="3.200" fill="currentColor" stroke="none"/><path d="M8.3 4.7c.5-.5 1.200-.8 2-.8h7a2.800 2.800 0 0 1 2.800 2.800v7.600c0 1.100-.6 2-1.500 2.500"/>'],
     watchlist: ['<path d="M5.2 6.7a2.8 2.8 0 0 1 2.8-2.8h8a2.8 2.8 0 0 1 2.8 2.8v12.2c0 1-1.1 1.55-1.9.95L12 16.3l-4.9 3.55c-.8.6-1.9.05-1.9-.95z"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M9.85 7.9c0-.78.84-1.25 1.5-.85l3.9 2.35c.65.39.65 1.31 0 1.7l-3.9 2.35c-.66.4-1.5-.07-1.5-.85z"/>',
       '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M4.35 6.7A3.65 3.65 0 0 1 8 3.05h8a3.65 3.65 0 0 1 3.65 3.65v12.2c0 1.7-1.9 2.65-3.25 1.65L12 17.35l-4.4 3.2c-1.35 1-3.25.05-3.25-1.65zM9.85 7.9c0-.78.84-1.25 1.5-.85l3.9 2.35c.65.39.65 1.31 0 1.7l-3.9 2.35c-.66.4-1.5-.07-1.5-.85z"/>'],
   };
@@ -53,8 +55,8 @@
 
   const NAV = [['home', 'Home'], ['top10', 'Top 10'], ['new', 'New'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
-  // the left menu has the calendar too once you're signed in (the owner's). Phones reach it from New, as their bar is full
-  const menu = () => window.tnStore?.account.token() ? pages().flatMap((x) => x[0] === 'new' ? [x, ['calendar', 'Calendar']] : [x]) : pages();
+  // the left menu has Collections too, and the calendar once you're signed in (the owner's). Phones reach them from Browse and New, as their bar is full
+  const menu = () => pages().flatMap((x) => x[0] === 'new' && window.tnStore?.account.token() ? [x, ['calendar', 'Calendar']] : x[0] === 'browse' ? [x, ['collections', 'Collections']] : [x]);
   const to = (k) => k === 'home' ? '' : `#${k}`, count = () => window.tnStore?.get('tenner-lock') === '1' ? 0 : window.tnStore?.saved.due().length || 0;
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
   const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${ico(k, now === k)}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${TI[k] ? ico(k, now === k) : I[k] || I.gear}${n}${c}</a>`;
