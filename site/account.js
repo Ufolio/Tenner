@@ -83,8 +83,9 @@
     ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
     dispatchEvent(new Event('tn:account')); await A.sync(); if (!A.token()) return;
     // somebody new settles in before anything else, where they are: the card they've just filled in melts, and the wall behind it is theirs to pick from (settle.js)
+    const fresh = SET.wanted();   // (asked before anything's saved: somebody with a title on their Watchlist has settled in already)
     { const w = asked(); for (const x of [...(w?.saves || []), w?.save]) if (x?.k && String(w.n) !== get('tenner-had') && !window.tnStore.saved.has(x.k)) window.tnStore.saved.toggle(x); }   // what you signed up to save is on your Watchlist before anything else, so shutting the page halfway can't lose it
-    let built = false; const fresh = SET.wanted(); if (fresh) { settling('1'); still(true); built = await SET.run($('.app'), $('.enter')).catch(() => null); still(false); settling(null); }
+    let built = false; if (fresh) { settling('1'); still(true); built = await SET.run($('.app'), $('.enter')).catch(() => null); still(false); settling(null); }
     if (!A.token()) { SET.gone(); shown = ''; f = { mode: 'in', email: '', note: 'You’ve been signed out on this device' }; draw(); return; } f = { mode: 'in', email: '' }; me = null;
     try { sessionStorage.length; } catch { location.replace(asked()?.list ? './#watchlist' : './'); return; } if (asked()?.list) { sessionStorage.removeItem('tenner-want'); location.replace('./#watchlist'); return; }
     if (asked()?.take || (built && !asked()) || (fresh && !/^\?in\b/.test(location.search))) { const k = asked()?.save?.k; location.replace(/^[mt]\d+$/.test(k) ? './?t=' + k : './'); return; }   // back to what you were saving, which says it's saved
@@ -272,7 +273,7 @@ ${card('Signed In On', me.sessions.map((x) => li(esc(x.label), x.here ? 'This de
   if (h.has('reset')) A.call('POST', '/auth/password/reset', { token: h.get('reset') }).catch((e) => { if (/expired/.test(e.message) && f.mode === 'reset') { mode('in', { email: h.get('e') || '' }); msg('That link has been used or has expired. Press Forgot Password for a new one'); } });
   addEventListener('hashchange', () => { if (/^#(reset|verify)=/.test(location.hash)) location.reload(); });
   draw();
-  try { if (sessionStorage.getItem('tenner-settling') && A.token()) A.sync().then(() => { if (SET.wanted()) act.settle(); else settling(null); }); } catch {}
+  try { if (sessionStorage.getItem('tenner-settling') && A.token()) A.sync().then(() => { if (A.token() && !window.tnStore.prefs.get().settled) act.settle(); else settling(null); }); } catch {}
   if (location.hash === '#delete') { history.replaceState(null, '', location.pathname); if (A.token()) window.tnFrame.part(true); }   // from Settings (frame.js)
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify'), ticket: get('tenner-ticket') }).then(async (d) => {
     const asked = !A.user() && !!d.verified && get('tenner-signup') === d.verified;
