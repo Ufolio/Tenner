@@ -248,8 +248,10 @@
   alive();
   if (get(SES)) setTimeout(account.sync, 600);
   // an account locked or unlocked while a page is open: asked when you come back to it, and every five minutes while you're there
-  let asked = Date.now(); const check = () => { if (document.hidden || !get(SES) || Date.now() - asked < 8e3) return; asked = Date.now(); account.sync(); }; account.fresh = check;   // (and what your other devices have changed comes with it, so this one can't put it back)
-  document.addEventListener('visibilitychange', check); setInterval(check, 3e5);
+  let asked = Date.now(), used = asked; const check = (gap = 8e3) => { if (document.hidden || !get(SES) || Date.now() - asked < gap) return; asked = Date.now(); account.sync(); }; account.fresh = () => check();   // (and what your other devices have changed comes with it, so this one can't put it back)
+  // a page left open beside another device keeps up with it, every half a minute or so; one nobody's touched for a quarter of an hour, every five minutes
+  document.addEventListener('visibilitychange', () => { used = Date.now(); check(); }); addEventListener('pageshow', (e) => { if (e.persisted) check(); }); for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { const idle = Date.now() - used > 3e4; used = Date.now(); if (idle) check(); }, { passive: true, capture: true });
+  setInterval(() => check(Date.now() - used < 9e5 ? 25e3 : 3e5), 3e4);
   // another window changed something
   addEventListener('storage', (e) => {
     const n = { 'tenner-watchlist': 'tn:saved', 'tenner-progress': 'tn:saved', 'tenner-stars': 'tn:saved', 'tenner-rates': 'tn:marks', 'tenner-swipes': 'tn:swiped', 'tenner-services': 'tn:mine', 'tenner-settings': 'tn:prefs', 'tenner-seen': 'tn:marks', 'tenner-hidden': 'tn:marks', 'tenner-notes': 'tn:marks', 'tenner-session': 'tn:account', 'tenner-held': 'tn:locked', 'tenner-account': 'tn:account' }[e.key];
