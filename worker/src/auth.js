@@ -26,6 +26,7 @@
 // An account staff have locked, suspended or banned can't be used: see staff.js (gate, held, lockedIn, barred).
 import { mailButton, mailPage } from '../../scripts/mail.mjs';
 import { gate, held, heldIds, lockedIn, barred, isStaff, tidy } from './staff.js';
+import { ratedOf } from './rated.js';
 import { BELL_ROWS, bellOld, bellRoute, bellTables, signedIn, tellAll } from './bell.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -168,6 +169,9 @@ export function merge(a = {}, b = {}) {
   const stars = { ...(a.stars || {}) };
   for (const [k, v] of Object.entries(b.stars || {})) if (!stars[k] || v[1] > stars[k][1]) stars[k] = v;
   for (const k of Object.keys(stars)) if (!stars[k][0] && stars[k][1] < cut) delete stars[k];
+  const rates = { ...(a.rates || {}) };   // your ratings: { k: [1 to 5, or 0 for taken off, when] }
+  for (const [k, v] of Object.entries(b.rates || {})) if (!rates[k] || v[1] > rates[k][1]) rates[k] = v;
+  for (const k of Object.keys(rates)) if (!rates[k][0] && rates[k][1] < cut) delete rates[k];
   // Discover's swipes: { k: [1 right or 0 left, when] }, the newest wins; the 1,500 most recent are kept
   const sw = { ...(a.swipes || {}) };
   for (const [k, v] of Object.entries(b.swipes || {})) if (!sw[k] || v[1] > sw[k][1]) sw[k] = v;
@@ -181,7 +185,7 @@ export function merge(a = {}, b = {}) {
   // lists kept in one setting: what this device added and took off since it last heard from us, not its whole list
   for (const [k, max] of [['less', 22], ['weekly', 9]]) if (typeof b.base?.[k] === 'string' && typeof a.settings?.[k] === 'string') { const [A, B, W] = [a.settings[k], b.settings?.[k] || '', b.base[k]].map((x) => x.split(',').filter(Boolean)); settings[k] = [...A.filter((x) => B.includes(x) || !W.includes(x)), ...B.filter((x) => !W.includes(x) && !A.includes(x))].slice(-max).join(); }
   if (da !== db) settings.digest = !!(da > db ? a : b).settings?.digest;
-  return { v: 1, watchlist, removed, progress, pat, stars, swipes, services: (!a.sat && !a.services?.length ? b.services : newer('services', 'sat')) || [], sat: Math.max(a.sat || 0, b.sat || 0), settings, pt, pfat: Math.max(a.pfat || 0, b.pfat || 0), dat: Math.max(da, db),
+  return { v: 1, watchlist, removed, progress, pat, stars, rates, swipes, services: (!a.sat && !a.services?.length ? b.services : newer('services', 'sat')) || [], sat: Math.max(a.sat || 0, b.sat || 0), settings, pt, pfat: Math.max(a.pfat || 0, b.pfat || 0), dat: Math.max(da, db),
     seen: mergeMarks(a.seen, b.seen, 3000), hidden: mergeMarks(a.hidden, b.hidden, 1000), notes: mergeMarks(a.notes, b.notes, 1000) };
 }
 // what you've watched, what you're not interested in and your notes: { k: [on or note, when, title, year, poster] },
@@ -217,6 +221,8 @@ function clean(d) {
     pat: Object.fromEntries(Object.entries(d?.pat || {}).filter(([k, t]) => /^t\d{1,9}$/.test(k) && +t).sort(newest((x) => +x[1])).slice(0, 1500).map(([k, t]) => [k, at(t)])),
     stars: Object.fromEntries(Object.entries(d?.stars && typeof d.stars === 'object' ? d.stars : {})
       .filter(([k, v]) => /^[mt]\d{1,9}$/.test(k) && Array.isArray(v) && +v[1]).sort(newest((x) => +x[1][1])).slice(0, 2000).map(([k, v]) => [k, [v[0] ? 1 : 0, at(v[1])]])),
+    rates: Object.fromEntries(Object.entries(d?.rates && typeof d.rates === 'object' ? d.rates : {})
+      .filter(([k, v]) => /^[mt]\d{1,9}$/.test(k) && Array.isArray(v) && +v[1]).sort(newest((x) => +x[1][1])).slice(0, 3200).map(([k, v]) => [k, [Math.max(0, Math.min(5, Math.round(+v[0]) || 0)), at(v[1])]])),
     swipes: Object.fromEntries(Object.entries(d?.swipes && typeof d.swipes === 'object' ? d.swipes : {})
       .filter(([k, v]) => /^[mt]\d{1,9}$/.test(k) && Array.isArray(v) && +v[1]).sort(newest((x) => +x[1][1])).slice(0, 2000).map(([k, v]) => [k, [v[0] ? 1 : 0, at(v[1])]])),
     services: (Array.isArray(d?.services) ? d.services : []).filter((k) => /^[a-z+]{2,20}$/.test(k)).slice(0, 20), sat: at(d?.sat),
@@ -577,6 +583,7 @@ export async function authRoute(req, env, ctx, url, json, cors, origin) {
       ctx.waitUntil(syncAlerts(env, me.id, merged.watchlist.map((x) => x.k), alertPrefs(merged.settings), caller(req)));   // alerts on all your devices watch the same list
       return ok({ data: merged, user: publicUser(me), ...(await isStaff(env, me.id) ? { staff: true } : {}) });
     }
+    if (p === '/me/rated' && m === 'GET') return ok(await ratedOf(env));
     if (p === '/me/bell' || p === '/me/looks') return await bellRoute(env, me, p, m, { ok, fail, body, slow: () => over(env, `bl:${me.id}`, 600, 36e5),
       end: async (token) => { if (token && await env.DB.prepare('DELETE FROM sessions WHERE token = ? AND user_id = ?').bind(token, me.id).run().then((r) => r.meta.changes)) { await env.DB.batch(forgetPending(env, me.id)); await dropAlerts(env, me.id, '', token); await tellOut(env, ctx, me); } } });
     if (p === '/me/share' && m === 'POST') {

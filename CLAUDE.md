@@ -220,9 +220,9 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **The Watchlist on computers** (`queue()` in `tenner.js`) is the owner's choice, "The Queue": hours to watch, big, with a bar split by service, Up Next as a numbered list you drag by its handle
   (or move with the arrow keys), then Coming Soon with dates (titles not out yet, and shows you've caught up with that have a next episode). Phones keep their posters, in the same order. The order is saved by `saved.move()` in `store.js`: accounts keep the
   list newest first and trust the newer copy of a title, so it only ever moves `at` up. Never lower it, or the old order comes back from the account. Peek opens from a row's picture, so it never covers Watch.
-- **Watched, and still on the Watchlist:** a title's menu has Mark as Watched and, when it's on the Watchlist, Watched, Keep on Watchlist; adding a watched title to the Watchlist leaves it watched too. Nothing extra is stored:
+- **Watched, and still on the Watchlist:** a title's menu has Mark as Watched and, when it's on the Watchlist, Watched, Keep on Watchlist; adding a watched title to the Watchlist leaves it watched too. Marking one watched asks for a rating and whether it stays, on one card (`ended()`, the owner's; no stars when ticking off a Watch Order; Ask me, Take it off or Keep it in Settings: `seenask` and `seenoff`; the menu's second choice shows only with Take it off). Nothing extra is stored on the title:
   a watched title stays when its `at` is newer than its watched mark (`saved.due()` in `store.js`, which everything that lists or counts the Watchlist uses). A show kept is watched to the last episode out (`catchUp()`, `lastOut()`), so its next
-  season brings it back to Up Next by itself. Till then it's under Coming Soon if its day is known, or else Watched and Kept, last (`rests()`).
+  season brings it back to Up Next by itself. Till then it's under You've Marked These as Watched, last, with its day if that's known (`rests()`; the owner's: never mixed up with Coming Soon). Phones have the same three groups, in posters.
 - **Achievements** (`wins()`, from `data/honours.json`), pinned on the title's picture as gold laurel badges (`pins()`, `.pin`; the owner's choice: never a box of their own). A tap says the rest: awards from Wikidata, weeks at No. 1 from Netflix's own UK file, days at No. 1 from
   Tenner's history. Only what's on record: a title with none has no card. Made by the hourly job (`buildHonours` in `fetch-data.mjs`),
   which keeps the last copy when a source is down.
@@ -369,7 +369,7 @@ Tenner's own account is **tenner.stream** (the owner made it on 30 December 2026
 site is showing: the Chart Bulletin's headline, then the Top 10 Shows and the Top 10 Films, and a caption in the bulletin's own words. It makes nothing if the charts
 are old or short. `scripts/instagram-post.mjs` sends it; without `--post` it's a rehearsal and nothing goes public. The workflow is
 `.github/workflows/instagram.yml` on main; its key is the secret `INSTAGRAM_TOKEN` (it doesn't run out). Pictures are words only: never studios'
-artwork, and FlixPatrol credited on the picture and in the caption. One post a day, at about 5pm UK time (on
+artwork, and no FlixPatrol credit on them (the owner's choice: it's on the site, where it must stay). One post a day, at about 5pm UK time (on
 a schedule since 31 December 2026; FlixPatrol said yes on the 30th). FlixPatrol's terms: showing its data for free is fine, reselling it isn't, and Tenner mustn't become mainly a Top 10 charts site, so describe
 Tenner as finding something to watch. Mix in other posts. Every page links to it: in the left menu on computers, and on phones a
 button pinned above the bar (`.ig`, made in `frame.js`; the owner asked for it there, on phones only, with the site's usual corners). The daily check looks for the workflow's step named "Today's post is up".

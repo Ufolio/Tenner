@@ -23,6 +23,7 @@ import { feedback, noteSent, authRoute, photoGet, caller, over, sweep, post, BET
 import { digestRun, digestOff } from './digest.js';
 import { smarter } from './fuzzy.js';
 import { staffRoute } from './staff.js';
+import { ratedRun } from './rated.js';
 
 const TMDB = 'https://api.themoviedb.org/3', IMG = 'https://image.tmdb.org/t/p', REGION = 'GB';
 
@@ -30,7 +31,7 @@ export default {
   // every hour: what's run out is cleared (auth.js); Watchlist alerts for anything new; once each morning, new episodes and titles leaving (push.js); on
   // Sunday morning, the Sunday email (digest.js)
   async scheduled(event, env, ctx) {   // (one after another: two at once would write over each other's notes of who's been told)
-    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, healthMail, pushRun, pushMorning, digestRun]) await (f === sweep ? f(env, ctx) : f(env)).catch((e) => console.log(f.name, e.message)); })());
+    ctx.waitUntil((async () => { for (const f of [sweep, chartsMoving, healthMail, pushRun, pushMorning, digestRun, ratedRun]) await (f === sweep ? f(env, ctx) : f(env)).catch((e) => console.log(f.name, e.message)); })());
   },
   // whatever goes wrong, the page gets an answer it can read
   async fetch(req, env, ctx) {
