@@ -53,7 +53,7 @@
     },
   };
   // watched, not interested and notes: { k: [value, when, title, year, poster] }
-  const marks = (key, MAX = 1000) => ({
+  const marks = (key, MAX = 1000, LOST = MAX > 1000 ? 200 : MAX) => ({   // LOST: how many taken off are remembered (Show Again can bring back a whole list at once)
     MAX, count: () => Object.values(look(key)).filter((v) => v?.[0]).length, map: () => look(key), get(k) { const v = look(key)[k]; return v?.[0] ? v : null; }, has(k) { return !!this.get(k); },
     list: () => Object.entries(look(key)).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => ({ k, v: v[0], at: v[1], title: v[2] || '', year: v[3] || null, poster: v[4] || null, type: k[0] === 'm' ? 'movie' : 'tv' })),
     set(t, v) {
@@ -63,7 +63,7 @@
       if (!v && !get('tenner-session')) delete m[t.k];   // signed out, taking a mark off leaves nothing behind to undo your account's own
       const ks = Object.keys(m), off = ks.filter((k) => !m[k][0]);
       if (v && !on && ks.length - off.length > MAX) return false;   // full: nothing of yours is dropped to make room
-      if (off.length > 200) off.filter((k) => k !== t.k).sort((a, b) => m[a][1] - m[b][1]).slice(0, off.length - 200).forEach((k) => delete m[k]);   // (what's been taken off is kept apart, until your account knows)
+      if (off.length > LOST) off.filter((k) => k !== t.k).sort((a, b) => m[a][1] - m[b][1]).slice(0, off.length - LOST).forEach((k) => delete m[k]);   // (what's been taken off is kept apart, until your account knows)
       const ok = put(key, JSON.stringify(m)); say('tn:marks'); return ok;
     },
   });
@@ -138,16 +138,17 @@
     ['tenner-api-v1', 'tenner-keep-v2', 'tenner-img-v2'].forEach((n) => window.caches?.delete(n).catch(() => {}));
     window.caches?.keys().then((l) => l.filter((n) => n.startsWith('tenner-shell-')).forEach(async (n) => { const c = await caches.open(n); for (const r of await c.keys()) if (/^\/(still|t)\//.test(new URL(r.url).pathname)) c.delete(r); })).catch(() => {});
   };
-  let busy = null, fails = 0, timer = 0, quiet = false, dropping = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
+  const undraft = () => { try { sessionStorage.removeItem('tenner-draft'); } catch { /* storage blocked */ } };   // a half-written message on Contact goes with whoever wrote it
+  let busy = null, busyFor = '', fails = 0, timer = 0, quiet = false, dropping = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
   const account = {
-    token: () => get(SES), stale: false,
+    token: () => get(SES), stale: false, full: false,   // full: more than a day-old account may keep, so it waits here till tomorrow
     user() { try { return get(SES) ? JSON.parse(get(ACC) || 'null') : null; } catch { return null; } },
     staff: () => !!get(SES) && get('tenner-staff') === '1',   // shows the Staff Portal button; what it opens is checked by the server
     // locked by the Staff Portal: still signed in, but there's nothing you can use until it's unlocked (frame.js covers the page)
     locked: () => !!get(SES) && get(HELD) === '1',
     lock(on) { if (on === account.locked()) return; put(HELD, on ? '1' : null); say('tn:locked'); if (!on) { say('tn:saved'); soon(); } },
     // signed out, however it came about: your Watchlist and the rest leave with you (the account keeps them), and so do this device's alerts
-    forget() { dropKeys(); alive(); account.wipe(); alerts.disable(); uncache(); say('tn:locked'); say('tn:account'); },
+    forget() { undraft(); dropKeys(); alive(); account.wipe(); alerts.disable(); uncache(); say('tn:locked'); say('tn:account'); },
     // Sign Out: anything not in the account yet goes there first. If it can't, you choose. True once you're out
     leave() {
       return leaving ||= (async () => {
@@ -155,7 +156,7 @@
           const done = (async () => { await busy; for (let i = 0; i < 3 && owed; i++) await account.sync(); return !owed; })();   // (again if something changed on the way)
           if (!await Promise.race([done, new Promise((r) => setTimeout(r, 6000))]) && get(SES) && !confirm('Your latest changes haven’t reached your account. If you sign out now, they’ll be lost. Sign out anyway?')) return false;
         }
-        if (get(SES)) { fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` } }).catch(() => {}); account.forget(); } try { sessionStorage.removeItem('tenner-draft'); } catch { /* storage blocked */ }
+        if (get(SES)) { fetch(`${API}/auth/logout`, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${get(SES)}` } }).catch(() => {}); account.forget(); } undraft();
         say('tn:out'); return true;
       })().finally(() => { leaving = null; });
     },
@@ -191,7 +192,8 @@
     },
     // send what's here, get back both sides merged; anything changed here meanwhile goes round again
     sync() {
-      const t = get(SES); if (!t) return Promise.resolve(null); if (busy) return busy;
+      const t = get(SES); if (!t) return Promise.resolve(null); if (busy) return busyFor === t ? busy : busy.then(() => account.sync());   // (whoever was here before's isn't yours)
+      busyFor = t;
       const was = JSON.stringify(account.local()), l = obj(LEFT), from = Date.now(); let again = false;
       // changes made here before this device was signed out from somewhere else go back to the same account, for a month
       const mine = l.data && l.who === account.user()?.created; if (l.at && !mine) put(LEFT, null);
@@ -200,10 +202,10 @@
         if (get(SES) !== t) return null; if (!Array.isArray(data?.watchlist)) throw 0;   // (not our service's answer: some networks put their own page in the way)
         if (!!staff !== account.staff()) { put('tenner-staff', staff ? '1' : null); say('tn:account'); }
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
-        account.stale = false; fails = 0;
+        account.stale = account.full = false; fails = 0;
         if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; put(OWED, '0'); put(SENT, String(from)); moved.clear(); }
         return data;
-      }).catch(() => { if (get(SES) === t) { account.stale = true; if (get(OWED) !== '0') { owed = true; if (!account.locked()) { clearTimeout(timer); timer = setTimeout(account.sync, Math.min(18e5, 3e4 * 2 ** fails++)); } } say('tn:late'); } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
+      }).catch((e) => { if (get(SES) === t) { account.stale = true; account.full = e?.status === 413; if (get(OWED) !== '0') { owed = true; if (!account.locked()) { clearTimeout(timer); timer = setTimeout(account.sync, Math.min(18e5, 3e4 * 2 ** fails++)); } } say('tn:late'); } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
       return busy;
     },
   };
@@ -264,6 +266,7 @@
   setInterval(() => check(Date.now() - used < 9e5 ? 115e3 : 3e5), 3e4);
   // another window changed something
   addEventListener('storage', (e) => {
+    if (e.key === SES && !e.newValue) undraft();
     const n = { 'tenner-watchlist': 'tn:saved', 'tenner-progress': 'tn:saved', 'tenner-stars': 'tn:saved', 'tenner-rates': 'tn:marks', 'tenner-swipes': 'tn:swiped', 'tenner-services': 'tn:mine', 'tenner-settings': 'tn:prefs', 'tenner-seen': 'tn:marks', 'tenner-hidden': 'tn:marks', 'tenner-notes': 'tn:marks', 'tenner-session': 'tn:account', 'tenner-held': 'tn:locked', 'tenner-account': 'tn:account' }[e.key];
     if (n) { owed = true; quiet = true; say(n); quiet = false; }   // signing out here sends that window's changes too
   });

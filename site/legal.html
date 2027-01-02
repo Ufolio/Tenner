@@ -25,7 +25,7 @@
   addEventListener("DOMContentLoaded",function(){removeEventListener("error",heard,true);if(!bad)return;const again=function(){location.reload()};
     document.body.innerHTML='<main class="app" style="display:grid;place-content:center;min-height:100vh;padding:16px;text-align:center;font-family:system-ui,sans-serif"><div class="none" role="alert"><h1 style="font-size:24px;margin:0">Tenner Couldn’t Load</h1><p class="dim">Check your connection, then try again.</p><button type="button" class="btn">Try Again</button></div></main>';
     document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
-  <link rel="stylesheet" href="tenner.css?v=4.2.2">
+  <link rel="stylesheet" href="tenner.css?v=4.2.3">
 </head>
 <body data-page="legal">
   <div class="app" id="app">
@@ -38,7 +38,7 @@
       <div class="you"><span class="av" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2l5.500 2v4.300c0 3.600-2.300 6.300-5.500 7.700-3.200-1.400-5.500-4.100-5.500-7.700V4zM6.500 9l1.800 1.800 3.300-3.500"/></svg></span><h1>Privacy and Terms</h1><p>What Tenner keeps, and what it doesn’t.</p></div>
       <div class="small-print">
         <div class="docs">
-        <section class="box faq" id="privacy"><div class="hd"><h2>Privacy Policy</h2><span class="r dim">Updated 1 January 2027</span></div>
+        <section class="box faq" id="privacy"><div class="hd"><h2>Privacy Policy</h2><span class="r dim">Updated 2 January 2027</span></div>
           <p class="lead dim">You can browse Tenner without telling us who you are. There are no adverts, no tracking and no analytics, and we never sell your information. If you make an account, we keep only what it needs to work, and you can delete it whenever you like.</p>
           <details><summary>Who We Are</summary><div class="tx">
             <p>Tenner is an independent website made in the UK, at tenner.stream. In this policy “we”, “us” and “Tenner” mean the person who runs it, who decides how your information is used (in data protection law, the “controller”).</p>
@@ -70,7 +70,7 @@
             <p>We don’t sell or rent your information, or share it for advertising. These companies handle some of it so Tenner can work:</p>
             <ul class="rows"><li><strong><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare</a></strong><br>Delivers the site, runs our search, account and alert services, and stores account information. It sees your IP address, and may use it for security.</li><li><strong><a href="https://resend.com/legal/privacy-policy" target="_blank" rel="noopener">Resend</a></strong><br>Sends our emails, and passes on messages from the Contact page. It handles the email and the address it goes to.</li><li><strong>Our email provider</strong><br>Holds the messages you send us and our replies.</li><li><strong><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google</a></strong><br>If you use Sign in with Google, play a trailer (YouTube), or have alerts on in a browser that uses Google’s notification service.</li><li><strong>Your browser’s notification service</strong><br>If alerts are on, Apple, Google, Microsoft or Mozilla delivers them. They can’t read them.</li></ul>
             <p>Your browser also loads things straight from these, which means they see your IP address and browser type, as any website does:</p>
-            <ul class="rows"><li><strong><a href="https://www.themoviedb.org/privacy-policy" target="_blank" rel="noopener">TMDB</a></strong><br>Posters, artwork and logos.</li><li><strong>Google</strong><br>Its sign-in button, on the sign-in page and on the Account page if Google isn’t linked. Also the profile picture of anyone who joined with Google, including on a Watchlist they’ve shared.</li><li><strong>YouTube</strong><br>Trailers, in its privacy-enhanced mode, and only once you press Trailer or open Trailer Reel.</li></ul>
+            <ul class="rows"><li><strong><a href="https://www.themoviedb.org/privacy-policy" target="_blank" rel="noopener">TMDB</a></strong><br>Posters, artwork and logos.</li><li><strong>Google</strong><br>Its sign-in button, on the sign-in page, on the Account page if Google isn’t linked, and when we ask you to confirm it’s you and Google is one of the ways. Also the profile picture of anyone who joined with Google, including on a Watchlist they’ve shared.</li><li><strong>YouTube</strong><br>Trailers, in its privacy-enhanced mode, and only once you press Trailer or open Trailer Reel.</li></ul>
             <p>When you search or open a title, what you typed or opened is passed to TMDB, and sometimes to Wikipedia or Wikidata, to find the answer. Those requests come from us, with nothing that says who you are.</p>
             <p>Our charts come from other companies too (see <a href="#credits">Credits</a>). We send them nothing about you. GitHub runs the job that gathers the charts, and your browser never contacts it.</p>
             <p>We’d only share information beyond this if the law required it, to protect someone from harm, or if Tenner changed hands. If it changed hands, we’d tell account holders first.</p>
@@ -94,7 +94,7 @@
           </div></details>
           <details id="device"><summary>What’s Kept on Your Device</summary><div class="tx">
             <p>Tenner keeps some things in your browser’s own storage so it opens quickly and remembers your choices:</p>
-            <ul class="rows"><li><strong>How Tenner looks and works</strong><br>Animations, whether you last chose shows or films, tonight’s pick, posters or a list, your trailer sound, what you last chose on Tonight and Top 10, the calendar doors you’ve opened, tips you’ve seen, a banner you’ve removed, and whether Family Mode is on.</li><li><strong>An offline copy</strong><br>Tenner’s pages, the latest charts, recent posters and the details of titles you’ve opened lately, so it works without a connection.</li><li><strong>What you’ve chosen or saved</strong><br>Your services, settings, Watchlist, progress, hearts, ratings, swipes, notes, titles you’ve watched or hidden, and latest notifications, and which news about Tenner you’ve read, signed in or not. If you’re signed in, your account keeps the main copy.</li><li><strong>Your sign-in</strong><br>The code that keeps you signed in, with your name, picture, email address and colour so the menu can show them.</li></ul>
+            <ul class="rows"><li><strong>Something you haven’t finished</strong><br>A message you’re writing to us, until you send it or close the tab, and a title you tried to save before signing in, until you’ve signed in (a month at most).</li><li><strong>How Tenner looks and works</strong><br>Animations, whether you last chose shows or films, tonight’s pick, posters or a list, your trailer sound, what you last chose on Tonight and Top 10, the calendar doors you’ve opened, tips you’ve seen, a banner you’ve removed, and whether Family Mode is on.</li><li><strong>An offline copy</strong><br>Tenner’s pages, the latest charts, recent posters and the details of titles you’ve opened lately, so it works without a connection.</li><li><strong>What you’ve chosen or saved</strong><br>Your services, settings, Watchlist, progress, hearts, ratings, swipes, notes, titles you’ve watched or hidden, and latest notifications, and which news about Tenner you’ve read, signed in or not. If you’re signed in, your account keeps the main copy.</li><li><strong>Your sign-in</strong><br>The code that keeps you signed in, with your name, picture, email address and colour so the menu can show them.</li></ul>
             <p>Signing out removes your sign-in, Watchlist, progress, ratings, notes, notifications, services, settings and the titles you’ve opened from the device. If it has changes your account hasn’t had yet, a copy stays until they’re sent: for up to a month if you were signed out from another device, or two weeks if Remember Me is off. An email address from a sign-up you didn’t finish is cleared from the device after a month, and one from Forgot Password after a day.</p>
             <p>Move to Another Device puts your list into a link or code that only you see. We don’t receive it. You can clear everything at any time by clearing your browser’s data for Tenner.</p>
           </div></details>
@@ -116,13 +116,13 @@
             <p>We’ll update this page and the date at the top before we change how we use your information. If it’s an important change, we’ll also tell account holders by email or in Tenner.</p>
           </div></details>
         </section>
-        <section class="box faq" id="cookies"><div class="hd"><h2>Cookies</h2><span class="r dim">Updated 1 January 2027</span></div>
+        <section class="box faq" id="cookies"><div class="hd"><h2>Cookies</h2><span class="r dim">Updated 2 January 2027</span></div>
           <p class="lead dim">Tenner doesn’t set any cookies, so there’s nothing to accept or turn off.</p>
           <details><summary>What We Use Instead</summary><div class="tx">
             <p>Tenner keeps your choices, and your sign-in if you have an account, in your browser’s own storage. It’s there to give you what you asked for, never to follow you or show you adverts, and it can’t be read by other websites. The full list is under <a href="#device">What’s Kept on Your Device</a>.</p>
           </div></details>
           <details><summary>Cookies From Other Companies</summary><div class="tx">
-            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page while you’re signed out, or while Google isn’t linked to your account, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure. Its button can also keep a small one at Tenner’s address (called g_state), which remembers whether you closed it. Tenner doesn’t read it.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
+            <ul class="rows"><li><strong>Google</strong><br>If you open the Account page while you’re signed out, or while Google isn’t linked to your account, or when we ask you to confirm it’s you and Google is one of the ways, Google’s sign-in button loads. Google may use its own cookies to know whether you’re signed in to Google and to keep that secure. Its button can also keep a small one at Tenner’s address (called g_state), which remembers whether you closed it. Tenner doesn’t read it.</li><li><strong>YouTube</strong><br>Nothing loads until you press Trailer or open Trailer Reel. Trailers use YouTube’s privacy-enhanced mode, but YouTube may store information on your device once one plays.</li><li><strong>Cloudflare</strong><br>May set a security cookie if it needs to check that a visit is from a person. It isn’t used for tracking or advertising.</li></ul>
             <p>We can’t read any of these. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s</a> and <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare’s</a> privacy policies.</p>
           </div></details>
           <details><summary>Turning Them Off</summary><div class="tx">
@@ -278,11 +278,11 @@
       <div class="live" role="status"></div>
     </div>
   </div>
-  <script src="store.js?v=4.2.2"></script>
-  <script src="frame.js?v=4.2.2"></script>
-  <script src="bell.js?v=4.2.2"></script>
-  <script src="search.js?v=4.2.2"></script>
-  <script src="legal.js?v=4.2.2"></script>
+  <script src="store.js?v=4.2.3"></script>
+  <script src="frame.js?v=4.2.3"></script>
+  <script src="bell.js?v=4.2.3"></script>
+  <script src="search.js?v=4.2.3"></script>
+  <script src="legal.js?v=4.2.3"></script>
 <span id="drawn" hidden></span>
 </body>
 </html>

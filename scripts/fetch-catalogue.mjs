@@ -92,8 +92,10 @@ await pool([...all].filter(([k, x]) => x.s & prime && before.size && !(before.ge
 console.log(`${doubt.length} titles asked about one by one: ${put1} put back, ${back} on a service the lists had missed, ${unsaid} not answered`);
 
 // nothing pornographic: TMDB files some of it under films anyone can see, but labels it
-const rude = (await Promise.all(['softcore', 'erotic movie', 'pornography', 'hardcore', 'pornographic video'].map(async (w) => (await tmdb('/search/keyword', { query: w })).results?.filter((x) => x.name.toLowerCase() === w).map((x) => x.id) || []))).flat();
-let cut = 0; if (rude.length) for (const type of ['tv', 'movie']) for (const r of await whole(type, { with_watch_providers: every, with_keywords: rude.join('|') })) if (all.delete(type[0] + r.id)) cut++;
+const kw = memo?.kw || {};   // kw: each word's number, in case TMDB renames it
+const rude = (await Promise.all(['softcore', 'erotic movie', 'pornography', 'hardcore', 'pornographic video'].map(async (w) => { const f = (await tmdb('/search/keyword', { query: w })).results?.find((x) => x.name.toLowerCase() === w); if (f) kw[w] = f.id; else console.log(`  no keyword "${w}"${kw[w] ? ', so by its number' : ''}`); return kw[w]; }))).filter(Boolean);
+if (!rude.length) throw new Error('TMDB didn’t know any of the words pornography is filed under, so the last catalogue stays');
+let cut = 0; for (const type of ['tv', 'movie']) for (const r of await whole(type, { with_watch_providers: every, with_keywords: rude.join('|') })) if (all.delete(type[0] + r.id)) cut++;
 goes = 1;   // there are hundreds of searches from here on, and what they find matters less, so each is read again once at most: there has to be time left for the rest
 
 // how long each one is, by asking for every length Tonight's slider can reach. A show can come up twice: the longer one is safer
@@ -110,14 +112,16 @@ for (const c of AGES) for (const r of await whole('movie', { with_watch_provider
 for (const x of all.values()) if (!x.c && x.k[0] === 'm') x.c = old?.ck?.[old.c[oldAt.get(x.k)]] || '';   // (one the searches missed keeps the rating it had)
 // a film rated more than once comes up under each (the strictest stands until it's known): which one is newest is in the hourly details, or asked for, and again after 60 days
 // (but nothing found under a 12 or over today is let into Family Mode by an older answer that says U or PG: Jaws was, for a day)
-const young = (c) => AGES.indexOf(c) < 2, behind = (x, c) => young(c) && !young(x.c), of = (x) => hourly[x.k]?.c || (today - films[x.k]?.[1] <= 60 ? films[x.k][0] : '');
+const young = (c) => AGES.indexOf(c) < 2, oldC = (x) => films[x.k]?.[0] || old?.ck?.[old.c[oldAt.get(x.k)]] || '', eased = (x) => x.k[0] === 'm' && young(x.c) && oldC(x) && !young(oldC(x));
+for (const x of all.values()) if (eased(x)) twice.add(x);   // (12 or over last time and a U or PG now: TMDB's stricter list may just have skipped it, so it's asked about)
+const behind = (x, c) => young(c) && !young(x.c), of = (x) => hourly[x.k]?.c || (today - films[x.k]?.[1] <= 60 ? films[x.k][0] : '');
 let aged = 0; const unsure = [...twice].filter((x) => !of(x) || behind(x, of(x)));
 await pool(unsure.map((x) => async () => {
   if (secs() > 270) return;
   try { films[x.k] = [ageOf({ id: +x.k.slice(1), release_dates: await tmdb(`/movie/${x.k.slice(1)}/release_dates`) }, 'movie') || x.c, today]; aged++; } catch { /* next time */ }
 }), BUSY);
 console.log(`${twice.size} films rated more than once, ${aged} of ${unsure.length} asked about`);
-for (const k of Object.keys(films)) if (!all.has(k)) delete films[k]; for (const x of twice) if (films[x.k] && !behind(x, films[x.k][0])) x.c = films[x.k][0] || x.c;
+for (const k of Object.keys(films)) if (!all.has(k)) delete films[k]; for (const x of twice) if (films[x.k] && !behind(x, films[x.k][0])) x.c = films[x.k][0] || x.c; else if (!films[x.k] && eased(x)) x.c = oldC(x);
 // (the 2: asked since a crime drama marked U or PG stopped being believed, and a whole series' length was no longer taken for one episode's, 29 December 2026)
 const shows = [...all.values()].filter((x) => x.k[0] === 't'), due = shows.filter((x) => !had[x.k] || had[x.k].length < 4 || today - had[x.k][1] > 60 || (had[x.k][3] !== 2 && (/^(U|PG)$/.test(had[x.k][0]) || had[x.k][2] > 100))).sort((a, b) => (had[a.k]?.[1] || 0) - (had[b.k]?.[1] || 0) || b.p - a.p);
 let asked = 0;
@@ -161,7 +165,7 @@ await writeFile(new URL('all.json', OUT), JSON.stringify({ ...pack(l), lk, o: l.
 const mix = (x) => Math.imul(+x.k.slice(1) ^ today * 7919, 2654435761) >>> 0, score = (x) => (x.r * x.v + 63 * 300) / (x.v + 300), ymd = (days) => +new Date(Date.now() - days * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
 const film = (x) => x.k[0] === 'm', dull = new Set([99, 10402, 10763, 10764, 10767, 10770]), known = new Set(l.slice(0, 1200));   // dull: documentaries, concerts, news, reality, chat and TV films, which score high with few votes
 // everything TMDB files under these words. unknown: whatever's named in occasions.mjs and collections.mjs that nobody knows any more, for check-live.mjs
-const unknown = new Set(), kw = memo?.kw || {};   // kw: each word's number, in case TMDB renames it
+const unknown = new Set();
 const filed = async (words) => {
   const nums = (await Promise.all(words.map(async (w) => { const f = (await tmdb('/search/keyword', { query: w })).results?.find((x) => x.name.toLowerCase() === w); if (f) kw[w] = f.id; else console.log(`  no keyword "${w}"${kw[w] ? ', so by its number' : ''}`); return kw[w]; }))).filter(Boolean), out = new Set(); if (!nums.length) unknown.add(`“${words.join('” or “')}”`);
   if (nums.length) for (const type of ['tv', 'movie']) for (const r of await whole(type, { with_watch_providers: every, with_keywords: nums.join('|') })) out.add(type[0] + r.id); return out;

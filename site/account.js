@@ -82,7 +82,7 @@
   // somebody else is signed in on this device: their changes go to their own account and they're signed out first, so the two never mix. False: they stay
   const alone = async ({ token, user }) => {
     const u = A.user(); if (!u || u.created === user.created) return true;
-    const out = await A.leave(); f.note = ''; if (!out) { fetch(`${API}/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => {}); draw(); }
+    const out = await A.leave(); f.note = ''; if (!out) { fetch(`${API}/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => {}); const was = f.mode; f = { mode: 'in', email: '' }; draw(); if (was === 'reset') toast('Your new password is saved. Sign in with it when you’re ready'); }   // (the link's been used, so its form goes too)
     return out;
   };
   async function enter(d) {
@@ -178,7 +178,10 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     return `<section class="fcs" aria-label="What you’ve watched"${loves?.pic ? ` style="--wash:url(https://image.tmdb.org/t/p/w300${esc(loves.pic)})"` : ''}>${l.map(([a, b, c, k], i) => `<div class="fc" style="--i:${i}"><span class="dim">${a}</span><b${k ? ` class="${k}"` : ''}>${b}</b><span class="dim"><span>${c}</span></span></div>`).join('')}</section>`;
   };
   small.addEventListener('change', () => { if (shown === 'me' && A.token()) inside(); });
+  // (not while a button's held down: drawn again, it would lose the press)
+  let down = false, late = false; addEventListener('pointerdown', () => { down = true; }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { down = false; if (late) setTimeout(() => { late = false; if (shown === 'me' && A.token()) inside(); }, 50); }, true);
   function inside() {
+    if (down && shown === 'me') { late = true; return; }
     if (f.mode === 'confirm' || SET.on()) return;   // someone else's link, waiting for their password: your own page, loading behind it, doesn't take its place
     $('.app').classList.remove('way-in'); SET.gone();
     const box = document.activeElement;
@@ -187,7 +190,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     const lost = !me && load.said, u = me?.user || A.user() || {}, share = u.share_id && `${BETA ? 'https://tenner.stream' : location.origin}/list.html?u=${u.share_id}`, typed = document.activeElement?.id === 'acName' ? $('#acName').value : null;
     const card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`, joined = new Date(u.created || NaN), since = isNaN(joined) ? 'Signed in' : `With Tenner since ${joined.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
     const face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...(u.name || '?').trim()][0]?.toUpperCase())}</span>`, name = `<h1>${esc(u.name || 'You')}</h1>`, mail = esc(u.email || me?.password || '');
-    const synced = `<div class="sync">${A.stale ? 'Not synced yet. Your changes are safe on this device' : me?.sessions.length ? `<button type="button" data-a="devs" aria-describedby="devs">${I.tick}Synced on every device</button>${devices()}` : `${I.tick}Synced on every device`}</div>`;
+    const synced = `<div class="sync">${A.full ? 'That’s a lot for a new account. It’ll finish saving tomorrow. Stay signed in on this device until then' : A.stale ? 'Not synced yet. Your changes are safe on this device' : me?.sessions.length ? `<button type="button" data-a="devs" aria-describedby="devs">${I.tick}Synced on every device</button>${devices()}` : `${I.tick}Synced on every device`}</div>`;
     const oops = lost ? `<section class="box"><div class="none" role="alert"><h2>Your Account Didn’t Load</h2><p class="dim">Tenner couldn’t reach it just now. Nothing’s lost: check your connection, or try again in a little while.</p>${bt('again', 'Try Again').replace('"btn"', '"btn pri"')}</div></section>` : '';
     const profile = card('Profile', `<label class="li"><span class="cp">Name</span><input class="in" id="acName" maxlength="40" autocomplete="given-name" value="${esc(typed ?? u.name ?? '')}"></label>
 ${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : ''}${bt('photo', 'Choose…')}</span>`)}<div class="li col"><span class="cp">Colour</span><span class="acts hues" role="group" aria-label="Colour">${Object.entries(HUES).map(([h, n]) => `<button type="button" data-a="hue" data-v="${h}" aria-pressed="${+h === u.hue}" aria-label="${n}" title="${n}" style="--h:${h}"></button>`).join('')}</span></div>${small.matches ? li('Three You Love', 'Home is built around them', bt('settle', 'Choose…')) : ''}`);
@@ -203,7 +206,7 @@ ${li('Photo', '', `<span class="acts">${u.picture ? bt('photoOff', 'Remove') : '
 ${stats ? facts() : lost ? '' : ghost}
 <div class="bento"><div>${oops}${editing ? profile : ''}${me ? ways + on : lost ? '' : ghost}</div><div>${me ? `<section class="box dear"><div class="hd"><h2>Three You Love</h2>${bt('settle', dear().length ? 'Change' : 'Choose').replace('>', ' aria-label="Change the three you love">')}</div>${!loves ? `<div class="trio">${'<span class="ps gh"></span>'.repeat(3)}</div>` : loves.l.length ? `<div class="trio">${loves.l.map((x) => `<a href="./?t=${x.k}"><img src="https://image.tmdb.org/t/p/w342${esc(x.img)}" alt="${esc(x.title)}" loading="lazy" decoding="async"></a>`).join('')}</div>` : `<p class="dim">${loves.why}</p>`}</section>` : ''}${link}${me || lost ? `<section class="box">${gone}</section>` : ghost}</div></div></main>`);
     if (at && document.activeElement?.id === 'acName') document.activeElement.setSelectionRange(...at);
-    const g = $('.gbtn'); if (g) google(g, () => { toast('Google linked'); load(); }, fail);
+    const g = hold.querySelector('.gbtn'); if (g) google(g, () => { toast('Google linked'); load(); }, fail);
   }
   let nth = 0;
   async function adored() {   // (Family Mode and Hide Titles Rated 18 count here too)
@@ -218,10 +221,12 @@ ${stats ? facts() : lost ? '' : ghost}
   addEventListener('tn:lock', () => { loves = null; if (me) adored(); });   // Family Mode, from the menu or another tab
   let sum = 0, later = 0; const data = (n) => fetch(`data/${n}.json`).then((r) => r.ok ? r.json() : null).catch(() => null);
   const WHO = [['netflix', /^netflix/i], ['disney', /^disney/i], ['prime', /^amazon prime/i], ['hbomax', /^hbo max/i], ['paramount', /^paramount/i], ['appletv', /^apple tv/i], ['now', /^now\b/i], ['discovery', /^discovery/i]];
+  const found = new Map();   // what's been asked about already, so each is asked once
   async function counted() {   // what you've watched, from the hourly data's running times: the same sums as Settings (myTenner in tenner.js)
     const now = ++sum, [t, b] = await Promise.all(['titles', 'browse'].map(data)), T = t?.items || {}, B = new Map((b?.items || []).map((x) => [x.t[0] + x.i, x])), l = seen.list(), had = new Set(l.map((x) => x.k)), films = l.filter((x) => x.k[0] === 'm'), genres = {}, on = {}, names = { ...t?.providers }, mine = new Set(window.tnStore.services.get()); let eps = 0, m = 0;
-    const far = [...Object.keys(progress.all()).filter((k) => !T[k]?.sz), ...films.map((x) => x.k).filter((k) => !T[k]?.rt).slice(0, 40)];   // the hourly data doesn't have every show
-    await Promise.all(Array.from({ length: 8 }, async () => { while (far.length) { const k = far.pop(); try { const d = await (await fetch(`${API}/title/${k}`)).json(); if (d.items?.[k]) T[k] = d.items[k]; Object.assign(names, d.providers); } catch { /* counted as it was */ } } }));
+    for (const [k, x] of found) T[k] ||= x;
+    const far = [...Object.keys(progress.all()).filter((k) => !T[k]?.sz && !found.has(k)).slice(0, 80), ...films.map((x) => x.k).filter((k) => !T[k]?.rt && !found.has(k)).slice(0, Math.max(0, 40 - found.size))];   // the hourly data doesn't have every show
+    await Promise.all(Array.from({ length: 8 }, async () => { while (far.length) { const k = far.pop(); try { const d = await (await fetch(`${API}/title/${k}`)).json(); found.set(k, d.items?.[k]); if (d.items?.[k]) T[k] = d.items[k]; Object.assign(names, d.providers); } catch { /* counted as it was */ } } }));
     const long = (k) => { const t = T[k]; if (k[0] === 'm') return t?.rt || 110; const sz = t?.sz || [], p = progress.all()[k]; return (Array.isArray(p) ? sz.slice(0, p[0] - 1).reduce((x, y) => x + y, 0) + p[1] : sz.reduce((x, y) => x + y, 0) || 1) * (t?.rt || 45); };
     const like = (k, n) => { for (const g of new Set(B.has(k) ? (B.get(k).g || []).map((x) => b.genres[x]).filter(Boolean) : T[k]?.g || [])) genres[g] = (genres[g] || 0) + n; if (n === 3) { const s = [...new Set(B.get(k)?.s || (T[k]?.f || []).map((id) => WHO.find(([, w]) => w.test(names[id]?.[0]))?.[0]))].filter((v) => NAME[v]), own = s.filter((v) => mine.has(v)), at = own.length ? own : s; for (const v of at) on[v] = (on[v] || 0) + long(k) / at.length; } };   // by time. On several: your own first, and shared between them
     for (const [k, p] of Object.entries(progress.all())) { if (!Array.isArray(p)) continue; const n = (T[k]?.sz || []).slice(0, p[0] - 1).reduce((x, y) => x + y, 0) + p[1]; eps += n; m += n * (T[k]?.rt || 45); if (!had.has(k)) like(k, 3); }
