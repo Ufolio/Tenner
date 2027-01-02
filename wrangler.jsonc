@@ -1,8 +1,9 @@
-// beta.tenner.stream is closed: all it does is send people to tenner.stream. Its last version is in this branch's history (Tenner 4.1 beta 10.1)
+// beta.tenner.stream is closed: all it does is send people to tenner.stream, with plain files, so it uses none of the day's requests.
+// Its last version is in this branch's history (Tenner 4.1 beta 10.1)
 {
   "name": "tenner-beta",
-  "main": "site-worker/closed.js",
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
-  "previews": {}
+  "previews": {},
+  "assets": { "directory": "site", "not_found_handling": "404-page" }
 }
