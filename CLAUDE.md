@@ -102,7 +102,7 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Settings and My Account share one look on computers, a title page's** (4.2, the owner's "Option 4", 2 January 2027; `.glc` in tenner.css): a picture from a
   title you love melting into the page (`tnFrame.splash()`, `dearPic()` in tenner.js, `adored()` in account.js; the chart's first when you love none), the name
   with a row of real buttons (`.glh`), a strip of glass (`.fcs`: what you've watched on My Account, `facts()`; your services on Settings), then boxes wide and narrow (`.bento`).
-  Real buttons, never text links, and no row stretched right across (he asked for both). Edit Profile opens the Profile box in place. Phones keep
+  Everything but the picture is set in from both sides (about three quarters of the page, 1240px at most; the owner's, 2 January 2027). Real buttons, never text links, and no row stretched right across (he asked for both). Edit Profile opens the Profile box in place. Phones keep
   their own (`small` in account.js): the sheet, and boxes under the poster wall. Home's row of shows you're part-way through is headed Your Watchlist (his words).
 - **Settings** is a page on computers (`V.settings`) and a sheet on phones (`sheetOf`, a `<dialog>` over the page you were on, with tabs). Both are made from `parts()`:
   add a setting there and it appears in both.
