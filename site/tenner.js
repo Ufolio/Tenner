@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.0';
+  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.1';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -2141,7 +2141,15 @@ ${s.view === 'collection' && !inOrder() ? `<div class="box"><div class="li"><spa
     if (tx) for (const [el, at] of [...tx.children].map((c) => [c, Math.min(Math.round(cut - c.offsetTop), c.offsetHeight)])) if (at > -28 && y > 24) el.style.setProperty('--cut', `${at}px`); else if (el.style.length) el.style.removeProperty('--cut');
   }
   for (const n of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(n, () => { goal = 0; rowsGoal = null; }, { capture: true, passive: true });
-  body.addEventListener('scroll', () => { clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); const at = headsY(), top = body.scrollTop, y = Math.max(0, Math.min(top, body.scrollHeight - body.clientHeight)), up = Math.min(y, 68); clear(y); tuckAt ? tuckAt(at, top) : headsAt(at);   /* (all the measuring first) */ if (up !== lastUp) { lastUp = up; topEl.style.setProperty('--up', `${-up}px`); topEl.style.setProperty('--seen', Math.max(0, 1 - up / 40)); app.classList.toggle('fold', up > 40); } }, { passive: true });
+  body.addEventListener('scroll', () => { clearTimeout(kept); kept = setTimeout(place, 250); scrolledAt = performance.now(); const at = headsY(), top = body.scrollTop, y = Math.max(0, Math.min(top, body.scrollHeight - body.clientHeight)), up = Math.min(y, 68); clear(y); tuckAt ? tuckAt(at, top) : headsAt(at);   /* (all the measuring first) */ if (up !== lastUp) { lastUp = up; topEl.style.setProperty('--up', `${-up}px`); topEl.style.setProperty('--seen', Math.min(1, Math.max(0, (40 - up) / 28))); app.classList.toggle('fold', up > 40); } }, { passive: true });
+  // the services on phones are either there or gone: a page that comes to rest part-way through their fade goes on to one or the other
+  let fingers = 0, cameFrom = 0, wentUp = false, restAt = 0;
+  const eitherWay = () => {
+    clearTimeout(restAt); const y = body.scrollTop; if (!small.matches || fingers || y <= 0 || y >= 48 || goal || lift || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea') || !$('.tool', topEl)?.offsetHeight) return;
+    body.scrollTo({ top: !wentUp && y > 20 && body.scrollHeight - body.clientHeight > 48 ? 48 : 0, behavior: calm() ? 'auto' : 'smooth' });
+  };
+  body.addEventListener('scroll', () => { const y = body.scrollTop; if (y !== cameFrom) wentUp = y < cameFrom; cameFrom = y; clearTimeout(restAt); if (y > 0 && y < 48) restAt = setTimeout(eitherWay, 140); }, { passive: true });
+  for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, (e) => { fingers = e.touches.length; clearTimeout(restAt); if (!fingers) restAt = setTimeout(eitherWay, 140); }, { capture: true, passive: true });
   body.addEventListener('scroll', (e) => { if (e.target !== body && e.target.matches('.row')) slid.add(e.target); }, { capture: true, passive: true });
   let touched = false; addEventListener('pointerdown', (e) => { touched = e.pointerType !== 'mouse'; if (s.fan && !e.target.closest?.('.svcs')) { s.fan = false; draw(); } }, true);   // a tap anywhere else folds the logos away
   topEl.addEventListener('beforetoggle', (e) => { if (e.target.id !== 'svm' || e.newState !== 'open') return; const b = $('.svb', topEl).getBoundingClientRect(); topEl.style.setProperty('--mx', `${b.left}px`); topEl.style.setProperty('--my', `${b.bottom + (small.matches ? 2 : 8)}px`); }, true);
