@@ -125,7 +125,7 @@
       posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), wides };
   }
   // titles like this one, best first, out of pool: the ones TMDB's members liked as well (also: their keys), then the closest in kind, of the same sort and about the same age
-  const kinds = (t) => new Set(t.g.flatMap((g) => g.split(/ & | and /)).map((g) => g === 'Science Fiction' ? 'Sci-Fi' : g));
+  const kindOf = new WeakMap(), kinds = (t) => { let k = kindOf.get(t.g); if (!k) kindOf.set(t.g, k = new Set(t.g.flatMap((g) => g.split(/ & | and /)).map((g) => g === 'Science Fiction' ? 'Sci-Fi' : g))); return k; };   // (worked out once for each list of genres)
   // (said: what else is known of each, added to its score)
   function alike(me, pool, also = [], said = () => 0) {
     const mine = kinds(me), at = new Map(also.map((k, i) => [k, i])), need = Math.min(2, mine.size), out = [];
@@ -148,7 +148,7 @@
   window.tnFrame = { SERVICES, num, many, bytes, chartWall, flow, sheet, back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, splash, dear, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
   // resolves once every picture on the screen is in (looked at ten times a second), or after so long
-  const quiet = window.tnFrame.quiet = (most) => new Promise((done) => { const end = Date.now() + most, look = () => { if (Date.now() > end || ![...document.images].some((i) => { if (i.complete) return false; const r = i.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; })) done(); else setTimeout(look, 100); }; look(); });
+  const quiet = window.tnFrame.quiet = (most) => new Promise((done) => { const end = Date.now() + most, look = () => { if (Date.now() > end || ![...document.images].some((i) => { if (i.complete || (i.checkVisibility && !i.checkVisibility({ contentVisibilityAuto: true }))) return false; const r = i.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; })) done(); else setTimeout(look, 100); }; look(); });
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
     await quiet(2e4); if (lite() || document.hidden) return;
@@ -286,7 +286,7 @@
   // every popup opens the same way: over the page, with the focus on the popup itself, so no button's outlined until Tab is pressed
   const show = window.tnFrame.show = (d) => { document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); };
   const note = window.tnFrame.note = (html, may) => {
-    document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
+    document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.dataset.q = ''; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
     const shut = soft(d, may), away = () => { if (may?.() ?? true) shut(); }; addEventListener('popstate', away);   // (Back: a question never stays up over another page)
     d.addEventListener('close', () => { removeEventListener('popstate', away); d.remove(); }); show(d); return [d, shut];
   };

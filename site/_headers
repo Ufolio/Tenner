@@ -100,6 +100,15 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-UUmoTcw9LN4m+PKD/ahknF7PV0xvHuNC8Zb32mzdRsY='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/about.html
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-UUmoTcw9LN4m+PKD/ahknF7PV0xvHuNC8Zb32mzdRsY='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 /account
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
@@ -109,14 +118,14 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Uxvo34wpPD68x1qTXyFpU0XzFyNbwG5u0JyWvMRmC4g=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-kGjn2Ht8res2x6/9HL58t28eUcTbeTjLPi4mIPALWXc=' https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev https://accounts.google.com/gsi/; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/appletv
+/account.html
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Uxvo34wpPD68x1qTXyFpU0XzFyNbwG5u0JyWvMRmC4g=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-kGjn2Ht8res2x6/9HL58t28eUcTbeTjLPi4mIPALWXc=' https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev https://accounts.google.com/gsi/; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /beta
   X-Content-Type-Options: nosniff
@@ -154,6 +163,15 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Uxvo34wpPD68x1qTXyFpU0XzFyNbwG5u0JyWvMRmC4g=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/contact.html
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Uxvo34wpPD68x1qTXyFpU0XzFyNbwG5u0JyWvMRmC4g=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 /discover
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
@@ -163,7 +181,25 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-EBykPRIBs5S1Ss9eduPoQ+15Y27IBw1ntDiMfnThmHY='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/discovery
+/
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/top10
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/netflix
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
@@ -181,7 +217,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/free
+/prime
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
@@ -199,7 +235,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/
+/paramount
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
@@ -208,25 +244,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/legal
-  X-Content-Type-Options: nosniff
-  Strict-Transport-Security: max-age=31536000
-  X-Frame-Options: DENY
-  Referrer-Policy: strict-origin-when-cross-origin
-  Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-UUmoTcw9LN4m+PKD/ahknF7PV0xvHuNC8Zb32mzdRsY='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/list
-  X-Content-Type-Options: nosniff
-  Strict-Transport-Security: max-age=31536000
-  X-Frame-Options: DENY
-  Referrer-Policy: strict-origin-when-cross-origin
-  Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Uxvo34wpPD68x1qTXyFpU0XzFyNbwG5u0JyWvMRmC4g='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/netflix
+/appletv
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
@@ -244,7 +262,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/paramount
+/discovery
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
@@ -252,6 +270,60 @@
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/free
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/new-on-*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/legal
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-UUmoTcw9LN4m+PKD/ahknF7PV0xvHuNC8Zb32mzdRsY='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/legal.html
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-UUmoTcw9LN4m+PKD/ahknF7PV0xvHuNC8Zb32mzdRsY='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/list
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Uxvo34wpPD68x1qTXyFpU0XzFyNbwG5u0JyWvMRmC4g='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/list.html
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Uxvo34wpPD68x1qTXyFpU0XzFyNbwG5u0JyWvMRmC4g='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /people
   X-Content-Type-Options: nosniff
@@ -261,15 +333,6 @@
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-xWmF3dgWvHodu8/G7uSxb1jejYDbCZTZrC4mAPmpA9U='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/prime
-  X-Content-Type-Options: nosniff
-  Strict-Transport-Security: max-age=31536000
-  X-Frame-Options: DENY
-  Referrer-Policy: strict-origin-when-cross-origin
-  Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /settings
   X-Content-Type-Options: nosniff
@@ -290,15 +353,6 @@
   Content-Security-Policy: default-src 'self'; script-src 'self' ; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
   X-Robots-Tag: noindex, nofollow
-/top10
-  X-Content-Type-Options: nosniff
-  Strict-Transport-Security: max-age=31536000
-  X-Frame-Options: DENY
-  Referrer-Policy: strict-origin-when-cross-origin
-  Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-MDzO62AA/YqfjrAw58aPq8guqah1cfBnvZ3SKwhOMvU=' 'sha256-0N//wpQDnzIY/iN32pcEkxUCsz7qHfJtMlZcq3bVw5c=' 'sha256-WwgyoikJ2hR5wSUHJpbXveNb0NIjXnI3JbDYVtW1iZM=' 'sha256-9ERYvwDaJK8+b/ozmSDzvSOrgcXEciwzASjTYCoCh5E=' 'sha256-AHeX3o4eV+1HzfNZmPR8RchgabM4X7r5HERwWBKzW98=' 'sha256-9nW6C1nLqYuEQEoDDIs+AHsi7jw7BoxpJW76W5IRTCk=' 'sha256-CWpVlxY65T5HCM9WfejBhuqjAswX2b5NS842rAdBE/o=' 'sha256-xWPXjGUSVGmMzyXfNCm/Zh+D/9izNsQHCtGZ9OImcfI='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
 /tv
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
@@ -308,14 +362,20 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' ; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/cal/*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Content-Disposition: inline
+  X-Robots-Tag: noindex
+  Cache-Control: public, max-age=0, must-revalidate
 /*.js
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-  X-Version: 4.2.6
+  X-Version: 4.2.7
 /*.css
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-  X-Version: 4.2.6
+  X-Version: 4.2.7
 /*.txt
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000

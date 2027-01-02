@@ -88,7 +88,7 @@
 
   // a box a screen away gets its parts ready to move, so starting costs nothing
   const near = new IntersectionObserver((l) => { for (const e of l) e.target.classList.toggle('near', e.isIntersecting); }, { root, rootMargin: '80% 0px' });
-  [...boxes, $('.zero')].forEach((x) => near.observe(x));
+  [...boxes, $('.zero'), $('.cine')].forEach((x) => x && near.observe(x));
 
   // then four of them (the catalogue, 5, 2 and 1) and the ring round Nothing do their thing the first time you reach them, and stay as they finished. The CSS runs 5 and the ring; the rest are counted here
   page.classList.add('moves');

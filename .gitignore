@@ -3,3 +3,16 @@ node_modules/
 tv/public/data/
 site/t/
 *.orig
+# written by scripts/pages.mjs as the site is published
+site/cal/
+site/new-on-*.html
+site/top10.html
+site/netflix.html
+site/disney.html
+site/prime.html
+site/hbomax.html
+site/paramount.html
+site/appletv.html
+site/now.html
+site/discovery.html
+site/free.html

@@ -81,7 +81,7 @@
 
   // ---------- the steps ----------
   let pick = [null, null, null], have = new Set(), step = 1, sort = null, busy = false, end = null; const like = {};
-  const full = () => pick.every((x) => x != null), slots = () => $$('.jn-slot'), more = (k) => like[k] ||= Promise.race([fetch(`${API}/more/${k}`).then((r) => r.ok ? r.json() : null), wait(6000)]).then((d) => (Array.isArray(d?.like) ? d.like : []).map((x) => x.k)).catch(() => []);
+  const full = () => pick.every((x) => x != null), slots = () => $$('.jn-slot'), more = (k) => like[k] ||= Promise.race([fetch(`${API}/more/${k}`).then((r) => r.ok ? r.json() : null), new Promise((r) => setTimeout(r, 6000))]).then((d) => (Array.isArray(d?.like) ? d.like : []).map((x) => x.k)).catch(() => []);
   function paint() {
     const n = pick.filter((x) => x != null).length, go = $('.jn-go'); $('.jn-step').classList.toggle('jn-full', n === 3); const on = step === 1 ? n === 3 : step === 'k' ? sort !== null : have.size > 0;
     if (running) window.tnStore.put(PART, JSON.stringify({ k: pick.map((i) => W[i]?.k || ''), s: [...have], sort, step }));

@@ -71,7 +71,7 @@
   const lit = (m) => Object.values(m).filter((v) => v?.[0]).length;
   const stars = {
     MAX: 1900, count: () => lit(stars.map()),   // (an account holds 2,000, counting those lately taken off)
-    map: () => obj('tenner-stars'), has: (k) => !!obj('tenner-stars')[k]?.[0],
+    map: () => obj('tenner-stars'), has: (k) => !!look('tenner-stars')[k]?.[0],
     add(l, again) { const m = stars.map(); let room = stars.MAX - lit(m); const n = l.filter((k) => m[k]?.[0] ? again : room-- > 0); for (const k of n) m[k] = [1, stamp(m[k]?.[1])]; if (!n.length || !put('tenner-stars', JSON.stringify(m))) return 0; say('tn:saved'); return n.length; },   // many at once, from an import or from Settling In (again: those loved already move to the front)
     toggle(k) {
       const m = stars.map(), on = !m[k]?.[0], old = Date.now() - MONTHS; if (on && lit(m) >= stars.MAX) return null; m[k] = [on ? 1 : 0, stamp(m[k]?.[1])];
@@ -203,7 +203,7 @@
         if (!!staff !== account.staff()) { put('tenner-staff', staff ? '1' : null); say('tn:account'); }
         if (user && JSON.stringify(user) !== JSON.stringify(account.user())) { put(ACC, JSON.stringify(user)); say('tn:account'); }
         account.stale = account.full = false; fails = 0;
-        if (JSON.stringify(account.local()) !== was) again = true; else { take(data); owed = false; put(OWED, '0'); put(SENT, String(from)); moved.clear(); }
+        if (JSON.stringify(account.local()) !== was) { again = true; const { less, weekly } = JSON.parse(was).settings; sync.edit((s) => { s.base = { less, weekly }; }); } else { take(data); owed = false; put(OWED, '0'); put(SENT, String(from)); moved.clear(); }
         return data;
       }).catch((e) => { if (get(SES) === t) { account.stale = true; account.full = e?.status === 413; if (get(OWED) !== '0') { owed = true; if (!account.locked()) { clearTimeout(timer); timer = setTimeout(account.sync, Math.min(18e5, 3e4 * 2 ** fails++)); } } say('tn:late'); } return null; }).finally(() => { busy = null; if (again || (get(SES) && get(SES) !== t)) soon(); });
       return busy;
@@ -292,8 +292,8 @@
     async disable() { const s = await sub(); if (s) { post('/push/unsubscribe', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe().catch(() => {}); } return 'off'; },
   };
   const keep = () => navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type: 'keep', items: saved.all().map((x) => ({ k: x.k, poster: x.poster })) })).catch(() => {});
-  let later = 0;
-  addEventListener('tn:saved', () => { clearTimeout(later); later = setTimeout(async () => { keep(); const s = await sub(); if (s) watch(s).catch(() => {}); }, 1800); });
+  let later = 0, told = '';   // told: the address this page has sent already. Once a page is enough: the account has the list itself
+  addEventListener('tn:saved', () => { clearTimeout(later); later = setTimeout(async () => { keep(); const s = await sub(); if (s && s.endpoint !== told) watch(s).then(() => { told = s.endpoint; }, () => {}); }, 1800); });
   if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(keep).catch(() => {}));
   // the morning's alert puts a number on the app's icon (sw.js): once you've opened Tenner, it goes
   const read = () => { if (!document.hidden) navigator.clearAppBadge?.().catch(() => {}); }; read(); document.addEventListener('visibilitychange', read);

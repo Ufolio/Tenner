@@ -342,7 +342,7 @@ export function pullOf(uk, now = Date.now()) {
 // TMDB can't name is left alone.
 export async function useFlix(data, flix, cands) {
   const known = new Map(); for (const l of [...data.services, ...Object.values(cands)]) for (const type of ['tv', 'movie']) for (const it of l?.[type] || []) if (typeof it.id === 'number') known.set(`${type[0]}${it.id}`, plain(it));
-  const was = new Map(); for (const l of (await liveCopy('trending.json'))?.services || []) for (const type of ['tv', 'movie']) for (const it of l[type] || []) if (typeof it.id === 'number') { const { mv, top, ...x } = it; for (const k of [`${type[0]}${it.id}`, `${type}|${norm(it.title)}`]) was.set(k, plain(x)); }
+  const was = new Map(); for (const l of (await liveCopy('trending.json'))?.services || []) for (const type of ['tv', 'movie']) for (const it of l[type] || []) if (typeof it.id === 'number') { const { mv, top, own, ...x } = it; for (const k of [`${type[0]}${it.id}`, `${type}|${norm(it.title)}`]) was.set(k, plain(x)); }
   const want = new Map(); for (const c of Object.values(flix)) for (const type of ['tv', 'movie']) for (const [id, title] of c[type]) want.set(`${type}${id}|${title}`, { type, id, title });
   await pool([...want.values()].map((w) => async () => {
     const { type, id, title } = w, k = `${type[0]}${id}`, like = (x) => alike(x, title);
@@ -359,6 +359,7 @@ export async function useFlix(data, flix, cands) {
       const l = c[type].map(([id, title]) => want.get(`${type}${id}|${title}`).it || { id: `fp-${norm(title)}`, type, title, year: null, overview: '', rating: null, popularity: 0, poster: null, backdrop: null });
       const lost = l.filter((x) => typeof x.id !== 'number'), once = l.filter((x, i) => l.findIndex((y) => y.id === x.id) === i);   // (they can list a title twice: Endgame at 6 and 10)
       if (once.length < 5 || lost.length > 2) { if (l.length) warn('FlixPatrol', `${s.key} ${type}: TMDB doesn’t know ${lost.map((x) => x.title).join(', ')}`); continue; }
+      if (l.length === 10) once.push(...(cands[s.key]?.[type] || []).filter((c) => !once.some((x) => x.id === c.id)).slice(0, 10 - once.length).map((x) => ({ ...plain(x), own: 1 })));   // always ten: Tenner's own next one makes up for a title listed twice, and is marked as such
       const own = s.official ? s[type] : [];
       s[type] = once.map((x) => { const o = own.find((y) => y.id === x.id); return { ...x, ...(o ? Object.fromEntries(['season', 'weeks', 'url'].filter((f) => o[f]).map((f) => [f, o[f]])) : {}) }; });
       if (s.kept) { if (s.kept[type]) (s.unlisted ||= {})[type] = s.kept[type]; delete s.kept[type]; if (!Object.keys(s.kept).length) delete s.kept; } used.push(type);

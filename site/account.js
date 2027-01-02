@@ -177,7 +177,7 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     const l = [['Films', n(stats.films), 'Watched'], ['Episodes', n(stats.eps), 'Watched'], ['Hours', n(stats.hours), d > 1 ? `About ${many(d, 'day')}` : 'Watched'], ['Watchlist', n(stats.saved), 'To watch'], g && ['Genre', esc(g), 'Your favourite', g.length > 12 ? 'long' : g.length > 7 ? 'mid' : ''], s && ['Watched Most On', icon(s), NAME[s]]].filter(Boolean);
     return `<section class="fcs" aria-label="What you’ve watched"${loves?.pic ? ` style="--wash:url(https://image.tmdb.org/t/p/w300${esc(loves.pic)})"` : ''}>${l.map(([a, b, c, k], i) => `<div class="fc" style="--i:${i}"><span class="dim">${a}</span><b${k ? ` class="${k}"` : ''}>${b}</b><span class="dim"><span>${c}</span></span></div>`).join('')}</section>`;
   };
-  small.addEventListener('change', () => { if (shown === 'me' && A.token()) inside(); });
+  small.addEventListener('change', () => { if (shown === 'me' && A.token()) { inside(); if (me && !loves) adored(); } });
   // (not while a button's held down: drawn again, it would lose the press)
   let down = false, late = false; addEventListener('pointerdown', () => { down = true; }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { down = false; if (late) setTimeout(() => { late = false; if (shown === 'me' && A.token()) inside(); }, 50); }, true);
   function inside() {
@@ -209,7 +209,7 @@ ${stats ? facts() : lost ? '' : ghost}
     const g = hold.querySelector('.gbtn'); if (g) google(g, () => { toast('Google linked'); load(); }, fail);
   }
   let nth = 0;
-  async function adored() {   // (Family Mode and Hide Titles Rated 18 count here too)
+  async function adored() { if (small.matches) return;   // (Family Mode and Hide Titles Rated 18 count here too)
     const now = ++nth, mine3 = dear().slice(0, 3); let missed = 0;
     const was = me, p = window.tnStore.prefs.get(), fits = (c) => get('tenner-lock') === '1' ? /^(U|PG)$/.test(c) : !p.no18 || (c && c !== '18'), bare = (x) => String(x || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0];
     const l = (await Promise.all(mine3.map((k) => fetch(`${API}/title/${k}`).then((r) => r.json()).then((d) => ({ k, title: d.info.title, img: bare(d.info.poster), pic: bare(d.info.backdrop), c: d.items?.[k]?.c })).catch(() => { missed++; return null; })))).filter((x) => x?.img && fits(x.c));
@@ -221,12 +221,13 @@ ${stats ? facts() : lost ? '' : ghost}
   addEventListener('tn:lock', () => { loves = null; if (me) adored(); });   // Family Mode, from the menu or another tab
   let sum = 0, later = 0; const data = (n) => fetch(`data/${n}.json`).then((r) => r.ok ? r.json() : null).catch(() => null);
   const WHO = [['netflix', /^netflix/i], ['disney', /^disney/i], ['prime', /^amazon prime/i], ['hbomax', /^hbo max/i], ['paramount', /^paramount/i], ['appletv', /^apple tv/i], ['now', /^now\b/i], ['discovery', /^discovery/i]];
-  const found = new Map();   // what's been asked about already, so each is asked once
+  const asking = new Map(), provs = {}, found = new Map();   // what's been asked about already, so each is asked once
   async function counted() {   // what you've watched, from the hourly data's running times: the same sums as Settings (myTenner in tenner.js)
     const now = ++sum, [t, b] = await Promise.all(['titles', 'browse'].map(data)), T = t?.items || {}, B = new Map((b?.items || []).map((x) => [x.t[0] + x.i, x])), l = seen.list(), had = new Set(l.map((x) => x.k)), films = l.filter((x) => x.k[0] === 'm'), genres = {}, on = {}, names = { ...t?.providers }, mine = new Set(window.tnStore.services.get()); let eps = 0, m = 0;
-    for (const [k, x] of found) T[k] ||= x;
-    const far = [...Object.keys(progress.all()).filter((k) => !T[k]?.sz && !found.has(k)).slice(0, 80), ...films.map((x) => x.k).filter((k) => !T[k]?.rt && !found.has(k)).slice(0, Math.max(0, 40 - found.size))];   // the hourly data doesn't have every show
-    await Promise.all(Array.from({ length: 8 }, async () => { while (far.length) { const k = far.pop(); try { const d = await (await fetch(`${API}/title/${k}`)).json(); found.set(k, d.items?.[k]); if (d.items?.[k]) T[k] = d.items[k]; Object.assign(names, d.providers); } catch { /* counted as it was */ } } }));
+    // the hourly data doesn't have every show: twenty are asked about, as in Settings, and never the same one twice
+    const lack = [...Object.keys(progress.all()).filter((k) => !T[k]?.sz), ...films.map((x) => x.k).filter((k) => !T[k]?.rt)];
+    for (const k of lack) if (asking.size < 20 && !asking.has(k)) asking.set(k, fetch(`${API}/title/${k}`).then((r) => r.json()).then((d) => { found.set(k, d.items?.[k]); Object.assign(provs, d.providers); }).catch(() => {}));
+    await Promise.all(asking.values()); Object.assign(names, provs); for (const [k, x] of found) if (x) T[k] ||= x;
     const long = (k) => { const t = T[k]; if (k[0] === 'm') return t?.rt || 110; const sz = t?.sz || [], p = progress.all()[k]; return (Array.isArray(p) ? sz.slice(0, p[0] - 1).reduce((x, y) => x + y, 0) + p[1] : sz.reduce((x, y) => x + y, 0) || 1) * (t?.rt || 45); };
     const like = (k, n) => { for (const g of new Set(B.has(k) ? (B.get(k).g || []).map((x) => b.genres[x]).filter(Boolean) : T[k]?.g || [])) genres[g] = (genres[g] || 0) + n; if (n === 3) { const s = [...new Set(B.get(k)?.s || (T[k]?.f || []).map((id) => WHO.find(([, w]) => w.test(names[id]?.[0]))?.[0]))].filter((v) => NAME[v]), own = s.filter((v) => mine.has(v)), at = own.length ? own : s; for (const v of at) on[v] = (on[v] || 0) + long(k) / at.length; } };   // by time. On several: your own first, and shared between them
     for (const [k, p] of Object.entries(progress.all())) { if (!Array.isArray(p)) continue; const n = (T[k]?.sz || []).slice(0, p[0] - 1).reduce((x, y) => x + y, 0) + p[1]; eps += n; m += n * (T[k]?.rt || 45); if (!had.has(k)) like(k, 3); }
@@ -244,7 +245,8 @@ ${stats ? facts() : lost ? '' : ghost}
   }
   let asks = 0; const change = async (method, path, body, done) => { const n = ++asks, d = await A.call(method, path, body); if (d.user && n < asks) return; if (d.user && me) { me.user = d.user; put('tenner-account', JSON.stringify(d.user)); dispatchEvent(new Event('tn:account')); inside(); } else await load(); if (done) toast(done); };
   function photo() {
-    const p = document.createElement('input'); p.type = 'file'; p.accept = 'image/*'; p.onchange = async () => {
+    const p = document.createElement('input'); p.type = 'file'; p.hidden = true; p.className = 'pick-f'; document.querySelector('.pick-f')?.remove(); document.body.append(p);   // (Safari can lose one that isn't on the page)
+    p.accept = 'image/*'; p.onchange = async () => {
       const x = p.files[0]; if (!x) return; if (x.size > 4e7) { toast('That photo is too big. Try one under 40 MB'); return; }
       try {   // the middle square, small enough to keep
         const b = await createImageBitmap(x).catch(() => { throw new Error('That photo couldn’t be opened here. Try a JPEG or PNG'); }), n = Math.min(b.width, b.height); let d = '';

@@ -179,10 +179,10 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Watch Order** (4.0; `site/orders.js`, `steps()`, `orderPage()`, `.wo`): the big series in the order their stories happen, as the first group of collections (`#collection/star-wars-in-order`). The file is
   written by hand and each order was checked; Release Order works itself out, and anything newer than its `asof` that joins one of the collections in `of` goes in Just Added at the end until it's given its place.
 - **The calendar** (4.0; `calPage()`, `.cl-`, `#calendar`, from New) and **what's new on each service** (`newPage()`, `/new-on-netflix`, `#new/netflix` inside the app) both read `new.json`, so nothing needs doing to them. Add to Calendar is
-  `/cal/t123-2.ics`, made by `site-worker/index.js`, which also writes each service's list into its page for Google. Those pages ignore which services are switched off. Remind Me Weekly is the setting `weekly` (`netflix,prime`): the
+  `/cal/t123-2.ics`, made by `scripts/pages.mjs`, which also writes each service's list into its page for Google. Those pages ignore which services are switched off. Remind Me Weekly is the setting `weekly` (`netflix,prime`): the
   notice is made on the device each Monday (`weeklies()`), beside Catch Up's.
 - **Double Bill** (4.0; `pairUp()`, `billOf()`, `.db`), in Tonight: two films by series (the next two you haven't watched), director, sort or genre. The two pictures are one, split by a slant, from the very top of the page (the owner's choice, 1 January 2027), each with its name and when it starts; then why they go together and when you'd be done. Last Pair (the arrow) goes back through the ones you've passed. It never says "the first two", as a collection may lack one.
-- **Home without scripts** has the UK's chart written in by `site-worker/index.js` (`chartPage` with no service). Long names in capitals are written like the rest (`calmly`, `calm`: the same rule in three files).
+- **Home without scripts** has the UK's chart written in by `scripts/pages.mjs` (`chartPage` in `site-worker/pages.js`, with no service). Long names in capitals are written like the rest (`calmly`, `calm`: the same rule in three files).
 - **Notes on title pages** are only for people who are signed in: signed out, the box isn't there.
 - **A genre's address** is `#browse/crime`: Browse with Genre set. `HALLS` groups TMDB's show and film genres under one name, and every genre list uses the same names.
 - **Turned down means less of it:** Less Like This once leaves at most one more title of that sort in Picked for You, and twice leaves none (`over()` in `forYou`), whichever of its genres comes first.
@@ -281,8 +281,8 @@ or a joke near something sensitive. It goes in `data/words.json` (`words-past.js
 for when there's nothing fresh, or some services are off (the places are then that person's own). Instagram waits from five till six for the day's words, then goes without. `check-live.mjs` says so if none have come for 30 hours.
 
 ## Being found: each chart has its own address
-`tenner.stream/top10`, `/netflix`, `/disney`, `/prime`, `/hbomax`, `/paramount`, `/appletv`, `/now`, `/discovery`, `/free` (`CHARTS` in `site-worker/index.js`). Google ignores what's after a #,
-so the server sends the usual page with that chart's name, description and today's ten written into it (`.plain`, hidden once scripts run), from `trending.json`, as the page itself reads. In
+`tenner.stream/top10`, `/netflix`, `/disney`, `/prime`, `/hbomax`, `/paramount`, `/appletv`, `/now`, `/discovery`, `/free` (`CHARTS` in `site-worker/pages.js`). Cloudflare runs `scripts/pages.mjs` each time the site is published (`build` in `wrangler.jsonc`), which makes them as plain files: they count for nothing against the day's requests, and stay up when those run out. Never commit what it writes, `site/index.html` above all. Google ignores what's after a #,
+so each is the usual page with that chart's name, description and today's ten written into it (`.plain`, hidden once scripts run), from `trending.json`, as the page itself reads. In
 `tenner.js` these count as `#top10/netflix` and so on: `urlOf` reads them, `addr` writes them, and old # links turn into them. Still one Top 10 page: nothing looks different. A new service needs
 adding to `CHARTS`, `sitemap.xml` and `check-live.mjs`. FlixPatrol's credit is in the written version too.
 

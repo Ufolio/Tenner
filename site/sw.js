@@ -4,7 +4,7 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-4.2.6', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2', FAMILY = 'tenner-family-v1';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-4.2.7', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2', FAMILY = 'tenner-family-v1';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://api.tenner.stream';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -166,6 +166,7 @@ self.addEventListener('notificationclick', (e) => {
 self.addEventListener('message', (e) => {
   if (e.data?.type === 'keep' && Array.isArray(e.data.items)) e.waitUntil(keep(e.data.items.slice(0, 500)));
 });
+const renewed = new Set();   // the details fetched afresh so far this week
 let run = 0;   // a newer list stops the one before, so nothing is put back after it's been let go
 async function keep(items) {
   const me = ++run, c = await caches.open(KEEP), want = new Map();
@@ -175,13 +176,13 @@ async function keep(items) {
     if (/^https:\/\/image\.tmdb\.org\//.test(x.poster || '')) want.set(x.poster, 0);
   }
   // details are fetched afresh once a week, so where it's streaming doesn't grow old
-  const at = new URL('kept-at', self.location.href).href, last = +await (await c.match(at))?.text() || 0, old = Date.now() - last > 6048e5; let got = 0;
+  const at = new URL('kept-at', self.location.href).href, last = +await (await c.match(at))?.text() || 0, old = Date.now() - last > 6048e5;
   const have = new Set((await c.keys()).map((r) => r.url)); have.delete(at);
   await Promise.all([...have].filter((u) => !want.has(u)).map((u) => c.delete(u)));
-  const todo = [...want].filter(([u, api]) => !have.has(u) || (old && api));
-  const one = async () => { for (let x; me === run && (x = todo.shift());) { try { const [u, api] = x, r = await (api ? fetch(u) : pic(u)); if (r.ok && me === run) { await c.put(u, r); got += api; } } catch {} } };
+  const todo = [...want].filter(([u, api]) => !have.has(u) || (old && api && !renewed.has(u)));
+  const one = async () => { for (let x; me === run && (x = todo.shift());) { try { const [u, api] = x, r = await (api ? fetch(u) : pic(u)); if (r.ok && me === run) { await c.put(u, r); if (api) renewed.add(u); } else if (api && r.status !== 404) todo.length = 0; } catch { if (x?.[1]) todo.length = 0; } } };   // (refused, or no connection: the next page carries on from there)
   await Promise.all([one(), one(), one()]);
-  if (old && got) await c.put(at, new Response(String(Date.now())));
+  if (old && me === run && renewed.size) { renewed.clear(); await c.put(at, new Response(String(Date.now()))); }
 }
 
 // ---------- the installed app, in the background (Chrome and Edge): this hour's charts are waiting when it opens ----------

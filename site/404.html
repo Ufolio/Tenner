@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <!-- no script but the one below may run: this page goes out without the rules in _headers (written by scripts/headers.mjs) -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-xZ5WqVxynW6JU2LjmXYK76i7Gd89WRrW7Tf6KqPWt1c='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-IRac0zgFgAp80h/KX4PTcIu8T6WKUd25JDiyt+lV118='; base-uri 'none'; form-action 'none'">
   <title>Tenner</title>
   <style>html{background:#000;color-scheme:dark}body{font:17px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif;text-align:center;padding:30vh 16px}a{color:#5eadff}</style>
   <!-- an address that isn't there: a shared title whose own page has gone (it left Tenner's lists) still opens that
        title's sheet on the home page; anything else goes to the home page -->
-  <script>{ const k = location.pathname.match(/^\/t\/([mt]\d{1,9})\/?$/);
+  <script>{ const k = location.pathname.match(/^\/(?:t|cal)\/([mt]\d{1,9})(?:-\d+)?(?:\/|\.ics)?$/);
     location.replace('/' + (k ? `?t=${k[1]}` : '')); }</script>
 </head>
 <body><p><a href="/">Go to Tenner’s home page</a></p></body>

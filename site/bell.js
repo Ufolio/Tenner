@@ -152,14 +152,14 @@
   let across = innerWidth; addEventListener('resize', () => { if (innerWidth !== across && box.matches(':popover-open')) { from = [...app.querySelectorAll('[data-bell]')].find((b) => b.offsetWidth) || from; place(); } across = innerWidth; });
 
   // ---------- the service ----------
-  const keep = (d) => { const now = JSON.stringify(d), same = now === st.get(KEY); st.put(KEY, now); badge(); if (!same && box.matches(':popover-open')) draw(); };
+  const keep = (d) => { const now = JSON.stringify(d), bare = (x) => x && JSON.stringify({ ...x, at: 0 }), same = bare(d) === bare(has()); st.put(KEY, now); badge(); if (!same && box.matches(':popover-open')) draw(); };
   const change = (f) => { const d = has(); if (d) { d.list = f(d.list); keep(d); } };
-  let asked = 0, busy = null, turn = 0, going = 0;
+  let asked = has()?.at || 0, busy = null, turn = 0, going = 0;
   function load() {
     const t = A.token(); if (!t || A.locked()) return Promise.resolve(); if (busy) return busy; asked = Date.now(); const mine = turn;
     return busy = A.call('GET', '/me/bell').then((d) => {
       if (A.token() !== t) { again = !!A.token(); return; } if (!Array.isArray(d.list)) return; d.list = d.list.filter((x) => Number.isInteger(x?.id)); if (mine !== turn || going) { again = true; return; }   // (something was marked or answered meanwhile: what's come back doesn't know)
-      const was = has(), top = Math.max(0, was?.top || 0, ...d.list.map((x) => x.at)), fresh = was ? d.list.filter((x) => x.at > was.top && !x.read) : [], off = note.startsWith('No connection'); if (off) note = ''; keep({ list: d.list, looks: d.looks ?? was?.looks ?? 0, top }); if (off && box.matches(':popover-open')) draw(); if (fresh.length) arrive(fresh);
+      const was = has(), top = Math.max(0, was?.top || 0, ...d.list.map((x) => x.at)), fresh = was ? d.list.filter((x) => x.at > was.top && !x.read) : [], off = note.startsWith('No connection'); if (off) note = ''; keep({ list: d.list, looks: d.looks ?? was?.looks ?? 0, top, at: Date.now() }); if (off && box.matches(':popover-open')) draw(); if (fresh.length) arrive(fresh);
     }).catch((e) => { if (A.token() !== t) { again = !!A.token(); return; } if (e.status === 404) { if (has()) { st.put(KEY, null); badge(); } } else if (box.matches(':popover-open') && !e.status) { note = note || 'No connection, so this may be out of date.'; draw(); } }).finally(() => { busy = null; if (again && !going) { again = false; load(); } });
   }
   let again = false;
@@ -221,5 +221,5 @@
   addEventListener('tn:behind', caught);
   addEventListener('tn:account', () => { caught(); if (!on()) { drop(); face = 'list'; } if (A.token() && !has()) load(); }); addEventListener('tn:locked', () => { face = 'list'; caught(); drop(); }); app.addEventListener('click', (e) => { if (e.target.closest('.fam,.fam-m,[data-a=lock]')) { setTimeout(badge); drop(); } }); addEventListener('tn:prefs', () => { badge(); if (face === 'set' && box.matches(':popover-open')) draw(); });
   addEventListener('storage', (e) => { if ([KEY, NEWS, TOLD, 'tenner-lock', 'tenner-behind'].includes(e.key)) { badge(); if (box.matches(':popover-open')) draw(); } }); document.addEventListener('visibilitychange', look); addEventListener('online', load); setInterval(look, 9e5);
-  badge(); setTimeout(() => { hear(); load(); }, 1500);
+  badge(); setTimeout(look, 1500);
 })();
