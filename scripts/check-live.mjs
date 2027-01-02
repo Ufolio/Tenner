@@ -46,6 +46,10 @@ await Promise.all([
     const big = (await Promise.all(['tenner.js', 'tenner.css', 'data/browse.json'].map(async (f) => [f, (await fetch(`${SITE}/${f}`, { signal: AbortSignal.timeout(30000) })).headers.get('content-encoding')]))).filter((x) => !x[1]); ok(!big.length, big.length ? `sent at full size, not squeezed: ${big.map((x) => x[0]).join(', ')}` : 'files are squeezed before they’re sent');   // (not the pages: no-transform keeps Cloudflare's trackers off them, and its squeezing. They're under 12 KB)
   }),
   part('nothing added', async () => {   // Cloudflare adds its analytics and a cookie-setting bot check to pages not marked no-transform
+    {   // a missing address has only the rules in the page itself, so that nothing added to it can run
+      const t = await (await fetch(`${SITE}/nothing-here-${Date.now()}`, { headers: { accept: 'text/html' }, signal: AbortSignal.timeout(30000) })).text(), lock = t.match(/http-equiv="Content-Security-Policy" content="([^"]*)/)?.[1] || '', own = t.match(/<script>([\s\S]*?)<\/script>/)?.[1] || '';
+      ok(/default-src 'none'/.test(lock) && lock.includes(`'sha256-${createHash('sha256').update(own).digest('base64')}'`), 'a missing page is locked down, and its own scripts are allowed');
+    }
     for (const p of ['/', '/about', '/contact', '/legal.html', '/account']) {
       const r = await fetch(`${SITE}${p}?x=${Date.now()}`, { headers: { 'user-agent': 'Mozilla/5.0 Chrome/140', accept: 'text/html' }, signal: AbortSignal.timeout(30000) }), t = await r.text();
       ok(/no-transform/.test(r.headers.get('cache-control')) && !/cloudflareinsights|challenge-platform/.test(t) && !r.headers.get('set-cookie'), `${p} goes out with no tracking and no cookies added`);

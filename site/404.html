@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <!-- no script but the one below may run: this page goes out without the rules in _headers (written by scripts/headers.mjs) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-xZ5WqVxynW6JU2LjmXYK76i7Gd89WRrW7Tf6KqPWt1c='; base-uri 'none'; form-action 'none'">
   <title>Tenner</title>
   <style>html{background:#000;color-scheme:dark}body{font:17px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif;text-align:center;padding:30vh 16px}a{color:#5eadff}</style>
   <!-- an address that isn't there: a shared title whose own page has gone (it left Tenner's lists) still opens that
