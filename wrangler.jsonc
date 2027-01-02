@@ -4,7 +4,8 @@
   "name": "tenner-site",
   "main": "site-worker/index.js",
   "compatibility_date": "2026-09-01",
-  "workers_dev": true,
+  // no second address: the rules that keep crawlers out cover tenner.stream only
+  "workers_dev": false,
   "previews": {},
   "assets": {
     "directory": "site",
