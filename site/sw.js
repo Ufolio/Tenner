@@ -4,7 +4,7 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-4.2.1', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2', FAMILY = 'tenner-family-v1';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-4.2.2', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2', FAMILY = 'tenner-family-v1';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://api.tenner.stream';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -64,6 +64,7 @@ async function apiFirst(e) {
   try {
     const res = await fetch(req);
     if (res.ok) { const copy = res.clone(); e.waitUntil(c.put(key, copy).then(() => trim(c, 150))); }
+    if (res.status >= 500 || res.status === 429) return (await c.match(key)) || (await caches.match(key, { cacheName: KEEP })) || res;   // (the service is in trouble: the last good copy)
     return res;
   } catch (err) {
     return (await c.match(key)) || (await caches.match(key, { cacheName: KEEP })) || Response.error();

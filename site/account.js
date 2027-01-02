@@ -79,7 +79,14 @@
   // the ones tried first by anybody guessing. (Tenner's sent a scrambled copy, so only this page can tell)
   const weak = (p, email) => { const x = p.toLowerCase(); return /^(.)\1+$|^(0?1234567\d*|9?87654321\d?|qwerty\w*|asdfgh\w*|abcd1234|abc12345|iloveyou\d*|letmein\d*|welcome\d*|pass?w[o0]rd\W?\d*\W?|football\d*|liverpool\d*|sunshine\d*|princess\d*|superman\d*|tenner\w*)$/.test(x) || x === email.toLowerCase() || x === email.split('@')[0].toLowerCase(); }, WEAK = 'That one’s easy to guess. Try three words together';
   let choosing = false, remember = get('tenner-keep') !== '0', me = null, f = { mode: 'in', email: '' };
-  async function enter({ token, user }) {
+  // somebody else is signed in on this device: their changes go to their own account and they're signed out first, so the two never mix. False: they stay
+  const alone = async ({ token, user }) => {
+    const u = A.user(); if (!u || u.created === user.created) return true;
+    const out = await A.leave(); f.note = ''; if (!out) { fetch(`${API}/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => {}); draw(); }
+    return out;
+  };
+  async function enter(d) {
+    if (!await alone(d)) return; const { token, user } = d;
     ['tenner-signup', 'tenner-ticket', 'tenner-forgot', 'tenner-want'].forEach((k) => put(k, null)); put('tenner-session', token); put('tenner-account', JSON.stringify(user)); put('tenner-keep', remember ? null : '0'); if (!remember) put('tenner-alive', String(Date.now()));
     dispatchEvent(new Event('tn:account')); await A.sync(); if (!A.token()) return;
     // somebody new settles in before anything else, where they are: the card they've just filled in melts, and the wall behind it is theirs to pick from (settle.js)
@@ -144,7 +151,8 @@ ${set ? '' : `<div class="opts"><button type="button" class="keep" role="switch"
     try {
       const email = em.value.trim(), key = await pwKey(email, pw.value), d = f.mode === 'up' ? await A.call('POST', '/auth/password/signup', { email, name: nm.value.trim(), key }) : f.mode === 'reset' ? await A.call('POST', '/auth/password/reset', { token: f.token, key }) : f.mode === 'confirm' ? await A.call('POST', '/auth/password/verify', { token: f.token, key }) : await A.call('POST', '/auth/password/login', { email, key });
       // a link someone else sent opens their account, not yours: unless this device asked for it, check before anything goes in. Nor does what's here join another account without asking
-      if ((f.mode === 'confirm' ? A.user() : f.mode === 'reset' && !(d.reset && d.reset === get('tenner-forgot'))) && !theirs(d, d.user.name || 'another account')) { mode('in', { email: '' }); return; }
+      if (f.mode === 'reset' && d.reset && d.reset !== email.toLowerCase()) { fetch(`${API}/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${d.token}` } }).catch(() => {}); mode('in', { email: '' }); msg('That link is for a different email address'); return; }
+      if ((f.mode === 'confirm' ? A.user() : f.mode === 'reset' && !(d.reset && d.reset === get('tenner-forgot'))) && !theirs(d, d.reset || d.user.name || 'another account')) { mode('in', { email: '' }); return; }
       if (d.verify) { try { put('tenner-want', sessionStorage.getItem('tenner-want')); } catch {} put('tenner-signup', d.verify); put('tenner-ticket', d.ticket || null); mode('check', { email: d.verify, fresh: true, sent: Date.now() }); } else await enter(d);
     } catch (e) { if (e.data?.unverified) { put('tenner-signup', e.data.unverified); put('tenner-ticket', e.data.ticket || null); mode('check', { email: e.data.unverified }); } else { b.disabled = false; msg(says(e)); if (document.activeElement === document.body) b.focus({ preventScroll: true }); } }
   });
@@ -297,7 +305,7 @@ ${stats ? facts() : lost ? '' : ghost}
   // an account you didn't ask for: someone else's link, or a family's shared computer. Yes, or straight back out of it
   const theirs = (d, who) => {
     const u = A.user(); if (u && u.created === d.user.created) return true;
-    if (confirm(`This signs you in as ${who}${u ? `, in place of ${u.name || 'your account'},` : ''} and adds what’s on this device to that account. Carry on?`)) return true;
+    if (confirm(`This signs you in as ${who}${u ? `, in place of ${u.name || 'your account'}` : ' and adds what’s on this device to that account'}. Carry on?`)) return true;
     fetch(`${API}/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${d.token}` } }).catch(() => {}); return false;
   };
   // the links in Tenner's emails: #reset=…&e=… and #verify=…
@@ -312,6 +320,6 @@ ${stats ? facts() : lost ? '' : ghost}
   if (h.has('verify')) A.call('POST', '/auth/password/verify', { token: h.get('verify'), ticket: get('tenner-ticket') }).then(async (d) => {
     const asked = !A.user() && !!d.verified && get('tenner-signup') === d.verified;
     if (asked) try { if (get('tenner-want')) sessionStorage.setItem('tenner-want', get('tenner-want')); } catch {}
-    if (asked || theirs(d, d.verified || d.user.name)) { window.tnFrame.toast('That’s your email confirmed'); await enter(d); }
+    if ((asked || theirs(d, d.verified || d.user.name)) && await alone(d)) { window.tnFrame.toast('That’s your email confirmed'); await enter(d); }
   }).catch((e) => e.data?.needKey ? mode('confirm', { token: h.get('verify'), email: e.data.needKey }) : A.token() && e.status === 400 ? A.call('GET', '/me').then((d) => msg(d.password && d.password_ok && !d.waiting ? 'Your email is already confirmed' : 'That link has expired. Send a new one below'), (x) => msg(says(x))) : msg(says(e)));
 })();

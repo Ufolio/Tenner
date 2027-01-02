@@ -95,7 +95,7 @@ async function call(url, { read, tries = 4, timeout, ...init }) {
 export const answers = () => Object.fromEntries(Object.entries(hosts).map(([k, h]) => [k, { n: h.n, again: h.again, lost: h.lost, ms: Math.round(h.ms / Math.max(1, h.n - h.lost)) }]));
 export const sayAnswers = () => console.log(`Sources: ${Object.entries(answers()).map(([k, h]) => `${k} ${h.n} asked, ${h.again} tried again, ${h.lost} lost, ${h.ms}ms`).join('; ')}`);
 // (some titles have invisible marks in them, which spoil A to Z and search)
-export const getJSON = (url, headers = {}, tries = 4, init = {}) => call(url, { headers: { accept: 'application/json', ...headers }, tries, ...init, read: (t) => JSON.parse(t.replace(/&amp;/g, '&').replace(/[\u200b\u200e\u200f\ufeff]|\\u(?:200[bef]|feff)/gi, '')) });
+export const getJSON = (url, headers = {}, tries = 4, init = {}) => call(url, { headers: { accept: 'application/json', ...headers }, tries, ...init, read: (t) => JSON.parse(t, (k, v) => typeof v === 'string' ? v.replace(/&amp;/g, '&').replace(/[\u200b\u200e\u200f\ufeff]/g, '') : v) });
 const redact = (u) => String(u).replace(/(api_key|apiKey)=[^&]+/g, '$1=***');
 export const warn = (title, msg) => console.warn(process.env.GITHUB_ACTIONS ? `::warning title=${title}::${msg}` : `${title}: ${msg}`);
 

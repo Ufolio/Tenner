@@ -216,11 +216,11 @@
 /*.js
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-  X-Version: 4.2.1
+  X-Version: 4.2.2
 /*.css
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-  X-Version: 4.2.1
+  X-Version: 4.2.2
 /*.txt
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000

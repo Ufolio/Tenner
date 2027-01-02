@@ -56,8 +56,8 @@
     const small = `<div class="tot only-s">${totals(d)}</div>`;
     if (s.q.trim().length > 1) {
       const f = s.found; if (!f) return skeleton; if (f.err) return oops(f.err, true);
-      if (f.banned) return `<div class="empty"><p>${esc(f.banned)} is banned, and its account has been deleted.</p><button type="button" class="btn" data-do="unban">Lift Ban</button></div>`;
-      return f.people.length ? `${lab(f.more ? 'First 10 Found' : `${many(f.people.length, 'Account')} Found`)}${f.people.map((p) => row(p)).join('')}${f.more ? '<p class="dim empty">Type more to narrow it down.</p>' : ''}` : '<p class="dim empty">No accounts match that.</p>';
+      const gone = f.banned ? `<div class="empty"><p>${esc(f.banned)} is banned, and its account has been deleted.</p><button type="button" class="btn" data-do="unban">Lift Ban</button></div>` : ''; if (gone && !f.people.length) return gone;
+      return f.people.length ? `${gone}${lab(f.more ? 'First 10 Found' : `${many(f.people.length, 'Account')} Found`)}${f.people.map((p) => row(p)).join('')}${f.more ? '<p class="dim empty">Type more to narrow it down.</p>' : ''}` : '<p class="dim empty">No accounts match that.</p>';
     }
     const recent = d.recent.filter((p) => !d.look.some((x) => x.id === p.id));
     return `${small}${d.look.length ? lab('Needs a Look') + d.look.map((p) => row(p, p.kind === 'suspend' ? left(p) : `Locked ${lower(p.held_at)}`)).join('') : ''}${recent.length ? lab('Recently Viewed') + recent.map((p) => row(p)).join('') : ''}${d.look.length || d.recent.length ? '' : '<p class="dim empty">Find someone by their name or email address.</p>'}`;

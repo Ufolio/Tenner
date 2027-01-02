@@ -1,10 +1,16 @@
-// Makes the day's Instagram post from the live site: the Chart Bulletin's headline, then the full Top 10, and a caption.
+// Makes the day's Instagram post from the site as it's published (this copy of it, so nothing on the way can get between them; SITE=https://tenner.stream asks the live one): the Chart Bulletin's headline, then the full Top 10, and a caption.
 // It reads what Tenner itself is showing, so the words and places are always the site's own. Nothing is posted from here.
 //   node scripts/instagram.mjs <folder>   →  1.jpg, 2.jpg, caption.txt
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright-core');
-const SITE = process.env.SITE || 'https://tenner.stream', out = process.argv[2] || 'post', here = new URL('..', import.meta.url);
+const out = process.argv[2] || 'post', here = new URL('..', import.meta.url), TYPES = { js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml' };
+const own = process.env.SITE ? null : createServer((q, a) => {   // (an address without a file of its own, /top10 say, is Home's page, as it is on the site)
+  const p = new URL(q.url, 'http://localhost').pathname, file = /^\/[\w./-]+\.\w+$/.test(p) && !p.includes('..') ? p : '/index.html', at = new URL(`site${file}`, here);
+  if (!existsSync(at)) { a.writeHead(404).end(); return; } a.writeHead(200, { 'content-type': TYPES[file.split('.').pop()] || (file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream') }).end(readFileSync(at));
+});
+if (own) await new Promise((r) => own.listen(0, '127.0.0.1', r)); const SITE = process.env.SITE || `http://localhost:${own.address().port}`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const data = (path, type) => `data:${type};base64,${readFileSync(new URL(path, here)).toString('base64')}`;
 const stop = (why) => { console.error(`No post today: ${why}`); process.exit(1); };
@@ -13,6 +19,7 @@ const proxy = process.env.HTTPS_PROXY && !SITE.includes('localhost') ? { server:
 const browser = await chromium.launch({ proxy, channel: process.env.CHROME || undefined }), page = await browser.newPage({ viewport: { width: 1350, height: 900 }, locale: 'en-GB', timezoneId: 'Europe/London', reducedMotion: 'reduce', serviceWorkers: 'block' });
 // what the site says today
 await page.goto(`${SITE}/`); await page.waitForSelector('.bul li', { timeout: 30000 }).catch(() => stop('the bulletin isn’t on Home'));
+await page.waitForFunction(() => document.querySelectorAll('.bul li').length > 1, null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(3000);   // (it's written as the data comes in)
 const lines = await page.$$eval('.bul li b', (l) => l.map((x) => x.textContent.trim()).filter(Boolean));
 const bold = await page.$$eval('.bul li b', (l) => l.map((x) => [...x.childNodes].map((n) => [n.textContent, n.nodeName === 'STRONG'])));   // the same lines, with the shows' names marked
 const story = await page.$eval('.bul li small', (x) => x.textContent.trim()).catch(() => '');   // what No. 1 is about
@@ -59,6 +66,6 @@ for (const [i, html] of slides.entries()) {
   await page.evaluate(() => { for (const x of document.querySelectorAll('.r span')) for (let s = 38; s > 27 && x.scrollWidth > x.clientWidth; s--) x.style.fontSize = `${s}px`; });
   await page.screenshot({ path: `${out}/${i + 1}.jpg`, type: 'jpeg', quality: 94 });
 }
-await browser.close();
+await browser.close(); own?.close(); own?.closeAllConnections();
 const FILM = /^Over in films, /, caption = [[lines[0], story].filter(Boolean).join(' '), [...lines.slice(1).filter((x) => !FILM.test(x)).slice(0, 3), ...lines.filter((x) => FILM.test(x))].join('\n'), films.length ? 'Swipe for the Top 10 shows and films. What’s your No. 1?' : 'Swipe for the full Top 10. What’s your No. 1?', `The UK’s streaming charts, updated every day: tenner.stream`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n').replace(/\u00a0/g, ' ');
 writeFileSync(`${out}/caption.txt`, caption); console.log(caption);

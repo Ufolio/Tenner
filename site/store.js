@@ -57,12 +57,13 @@
     MAX, count: () => Object.values(look(key)).filter((v) => v?.[0]).length, map: () => look(key), get(k) { const v = look(key)[k]; return v?.[0] ? v : null; }, has(k) { return !!this.get(k); },
     list: () => Object.entries(look(key)).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k, v]) => ({ k, v: v[0], at: v[1], title: v[2] || '', year: v[3] || null, poster: v[4] || null, type: k[0] === 'm' ? 'movie' : 'tv' })),
     set(t, v) {
-      const m = obj(key), old = Date.now() - MONTHS;
+      const m = obj(key), old = Date.now() - MONTHS, on = !!m[t.k]?.[0];
       m[t.k] = [v || 0, stamp(Math.max(m[t.k]?.[1] || 0, key === 'tenner-seen' && saved.all().find((x) => x.k === t.k)?.at || 0)), String(t.title || '').slice(0, 200), t.year ? String(t.year).slice(0, 4) : null, t.poster || null];
       for (const [k, x] of Object.entries(m)) if (!x?.[0] && x?.[1] < old) delete m[k];
       if (!v && !get('tenner-session')) delete m[t.k];   // signed out, taking a mark off leaves nothing behind to undo your account's own
-      const ks = Object.keys(m); if (ks.length > MAX) ks.filter((k) => !m[k][0] && k !== t.k).sort((a, b) => m[a][1] - m[b][1]).slice(0, ks.length - MAX).forEach((k) => delete m[k]);   // what's been taken off goes first
-      if (Object.keys(m).length > MAX) return false;   // full: nothing of yours is dropped to make room
+      const ks = Object.keys(m), off = ks.filter((k) => !m[k][0]);
+      if (v && !on && ks.length - off.length > MAX) return false;   // full: nothing of yours is dropped to make room
+      if (off.length > 200) off.filter((k) => k !== t.k).sort((a, b) => m[a][1] - m[b][1]).slice(0, off.length - 200).forEach((k) => delete m[k]);   // (what's been taken off is kept apart, until your account knows)
       const ok = put(key, JSON.stringify(m)); say('tn:marks'); return ok;
     },
   });
@@ -135,7 +136,7 @@
   // (sw.js's copies: the titles you've opened, the Watchlist kept for offline, and the pictures of both)
   const uncache = () => {
     ['tenner-api-v1', 'tenner-keep-v2', 'tenner-img-v2'].forEach((n) => window.caches?.delete(n).catch(() => {}));
-    window.caches?.keys().then((l) => l.filter((n) => n.startsWith('tenner-shell-')).forEach(async (n) => { const c = await caches.open(n); for (const r of await c.keys()) if (r.url.includes('/still/')) c.delete(r); })).catch(() => {});
+    window.caches?.keys().then((l) => l.filter((n) => n.startsWith('tenner-shell-')).forEach(async (n) => { const c = await caches.open(n); for (const r of await c.keys()) if (/^\/(still|t)\//.test(new URL(r.url).pathname)) c.delete(r); })).catch(() => {});
   };
   let busy = null, fails = 0, timer = 0, quiet = false, dropping = false, owed = !!get(SES) && get(OWED) !== '0', leaving = null;   // owed: something here may not have reached the account yet
   const account = {
