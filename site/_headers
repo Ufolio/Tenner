@@ -213,15 +213,14 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()
   Content-Security-Policy: default-src 'self'; script-src 'self' ; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com https://api.tenner.stream https://tenner-api.danseacroft.workers.dev; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-  Clear-Site-Data: "storage"
 /*.js
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-  X-Version: 4.2.0
+  X-Version: 4.2.1
 /*.css
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-  X-Version: 4.2.0
+  X-Version: 4.2.1
 /*.txt
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000

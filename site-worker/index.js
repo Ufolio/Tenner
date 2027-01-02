@@ -63,7 +63,7 @@ export default {
       if (url.pathname === '/sw.js') return new Response("self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.registration.unregister()));", { headers: { ...EVERY, 'content-type': 'text/javascript', 'cache-control': 'no-store' } });
       if (!/\.(?!html$)[a-z0-9]+$/i.test(url.pathname)) url.pathname = '/tv';
       request = new Request(url, request);
-    } else if (/^\/tv(\.html)?$/.test(url.pathname)) return Response.redirect('https://tv.tenner.stream/', 302);
+    } else if (/^\/tv(\/|\.html)?$/.test(url.pathname)) return Response.redirect('https://tv.tenner.stream/tv', 302);
     if (/^\/updates(\.html)?$/.test(url.pathname)) return Response.redirect(`${url.origin}/`, 301);   // What's New, now gone
     // a trailer's picture, passed on from YouTube, so that nobody's browser asks YouTube for anything until they press play
     const still = url.pathname.match(/^\/still\/([\w-]{11})\.jpg$/);

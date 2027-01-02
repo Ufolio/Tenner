@@ -6,7 +6,7 @@ const at = new URL('../site/', import.meta.url), file = new URL('_headers', at),
 const name = (k) => k.replace(/(^|-)\w/g, (c) => c.toUpperCase()), add = (path, l) => { const lines = Object.entries(l).map(([k, v]) => `  ${name(k)}: ${v}`), long = lines.find((x) => x.length > 2000); if (long) throw new Error(`${path}: Cloudflare takes 2,000 characters a line at most`); out.push(path, ...lines); };
 for (const f of readdirSync(at).filter((x) => x.endsWith('.html')).sort()) {
   const k = f.slice(0, -5); if (k === '404') continue;   // (its rules are in the page itself: a missing address matches none of these)
-  const l = { ...EVERY, ...PAGE, 'content-security-policy': await rules(readFileSync(new URL(f, at), 'utf8'), k === 'account'), 'cache-control': 'public, max-age=0, must-revalidate, no-transform', ...(k === 'staff' ? { 'x-robots-tag': 'noindex, nofollow' } : {}), ...(k === 'tv' ? { 'clear-site-data': '"storage"' } : {}) };
+  const l = { ...EVERY, ...PAGE, 'content-security-policy': await rules(readFileSync(new URL(f, at), 'utf8'), k === 'account'), 'cache-control': 'public, max-age=0, must-revalidate, no-transform', ...(k === 'staff' ? { 'x-robots-tag': 'noindex, nofollow' } : {}) };
   add(k === 'index' ? '/' : `/${k}`, l);
 }
 const version = readFileSync(new URL('tenner.js', at), 'utf8').match(/VER = '([\d.]+)'/)[1];   // (so that a copy from another version is never kept: sw.js)
