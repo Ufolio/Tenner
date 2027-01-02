@@ -127,7 +127,7 @@ jobs:
         run: |
           gh auth setup-git
           f=site/data/flixpatrol.json; node -e 'JSON.parse(fs.readFileSync(process.argv[1], "utf8")).calls.t' "$f" && cp "$f" "$RUNNER_TEMP/count.json" || exit 0
-          git fetch -q --depth 1 origin live-site && git checkout -qf --detach FETCH_HEAD && was=$(git rev-parse HEAD) && cp "$RUNNER_TEMP/count.json" "$f"
+          git fetch -q --depth 2 origin live-site && git checkout -qf --detach FETCH_HEAD && was=$(git rev-parse HEAD) && cp "$RUNNER_TEMP/count.json" "$f"
           git diff --quiet -- "$f" && exit 0
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -qm "Hourly charts: FlixPatrol's count" -- "$f"

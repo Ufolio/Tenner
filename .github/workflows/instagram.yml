@@ -31,9 +31,11 @@ jobs:
           # once it has gone up today it's left alone, even if the owner takes it down again (as in charts.yml)
           if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$go" = yes ]; then
             from=$(date -u -d "$(TZ=Europe/London date +'%F 00:00 %z')" +%FT%TZ)
-            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/instagram.yml/runs?per_page=30&created=%3E%3D$from" --jq '.workflow_runs[].id' || true); do
-              up=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.name == "Today\u0027s post is up" and .conclusion == "success").name' || true)
-              [ -z "$up" ] || { echo "Today's post has already gone up"; go=no; break; }
+            lost() { echo "::warning title=Instagram::GitHub couldn't say whether today's post has gone up, so the next try looks again"; go=no; }
+            ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/instagram.yml/runs?per_page=30&created=%3E%3D$from" --jq '.workflow_runs[].id') || { lost; ids=; }
+            for id in $ids; do
+              up=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.name == "Today\u0027s post is up" and .conclusion == "success").name') || { lost; break; }
+              [ "$up" != "Today's post is up" ] || { echo "Today's post has already gone up"; go=no; break; }
             done
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"; echo "last=$([ "$GITHUB_EVENT_NAME" != schedule ] || [ "$h" -ge 19 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
