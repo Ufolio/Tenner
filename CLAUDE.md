@@ -386,3 +386,7 @@ button pinned above the bar (`.ig`, made in `frame.js`; the owner asked for it t
 FlixPatrol corrects a day's chart after it first comes out (Netflix's is a first draft until mid-afternoon), so `flixpatrol.mjs` asks again at set times: never treat the first copy of the day as final.
 
 - **Back with a panel or menu open closes that and stays on the page** (the services box, the bell, your picture's panel, a title's menu: `openOne()` in tenner.js, which undoes the step). The separate pages (About, Contact, Legal, My Account, shared lists) don't do this yet: there Back leaves the page. The scrolling keys belong to an open panel's own list, never the page behind it (`frame.js`). What loads first: a page's own pictures, then `all.json` and About's artwork (`tnFrame.quiet`). Going back more than two episodes asks first (`sureOf()`). Lists brought in from Letterboxd, IMDb and Trakt keep their stars as ratings (`rates.add`). A title's year is the earliest any source gives.
+
+## The day's requests
+
+Cloudflare's free plan allows 100,000 Worker requests a day for everything together (the site, the accounts service, the beta), and answers 429 till midnight UTC once they're gone. It happened on 2 January 2027. So pages, styles and scripts go straight out as files, which aren't counted (`run_worker_first` in `wrangler.jsonc`). Their security rules are in `site/_headers`: run `node scripts/headers.mjs` before every publish, as it holds a fingerprint of each script written into a page, and the version.
