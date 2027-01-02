@@ -28,6 +28,7 @@ await Promise.all([
     ok(!/@@|<{7}|>{7}|\|{7}/.test(await text(`${SITE}/tenner.css`)), 'nothing stray in the stylesheet');   // a browser drops the whole rule after it
   }),
   part('Home without scripts', async () => ok((((await text(`${SITE}/`)).match(/<li><a href="\/\?t=/g)) || []).length > 9, 'Home has today’s chart written in')),
+  part('secure addresses', async () => { const r = await fetch(SITE.replace('https', 'http') + '/legal', { redirect: 'manual' }); ok([301, 308].includes(r.status), 'http:// goes to https:// (Always Use HTTPS, in Cloudflare)'); }),
   part('the old TV address', async () => { const r = await fetch(`${SITE}/tv`, { redirect: 'manual' }); ok(!r.headers.get('clear-site-data'), 'tenner.stream/tv leaves what’s kept on the device alone'); }),   // (only tv.tenner.stream may clear it)
   part('chart pages', async () => {   // each chart's own address, with today's ten written in for Google
     const l = ['top10', 'netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'free'], map = await text(`${SITE}/sitemap.xml`);
