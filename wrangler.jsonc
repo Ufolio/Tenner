@@ -1,15 +1,8 @@
-// beta.tenner.stream: the next version, for trying out before it goes on tenner.stream. The domain is attached in the Cloudflare dashboard.
+// beta.tenner.stream is closed: all it does is send people to tenner.stream. Its last version is in this branch's history (Tenner 4.1 beta 10.1)
 {
   "name": "tenner-beta",
-  "main": "site-worker/beta.js",
+  "main": "site-worker/closed.js",
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
-  "previews": {},
-  "assets": {
-    "directory": "site",
-    "binding": "ASSETS",
-    "not_found_handling": "404-page",
-    // the data, icons, pictures and fonts go straight out: they need nothing doing to them, and don't count towards the Worker's daily requests
-    "run_worker_first": ["/*", "!/svc/*", "!/fonts/*", "!/*.png", "!/*.svg", "!/*.webp", "!/*.ico", "!/*.webmanifest", "!/og.jpg"]
-  }
+  "previews": {}
 }
