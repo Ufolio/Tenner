@@ -1,29 +1,7 @@
 // Serves tenner.stream from site/. Pages answer both with and without .html (/about and /about.html), with no redirect.
 // Every page goes out with a list of what it may load and run, so anything slipped into one does nothing.
-// the accounts service, and its old address, which older profile photos and pages still open use
-const API = 'https://api.tenner.stream https://tenner-api.danseacroft.workers.dev';
-const GOOGLE = 'https://accounts.google.com/gsi/';   // Google's button is on the account page only
-const VERSION = '4.1.1';   // the same as the pages' own (?v=)
-const EVERY = { 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=31536000' };
-const PAGE = {
-  'x-frame-options': 'DENY',   // no other site can put Tenner in a frame and have you press its buttons unseen
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'cross-origin-opener-policy': 'same-origin-allow-popups',
-  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), midi=()',
-};
-// the scripts written into a page, each by its fingerprint: no others can run. (A title's own page is made from other companies' text, so it's only allowed the one that sends you on)
-async function prints(html) {
-  const all = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
-  return (await Promise.all(all)).map((d) => `'sha256-${btoa(String.fromCharCode(...new Uint8Array(d)))}'`).join(' ');
-}
-// a title's own page only sends you on (made by scripts/fetch-data.mjs: change both together)
-const sendsOn = (k) => `<script>location.replace('../../?t=${k}')</script>`;
-async function rules(html, google) {
-  const g = google ? ` ${GOOGLE}` : '';
-  return [`default-src 'self'`, `script-src 'self' ${await prints(html)}${g}`, `style-src 'self' 'unsafe-inline'${g}`, `connect-src 'self' ${API}${g}`,
-    `img-src 'self' data: blob: https://image.tmdb.org https://*.googleusercontent.com ${API}`, `frame-src https://www.youtube-nocookie.com${g}`,
-    `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ');
-}
+import { EVERY, PAGE, sendsOn, rules } from './rules.js';
+
 // each chart has an address of its own, so that it can be found: tenner.stream/netflix is Home's page with that chart's name and today's ten
 // written into it, from the same file the page itself reads. With scripts, the page opens on that chart in the usual way (urlOf in tenner.js)
 const CHARTS = { top10: '', netflix: 'Netflix', disney: 'Disney+', prime: 'Prime Video', hbomax: 'HBO Max', paramount: 'Paramount+', appletv: 'Apple TV', now: 'NOW', discovery: 'Discovery+', free: 'Free TV' };
@@ -126,8 +104,6 @@ export default {
       const kept = h.get('cache-control') || (html ? 'public, max-age=0, must-revalidate' : '');
       if (html || /max-age=0/.test(kept)) h.set('cache-control', `${kept}, no-transform`);
     }
-    // while a new version goes out, its page can reach this one for its styles and scripts: these are the old ones, so nobody may keep them under the new name
-    const v = url.searchParams.get('v'); if (v && v !== VERSION && /\.(js|css)$/.test(url.pathname)) h.set('cache-control', 'no-store');
     if (got.status >= 400) h.set('cache-control', `no-store${html ? ', no-transform' : ''}`);   // something missing now may be there in a minute
     return page;
   },

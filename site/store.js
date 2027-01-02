@@ -3,6 +3,8 @@
 // (worker/src/auth.js), so nobody loses anything: never change one without the other. frame.js (every page's frame)
 // and account.js read the same things.
 (() => {
+  // pages go straight out, without the Worker: always over https, and tv.tenner.stream is only its notice
+  if (/(^|\.)tenner\.stream$/.test(location.hostname)) { if (location.protocol === 'http:') location.replace('https:' + location.href.slice(5)); else if (/^tv\./.test(location.hostname)) location.replace('/tv'); }
   const API = 'https://api.tenner.stream';
   const mem = {};   // a browser that won't keep anything: choices last until the page is closed
   const get = (k) => { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } };

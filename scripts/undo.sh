@@ -15,7 +15,7 @@ git cat-file -e "$to^{commit}" 2>/dev/null || { echo "That update can't be found
 new=$(git diff --diff-filter=A --name-only "$to" HEAD -- site site-worker wrangler.jsonc ':!site/data' ':!site/t')
 [ -z "$new" ] || echo "$new" | xargs git rm -q --
 git checkout -q "$to" -- site site-worker wrangler.jsonc ':!site/data' ':!site/t'
-old=$(grep -oP "VER = '\K[\d.]+" site/tenner.js); sed -i "s/${old//./\\.}/$ver/g" site/*.html site/tenner.js site/sw.js site-worker/index.js
+old=$(grep -oP "VER = '\K[\d.]+" site/tenner.js); sed -i "s/${old//./\\.}/$ver/g" site/*.html site/tenner.js site/sw.js site/_headers
 git checkout -q "$to" -- scripts/check-live.mjs scripts/check-look.mjs   # the checks that go with that code
-git add site/*.html site/*.js site-worker; git commit -qm "Back to how Tenner was in $old ($ver)"
+git add site/*.html site/*.js site/_headers site-worker; git commit -qm "Back to how Tenner was in $old ($ver)"
 echo "Ready: $old's code as $ver, with today's charts. Check it, then: git push origin HEAD:live-site"

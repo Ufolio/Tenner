@@ -69,8 +69,10 @@ await Promise.all([
     const m = Object.values((await data('browse-more')).items); ok(m.filter((x) => x[1]).length >= m.length * .9, `wide pictures for ${m.filter((x) => x[1]).length} of ${m.length} Browse titles`); }),
   part('title details', async () => { const d = await data('titles'); fresh('title details', d.generatedAt, 2); fresh('the newest of them', new Date(Math.max(0, ...Object.values(d.items).map((x) => x.at || 0))).toISOString(), 3); ok(Object.keys(d.items).length >= 300, `details for ${Object.keys(d.items).length} titles`); const l = Object.values(d.items), rt = l.filter((x) => x.rt).length; ok(rt >= l.length * .9, `running times for ${rt} of ${l.length} (the Watchlist's hours)`); if (d.links?.checked) fresh('links to each service, from Wikidata', d.links.checked, 48); }),
   part('versions', async () => {
-    const css = (await (await fetch(`${SITE}/`)).text()).match(/tenner\.css\?v=[\d.]+/)?.[0] || 'tenner.css', kept = async (u) => !/no-store/.test((await fetch(`${SITE}/${u}`)).headers.get('cache-control') || '');
-    ok(css.includes('?v=') && await kept(css), 'the page and the server are on the same version'); ok(!await kept('tenner.css?v=0.0.0'), 'styles from another version are never kept');
+    const r = await fetch(`${SITE}/`), t = await r.text(), v = t.match(/tenner\.css\?v=([\d.]+)/)?.[1], css = await fetch(`${SITE}/tenner.css?v=${v}`);
+    ok(v && css.headers.get('x-version') === v, 'the page and the server are on the same version');
+    const own = [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => createHash('sha256').update(m[1]).digest('base64')), csp = r.headers.get('content-security-policy') || '';
+    ok(own.length && own.every((h) => csp.includes(h)) && r.headers.get('x-frame-options') === 'DENY', 'the page goes out with its rules, and its own scripts may run');
   }),
   part('the pages’ own files', async () => {   // a page without one of its scripts is a blank page
     const pages = await Promise.all(['', 'about.html', 'account.html', 'contact.html', 'legal.html', 'list.html'].map((x) => fetch(`${SITE}/${x}`).then((r) => r.text()))), l = [...new Set(pages.flatMap((h) => [...h.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])))];

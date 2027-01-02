@@ -4,7 +4,7 @@
 // and icons: from the cache. TMDB's artwork: from the cache, the most recent 400 or so (enough for a long scroll up and
 // down a page), with a second try when a connection drops. A title's details and cast from the search API: the network
 // first, the last 150 kept for offline. Everything on your Watchlist (its details and poster) is kept too, so its sheets open on a plane.
-const SHELL = 'tenner-shell-4.1.1', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2', FAMILY = 'tenner-family-v1';   // the shell cache follows the version; fonts never change
+const SHELL = 'tenner-shell-4.1.2', IMGS = 'tenner-img-v2', FONTS = 'tenner-font-v1', API = 'tenner-api-v1', KEEP = 'tenner-keep-v2', FAMILY = 'tenner-family-v1';   // the shell cache follows the version; fonts never change
 const VERSION = SHELL.slice('tenner-shell-'.length);
 const APIS = 'https://api.tenner.stream';
 // the hourly data every page reads, fetched when the app is installed (and refreshed in the background where the device
@@ -13,14 +13,17 @@ const DATA = ['trending', 'featured', 'titles', 'new', 'prices', 'cinema', 'hono
 const CORE = ['./', 'index.html', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'bell.js', 'search.js', 'tenner.js', 'transfer.js', 'orders.js', 'reel.js', 'qrcode.js', 'account.html', 'join.css', 'settle.js', 'account.js', 'about.html', 'about.js', 'legal.html', 'legal.js', 'contact.html', 'contact.js', 'list.html', 'list.js', 'one.svg',
   'manifest.webmanifest', 'icon-96.png', 'icon-192.png', 'favicon.svg?v=2', 'favicon.ico?v=2', ...['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery'].map((s) => `svc/${s}.webp`), 'svc/free.svg'];
 
-// worth keeping: it arrived, and it isn't the version before's script or styles (the server marks those no-store)
-const keeps = (r) => r.ok && r.type === 'basic' && !/no-store/.test(r.headers.get('cache-control') || '');
+// worth keeping: it arrived, and it isn't another version's script or styles (site/_headers says which version each is from)
+const keeps = (r) => r.ok && r.type === 'basic' && !/no-store/.test(r.headers.get('cache-control') || '') && (r.headers.get('x-version') || VERSION) === VERSION;
+
+// (about.html answers from /about: a copy that came by way of another address can't be shown as a page, so it's kept as a plain one)
+const plain = (r) => r.redirected ? new Response(r.body, { status: r.status, headers: r.headers }) : r;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled([caches.open(FONTS).then(async (f) => { const u = 'fonts/playfair-latin.woff2'; if (!await f.match(u)) await f.add(u); }), ...CORE.map(async (u) => { const r = await (/\.(js|css)$/.test(u) ? fetch(`${u}?v=${VERSION}`) : fetch(u, { cache: 'reload' })); if (keeps(r)) await c.put(u, r); else await r.body?.cancel(); })]))   // (Playfair too: the page's first visit fetches it before this worker's here to keep it)
+  e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled([caches.open(FONTS).then(async (f) => { const u = 'fonts/playfair-latin.woff2'; if (!await f.match(u)) await f.add(u); }), ...CORE.map(async (u) => { const r = await (/\.(js|css)$/.test(u) ? fetch(`${u}?v=${VERSION}`) : fetch(u, { cache: 'reload' })); if (keeps(r)) await c.put(u, plain(r)); else await r.body?.cancel(); })]))   // (Playfair too: the page's first visit fetches it before this worker's here to keep it)
     .catch(() => {}).then(async () => {   // a connection that dropped half way, or a server still on the version before: that version stays, and the browser tries again later
       const c = await caches.open(SHELL);
-      for (const u of CORE) if (/\.(js|css|html)$/.test(u) && !await c.match(u)) { const r = await fetch(/\.(js|css)$/.test(u) ? `${u}?v=${VERSION}` : u, { cache: 'reload' }).catch(() => null); if (r && keeps(r)) await c.put(u, r); }   // a second go for anything dropped
+      for (const u of CORE) if (/\.(js|css|html)$/.test(u) && !await c.match(u)) { const r = await fetch(/\.(js|css)$/.test(u) ? `${u}?v=${VERSION}` : u, { cache: 'reload' }).catch(() => null); if (r && keeps(r)) await c.put(u, plain(r)); }   // a second go for anything dropped
       for (const u of ['./', 'tenner.css', 'links.js', 'store.js', 'frame.js', 'bell.js', 'search.js', 'tenner.js']) if (!await c.match(u)) throw new Error('not all here');
       if (!(await (await c.match('./')).text()).includes(`?v=${VERSION}"`)) throw new Error('not here yet');
       for (const u of CORE) if (u.endsWith('.html')) { const r = await c.match(u); if (r && !(await r.text()).includes(`?v=${VERSION}"`)) await c.delete(u); }   // a page from a server still on the version before would ask for scripts that aren't here

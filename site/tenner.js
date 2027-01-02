@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.1';
+  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.2';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1921,8 +1921,8 @@ ${s.view === 'collection' && !inOrder() ? `<div class="box"><div class="li"><spa
   const dueOf = (t) => { const x = coming().find((v) => v.k === t.k) || awaited().find((v) => v.k === t.k); return x?.on ? `${x.season > 1 ? `Season ${x.season}, ${low(x.date)}` : when(x.date)} ${onIt(x.on)}` : x?.date ? when(x.date) : 'Date to Be Announced'; };
   const theReel = () => reeling ||= new Promise((yes, no) => {
     const e = document.createElement('script'); e.src = `reel.js?v=${VER}`; e.onerror = () => { reeling = null; e.remove(); say('That didn’t load. Check your connection'); if (s.cine) back(); no(); };
-    // a page left open since before an update would get the new reel, which its own pieces may not fit (the server marks it no-store): it's opened afresh first, once
-    const stale = (r) => { try { if (!/no-store/.test(r.headers.get('cache-control')) || sessionStorage.getItem('tenner-old') === VER) return false; sessionStorage.setItem('tenner-old', VER); location.reload(); return true; } catch { return false; } };
+    // a page left open since before an update would get the new reel, which its own pieces may not fit (its x-version says so): it's opened afresh first, once
+    const stale = (r) => { try { if ((r.headers.get('x-version') || VER) === VER || sessionStorage.getItem('tenner-old') === VER) return false; sessionStorage.setItem('tenner-old', VER); location.reload(); return true; } catch { return false; } };
     fetch(e.src, { signal: AbortSignal.timeout?.(2e4) }).then((r) => { if (!r.ok) throw 0; if (!stale(r)) document.head.append(e); }).catch(e.onerror);
     e.onload = () => yes(cine = window.tnReel({ app, s, IMG, I, esc, im, btn, act, seg, badge: (t) => badge(t, (s.cine.endsWith('soon') && coming().find((v) => v.k === t.k)?.on) || placed(t)[1]), claim: (t) => s.cine.endsWith('soon') && !t.soon ? dueOf(t) : claim(t), watch: (t) => watch(t, placed(t)[1]), live, back, list: reels, calm, face: saveFace, keepFor, get: st.get, put: st.put, home: () => liveTo(liveAt),
       kind: () => s.cine.endsWith('soon') ? 'soon' : 'hot', from: () => history.state?.reel || '', at: (k) => { if (s.cine) try { history.replaceState({ ...history.state, reel: k, genre: s.genre }, ''); } catch {} }, stamp: () => [loadedAt, settledData, !data.titles, !data.new, mine, locked, s.kind, s.genre].join('|'),
