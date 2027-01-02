@@ -217,9 +217,9 @@
   });
 
   let toldAt = 0; const hear = () => { if (Date.now() - toldAt < 6e5) return; toldAt = Date.now(); fetch('data/news.json').then((r) => (r.ok ? r.json() : null)).then((d) => { if (!Array.isArray(d?.items)) return; st.put(NEWS, JSON.stringify({ items: d.items.slice(0, 20) })); caught(); }).catch(() => { toldAt = 0; }); };
-  const look = () => { if (document.hidden) return; hear(); if (Math.abs(Date.now() - asked) > 6e4) load(); };
+  const look = () => { if (document.hidden) return; hear(); if (Math.abs(Date.now() - asked) > 3e5) load(); };   // (yours are made once a day, and each asking counts towards Cloudflare's daily allowance)
   addEventListener('tn:behind', caught);
   addEventListener('tn:account', () => { caught(); if (!on()) { drop(); face = 'list'; } if (A.token() && !has()) load(); }); addEventListener('tn:locked', () => { face = 'list'; caught(); drop(); }); app.addEventListener('click', (e) => { if (e.target.closest('.fam,.fam-m,[data-a=lock]')) { setTimeout(badge); drop(); } }); addEventListener('tn:prefs', () => { badge(); if (face === 'set' && box.matches(':popover-open')) draw(); });
-  addEventListener('storage', (e) => { if ([KEY, NEWS, TOLD, 'tenner-lock', 'tenner-behind'].includes(e.key)) { badge(); if (box.matches(':popover-open')) draw(); } }); document.addEventListener('visibilitychange', look); addEventListener('online', load); setInterval(look, 3e5);
+  addEventListener('storage', (e) => { if ([KEY, NEWS, TOLD, 'tenner-lock', 'tenner-behind'].includes(e.key)) { badge(); if (box.matches(':popover-open')) draw(); } }); document.addEventListener('visibilitychange', look); addEventListener('online', load); setInterval(look, 9e5);
   badge(); setTimeout(() => { hear(); load(); }, 1500);
 })();

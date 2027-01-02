@@ -218,7 +218,7 @@
   }).observe(document.body, { subtree: true, attributeFilter: ['aria-pressed', 'aria-current'], attributeOldValue: true });
   // a switch (.seg): the name of what you pick unfolds as the last one's folds away, and one lit piece flows across from the old to the new, its front edge
   // quicker than its back, so it stretches and gathers itself. (SOFT: the room past a name where it fades out as it opens.) All of it hangs on where the buttons are at that moment, and a second tap carries on from there
-  const LAST = 760, spring = (z, w) => { const d = w * Math.sqrt(1 - z * z); return (t) => 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t)); }, OPEN = spring(.8, 11.5), FRONT = spring(.86, 14), BACK = spring(.9, 9.5), mix = (a, b, k) => a + (b - a) * k;
+  const LAST = 760, spring = (z, w) => { const d = w * Math.sqrt(1 - z * z); return (t) => 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t)); }, OPEN = spring(.8, 13), FRONT = spring(.72, 17), BACK = spring(.84, 11.5), mix = (a, b, k) => a + (b - a) * k;
   const flows = new WeakMap(), unfold = (g, a, b) => {
     const B = [...g.children], L = B.map((x) => x.querySelector('.sl')), SOFT = 8, W = L.map((l) => l.firstElementChild.offsetWidth - SOFT), to = B.indexOf(b), from = B.indexOf(a), was = flows.get(g), at = was && was.run[0].currentTime, mid = at < LAST && was.run[0].playState === 'running' ? was.look(at) : null;
     was?.run.forEach((x) => x.cancel()); flows.delete(g); if (still() || !b.offsetWidth) return;
@@ -227,7 +227,7 @@
     const look = (ms) => { const t = ms / 1000, w = w0.map((v, i) => Math.max(0, mix(v, i === to ? W[i] : 0, OPEN(t)))), o = mid ? mid.lit : edge(w, from), n = edge(w, to); return { w, lit: [mix(o[0], n[0], (right ? BACK : FRONT)(t)), mix(o[1], n[1], (right ? FRONT : BACK)(t))] }; };
     const all = Array.from({ length: LAST / 20 + 1 }, (_, i) => look(i * 20)), run = [g.animate(all.map(({ lit: [l, r] }) => ({ left: `${l}px`, width: `${r - l}px`, opacity: 1 })), { duration: LAST, pseudoElement: '::after' }), b.animate([{ opacity: 0 }, { opacity: 0 }], { duration: LAST, pseudoElement: '::before' })];
     L.forEach((l, i) => { if (i !== to && !w0[i]) return; run.push(l.animate(all.map(({ w }) => ({ width: `${w[i] * (1 + SOFT / W[i])}px`, marginRight: `${-SOFT * w[i] / W[i]}px` })), { duration: LAST }));
-      const o = Math.min(1, w0[i] / W[i]); run.push(l.animate(i === to ? [{ opacity: o }, { opacity: 1 }] : [{ opacity: o }, { opacity: 0 }], i === to ? { duration: 300, delay: 70, fill: 'backwards', easing: 'ease-out' } : { duration: 200, easing: 'ease-out' })); });
+      const o = Math.min(1, w0[i] / W[i]); run.push(l.animate(i === to ? [{ opacity: o }, { opacity: 1 }] : [{ opacity: o }, { opacity: 0 }], i === to ? { duration: 280, delay: 50, fill: 'backwards', easing: 'ease-out' } : { duration: 240, easing: 'ease-out' })); });
     flows.set(g, { look, run });
   };
   // where picking a choice draws a whole new page, its switch is a new one too: that starts as the old one stood, and unfolds from there

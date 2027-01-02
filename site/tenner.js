@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.2.4';
+  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.2.5';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -2030,15 +2030,19 @@ ${s.view === 'collection' && !inOrder() ? `<div class="box"><div class="li"><spa
     d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v}?autoplay=1&rel=0&playsinline=1" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><button type="button" class="btn">Done</button>`;
     const shut = window.tnFrame.soft(d); d.addEventListener('click', (e) => { if (e.target.closest('.btn')) shut(); }); popup(d);
   }
-  let hitOne = ['', 0];
+  let hitOne = ['', 0], late1 = null; const follow1 = () => { const l = late1; late1 = null; if (l) { clearTimeout(l.t); l.does(); } };   // late1: a switch that's gliding, and what the page does once it has
+  addEventListener('popstate', () => { clearTimeout(late1?.t); late1 = null; }, true);
   const slide = (e, d) => { const r = $('.row', e.closest('.shelf')); r.scrollBy({ left: d * r.clientWidth * .8, behavior: calm() ? 'auto' : 'smooth' }); };
   app.addEventListener('click', (e) => {
+    if (late1 && !late1.g.contains(e.target)) follow1();
     if (e.detail > 1 && Date.now() - routed < 450) { e.preventDefault(); return; }
     { const x = e.target.closest('[data-a=save],[data-a=star],[target=_blank]'), id = x && (x.href || x.dataset.a + x.dataset.v), twice = id && id === hitOne[0] && Date.now() - hitOne[1] < 450; if (id) hitOne = [id, Date.now()]; if (twice) { e.preventDefault(); return; } }   // a second tap straight after the first isn't a change of mind
     if (Date.now() - dragged < 250 && e.target.closest('.dc,.hero,.bul')) { e.preventDefault(); return; }   // the end of a throw or a swipe, or the splash has just turned: not a tap on what's there now
     if (e.target.closest('.skip')) { e.preventDefault(); body.focus(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || (b.href && (e.metaKey || e.ctrlKey || e.shiftKey))) return;
-    e.preventDefault(); navigator.vibrate?.(4); A[b.dataset.a]?.(b.dataset.v, b);
+    e.preventDefault(); navigator.vibrate?.(4); const g = b.closest('.seg'), does = () => A[b.dataset.a]?.(b.dataset.v, b); if (!g || calm() || (b.matches('[aria-pressed=true]') && !late1)) { does(); return; }
+    // a switch glides first, and the page follows as it settles: redrawing both at once left the glide only two or three steps to be seen in. Flick through quickly and only the last is drawn
+    clearTimeout(late1?.t); for (const x of g.children) if (x.matches('button')) x.setAttribute('aria-pressed', x === b); late1 = { g, does, t: setTimeout(follow1, 320) };
   });
   app.addEventListener('change', (e) => { const k = e.target.dataset?.s, v = e.target.value; if (!k) return; if (k === 'svc') { toChart(v); return; } if (k === 'kind') { A.kind(v); place(); return; } if (k === 'genre' && s.view === 'browse' && !s.q && !small.matches) { go(v ? `#browse/${slug(v)}` : '#browse'); $('.fb [data-s=genre]', body)?.focus({ preventScroll: true }); return; }   /* (before anything's changed, so Back finds the page as it was) */ if (k === 'quiet') st.prefs.set('quiet', v); else if (k === 'watched') { st.prefs.set('seenask', v === 'ask'); st.prefs.set('seenoff', v !== 'keep'); } else { s[k] = v; if (k === 'genre') { if (s.view === 'browse') { s.hall = false; plain(); } refilter(); place(); return; } s.max = STEP; if (/^(sort|min|rt|era|age|lang)$/.test(k)) { place(); soften(now); if (small.matches) toTop(); return; } } draw(); });
   const unspin = () => { if (s.spin) $('.strip', body)?.getAnimations().forEach((a) => { if (!a.animationName) a.cancel(); }); };   // Tonight's reel stops at once when what it's choosing from changes

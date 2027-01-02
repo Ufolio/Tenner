@@ -19,6 +19,11 @@ if (process.argv.includes('--facts')) {
   const move = (x) => x.mv === 'new' ? 'new to the ten' : x.mv > 0 ? `up ${x.mv}, from ${x.n + x.mv}` : x.mv < 0 ? `down ${-x.mv}, from ${x.n + x.mv}` : x.mv === 0 ? 'hasn’t moved' : 'no word on where it was';
   console.log(`${uk({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })} in the UK. Charts made ${trending.generatedAt}`);
   for (const w of ['tv', 'movie']) { console.log(`\nTHE TOP 10 ${w === 'tv' ? 'SHOWS' : 'FILMS'} IN THE UK (moves are since yesterday)`); for (const x of rows.filter((r) => r.w === w)) console.log(`${x.n}. *${x.title}* (${x.year}; ${x.on.join(', ')}; ${x.genres.join(', ')}) ${move(x)}${x.top > 1 ? `; ${x.top} days at No. 1` : ''}${x.grave ? '\n   SENSITIVE: leave it out, or only mention its place' : ''}\n   ${x.story}`); }
+  console.log(`\nHOW TO WRITE IT
+One dry, warm, observant British person who watches a lot of telly and wrote this today. Each joke belongs to that title alone: if it would work with another name dropped in, throw it away. Vary how sentences open and how long they are.
+Plain British English, whole sentences. No dashes, emoji, race commentary, marketing talk or lists of three. Only what's true, and no endings given away. No jokes about real people, illness, death or victims.
+lines: 5 or 6, at most 105 letters, no full stop at the end, each naming its title first between asterisks; the first is the No. 1 show, and at least one is a film and says so. post: 2 to 4 short paragraphs, 300 to 700 letters, new every time,
+ending by asking people to swipe for both Top 10s and something to answer (the address and hashtags are added). Save the draft outside the repository, then --save it, commit only data/words.json and words-past.json, and push to live-site.`);
   console.log(`\nALREADY SAID (don't use these jokes again, in other words either)\n${[...past.map((x) => `${x.at}  ${x.text}`), ...stock.map((x) => `saved  ${x}`)].join('\n')}`);
   process.exit();
 }
