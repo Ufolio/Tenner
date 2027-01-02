@@ -273,6 +273,11 @@ Halfway down Home (`midway`), to break the rows up; the top stays the splash and
 moved in about a day), `top` (days at No. 1) and one whole sentence of the title's own story (`gist()`, or its tagline). No new data file or job, and nothing that isn't in the charts may be said: "overtakes" only when the
 order of the two really swapped, "holds" only when it hasn't moved. With some services off it follows Home's own rows. It keeps one height (`bulFit`), so the page under it never moves. The splash's Pause and Reduce Motion stop it too.
 
+**Its words are written fresh every day** (the owner, 2 January 2027: like a person wrote them that day, never saved sentences with a different title dropped in), and so is the Instagram post. A scheduled Claude session does it
+morning and afternoon: `node scripts/words.mjs --facts` gives it the charts and everything said in the last 45 days, it writes, and `--save` refuses anything said before, a title that isn't in the ten, a number of days that isn't so, dashes, race commentary
+or a joke near something sensitive. It goes in `data/words.json` (`words-past.json` is what's been said). `written()` in `tenner.js` shows each line only while every place in it still holds; the saved lines in `bulletin()` are only there
+for when there's nothing fresh, or some services are off (the places are then that person's own). Instagram waits from five till six for the day's words, then goes without. `check-live.mjs` says so if none have come for 30 hours.
+
 ## Being found: each chart has its own address
 `tenner.stream/top10`, `/netflix`, `/disney`, `/prime`, `/hbomax`, `/paramount`, `/appletv`, `/now`, `/discovery`, `/free` (`CHARTS` in `site-worker/index.js`). Google ignores what's after a #,
 so the server sends the usual page with that chart's name, description and today's ten written into it (`.plain`, hidden once scripts run), from `trending.json`, as the page itself reads. In

@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.2.3';
+  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.2.4';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -117,7 +117,7 @@
   async function loadAll() {
     loadedAt = Date.now(); const first = !made;
     const wants = s.view === 'new' ? ['new'] : [], get = (l) => Promise.all(l.map((n) => load(n))), soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 1500, 'slow'))]);   // one slow file doesn't hold up the pages the others are for
-    const lead = get(['trending', 'featured', 'browse', ...wants]); await soon(lead); await new Promise((r) => setTimeout(r)); sure(build); if (first && s.view === 'home') sure(() => { if (window.tnPic) here.add(window.tnPic); const h = pickHeroes(); if (h) fetchPic(h); }); opening = first && !goal && body.scrollTop < 24; draw();   // (its big picture sets off before the page is drawn)
+    const lead = Promise.all([get(['trending', 'featured', 'browse', ...wants]), load('words').then(() => lost.delete('words'))]); await soon(lead); await new Promise((r) => setTimeout(r)); sure(build); if (first && s.view === 'home') sure(() => { if (window.tnPic) here.add(window.tnPic); const h = pickHeroes(); if (h) fetchPic(h); }); opening = first && !goal && body.scrollTop < 24; draw();   // (its big picture sets off before the page is drawn)
     const rest = Promise.all([lead, get(['new', 'titles', 'prices', 'cinema', 'honours', 'trakt', 'picks'].filter((n) => !wants.includes(n)))]);
     while (await soon(rest) === 'slow') if (Object.keys(inbox).length) { sure(build); draw(); }   // (what's come so far goes up while the slow ones are still on their way)
     // Home's big picture goes up before the rest is taken in, and that's done a piece at a time: a slower computer never stops for all of it at once
@@ -616,11 +616,18 @@ ${heroes.length > 1 ? `<div class="dots" role="group" aria-label="Trending title
     if (one === a && kinds()[1]) first(field('movie'), true);
     return out;
   }
+  // the day's own lines (data/words.json, written each day: scripts/words.mjs), each only while what it says still holds: the same places, and moves, as when it was written. The saved ones above fill in for the rest
+  function written(old) {
+    const w = data.words, age = Date.now() - Date.parse(w?.at); if (mine.length || !(age < 30 * 36e5)) return old;
+    const at = new Map(['tv', 'movie'].flatMap((v) => chart('all', v)).map((x) => [x.k, x])), l = each(w.lines, (x) => { const me = at.get(x.k); if (!me?.t.bd || (s.kind && me.t.type !== s.kind) || (x.on && x.on !== today()) || (x.top && x.top !== me.top)) return null;
+      return x.at.every(([k, n, mv], i) => { const y = at.get(k); return y?.n === n && (w.day === today() || (y.mv ?? null) === mv) && !(i && grave(y.t)); }) && { t: me.t, n: me.n, line: grave(me.t) ? `${named(me.t.title)} is at No. ${me.n}` : x.line.replace(/\*([^*]+)\*/g, (m, v) => named(v)) }; });
+    if (l.length < 2) return old; const top = old.find((x) => x.n === 1); return top && l[0].n !== 1 && !l.some((x) => x.t === top.t) ? [top, ...l] : l;
+  }
   // it moves on by itself while it's on the screen. Its height is its tallest line's (bulH), so nothing under it ever moves
   let bulH = 0, bulFor = '', bulT = 0, bulOn = false;
   const bulPic = (t) => `<img class="bpic" data-k="bp-${t.k}" src="${esc(`${IMG}${small.matches ? 'w780' : 'w1280'}${t.bd}`)}" alt="" loading="lazy" decoding="async">`;
   function bul() {
-    const l = s.genre ? [] : bulletin(); if (l.length < 2) return ''; const n = s.bul %= l.length, off = s.still || calm(), d = new Date(`${iso(made)}T12:00Z`);
+    const l = s.genre ? [] : written(bulletin()); if (l.length < 2) return ''; const n = s.bul %= l.length, off = s.still || calm(), d = new Date(`${iso(made)}T12:00Z`);
     return `<section class="bul" data-k="bul" aria-label="Chart Bulletin"${bulH ? ` style="--h:${bulH}px"` : ''}>${bulPic(l[n].t)}<div class="bsay"><div class="bhd"><h2>Chart Bulletin</h2><span>${mine.length === 1 ? `${NAME[mine[0]]}, ` : ''}${WEEKDAY.format(d)} ${DATE.format(d)}</span></div>
 <ol>${l.map(({ t, line }, i) => `<li data-k="bl-${i}" class="${i === n ? 'on' : i === (n + 1) % l.length ? 'nx' : ''}"><a href="?t=${t.k}" ${act('bul', i)} data-bd="${esc(t.k)}"${i === n ? ' aria-current="true"' : ''}><b>${told(line)}.</b><small>${esc(gist(t))}</small></a></li>`).join('')}</ol></div>${small.matches ? `<div class="bdots" role="group" aria-label="Bulletins">${l.map((_, i) => `<button type="button" ${act('blt', i)} aria-pressed="${i === n}" aria-label="Bulletin ${i + 1} of ${l.length}"><i></i></button>`).join('')}</div>` : ''}<div class="bgo">${small.matches ? '' : btn('flick', I.prev, { v: -1, c: 'sq', al: 'Previous bulletin' })}${less.matches ? '' : btn('pause', off ? I.play : I.pause, { c: 'sq', al: off ? 'Play' : 'Pause' })}${small.matches ? '' : btn('flick', I.next, { v: 1, c: 'sq', al: 'Next bulletin' })}</div></section>`;
   }

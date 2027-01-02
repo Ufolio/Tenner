@@ -38,6 +38,11 @@ if (!full(films)) { films = []; console.log('::warning title=Instagram::The film
 if (lines.length < 2) stop('the bulletin has too little to say');
 if (!/Updated (just now|\d+ minutes?|[1-3] hours?|an hour)/i.test(source)) stop(`the charts are old (${source || 'no time given'})`);
 
+// the day's own words (scripts/words.mjs), if they're today's and the places in them still stand. They're due before five, so until six it waits for them
+const words = await (await fetch(`${SITE}/data/words.json`)).json().catch(() => null), nowIn = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...o }).format(new Date());
+const ranks = await (await fetch(`${SITE}/data/trending.json`)).json().then((d) => new Map(['tv', 'movie'].flatMap((w) => d.overall[w].map((x, i) => [`${w[0]}${x.id}`, i + 1])))), own1 = words?.day === new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/London' }) && words.post?.text && words.post.at.every(([k, n]) => ranks.get(k) === n) ? words.post.text : '';
+if (!own1 && process.env.GITHUB_ACTIONS && +nowIn({ hour: 'numeric', hourCycle: 'h23' }) === 17) stop('today’s words aren’t written yet, or the chart has moved since'); if (!own1) console.log('::warning title=Instagram::No words of its own today, so the saved ones are used');
+
 const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }).format(new Date()).replace(',', '');
 const css = `@font-face{font-family:I;font-weight:100 900;src:url(${data('site/fonts/inter-latin.woff2', 'font/woff2')})}@font-face{font-family:P;font-weight:600;src:url(${data('site/fonts/playfair-latin.woff2', 'font/woff2')})}
 *{box-sizing:border-box;margin:0}body{width:1080px;height:1350px;background:#000;color:#fff;font:400 32px/1.35 I,sans-serif;position:relative;overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -67,5 +72,5 @@ for (const [i, html] of slides.entries()) {
   await page.screenshot({ path: `${out}/${i + 1}.jpg`, type: 'jpeg', quality: 94 });
 }
 await browser.close(); own?.close(); own?.closeAllConnections();
-const FILM = /^Over in films, /, caption = [[lines[0], story].filter(Boolean).join(' '), [...lines.slice(1).filter((x) => !FILM.test(x)).slice(0, 3), ...lines.filter((x) => FILM.test(x))].join('\n'), films.length ? 'Swipe for the Top 10 shows and films. What’s your No. 1?' : 'Swipe for the full Top 10. What’s your No. 1?', `The UK’s streaming charts, updated every day: tenner.stream`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n').replace(/\u00a0/g, ' ');
+const FILM = /^Over in films, /, caption = [...own1 ? [own1] : [[lines[0], story].filter(Boolean).join(' '), [...lines.slice(1).filter((x) => !FILM.test(x)).slice(0, 3), ...lines.filter((x) => FILM.test(x))].join('\n'), films.length ? 'Swipe for the Top 10 shows and films. What’s your No. 1?' : 'Swipe for the full Top 10. What’s your No. 1?'], `The UK’s streaming charts, updated every day: tenner.stream`, '#UKTV #WhatToWatch #Top10 #Streaming'].join('\n\n').replace(/\u00a0/g, ' ');
 writeFileSync(`${out}/caption.txt`, caption); console.log(caption);
