@@ -99,10 +99,11 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - **Layout:** spacing comes from one scale (2 4 6 8 12 16 20 24 32 40 48 64). `--m` is the page margin, `--g` the gap between
   posters and `--n` how many fit across: columns stretch, gaps don't, and rows and grids share the same edges. Things that belong
   together sit 8 to 16 apart, sections 32 to 40. From 761 to 1100px the sidebar is a slim rail. Touch screens get 40px controls.
-- **Settings and My Account share one look on computers** (4.1, the owner's choice; `.glc` in tenner.css): a picture from a title you
-  love across the top (`tnFrame.splash()`, `dearPic()` in tenner.js, `adored()` in account.js; the chart's first when you love none),
-  three columns on hairlines, nothing boxed, plain blue words for buttons. Sign Out and Delete Account are on My Account. Phones keep
-  their own: the sheet, and boxes under the poster wall. Home's row of shows you're part-way through is headed Your Watchlist (his words).
+- **Settings and My Account share one look on computers, a title page's** (4.2, the owner's "Option 4", 2 January 2027; `.glc` in tenner.css): a picture from a
+  title you love melting into the page (`tnFrame.splash()`, `dearPic()` in tenner.js, `adored()` in account.js; the chart's first when you love none), the name
+  with a row of real buttons (`.glh`), a strip of glass (`.fcs`: what you've watched on My Account, `facts()`; your services on Settings), then boxes wide and narrow (`.bento`).
+  Real buttons, never text links, and no row stretched right across (he asked for both). Edit Profile opens the Profile box in place. Phones keep
+  their own (`small` in account.js): the sheet, and boxes under the poster wall. Home's row of shows you're part-way through is headed Your Watchlist (his words).
 - **Settings** is a page on computers (`V.settings`) and a sheet on phones (`sheetOf`, a `<dialog>` over the page you were on, with tabs). Both are made from `parts()`:
   add a setting there and it appears in both.
 - **The account page** (`account.js`) matches it: `tnFrame.wall()` and `tnFrame.tally()` are shared, with the same `.you` and `.glance` cards.

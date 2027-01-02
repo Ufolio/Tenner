@@ -4,7 +4,7 @@
 (() => {
   // a file that didn't arrive (a bad connection, or the minute an update goes out): the page is asked for again, three times at most
   try { const n = +sessionStorage.getItem('tenner-again') || 0; if (!window.tnStore || !window.tnFrame || !window.tnFind) { if (n < 3) { sessionStorage.setItem('tenner-again', n + 1); setTimeout(() => location.reload(), 1500 * (n + 1)); } return; } if (n) sessionStorage.removeItem('tenner-again'); } catch { /* storage off */ }
-  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.1.3';
+  const st = window.tnStore, { API } = st, { esc, num, many, curl, unshout, I, pages, XMAS, side: sideOf, tabs: tabsOf, me: meOf, wall: wallOf, splash: splashOf, dear, tally: tallyOf, brand: brandOf, back: backOf } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/', VER = '4.2.0';
   const $ = (q, e = document) => e.querySelector(q);
   const { aka, core, fold, foldName, sameName, hit, sift, merge, series, slips, reach } = window.tnFind;   // (search.js)
   const url = (u) => /^https:\/\//.test(u || '') ? u : '';
@@ -1307,11 +1307,11 @@ ${missed.length > 1 ? `<div class="acts">${btn('allDoors', 'Open All', { al: `Op
 ${xm.length ? `<section><div class="hd"><h2>Christmas Favourites</h2></div><div class="grid">${xm.map((x) => cardOf(x)).join('')}</div></section>` : ''}</main>`;
     },
     settings() {
-      const p = parts(), open = st.account.token(), card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`;
-      return `<main class="page set glc" data-k="set">${splashOf(dearPic())}
-<section class="you"><div><h1>Settings</h1><p>Changes save as you make them, on ${open ? 'every' : 'this'} device.</p></div><div class="who">${p.face}<div><b>${open ? p.name : 'Tenner Account'}</b>${open ? `<span class="ways"><a class="link" href="account.html">My Account</a>${p.staff ? '<a class="link" href="staff.html">Staff Portal</a>' : ''}</span>` : `<p>${p.why}</p>`}</div>${open ? '' : p.go}</div></section>
-${open ? `<section class="box have"><div class="hd"><h2>Your Services</h2><p class="dim">Tenner only shows what’s on these</p></div>${p.svcs}</section>` : ''}
-<div class="cards">${open ? `<div>${card('Alerts', p.alerts)}</div>` : ''}<div>${card('Titles', p.titles)}</div><div>${card('Appearance', p.look)}${p.data ? card('Your Data', p.data) : ''}</div></div>${p.foot}</main>`;
+      const p = parts(), open = st.account.token(), card = (h, x) => `<section class="box"><h2>${h}</h2>${x}</section>`, pic = dearPic();
+      return `<main class="page glc" data-k="set">${splashOf(pic)}
+<section class="glh"><div><h1>Settings</h1></div><div class="meta"><span>${open ? 'Changes save as you make them, on every device' : 'Changes save as you make them, on this device'}</span>${open ? '' : `<span>${p.why}</span>`}</div><div class="acts">${open ? `<a class="btn pri" href="account.html">My Account</a>${btn('import', 'Import')}${btn('export', 'Back Up')}${p.staff ? '<a class="btn" href="staff.html">Staff Portal</a>' : ''}` : '<a class="btn pri" href="account.html?in">Sign In</a>'}</div></section>
+${open ? `<div class="fcs" role="group" aria-label="Your services. Tenner only shows what’s on these"${pic ? ` style="--wash:url(${IMG}w300${esc(pic)})"` : ''}>${p.svcs}</div>` : ''}
+<div class="bento">${open ? `<div>${card('Alerts', p.alerts)}${card('Your Data', p.data || '')}</div><div>${card('Titles', p.titles)}${card('Appearance', p.look)}</div>` : `<div>${card('Titles', p.titles)}</div><div>${card('Appearance', p.look)}</div>`}</div>${p.foot}</main>`;
     },
     title() {
       const k = s.id, d = ask(`/title/${k}`), x = ask(`/more/${k}`), cr = ask(`/credits/${k}`), t = T.get(k); loadSets();
