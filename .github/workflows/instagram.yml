@@ -13,6 +13,7 @@ on:
       replace: { description: "Take today's post down and put a new one up", type: boolean, default: false }
 
 permissions:
+  actions: read     # to see whether today's has already gone up
   contents: write   # for the branch the pictures are kept on, where Instagram fetches them from: only that step is given it
 
 jobs:
@@ -24,8 +25,17 @@ jobs:
     steps:
       - name: Is it time?
         id: gate
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           h=$(TZ=Europe/London date +%-H); [ "$GITHUB_EVENT_NAME" != schedule ] || { [ "$h" -ge 17 ] && [ "$h" -le 22 ]; } && go=yes || go=no
+          # once it has gone up today it's left alone, even if the owner takes it down again (as in charts.yml)
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$go" = yes ]; then
+            from=$(date -u -d "$(TZ=Europe/London date +'%F 00:00 %z')" +%FT%TZ)
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/instagram.yml/runs?per_page=30&created=%3E%3D$from" --jq '.workflow_runs[].id' || true); do
+              up=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[].steps[] | select(.name == "Today\u0027s post is up" and .conclusion == "success").name' || true)
+              [ -z "$up" ] || { echo "Today's post has already gone up"; go=no; break; }
+            done
+          fi
           echo "go=$go" >> "$GITHUB_OUTPUT"; echo "last=$([ "$GITHUB_EVENT_NAME" != schedule ] || [ "$h" -ge 19 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - if: steps.gate.outputs.go == 'yes'
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
