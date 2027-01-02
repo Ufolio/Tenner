@@ -25,9 +25,10 @@
   const answers = (t, q) => { const h = hit(t.title, q), e = !h || (h < 3.5 && h > 2 && t.type === 'movie') ? ending(q) : {}; if (h) return e.n && !e.season && !/\d/.test(sameName(t.title)[sameAs(q).length]) ? 3.3 : h;   // (star trek 2 is Star Trek II: The Wrath of Khan before it's a second season)
     return !e.name || !(e.year ? Math.abs(t.year - e.year) < 2 : t.type === 'tv' && known(t)) || hit(t.title, e.name) < 3.5 ? h : 3.2; };
   // the titles that answer it, best first; the most popular of each kind first
-  const core = (q) => q.replace(/\s+(the\s+)?(tv\s+)?(films?|movies?|shows?|series|programmes?)$/i, '');   // 'christmas films' is a search for Christmas, when nothing's called that
+  const core = (q) => q.replace(/^(les?|la|los|las|el|il|der|die|das)\s+(?=\S{4})/i, '').replace(/\s+(the\s+)?(tv\s+)?(films?|movies?|shows?|series|programmes?)$/i, '');   // 'christmas films' is a search for Christmas, when nothing's called that
+  const famous = (t, q) => t.v > 5000 && t.r >= 7.5 && foldName(t.title).startsWith(`${q} `);   // leon is Léon: The Professional before it's Leonard and Hungry Paul
   const sift = (from, q) => {
-    const l = [], sort = () => l.sort((a, b) => b[1] - a[1] || (b[0].pop || 0) - (a[0].pop || 0)); for (const t of from) { const h = answers(t, q); if (h) l.push([t, h]); } sort();
+    const l = [], sort = () => l.sort((a, b) => b[1] - a[1] || famous(b[0], q) - famous(a[0], q) || (b[0].pop || 0) - (a[0].pop || 0)); for (const t of from) { const h = answers(t, q); if (h) l.push([t, h]); } sort();
     // one that isn't letter for letter leads only if it's better known than all that start with what's typed: half way through Con Air, The Con would
     let one = 0; const n = (x) => x[0].v || 0, most = l.reduce((m, x) => x[1] === 3.5 ? Math.max(m, n(x)) : m, 0), top = l.reduce((m, x) => x[1] < 3.5 && x[1] > 2.5 ? Math.max(m, n(x)) : m, 0); if (l.some((x) => x[1] === 4 && n(x) * 10 < most)) { for (const x of l) if (x[1] === 4 && n(x) * 10 < most) x[1] = 3.5; sort(); }   // (nor does a little-known Ocean's 11 come before Ocean's Eleven)
     for (const x of l) { if (x[1] < 3.5) break; if (foldName(x[0].title) !== q && (one++ || n(x) < top)) { x[1] = 3; one = 2; } }
@@ -52,7 +53,7 @@
   }
   // someone comes before the titles when their name answers it better than any well-known title's: tom hank, tarantino, leo dicaprio
   function star(p, l, q) {
-    if (!p) return false; const h = hit(p.name, q), of = l.filter((t) => known(t) && (t.v >= 100 || t.pop > 1)), best = Math.max(0, ...of.map((t) => answers(t, q)));
+    if (!p) return false; const h = hit(p.name, q); if (!(p.pop > 5) && l.some((t) => famous(t, q) || (h < 4 && hit(t.title, q) === 4 && t.r >= 6.5))) return false; const of = l.filter((t) => known(t) && (t.v >= 100 || t.pop > 1)), best = Math.max(0, ...of.map((t) => answers(t, q)));
     return h === 4 ? q.includes(' ') || best < 4 : h >= 2 ? h > best || (best === 2 && !of.some((t) => t.v > 1000)) : q.includes(' ') && !of.length;
   }
   // nothing here answers it: names a slip or two away (wensday, succesion), the closest first
@@ -77,7 +78,7 @@
   // ---------- titles for the pages of their own ----------
   function files() {
     const T = new Map(), get = (n) => fetch(`data/${n}.json`, { signal: AbortSignal.timeout?.(n === 'all' ? 18e4 : 6e4) }).then((r) => r.ok ? r.json() : null).catch(() => null), day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }), today = day.format(new Date()), l = (x) => Array.isArray(x) ? x.filter((y) => y && typeof y === 'object') : [];
-    const put = (k, x) => { const t = T.get(k); if (!t) T.set(k, { k, type: k[0] === 'm' ? 'movie' : 'tv', s: [], ...x }); else for (const f in x) if (x[f] && !(Array.isArray(x[f]) ? t[f]?.length : t[f])) t[f] = x[f]; return T.get(k); };
+    const put = (k, x) => { const t = T.get(k); if (x.title) x.title = window.tnFrame.NAMES[k] || x.title; if (!t) T.set(k, { k, type: k[0] === 'm' ? 'movie' : 'tv', s: [], ...x }); else for (const f in x) if (x[f] && !(Array.isArray(x[f]) ? t[f]?.length : t[f])) t[f] = x[f]; return T.get(k); };
     const card = (x) => put(`${x.type === 'tv' ? 't' : 'm'}${x.id}`, { title: unshout(curl(String(x.title || ''))), year: +x.year || +String(x.date || '').slice(0, 4) || null, img: file(x.poster), s: x.service ? [x.service] : [] });
     let sets = [], hot = [], fresh = [], began = 0, ready = false, full = false, asOf = 0, lock, no18, hid, rated = null;   // rated: the titles whose UK rating has been looked for (when it matters)
     const rules = () => { if (Date.now() - asOf > 300) { asOf = Date.now(); lock = st.get('tenner-lock') === '1'; no18 = st.prefs.get().no18; hid = st.hidden.map(); } };   // (read again now and then, not for every title)
@@ -86,13 +87,13 @@
       size: () => T.size, titles: () => T.values(), get: (k) => T.get(k), sets: () => sets, ready: () => ready, busy: () => began === 2 && !full,   // busy: every title is still on its way
       ok: (t) => { rules(); return !!t?.img && !hid[t.k]?.[0] && !(no18 && (t.c ? /^R?18$/.test(t.c) : !rated?.has(t.k))) && (!lock || t.c === 'U' || t.c === 'PG'); },
       take: (d) => l(d.results).filter((x) => /^[mt]\d+$/.test(x.k)).map((x) => put(x.k, { title: unshout(curl(String(x.title || ''))), year: +x.year || null, r: +x.rating || 0, img: file(x.poster) })),
-      tabs: () => [['hot', 'Trending', hot], ['new', 'New This Week', fresh]],
+      tabs: () => [['hot', 'Trending', hot], ['new', 'Just Landed', fresh]],
       start() {
         if (began) { if (ready) rate().then(find.fresh, () => {}); return; } began = 1;   // (Family Mode may have been turned on since)
         const top = get('trending').then((d) => { const o = d?.overall || {}; for (const s of l(d?.services)) for (const w of ['tv', 'movie']) for (const x of l(s[w])) if (x.id) { const t = card({ ...x, type: w }); if (!t.s.includes(s.key)) t.s = [...t.s, s.key]; } hot = [...Array(10).keys()].flatMap((i) => [['tv', l(o.tv)[i]], ['movie', l(o.movie)[i]]]).filter(([, x]) => x?.id).map(([type, x]) => card({ ...x, type })); find.fresh(); });
         const out = get('new').then((d) => { const had = new Set(); fresh = l(d?.items).filter((x) => !x.un && !x.gu && x.id && x.date <= today).sort((a, b) => a.date < b.date ? 1 : -1).map(card).filter((t) => !had.has(t.k) && had.add(t.k)); find.fresh(); });
         Promise.all([top, out]).then(rate).catch(() => {}).then(() => { ready = true; find.fresh(); });   // (those two lists come without ratings)
-        get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, in: g.id, of: c.of, k: c.k, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? c.k.filter((k) => self.ok(T.get(k))).length : lock || no18 ? 0 : c.k.length; } }))); find.fresh(); });
+        get('collections').then((d) => { sets = l(d?.groups).flatMap((g) => l(g.items).filter((c) => /^[a-z0-9-]{1,40}$/.test(c.id) && Array.isArray(c.k)).map((c) => ({ id: c.id, in: g.id, of: c.of, k: c.k, name: String(c.name || ''), get pic() { return file(`/${lock ? c.f || '' : c.b}.jpg`); }, get n() { rules(); return full ? ((m) => c.k.filter((k) => self.ok(T.get(k)) && (!m.length || T.get(k).s.some((x) => m.includes(x)))).length)(st.services.get()) : lock || no18 ? 0 : c.k.length; } }))); find.fresh(); });
       },
       again() { began = 0; ready = false; self.start(); if (full) began = 2; },
       more() {
@@ -116,10 +117,11 @@
   // ---------- what's in it ----------
   let el, pane, box, row, rim, src, tab = '', q = '', settled = '', typing = 0, told = '', telling = 0, due = 0, drawn = '', nearFor = ['', 0], near = [], size = 0, came = null;
   const MOST = 24, art = (p, w = 'w342') => p ? `<img src="${IMG}${w}${esc(p)}" alt="" decoding="async" loading="lazy">` : '';
-  const tile = (key, to, pic, name, sub, ico = '') => [key, `<a class="sk" href="./${esc(to)}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic || `<b>${esc(name)}</b>`}</span><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span></span></a>`];
-  const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0]; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : ''); };
+  const tile = (key, to, pic, name, sub, ico = '', more = '') => [key, `<a class="sk" href="./${esc(to)}" data-a="go" data-v="${esc(to)}"><span class="ps">${pic || `<b>${esc(name)}</b>`}</span><span class="nm">${esc(name)}</span><span class="sb">${ico}<span>${esc(sub)}</span>${more && `<span class="sr">, ${more}</span>`}</span></a>`];
+  const title = (t) => { const mine = st.services.get(), k = t.s.find((x) => mine.includes(x)) || t.s[0], off = mine.length && k && !mine.includes(k) ? 'not on your services' : ''; return tile(t.k, `?t=${t.k}`, art(t.img), t.title, [W[t.type], (!small.matches && off) || t.year].filter(Boolean).join(', '), k ? `<img class="ico" src="svc/${esc(k)}.${k === 'free' ? 'svg' : 'webp'}" alt="">` : '', small.matches ? off : ''); };   // (there's no room for those words on a phone: its logo says where it is)
   const face = (p) => tile(`p${p.id}`, `?p=${p.id}`, art(file(p.photo), 'w185'), p.name, st.get('tenner-lock') === '1' || st.prefs.get().no18 ? p.dept : p.known?.[0] || p.dept || '');
   const set = (c) => tile(`set-${c.id}`, `#collection/${c.id}`, art(c.pic, 'w780'), c.name, `${c.n} title${c.n === 1 ? '' : 's'}`);
+  const found = new Map();   // what each word found, so deleting a letter doesn't go through every title again
   function look() {   // [the buttons, the tiles for the one that's on, a note when there are none]
     let words = aka(q.trim()), now = fold(words) || words.toLowerCase();
     if (!now) {
@@ -128,17 +130,17 @@
       return { tabs: l.map(([id, n, x]) => [id, n, x.length]), on: on?.[0], tiles: (on?.[2] || []).slice(0, MOST).map(title), wait: !on && !src.ready(), failed: !on && !src.tabs().some((x) => x[2].some(Boolean)) };   // (with Family Mode on, there may be plenty and none of it shown)
     }
     src.more(); const n = src.size(), [was, had] = nearFor;   // (a word that carries on from the last can only be in what that found, unless more titles have come, or it now means something else: seve, seven, 7)
-    if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n, words]; near = sift(was && had === n && !ending(now).name && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); }
+    if (was !== now || had !== n) { const wasSame = same(was); nearFor = [now, n, words]; if (had !== n || found.size > 40) found.clear(); let l = found.get(now); if (!l) { l = sift(was && had === n && !ending(now).name && now.startsWith(was) && wasSame.length > 1 && sameAs(now).startsWith(wasSame) ? near : src.titles(), now); found.set(now, l); } near = l; }
     if (!near.length && core(words) !== words) { nearFor[2] = core(words); near = sift(src.titles(), fold(nearFor[2]) || nearFor[2].toLowerCase()); }
     if (nearFor[2] !== words && core(words) === nearFor[2]) { words = nearFor[2]; now = fold(words) || words.toLowerCase(); }
     let l = near.filter(src.ok), people = [], busy = now.length > 1, failed = false;
     if (busy && settled === q) {
-      const path = `/search?q=${encodeURIComponent(words)}`, r = ask(path), p = ask(`/people?q=${encodeURIComponent(words)}`); busy = r === undefined || p === undefined; failed = r === null;
+      const path = `/search?q=${encodeURIComponent(words)}`, r = ask(path), p = ask(`/people?q=${encodeURIComponent(words)}`); busy = r === undefined || p === undefined; failed = r === null || p === null;
       const said = (asked.get(path)?.l || []).filter(src.ok); l = merge(l, said, now); if (!busy) l = [...new Set([...slips(src.titles(), n, now, l).filter(src.ok), ...l])];
-      people = (p?.results || []).filter((x) => file(x.photo) && x.pop > 1).slice(0, 12);
+      people = (p?.results || []).filter((x) => file(x.photo) && (x.pop > 1 || fold(x.name) === now)).slice(0, 12);
     }
     if (now.length > 1) l = series(l, src.sets(), (k) => { const t = src.get(k); return src.ok(t) ? t : null; }, now); const sets = now.length > 1 ? src.sets().filter((c) => hit(c.name, now) > 1 && c.n).slice(0, 12) : [], tv = l.filter((t) => t.type === 'tv'), films = l.filter((t) => t.type === 'movie');
-    const lead = l.slice(0, star(people[0], l, now) ? 0 : 6), top = l.some((t) => known(t) && hit(t.title, now) >= 3.5) ? [] : sets.filter((c) => c.in !== 'series' && hit(c.name, now) >= 3.5).slice(0, 1), by = { all: () => [...(lead.length ? top : []).map(set), ...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).filter((c) => !lead.length || !top.includes(c)).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
+    const lead = l.slice(0, star(people[0], l, now) || (people[0]?.pop > 5 && !l.some((t) => hit(t.title, now) >= 3)) ? 0 : 6), top = l.some((t) => known(t) && hit(t.title, now) >= 3.5) ? [] : sets.filter((c) => c.in !== 'series' && hit(c.name, now) >= 3.5).slice(0, 1), by = { all: () => [...(lead.length ? top : []).map(set), ...lead.map(title), ...people.slice(0, 6).map(face), ...sets.slice(0, 3).filter((c) => !lead.length || !top.includes(c)).map(set), ...l.slice(lead.length, MOST).map(title)], tv: () => tv.slice(0, MOST).map(title), movie: () => films.slice(0, MOST).map(title), people: () => people.map(face), sets: () => sets.map(set) };
     const tabs = [['all', 'All', l.length + people.length + sets.length], ['tv', 'Shows', tv.length], ['movie', 'Films', films.length], ['people', 'People', people.length], ['sets', 'Collections', sets.length]].filter((x) => x[2]), on = tabs.some((x) => x[0] === tab) ? tab : 'all';
     return { tabs, on, tiles: tabs.length ? by[on]() : [], wait: (busy || src.busy()) && !tabs.length, failed };
   }
@@ -166,7 +168,7 @@
         box.querySelectorAll('img:not([data-ok])').forEach((i) => { if (i.complete && i.naturalWidth) i.dataset.ok = ''; });
         if (at) { let n = 0; for (const x of put.slice(0, 15)) { const a = at.get(x.dataset.k); if (a && x.isConnected && old.get(x.dataset.k) === x) { const dx = a[0] - x.offsetLeft + box.scrollLeft, dy = a[1] - x.offsetTop + box.scrollTop; if (dx || dy) slide(x, dx, dy); } else if (!a) x.animate([{ transform: 'translateY(18px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: Math.min(n++, 9) * 28 + (opening ? 130 : 0), easing: SPRING, fill: 'backwards' }); } }
       } else if (d.wait) { box.className = 'fi-r'; box.innerHTML = '<span class="sk" aria-hidden="true"><span class="ps gh"></span></span>'.repeat(small.matches ? 6 : 8); }
-      else { box.className = 'fi-r off'; box.innerHTML = `<div class="none"><h2>${d.failed ? 'Search Couldn’t Load' : 'No Matches'}</h2><p class="dim">${d.failed ? 'Check your connection, then try again.' : st.get('tenner-lock') === '1' ? 'Family Mode only shows titles rated U or PG.' : 'Check the spelling, or try fewer words.'}</p>${d.failed ? '<button type="button" class="btn">Try Again</button>' : ''}</div>`; }
+      else { box.className = 'fi-r off'; box.innerHTML = `<div class="none"><h2>${d.failed ? 'Search Couldn’t Load' : 'No Matches'}</h2><p class="dim">${d.failed ? 'Check your connection, then try again.' : st.get('tenner-lock') === '1' ? 'Family Mode only shows titles rated U or PG.' : `${st.prefs.get().no18 ? 'Titles rated 18 are hidden in Settings. Otherwise, check' : 'Check'} the spelling, or try fewer words.`}</p>${d.failed ? '<button type="button" class="btn">Try Again</button>' : ''}</div>`; }
       if (!opening && !calm && old.size) glass.b.v += 150;   // the glass feels it land
     }
     const n = d.tabs[0]?.[2] || 0, words = !q.trim() ? '' : d.wait ? 'Searching…' : d.failed && !n ? 'Search couldn’t load' : `${n || 'No'} result${n === 1 ? '' : 's'}`, tell = q + words; if (tell !== told) { told = tell; clearTimeout(telling); telling = setTimeout(() => { pane.querySelector('[role=status]').textContent = words; }, 700); }   // (said once you pause, not at every letter)
@@ -232,7 +234,7 @@
   }
   function again() {   // Back from something you opened here: what you'd looked for is still found, once any popup over the page has gone
     const c = came, d = document.querySelector('dialog[open]:not(.seek)'); came = null; if (d) { d.addEventListener('close', () => setTimeout(() => { if (location.href === c.at) { came = c; again(); } }), { once: true }); return; }
-    open(c.q); if (!el.open) return; tab = c.tab; show(); box.scrollTo(c.x, c.y); if (small.matches) pane.querySelector('input').blur();   // (a phone's keyboard stays away)
+    open(c.q); if (!el.open) return; tab = c.tab; show(); box.scrollTo(c.x, c.y); if (small.matches) { el.tabIndex = -1; el.focus({ preventScroll: true }); }   // (a phone's keyboard stays away)
   }
   const done = () => { if (location.href === came?.at) { came = null; if (find.source) went = !history.state?.find; } leave(); };   // (it found the page you're already on: there's nothing to go Back from)
   function leave() {   // back up into the edge it came from

@@ -9,7 +9,7 @@
 //   POST /staff/account/:id/:action     reset, signout, lock, suspend, lift, ban, delete
 //   POST /staff/unban                   { email }: lifts a ban whose account has been deleted
 // The rest of this file is what the accounts service asks before it lets anyone in: gate(), held(), lockedIn() and barred().
-import { b64u, str, rand, sha, hashToken, sessionUser, over, dropAlerts, eraseUser, forgetPending, isVerified, post, resetMail, capped } from './auth.js';
+import { b64u, str, rand, sha, hashToken, sessionUser, unproved, over, dropAlerts, eraseUser, forgetPending, isVerified, post, resetMail, capped } from './auth.js';
 
 const SITE = 'https://tenner.stream', HELP = 'support@tenner.stream', DAY = 864e5, KEEP = 365;   // days the log is kept
 const now = () => Date.now();
@@ -137,6 +137,8 @@ async function act(env, ctx, who, id, action, body) {
   const u = await account(env, who, id), reason = str(body.reason).trim().slice(0, 300), t = now();
   if (u.you) throw new Say('You can’t do this to your own account here', 403);
   if (WHY.has(action) && !reason) throw new Say('Add a reason first');
+  // these can't be taken back, or shut somebody out: a staff device left open isn't enough
+  if ((action === 'delete' || action === 'ban') && await unproved(env, who)) throw new Say('For this, sign out, sign back in, then try again within 10 minutes', 403);
   if (await over(env, `sa:${who.id}`, 120, 36e5)) throw new Say('That’s a lot of changes. Wait a while, then try again', 429);
   const db = (q, ...b) => env.DB.prepare(q).bind(...b), log = (detail = '') => logged(env, who, action, u, reason, detail);
   const out = () => [db('DELETE FROM sessions WHERE user_id = ?', id), db('DELETE FROM resets WHERE user_id = ?', id), ...forgetPending(env, id)], n = u.devices.length;

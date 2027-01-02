@@ -3,17 +3,18 @@
 // and signing up (account.js), so joining straightens it into the picker. Its styles are in join.css.
 (() => {
   const { API, account, stars, services, prefs } = window.tnStore, { esc, curl, brand, still, alike, I } = window.tnFrame, IMG = 'https://image.tmdb.org/t/p/w342';
-  const S = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['free', 'Free to Watch']];
+  const S = window.tnFrame.SERVICES;
+  const PART = 'tenner-part';   // how far you've got, kept until you've finished: shutting the page halfway loses nothing
   const E = 'cubic-bezier(.22,1,.36,1)', wait = (ms) => new Promise((r) => setTimeout(r, still() ? Math.min(ms, 60) : ms)), ready = (l) => Promise.race([Promise.all(l.map((e) => e.decode().catch(() => {}))), wait(2500)]);
   let root = null, W = [], pool = [], $ = null, $$ = null, drawn = null, running = false;
 
   // forty-eight titles most people will know: half shows and half films, one from each series, no more than a few of a kind, and some of ours among the shows
   function known(d) {
-    const of = (type, n, ours) => {
+    const of = (type, n, ours, some) => {
       const had = new Set(), kinds = {}, out = [], take = (l, most) => { for (const x of l) { const g = x.g[0], f = x.title.toLowerCase().replace(/^the /, '').split(/[:,–]| \d| and the | vol/)[0].replace(/^(\S{6,}) .*/, '$1'); if (out.length >= most) return; if (had.has(f) || (kinds[g] || 0) > 5) continue; had.add(f); kinds[g] = (kinds[g] || 0) + 1; out.push(x); } };
-      const l = d.filter((x) => x.type === type && x.r >= 7.3 && x.g[0] !== 'Horror').sort((a, b) => b.v - a.v); take(l, n - ours); take(l.filter((x) => x.s.includes('free')), n); return out;
+      const l = d.filter((x) => x.type === type && x.r >= 7.3 && x.g[0] !== 'Horror').sort((a, b) => b.v - a.v); if (some) take(l.filter((x) => x.g.includes(some)), 5); take(l, n - ours); take(l.filter((x) => x.s.includes('free')), n); return out;
     };
-    const a = of('tv', 24, 7), b = of('movie', 24, 0), mix = a.slice(0, 17); a.slice(17).forEach((x, i) => mix.splice(2 + i * 3, 0, x)); return mix.flatMap((x, i) => [x, b[i]]).filter(Boolean);
+    const a = of('tv', 24, 7), b = of('movie', 24, 0, 'Romance').sort((a, b) => b.v - a.v), mix = a.slice(0, 17); a.slice(17).forEach((x, i) => mix.splice(2 + i * 3, 0, x)); return mix.flatMap((x, i) => [x, b[i]]).filter(Boolean);
   }
   // Family Mode and Hide 18s, as they stand now: signing in can bring them, so they're asked for again as the picker opens
   const limit = () => { try { if (localStorage.getItem('tenner-lock') === '1') return 'U PG'; } catch {} return prefs.get().no18 ? 'U PG 12A 12 15' : ''; };
@@ -83,10 +84,11 @@
   const full = () => pick.every((x) => x != null), slots = () => $$('.jn-slot'), more = (k) => like[k] ||= Promise.race([fetch(`${API}/more/${k}`).then((r) => r.ok ? r.json() : null), wait(6000)]).then((d) => (Array.isArray(d?.like) ? d.like : []).map((x) => x.k)).catch(() => []);
   function paint() {
     const n = pick.filter((x) => x != null).length, go = $('.jn-go'); $('.jn-step').classList.toggle('jn-full', n === 3); const on = step === 1 ? n === 3 : step === 'k' ? sort !== null : have.size > 0;
+    if (running) window.tnStore.put(PART, JSON.stringify({ k: pick.map((i) => W[i]?.k || ''), s: [...have], sort, step }));
     go.classList.toggle('pri', on); go.setAttribute('aria-disabled', !on); go.textContent = step === 1 ? ['Pick Three', 'Two More', 'One More', 'Next'][n] : step === 'k' ? on ? 'Next' : 'Pick One' : on ? 'Build My Home' : 'Pick at Least One';
   }
   function add(i, b) {
-    const s = pick.indexOf(null); if (s < 0) return; pick[s] = i; const x = W[i], e = slots()[s], g = $$('.jn-glow i')[s]; b.setAttribute('aria-pressed', 'true'); paint(); tint(i).then((c) => { if (pick[s] === i) { g.style.setProperty('--c', c); g.classList.add('on'); } }); more(x.k);
+    const s = pick.indexOf(null); if (s < 0) return; pick[s] = i; const x = W[i], e = slots()[s], g = $$('.jn-glow i')[s]; b.setAttribute('aria-pressed', 'true'); paint(); if (full() && b.matches(':focus-visible')) $('.jn-go').focus({ preventScroll: true }); tint(i).then((c) => { if (pick[s] === i) { g.style.setProperty('--c', c); g.classList.add('on'); } }); more(x.k);
     fly(IMG + x.img, b.getBoundingClientRect(), e.getBoundingClientRect(), { done() { if (pick[s] !== i || !root) return; e.innerHTML = `<img src="${IMG}${x.img}" alt="">`; e.disabled = false; e.setAttribute('aria-label', `Remove ${x.title}`); settleOn(e); } });
   }
   function drop(s) {
@@ -102,7 +104,7 @@
   async function build() {
     const mine = pick.map((i) => W[i]), from = slots().map((e) => e.getBoundingClientRect()), fan = $('.jn-fan'); fan.innerHTML = mine.map((x) => `<img src="${IMG}${x.img}" alt="">`).join(''); const im = [...fan.children]; await ready(im);
     // kept now, so shutting the page here loses nothing
-    stars.add(mine.map((x) => x.k), true); services.set(S.map(([k]) => k).filter((k) => have.has(k))); prefs.set('kind', sort || 'both'); try { localStorage.setItem('tenner-kind', sort || 'both'); } catch {} prefs.set('settled', true); const kept = account.sync();
+    stars.add(mine.map((x) => x.k), true); services.set(S.map(([k]) => k).filter((k) => have.has(k))); prefs.set('kind', sort || 'both'); try { localStorage.setItem('tenner-kind', sort || 'both'); } catch {} prefs.set('settled', true); window.tnStore.put(PART, null); const kept = account.sync();
     const a = await fall(parts(2)); show(3); dark(); a.flat().forEach((x) => x.cancel()); $('.jn-skip').hidden = true; root.classList.add('jn-built');
     const w = im[0].offsetWidth, X = [-.62, 0, .62], R = [-9, 0, 9], Z = [1, 2, 1], box = fan.getBoundingClientRect(), cx = box.left + box.width / 2;
     im.forEach((e, i) => { e.style.zIndex = Z[i]; e.style.transform = `translate(${X[i] * w}px,${i === 1 ? 0 : 14}px) rotate(${R[i]}deg)`; if (still()) return; const f = from[i]; e.animate([{ transform: `translate(${f.left + f.width / 2 - cx}px,${f.top + f.height / 2 - box.top - e.offsetHeight / 2}px) scale(${f.width / w})`, easing: 'cubic-bezier(.45,0,.35,1)' }, { transform: 'translate(0,-14px) scale(1.03)', offset: .5, easing: 'cubic-bezier(.35,0,.15,1)' }, { transform: e.style.transform }], { duration: 1500, delay: i * 70, easing: 'linear', fill: 'backwards' }); });
@@ -122,14 +124,14 @@
   }
   // somebody new, or an account with nothing in it yet. Resolves once they've finished (true), skipped it (false), or it couldn't be shown (null)
   const wanted = () => account.user() && !account.stale && !account.locked() && !prefs.get().settled && ![window.tnStore.saved.all(), Object.keys(stars.map()), window.tnStore.seen.list(), Object.keys(window.tnStore.progress.all())].some((l) => l.length);
-  async function run(app, card) {
-    await behind(app); await load(); hang(); if (!root || $$('.jn-picks button:not([hidden])').length < 12) return null;
+  async function run(app, card, change) {
+    await behind(app); await load(); hang(); const was = prefs.get().settled ? {} : window.tnStore.obj(PART); if (!root || $$('.jn-picks button:not([hidden])').length < 12) return null;
     pick = [null, null, null]; have = new Set(services.get()); sort = null; step = 1; bgAt = 0;
-    root.insertAdjacentHTML('beforeend', `<div class="jn-bg" aria-hidden="true"></div><div class="jn-foot"></div><header class="jn-top">${brand}<button type="button" class="btn jn-skip">Skip</button></header>
+    root.insertAdjacentHTML('beforeend', `<div class="jn-bg" aria-hidden="true"></div><div class="jn-foot"></div><header class="jn-top">${brand}<button type="button" class="btn jn-skip">${change ? 'Cancel' : 'Skip'}</button></header>
 <section class="jn-step" data-n="k" hidden><h1 tabindex="-1">What would you like to see?</h1><p class="jn-lead">Home opens on your pick. Switch any time.</p><div class="jn-svs jn-ks" role="group" aria-label="Shows or films">${[['tv', 'Shows', I.tv], ['movie', 'Films', I.film], ['', 'Both', '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6.500" width="14" height="9" rx="2"/><path d="M4 4h10M6 1.800h6"/></svg>']].map(([k, n, i]) => `<button type="button" data-sort="${k}" aria-pressed="false">${i}<span>${n}</span><i>${I.tick}</i></button>`).join('')}</div></section>
-<section class="jn-step" data-n="2" hidden><h1 tabindex="-1">And what have you got?</h1><p class="jn-lead">We’ll only show you things you can actually watch.</p><div class="jn-svs" role="group" aria-label="Your services">${S.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${have.has(k)}"><img src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span>${n}</span><i>${I.tick}</i></button>`).join('')}</div></section>
+<section class="jn-step" data-n="2" hidden><h1 tabindex="-1">And what have you got?</h1><p class="jn-lead">Your picks will only be things you can actually watch.</p><div class="jn-svs" role="group" aria-label="Your services">${S.map(([k, n]) => `<button type="button" data-s="${k}" aria-pressed="${have.has(k)}"><img src="svc/${k}.${k === 'free' ? 'svg' : 'webp'}" alt=""><span>${n}</span><i>${I.tick}</i></button>`).join('')}</div></section>
 <section class="jn-step jn-end" data-n="3" hidden><div class="jn-fan"></div><h1 tabindex="-1">Excellent taste</h1><p class="jn-lead">Give us a second. We’re moving the furniture.</p></section><section class="jn-step jn-rows" data-n="4" hidden></section>
-<div class="jn-tray jn-gone">${[1, 2, 3].map((n) => `<button type="button" class="jn-slot" aria-label="Nothing here yet" disabled>${n}</button>`).join('')}<button type="button" class="btn jn-go" aria-live="polite"></button></div><p class="sr" role="status"></p><button type="button" class="btn pri jn-off" hidden>Go to Home</button>`);
+<div class="jn-tray jn-gone">${[1, 2, 3].map((n) => `<button type="button" class="jn-slot" aria-label="Nothing here yet" disabled>${n}</button>`).join('')}<button type="button" class="btn jn-go" aria-live="polite"></button></div><p class="sr" role="status"></p><button type="button" class="btn pri jn-off" hidden>${(() => { try { return /"(save|list)":/.test(sessionStorage.getItem('tenner-want')); } catch { return false; } })() ? 'Done' : 'Go to Home'}</button>`);
     root.inert = false; paint();
     const done = new Promise((r) => { end = r; }), off = () => { if (!account.token()) end(null); }; running = true; addEventListener('tn:account', off);   // (signed out somewhere else: nothing here would be kept)
     try {
@@ -140,11 +142,17 @@
       else if (b.dataset.s) { const k = b.dataset.s; if (have.has(k)) have.delete(k); else have.add(k); b.setAttribute('aria-pressed', have.has(k)); paint(); }
       else if (b.dataset.sort !== undefined) { if (busy) return; sort = b.dataset.sort; $$('[data-sort]').forEach((x) => x.setAttribute('aria-pressed', x === b)); paint(); scene(0); }
       else if (b.matches('.jn-go')) next().catch(() => end(true)); else if (b.matches('.jn-off')) end(true);
-      else if (b.matches('.jn-skip')) { prefs.set('settled', true); Promise.race([account.sync(), wait(2500)]).then(() => end(false)); }
+      else if (b.matches('.jn-skip') && change) end(false);
+      else if (b.matches('.jn-skip')) { prefs.set('settled', true); window.tnStore.put(PART, null); Promise.race([account.sync(), wait(2500)]).then(() => end(false)); }
     });
     // the card melts, and the wall behind it comes round to face you
     if (card && !still()) await card.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(30px) scale(.95)' }], { duration: 300, easing: 'ease-in', fill: 'forwards' }).finished;
     root.classList.remove('jn-tilt'); if (card) card.style.visibility = 'hidden'; $('h1').focus({ preventScroll: true }); setTimeout(() => $('.jn-tray')?.classList.remove('jn-gone'), still() ? 0 : 300);
+    if (Array.isArray(was.k)) {   // back where you were
+      was.k.slice(0, 3).forEach((k, s) => { const i = W.findIndex((x) => x.k === k); if (i < 0) return; pick[s] = i; const e = slots()[s]; $(`[data-i="${i}"]`).setAttribute('aria-pressed', 'true'); e.innerHTML = `<img src="${IMG}${W[i].img}" alt="">`; e.disabled = false; e.setAttribute('aria-label', `Remove ${W[i].title}`); });
+      if (Array.isArray(was.s) && was.step === 2) { have = new Set(was.s); $$('[data-s]').forEach((b) => b.setAttribute('aria-pressed', have.has(b.dataset.s))); } if (typeof was.sort === 'string') { sort = was.sort; $$('[data-sort]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sort === sort)); }
+      if (!pick.includes(null) && (was.step === 'k' || was.step === 2)) { show(was.step); scene(); } paint();
+    }
     return await done;
     } finally { running = false; removeEventListener('tn:account', off); }
   }

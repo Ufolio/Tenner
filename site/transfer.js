@@ -2,7 +2,7 @@
 // code. Fetched by tenner.js the first time it's needed. Files are read on the device: only titles' names or
 // IMDb numbers go to Tenner's search service, to find each one.
 window.tnTransfer = (say) => {
-  const { API, saved, progress, services, prefs, stars, account, obj } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';
+  const { esc } = window.tnFrame, { API, saved, progress, services, prefs, stars, account, obj } = window.tnStore, IMG = 'https://image.tmdb.org/t/p/w342';
   const KEYS = ['netflix', 'disney', 'prime', 'hbomax', 'paramount', 'appletv', 'now', 'discovery', 'free'], many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
   const good = (k) => typeof k === 'string' && /^[mt]\d{1,9}$/.test(k), spot = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n > 0 && n < 1000);
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '') || String(s || '').toLowerCase().trim();   // (a name in another alphabet stays as it is: two of them aren't the same)
@@ -11,15 +11,24 @@ window.tnTransfer = (say) => {
   const item = (k, title, year, poster) => ({ k, type: k[0] === 'm' ? 'movie' : 'tv', title: String(title || '').slice(0, 200), year: +year || null, poster: /^https:\/\/image\.tmdb\.org\//.test(poster || '') ? poster : null, at: Date.now() });
   function rest(p, s) { const n = progress.fill(Object.fromEntries(Object.entries(p && typeof p === 'object' ? p : {}).filter(([k, v]) => good(k) && k[0] === 't' && spot(v)).slice(0, 1500))), l = KEYS.filter((k) => Array.isArray(s) && s.includes(k)); if (l.length && !services.get().length) (services.fill || services.set)(l); return n; }
 
-  async function find({ k, imdb, title, year, type }) {   // null: not found. 0: something got no answer, so it can't say
+  const reply = async (u, n = 0) => { const r = await fetch(API + u).catch(() => null); if (r?.status === 429 && n < 8) { await new Promise((y) => setTimeout(y, 1e4)); return reply(u, n + 1); } return r?.ok ? r.json().catch(() => null) : r?.status === 404 ? null : 0; };   // asked too fast: wait, then carry on. (0: no answer, so it can't say)
+  // how far Netflix's file says you are in a show: [which season in its list, episode], and whether that's the end of it
+  async function placeIn(k, eps) {
+    const d = (await reply(`/title/${k}`))?.items?.[k], sz = d?.sz || []; if (!sz.length) return null;
+    const at = (e) => { if (e.sn == null) return sz.length === 1 ? 1 : 0; const i = d.sn ? d.sn.indexOf(e.sn) + 1 : e.sn; return i <= sz.length ? i : 0; }, s = Math.max(...eps.map(at)); if (!s) return null;
+    const l = (await reply(`/season/${k}/${d.sn?.[s - 1] || s}`))?.eps || [], here = eps.filter((e) => at(e) === s);
+    const no = (e) => { const f = fold(e.name), i = l.findIndex((x) => x.name && fold(x.name) === f) + 1; return i || +/^(?:episode|chapter|part) (\d+)$/.exec(f)?.[1] || 0; }, n = Math.min(Math.max(...here.map(no)) || here.length, sz[s - 1]);
+    return n > 0 ? { at: [s, n], end: !!d.en && s === sz.length && n === sz[s - 1] } : null;
+  }
+  async function find({ k, imdb, title, year, type, exact }) {   // null: not found. 0: something got no answer, so it can't say
     let cut = false;
-    const j = async (u, n = 0) => { const r = await fetch(API + u).catch(() => null); if (r?.status === 429 && n < 8) { await new Promise((y) => setTimeout(y, 1e4)); return j(u, n + 1); } if (!r?.ok && r?.status !== 404) cut = true; return r?.ok ? r.json().catch(() => null) : null; };   // asked too fast: wait, then carry on
+    const j = async (u) => { const r = await reply(u); if (r === 0) cut = true; return r; };
     if (good(k)) { const x = await j(`/title/${k}`); return { k, title, year, poster: x?.info?.poster }; }   // (known already: just its picture)
     if (/^tt\d{1,10}$/.test(imdb || '')) { const x = await j(`/find/${imdb}`); if (x?.k) return x; }
     if (!title) return cut ? 0 : null;
     const l = ((await j(`/search?q=${encodeURIComponent([...String(title)].slice(0, 80).join(''))}`))?.results || []).filter((x) => !type || x.type === type), same = l.filter((x) => fold(x.title) === fold(title)), near = (x) => year && x.year && Math.abs(x.year - year) <= 1;
     const like = (x) => { const [a, b] = [fold(x.title), fold(title)]; return a.includes(b) || b.includes(a); };   // never just whatever came first
-    const x = same.find(near) || same[0] || l.find((x) => like(x) && (!year || near(x))); return !x ? cut ? 0 : null : { ...x, poster: x.poster ? IMG + x.poster : null };
+    const x = same.find(near) || same[0] || !exact && l.find((x) => like(x) && (!year || near(x))); return !x ? cut ? 0 : null : { ...x, poster: x.poster ? IMG + x.poster : null };
   }
   function csv(t) {
     const rows = []; let row = [], c = '', q = false;
@@ -30,37 +39,41 @@ window.tnTransfer = (say) => {
     row.push(c); if (row.some(Boolean)) rows.push(row);
     const h = (rows.shift() || []).map((x) => x.replace(/^\uFEFF/, '').trim()); return rows.map((r) => Object.fromEntries(h.map((x, i) => [x, (r[i] || '').trim()])));
   }
-  function other(t, name = '') {   // love: liked, rated highly or watched a lot, for For You. seen: films watched (Letterboxd's lists only say which they are in their names). Otherwise: onto the Watchlist
+  const star = (v) => +v > 0 ? Math.max(1, Math.min(5, Math.round(+v))) : 0, half = (v) => star(+v / 2);   // Letterboxd's are out of five, in halves; IMDb's and Trakt's out of ten
+  function other(t, name = '') {   // love: liked, rated highly or watched a lot, for For You. seen: films watched (Letterboxd's lists only say which they are in their names). Otherwise: onto the Watchlist. Netflix's file doesn't say what's a film: a name with no season in it is taken as one only if a film has just that name (exact)
     const out = [];
     if (/^\s*\[/.test(t)) {
       const l = JSON.parse(t).filter((x) => x?.movie || x?.show), of = (x) => { const v = x.movie || x.show; return `${!!x.movie}|${v.ids?.trakt || v.ids?.tmdb || v.title}`; }, n = new Map(); for (const x of l) if (x.plays || x.watched_at) n.set(of(x), (n.get(of(x)) || 0) + (+x.plays || 1));
-      for (const x of l) { const v = x.movie || x.show, type = x.movie ? 'movie' : 'tv', plays = n.get(of(x)) || 0, love = x.rating != null || plays >= 3, seen = type === 'movie' && plays > 0; if (!(x.rating != null && x.rating < 8) && (love || seen || !plays)) out.push({ k: v.ids?.tmdb ? type[0] + v.ids.tmdb : null, imdb: v.ids?.imdb, title: v.title, year: v.year, type, love, seen }); }
+      for (const x of l) { const v = x.movie || x.show, type = x.movie ? 'movie' : 'tv', plays = n.get(of(x)) || 0, rate = half(x.rating), love = x.rating >= 8 || (!rate && plays >= 3), seen = type === 'movie' && (plays > 0 || !!rate); if (love || seen || rate || !plays) out.push({ k: v.ids?.tmdb ? type[0] + v.ids.tmdb : null, imdb: v.ids?.imdb, title: v.title, year: v.year, type, love, seen, rate }); }
       return ['Trakt', out];
     }
     const l = csv(t), a = l[0] || {};
-    if ('Letterboxd URI' in a) { const seen = /watched/i.test(name), liked = /^films/i.test(name); for (const x of l) { const r = 'Rating' in x; if (x.Name && !(r && !(+x.Rating >= 4))) out.push({ title: x.Name, year: +x.Year || null, type: 'movie', love: r || liked, seen: seen && !r }); } return ['Letterboxd', out]; }
-    if ('Const' in a) { for (const x of l) { const r = x['Your Rating']; if (!(r && +r < 8) && !/episode|game|podcast|music/i.test(x['Title Type'])) out.push({ imdb: x.Const, title: x.Title, year: +x.Year || null, type: /series/i.test(x['Title Type']) ? 'tv' : 'movie', love: !!r }); } return ['IMDb', out]; }
-    if ('Title' in a && 'Date' in a) { const n = new Map(); for (const x of l) { const m = x.Title.match(/^(.+?): (?:Season|Series|Limited Series|Part|Volume|Chapter|Collection|Book) /); if (m) n.set(m[1], (n.get(m[1]) || 0) + 1); } for (const [title, c] of n) if (c >= 3) out.push({ title, type: 'tv', love: true }); return ['Netflix', out]; }
+    if ('Letterboxd URI' in a) { const seen = /watched/i.test(name), liked = /^films/i.test(name); for (const x of l) { const r = 'Rating' in x; if (x.Name) out.push({ title: x.Name, year: +x.Year || null, type: 'movie', love: r ? +x.Rating >= 4 : liked, seen: seen || r, rate: star(x.Rating) }); } return ['Letterboxd', out]; }
+    if ('Const' in a) { for (const x of l) { const r = half(x['Your Rating']), show = /series/i.test(x['Title Type']); if (!/episode|game|podcast|music/i.test(x['Title Type'])) out.push({ imdb: x.Const, title: x.Title, year: +x.Year || null, type: show ? 'tv' : 'movie', love: +x['Your Rating'] >= 8, seen: !!r && !show, rate: r }); } return ['IMDb', out]; }
+    if ('Title' in a && 'Date' in a) { const n = new Map(); for (const x of l.reverse()) { const m = x.Title.match(/^(.+?): ((?:Season|Series|Part|Volume|Chapter|Collection|Book) \d+[^:]*|Limited Series): (.+)$/) || x.Title.match(/^(.+?): ([^:]+): (.+)$/); if (m) { if (!n.has(m[1])) n.set(m[1], []); n.get(m[1]).push({ sn: /^Limited/.test(m[2]) ? 1 : +/(\d+)\s*$/.exec(m[2])?.[1] || null, name: m[3] }); } else if (x.Title) out.push({ title: x.Title, type: 'movie', seen: true, exact: true }); } for (const [title, eps] of n) out.push({ title, type: 'tv', eps }); return ['Netflix', out]; }   // (newest first in the file: turned round, so what you watched last is marked last)
     return null;
   }
   const idOf = (x) => x.k || x.imdb || `${x.type}|${fold(x.title)}|${x.year || ''}`, done = new Set();   // done: matched already, so a long file's next 1,000 are new ones
   async function bring(from, list) {
-    const each = [...new Map(list.map((x) => [idOf(x), x])).values()].filter((x, _, l) => l.length <= 1000 || !done.has(idOf(x))), watched = window.tnStore.seen, had = new Set(list.some((x) => x.seen) ? watched.list().map((x) => `${fold(x.title)}|${x.year || ''}`) : []), fresh = each.filter((x) => !(x.seen && !x.love && had.has(`${fold(x.title)}|${x.year || ''}`))), l = fresh.slice(0, 1000), found = [], off = new Set(); let room = watched.MAX - watched.list().length, over = 0; let n = 0, lost = 0, cut = 0, saw = 0; const hearts = new Set(), q = [...l], who = account.token(), left = () => account.token() !== who; say(`Matching ${many(l.length, 'title')} from ${from}…`);
-    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) && x.love && !x.seen ? x : await find(x); if (left()) return; if (++n % 10 === 0) say(`Matching ${n.toLocaleString('en-GB')} of ${many(l.length, 'title')} from ${from}…`); if (r?.k) done.add(idOf(x)); if (r === 0) cut++; else if (!r?.k) lost++; else if (x.love || x.seen) { if (x.love) hearts.add(r.k); if (x.seen && !watched.has(r.k)) { if (room-- <= 0) over++; else if (watched.set(item(r.k, r.title || x.title, r.year || x.year, r.poster), 1)) { saw++; off.add(r.k); } } } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
+    const each = [...new Map(list.map((x) => [idOf(x), x])).values()].filter((x, _, l) => l.length <= 1000 || !done.has(idOf(x))), watched = window.tnStore.seen, had = new Set(list.some((x) => x.seen) ? watched.list().map((x) => `${fold(x.title)}|${x.year || ''}`) : []), fresh = each.filter((x) => !(x.seen && !x.love && !x.rate && had.has(`${fold(x.title)}|${x.year || ''}`))), l = fresh.slice(0, 1000), found = [], off = new Set(), given = {}, missing = []; let room = watched.MAX - watched.list().length, over = 0; let n = 0, lost = 0, cut = 0, saw = 0; const hearts = new Set(), places = {}, marks = [], q = [...l], who = account.token(), left = () => account.token() !== who; say(`Matching ${many(l.length, 'title')} from ${from}…`);
+    await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = q.shift());) { const r = good(x.k) && (x.love || x.rate) && !x.seen ? x : await find(x); if (left()) return; if (++n % 10 === 0) say(`Matching ${n.toLocaleString('en-GB')} of ${many(l.length, 'title')} from ${from}…`); if (r?.k) done.add(idOf(x)); if (r === 0) cut++; else if (!r?.k) { lost++; if (x.title) missing.push(x.title); } else if (x.eps) { const p = await placeIn(r.k, x.eps); if (left()) return; if (!p) missing.push(x.title); else { places[r.k] = p.at; if (p.end) marks.push([x, r]); } } else if (x.love || x.seen || x.rate) { if (x.rate) given[r.k] = x.rate; if (x.love) hearts.add(r.k); if (x.seen) marks.push([x, r]); } else found.push(item(r.k, r.title || x.title, r.year || x.year, r.poster)); } }));
     if (left()) return;   // signed out meanwhile: nothing more is kept here
-    const loved = stars.add([...hearts]);
+    const nth = new Map(l.map((x, i) => [x, i])); marks.sort((a, b) => nth.get(a[0]) - nth.get(b[0])); let i = 0;   // in the file's own order, so Watched reads the way you watched them
+    for (const [x, r] of marks) { if (watched.has(r.k)) continue; if (room-- <= 0) over++; else if (watched.set(item(r.k, r.title || x.title, r.year || x.year, r.poster), 1)) { saw++; off.add(r.k); } if (++i % 20 === 0) { await new Promise((y) => setTimeout(y)); if (left()) return; } }
+    const shows = progress.fill(places), loved = stars.add([...hearts]), unloved = stars.count() >= stars.MAX ? [...hearts].filter((k) => !stars.has(k)).length : 0, rated = window.tnStore.rates.add(given);
     if (off.size && prefs.get().seenoff !== false) saved.set(saved.all().filter((x) => !off.has(x.k)));
     if (cut && cut === l.length) { say('That didn’t load. Check your connection'); return; }
-    const [a, full] = add(found), p = [a && `${a} added to your Watchlist`, saw && `${saw} marked as watched`, loved && `${loved} loved`, full && `${full} didn’t fit (${saved.MAX} is the most)`, over && `${over} watched didn’t fit (${watched.MAX.toLocaleString('en-GB')} is the most)`, lost && `${lost} not found`, cut && `${cut} didn’t load: choose the file again for ${cut === 1 ? 'it' : 'those'}`, fresh.length > l.length && `${(fresh.length - l.length).toLocaleString('en-GB')} still to come: choose the file again for the next 1,000`].filter(Boolean);
-    say(p.length ? `${from}: ${p.join(', ')}` : `Nothing new from ${from}`);
+    const [a, full] = add(found), p = [a && `${a} added to your Watchlist`, saw && `${saw} marked as watched`, shows && `your place in ${many(shows, 'show')}`, rated && `${rated} rated`, loved && `${loved} loved`, full && `${full} didn’t fit (${saved.MAX} is the most)`, over && `${over} watched didn’t fit (${watched.MAX.toLocaleString('en-GB')} is the most)`, unloved && `${unloved} loved didn’t fit (${stars.MAX.toLocaleString('en-GB')} is the most)`, lost && !missing.length && `${lost} not found`, cut && `${cut} didn’t load: choose the file again for ${cut === 1 ? 'it' : 'those'}`, fresh.length > l.length && `${(fresh.length - l.length).toLocaleString('en-GB')} still to come: choose the file again for the next 1,000`].filter(Boolean);
+    if (!p.length && !missing.length) { say(`Nothing new from ${from}`); return; }
+    const [d, shut] = window.tnFrame.note(`<h2 id="noteH">All In from ${from}</h2><p class="dim" id="noteP">${p.length ? `${esc(p.join(', ').replace(/^./, (c) => c.toUpperCase()))}.` : 'Nothing new this time.'}</p>${missing.length ? `<p class="dim">Not found: ${esc(missing.slice(0, 12).join(', '))}${missing.length > 12 ? ` and ${missing.length - 12} more` : ''}.</p>` : ''}<div class="both"><button type="button" class="btn pri">Done</button></div>`);   // (it stays until it's read: a long list is a lot to take in)
+    d.setAttribute('aria-describedby', 'noteP'); d.addEventListener('click', (e) => { if (e.target.closest('.btn')) shut(); });
   }
 
   // ---------- another device: everything packed into a link's # part, which browsers never send anywhere ----------
   const b64 = (u) => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-  const un = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
   const pack = async (t) => { try { return `z${b64(new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()))}`; } catch { return `j${b64(new TextEncoder().encode(t))}`; } };   // (older browsers can't squeeze it)
   async function unpack(s) {
-    if (s.length > 1e5) throw 0; const b = un(s.slice(1)); if (s[0] === 'j') return new TextDecoder().decode(b);
+    if (s.length > 1e5) throw 0; const b = window.tnFrame.bytes(s.slice(1)); if (s[0] === 'j') return new TextDecoder().decode(b);
     const r = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), out = [];
     for (let n = 0; ;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > 524288) { r.cancel().catch(() => {}); throw 0; } out.push(value); }
     return new Blob(out).text();
@@ -71,7 +84,9 @@ window.tnTransfer = (say) => {
   return {
     save() {
       const o = { tenner: 1, exported: new Date().toISOString(), watchlist: saved.all(), progress: progress.all(), services: services.get(), settings: prefs.get(), ...Object.fromEntries(['seen', 'notes', 'hidden', 'stars', 'rates'].map((n) => [n, window.tnStore[n].map()])) }, a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })); a.download = `tenner-${new Date().toLocaleDateString('en-CA')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Backup saved');
+      const blob = new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' }); a.download = `tenner-${new Date().toLocaleDateString('en-CA')}.json`;
+      if (navigator.standalone) { const files = [new File([blob], a.download, { type: blob.type })]; if (navigator.canShare?.({ files })) { navigator.share({ files }).then(() => say('Backup saved'), (e) => { if (e.name !== 'AbortError') say('That didn’t open. Try again'); }); return; } }   // (on an iPhone's Home Screen a download can leave no way back)
+      a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('Backup saved');
     },
     async file(f) {
       const t = f.size > 2e7 ? '' : await f.text().catch(() => ''); let o = null; try { o = JSON.parse(t); } catch {}

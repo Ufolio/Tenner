@@ -34,7 +34,7 @@ const look = () => {
   // in the middle, top to bottom: a bar's row in its bar, and what's in a button in its button
   const mid = (r) => (r.top + r.bottom) / 2, lone = (e) => (e.getAttribute('aria-label') || e.innerText || e.className || e.tagName).trim().slice(0, 30);
   for (const b of document.querySelectorAll('.mob, .pane > .tabs')) { const l = [...b.children].filter(seen).map((e) => e.getBoundingClientRect()); if (seen(b) && l.length) { const r = b.getBoundingClientRect(), d = Math.min(...l.map((x) => x.top)) - r.top - (r.bottom - Math.max(...l.map((x) => x.bottom))); if (Math.abs(d) > 2) out.push(`has a bar that’s ${Math.abs(d).toFixed()}px out of the middle (${b.className})`); } }
-  for (const b of document.querySelectorAll('.btn, .tabs a, .seg button')) { if (!seen(b) || b.closest('.row, [inert]')) continue; const s = b.innerText.trim() && !b.closest('.tabs') ? null : b.querySelector('svg'), r = b.getBoundingClientRect(); let q = s; if (!s) { if (getComputedStyle(b).fontSize === '0px' || !b.innerText.trim()) continue; q = document.createRange(); q.selectNodeContents(b); } q = q.getBoundingClientRect();
+  for (const b of document.querySelectorAll('.btn, .tabs a, .seg button')) { if (!seen(b) || b.closest('.row, [inert]')) continue; const s = b.innerText.trim() ? null : b.querySelector('svg'), r = b.getBoundingClientRect(); let q = s; if (!s) { if (getComputedStyle(b).fontSize === '0px' || !b.innerText.trim()) continue; q = document.createRange(); q.selectNodeContents(b); } q = q.getBoundingClientRect();
     if (Math.abs(mid(q) - mid(r)) > 2 || (s && Math.abs(q.left + q.right - r.left - r.right) > 4)) out.push(`has a button that isn’t centred (${lone(b)})`); }
   return [...new Set(out)];
 };

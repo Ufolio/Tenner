@@ -46,7 +46,7 @@ window.tnReel = (x) => {
   function play() {
     const t = list[i]; if (!t || !open) return; if (reel.contains(document.activeElement)) el.focus({ preventScroll: true }); still(); played = false; tell(''); cover(true, 'load');
     if (frame && talking) { cmd('loadVideoById', [t.tr]); if (hushed || muted) cmd('mute'); } else {
-      drop(); frame = document.createElement('iframe'); frame.title = `Trailer: ${t.title}`; frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; frame.allowFullscreen = true;
+      drop(); frame = document.createElement('iframe'); frame.title = `Trailer: ${t.title}`; frame.allow = 'autoplay; encrypted-media; picture-in-picture'; frame.allowFullscreen = true;
       frame.src = `${YT}/embed/${t.tr}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&mute=${muted ? 1 : 0}&origin=${encodeURIComponent(location.origin)}`;
       const f = frame; let n = 0; const hello = () => { if (frame !== f || talking || n++ > 40) return; f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT); setTimeout(hello, 250); };
       f.addEventListener('load', hello); seatOf.append(f);

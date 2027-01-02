@@ -2,12 +2,11 @@
 // every request (worker/src/staff.js), not here: to anyone else this page is an empty frame.
 // Addresses: staff.html, then #locked, #suspended, #banned, #log, or #a/ and an account's ID.
 (() => {
-  const { esc, I, brand, toast } = window.tnFrame, account = window.tnStore.account, $ = (q, el = document) => el.querySelector(q), app = $('#app'), body = $('#main');
+  const { esc, I, brand, toast, many } = window.tnFrame, account = window.tnStore.account, $ = (q, el = document) => el.querySelector(q), app = $('#app'), body = $('#main');
   const svg = (p, z = 18) => `<svg width="${z}" height="${z}" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const lock = '<rect x="4" y="8" width="10" height="7.500" rx="2"/><path d="M6 8V5.500a3 3 0 0 1 6 0V8"/>', clock = '<circle cx="9" cy="9" r="6.500"/><path d="M9 5.500V9l2.500 1.500"/>', ban = '<circle cx="9" cy="9" r="6.500"/><path d="M4.500 4.500l9 9"/>', log = '<path d="M5.500 4.500h10M5.500 9h10M5.500 13.500h10M2.500 4.500h.1M2.500 9h.1M2.500 13.500h.1"/>';
   const VIEWS = { '': { n: 'Accounts', i: I.user }, locked: { n: 'Locked', i: svg(lock), kind: 'lock', none: 'No accounts are locked.' }, suspended: { n: 'Suspended', i: svg(clock), kind: 'suspend', none: 'No accounts are suspended.' }, banned: { n: 'Banned', i: svg(ban), kind: 'ban', none: 'No accounts are banned.' }, log: { n: 'Activity Log', short: 'Log', i: svg(log) } };
   const KIND = { lock: ['Locked', lock], suspend: ['Suspended', clock], ban: ['Banned', ban] };
-  const many = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
 
   // ---------- dates ----------
   const day = (t, o) => new Date(t).toLocaleDateString('en-GB', o), same = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();

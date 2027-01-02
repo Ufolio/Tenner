@@ -4,7 +4,7 @@
 // services. Sent through Resend, only to an address that's been confirmed (a password account's checked email, or the
 // Google account's). Every email has a one-tap unsubscribe link (and the List-Unsubscribe header mail apps show).
 //   GET|POST /digest/off?u=…&s=…   turn it off (the link is signed, so it only works for that account)
-import { DIGESTS, othersFull, over, sendMail } from './auth.js';
+import { DIGESTS, mailDay, othersFull, over, roomy, sendMail } from './auth.js';
 import { mailButton, mailHead, mailLine, mailPage } from '../../scripts/mail.mjs';
 import { DATA, LABEL, leaves, nextEpisode, onIt, openBook, saveBook, ukNow, unknown } from './push.js';
 import { heldIds } from './staff.js';
@@ -13,7 +13,7 @@ const SITE = 'https://tenner.stream', API = 'https://api.tenner.stream';
 const enc = new TextEncoder();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sign = async (env, uid) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`digest|${uid}|${env.RESEND_API_KEY}`)))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
-const MAX = 50;   // Resend's free plan sends 100 a day, and sign-ups and password resets need some
+const most = (env) => Math.floor(mailDay(env) * .3);   // the rest of the day's emails are for sign-ups and password resets
 
 export async function digestOff(req, env, url) {
   // opening the link only asks: mail apps open links to check them, which shouldn't unsubscribe anyone
@@ -36,7 +36,7 @@ export async function digestOff(req, env, url) {
 
 export async function digestRun(env, force = false) {
   if (!env.DB || !env.RESEND_API_KEY || !env.PUSH) return;
-  const { day, hour } = ukNow(), sunday = new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
+  const MAX = most(env), AT = roomy(env) ? 400 : 60, { day, hour } = ukNow(), sunday = new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
   if (!force && (!sunday || hour < 9 || (await env.PUSH.get('meta:digest')) === day)) return;
   const get = (p) => fetch(`${DATA}/data/${p}?v=${Date.now()}`, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [fresh, week] = await Promise.all([get('new.json'), get('week.json')]);
@@ -46,13 +46,13 @@ export async function digestRun(env, force = false) {
   const { results = [] } = await env.DB.prepare(`SELECT u.id, u.name, d.data, COALESCE(v.email, CASE WHEN u.google_sub IS NOT NULL THEN u.email END) AS email
     FROM userdata d JOIN users u ON u.id = d.user_id LEFT JOIN passwords p ON p.user_id = u.id LEFT JOIN verified v ON v.email = p.email AND v.user_id = u.id
       LEFT JOIN digests g ON g.user_id = u.id
-    WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? AND (v.email IS NOT NULL OR (u.google_sub IS NOT NULL AND u.email IS NOT NULL)) ORDER BY COALESCE(g.day, ''), u.created LIMIT 60`).bind(day).all();   // whoever's waited longest goes first
+    WHERE d.data LIKE '%"digest":true%' AND COALESCE(g.day, '') < ? AND (v.email IS NOT NULL OR (u.google_sub IS NOT NULL AND u.email IS NOT NULL)) ORDER BY COALESCE(g.day, ''), u.created LIMIT ?`).bind(day, AT).all();   // whoever's waited longest goes first
   let sent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM digests WHERE day = ? AND sent = 1').bind(day).first()).n, failed = 0, later = false;
   const done = (u, s) => env.DB.prepare('INSERT OR REPLACE INTO digests (user_id, day, sent) SELECT id, ?, ? FROM users WHERE id = ?').bind(day, s, u.id).run();
   const off = await heldIds(env);   // accounts staff have locked, suspended or banned
   await openBook(env);   // today's look-ups, shared with the morning alerts
   // whoever has least still to look up goes first, and only so many shows are looked up in an hour: one long Watchlist would otherwise use up the requests everybody's email needs
-  const shows = (d) => (Array.isArray(d?.watchlist) ? d.watchlist : []).map((x) => String(x?.k || '')), room = { n: 20 };
+  const shows = (d) => (Array.isArray(d?.watchlist) ? d.watchlist : []).map((x) => String(x?.k || '')), room = { n: roomy(env) ? 500 : 20 };
   for (const u of results) { try { u.d = JSON.parse(u.data); } catch {} u.data = ''; u.left = unknown(shows(u.d)); }
   results.sort((a, b) => a.left - b.left);
   for (const u of results) {
@@ -65,13 +65,13 @@ export async function digestRun(env, force = false) {
     if (mail === undefined) { later = true; continue; }   // (what was found is kept, so the next hour starts further on)
     if (!mail) { await done(u, 0); continue; }
     if (!await env.DB.prepare(`SELECT 1 FROM userdata WHERE user_id = ? AND data LIKE '%"digest":true%'`).bind(u.id).first()) continue;   // deleted, or switched off, since the run began
-    if (await othersFull(env) || await over(env, 'mail', 95, 864e5)) break;   // counted with the day's other post, leaving some for people's accounts
+    if (await othersFull(env) || await over(env, 'mail', Math.floor(mailDay(env) * .9), 864e5)) break;   // counted with the day's other post, leaving some for people's accounts
     const s = await sendMail(env, u.email, mail.subject, { ...mail, idem: `digest/${day}/${u.id}` }).catch(() => false);
     if (s) { sent++; await done(u, 1); } else if (s === null) await done(u, 0); else failed++;   // (an address that's refused doesn't hold up everybody else's)
     await new Promise((r) => setTimeout(r, 300));   // gently: the mail service only takes a few a second
   }
   await saveBook(env);
-  if (failed || later || (results.length === 60 && sent < MAX)) return;
+  if (failed || later || (results.length === AT && sent < MAX)) return;
   await env.PUSH.put('meta:digest', day);
   console.log(`Sunday email: ${sent} sent`);
 }

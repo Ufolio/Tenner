@@ -55,50 +55,74 @@
 
   const NAV = [['home', 'Home'], ['top10', 'Top 10'], ['new', 'New'], ['tonight', 'Tonight'], ['browse', 'Browse'], ['watchlist', 'Watchlist']];
   const pages = () => XMAS() ? [...NAV, ['christmas', 'Christmas']] : NAV;
-  // the left menu has Collections too, and the calendar once you're signed in (the owner's). Phones reach them from Browse and New, as their bar is full
-  const menu = () => pages().flatMap((x) => x[0] === 'new' && window.tnStore?.account.token() ? [x, ['calendar', 'Calendar']] : x[0] === 'browse' ? [x, ['collections', 'Collections']] : [x]);
   const to = (k) => k === 'home' ? '' : `#${k}`, count = () => window.tnStore?.get('tenner-lock') === '1' ? 0 : window.tnStore?.saved.due().length || 0;
   // signed out, Watchlist goes by way of Sign In, and signing in ends there (see account.js)
-  const link = (k, n, now, c = '') => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${ico(k, now === k)}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${TI[k] ? ico(k, now === k) : I[k] || I.gear}${n}${c}</a>`;
+  const link = (k, n, now) => k === 'watchlist' && window.tnStore && !window.tnStore.account.token() ? `<a href="account.html?in&amp;to=watchlist" ${now === k ? 'aria-current="page"' : ''}>${ico(k, now === k)}${n}</a>` : `<a href="./${to(k)}" data-a="go" data-v="${to(k)}" ${now === k ? 'aria-current="page"' : ''}>${TI[k] ? ico(k, now === k) : I[k] || I.gear}${n}</a>`;
   const brand = '<a class="brand" href="./" data-a="go" data-v=""><img src="icon-96.png" alt="">Tenner</a>';
   // the bell (bell.js), for everybody
   const bell = (l = window.tnFrame.bells?.()) => { return l ? `<button type="button" class="btn sq" data-bell aria-haspopup="dialog" aria-expanded="false" aria-label="${l}" title="Notifications">${I.bell}</button>` : ''; };
-  // the way in to your account: Sign In, then your picture or initial with Sign Out where Sign In was (small: the phone's header, just the picture)
+  // your account, at the top right beside the bell on every page: Sign In, then your picture, which opens the panel below (small: in the phone's header)
+  const face = (u, c) => /^https:|^data:image/.test(u.picture || '') ? `<img class="av ${c}" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av ${c}" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...String(u.name || 'Account').trim()][0]?.toUpperCase() || '?')}</span>`;
   const me = (small, now) => {
-    const u = window.tnStore?.account.user(), here = now === 'account' ? ' aria-current="page"' : ''; if (!u) return now === 'account' ? '' : small ? `${bell()}<a class="btn in-now" href="account.html?in">Sign In</a>` : `<a class="sign-in" href="account.html?in">${I.user}Sign In</a>`;
-    const name = String(u.name || 'Account'), face = /^https:|^data:image/.test(u.picture || '') ? `<img class="av who" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av who" aria-hidden="true" style="--h:${+(u.hue ?? 210) || 0}">${esc([...name.trim()][0]?.toUpperCase() || '?')}</span>`;
-    return small ? `${bell()}<a class="btn sq" href="account.html" aria-label="Your account">${face}</a>` : `<a href="account.html"${here} title="Your account">${face}<span class="nm">${esc(name)}</span></a><button type="button" class="sign-in out" data-out>${I.out}Sign Out</button>`;
+    const u = window.tnStore?.account.user(), b = small ? bell() : ''; if (!u) return now === 'account' ? '' : `${b}<a class="btn pri in-now" href="account.html?in">Sign In</a>`;
+    return `${b}<button type="button" class="btn sq" data-me aria-haspopup="dialog" aria-expanded="false" aria-label="Your account" title="Your Account">${I.user}</button>`;
   };
   // two rows of posters that drift behind the top of Settings and the account page. Repeated, so they never run out
   const wall = (l) => { const n = Math.ceil(l.length / 2), row = (x) => x.length > 5 ? `<div>${[...x, ...x, ...x, ...x].map((p) => `<img src="https://image.tmdb.org/t/p/w342${esc(p)}" alt="" loading="lazy" decoding="async">`).join('')}</div>` : ''; return `<div class="wall" aria-hidden="true">${row(l.slice(0, n))}${row(l.slice(n))}</div>`; };
+  // the picture across the top of Settings and the account page on computers (the owner's): one of the titles you love. dear: the newest of them first
+  const splash = (bd) => `<div class="splash" aria-hidden="true">${bd ? `<img src="https://image.tmdb.org/t/p/w1280${esc(bd)}" alt="" loading="lazy" decoding="async">` : ''}</div>`;
+  const dear = () => Object.entries(window.tnStore.stars.map()).filter(([, v]) => v?.[0]).sort((a, b) => b[1][1] - a[1][1]).map(([k]) => k);
   // What You've Watched: { films, eps, hours, saved, genres: [[name, score]], on: [[service, score]] }
   const tally = (m, service) => {
     const bars = (h, l, name) => l.length ? `<div><h3>${h}</h3>${l.map(([k, n]) => `<div class="li" data-k="${esc(k)}">${name(k)}<span class="bar"><i style="transform:scaleX(${(n / l[0][1]).toFixed(3)})"></i></span></div>`).join('')}</div>` : '';
     return `<div class="sums">${[[m.films, m.films === 1 ? 'film watched' : 'films watched'], [m.eps, m.eps === 1 ? 'episode watched' : 'episodes watched'], [m.hours, m.hours === 1 ? 'hour watched' : 'hours watched'], [m.saved, 'on your Watchlist']].map(([n, w]) => `<div><b>${(+n || 0).toLocaleString('en-GB')}</b><span class="dim">${w}</span></div>`).join('')}</div>${m.genres.length ? `<div class="favs">${bars('Favourite Genres', m.genres, (g) => `<span class="cp">${esc(g.replace(' & ', ' and '))}</span>`)}${bars('Where You Watch Most', m.on, service)}</div>` : '<p class="dim">Mark what you’ve watched, or tick off episodes, and your favourites build up here.</p>'}`;
   };
   const family = () => { const on = window.tnStore?.get('tenner-lock') === '1'; return `<button type="button" class="fam-m" role="switch" aria-checked="${on}" data-a="lock" data-v="" aria-describedby="fam-tip">${I.family}<span>Family Mode</span><span class="sw"></span></button>`; };
-  const INSTA = 'https://www.instagram.com/tenner.stream/';   // Tenner's own account
-  const foot = (now) => `${me(0, now)}${link('settings', 'Settings', now)}<a href="about.html"${/^(about|contact)$/.test(now) ? ' aria-current="page"' : ''}>${I.about}About</a><a href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>${family()}`;
-  const nav = (now) => { const c = count(); return menu().map(([k, n]) => link(k, n, now, k === 'watchlist' && c ? `<span class="ct">${c}</span>` : '')).join(''); };
+  const NAMES = { m81: 'Nausicaä of the Valley of the Wind' };   // what a title's known as here, where the film database has it under another name
+  const INSTA = 'https://www.instagram.com/tenner.stream/';   // Tenner's own account: in the left menu, and on phones at the top beside Search
+  const insta = `<a class="btn sq" href="${INSTA}" target="_blank" rel="noopener" aria-label="Tenner on Instagram" title="Instagram">${I.insta}</a>`;
+  const foot = (now) => `${link('settings', 'Settings', now)}<a href="about.html"${/^(about|contact)$/.test(now) ? ' aria-current="page"' : ''}>${I.about}About</a><a href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>${family()}`;
+  const nav = (now) => pages().map(([k, n]) => link(k, n, now)).join('');   // (the Calendar and Collections are in your picture's panel, the owner's. The Watchlist is in both: visitors couldn't find it there alone)
   // the buttons at the end of a named line say what they're for: Remove isn't enough when it's one of three. n is the line's name, b its buttons
   const named = (n, b) => b.replace(/>([^<>]+)<\/button>/g, (m, l) => { const w = l.replace('…', ''); n = n.replace(/<[^>]*>/g, ''); return ` aria-label="${n.toLowerCase().startsWith(w.toLowerCase()) ? n : `${w}: ${n}`}"${m}`; });
   // the search box's last word changes every few seconds: not while you're in it, out of sight, or with animations off
   const HINTS = ['cast member', 'series', 'film'], html = document.documentElement; let hint = 0; html.dataset.hint = 0;
   setInterval(() => { if (!document.hidden && !still() && [...document.querySelectorAll('.hint')].some((x) => x.offsetWidth)) html.dataset.hint = hint = (hint + 1) % HINTS.length; }, 3000);
   const HINT = `<span class="hint" aria-hidden="true">Search for a <span>${HINTS.map((x) => `<i class="hw">${x}</i>`).join('')}</span></span>`;
+  // what's in a panel arrives a moment after it, one after another from the top, on a spring
+  const GLIDE = CSS.supports('transition-timing-function', 'linear(0,1)') ? 'linear(0,.23 9%,.62 20%,.88 30%,1.01 41%,1.035 52%,1.02 68%,1)' : 'cubic-bezier(.3,1.25,.4,1)';
+  const flow = (l) => { if (still()) return; const low = innerWidth < 761;   /* (a sheet comes up, so what's in it does too) */ [...l].slice(0, 12).forEach((e, i) => { e.animate([{ opacity: 0, transform: `translateY(${low ? 22 : -14}px) scale(.97)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60 + i * 32, easing: GLIDE, fill: 'backwards' }); const p = e.querySelector('.pc'); if (p) p.animate([{ transform: 'scale(.6)' }, { transform: 'none' }], { duration: 700, delay: 110 + i * 32, easing: GLIDE, fill: 'backwards' }); }); };
+  // a panel that's a sheet on phones: dragged down by its top it follows the finger, and shuts if it's thrown or pulled far enough. A tap beside it only shuts it
+  const sheet = (box, top) => {
+    let g = null, ate = 0, shut = -1e4; const low = () => innerWidth < 761, open = () => box.matches(':popover-open');
+    box.addEventListener('pointerdown', (e) => { g = low() && e.isPrimary && e.target.closest(top) && !e.target.closest('button,a') ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, d: 0 } : null; });
+    box.addEventListener('pointermove', (e) => {
+      if (!g || e.pointerId !== g.id) return; const dy = e.clientY - g.y;
+      if (!g.on) { if (Math.abs(e.clientX - g.x) > 10 || dy < -10) { g = null; return; } if (dy < 5) return; g.on = true; g.from = new DOMMatrix(getComputedStyle(box).transform).m42; box.style.transition = 'none'; try { box.setPointerCapture(g.id); } catch { /* already lifted */ } }
+      const ms = Math.max(1, e.timeStamp - (g.at || g.t)); g.v = (g.v || 0) * .4 + (dy - (g.last || 0)) / ms * .6; g.last = dy; g.at = e.timeStamp; g.d = Math.max(0, g.from + dy); box.style.transform = `translateY(${g.d}px)`;
+    });
+    const lift = (e) => { const w = g; if (!w || e.pointerId !== w.id) return; g = null; if (!w.on) return; box.style.transition = box.style.transform = ''; const v = e.timeStamp - w.at > 90 ? 0 : w.v; if (e.type === 'pointerup' && (v > .5 || (w.last > 110 && v > -.3)) && open()) box.hidePopover(); };
+    box.addEventListener('pointerup', lift); box.addEventListener('pointercancel', lift); box.addEventListener('toggle', (e) => { if (e.newState === 'closed') { g = null; shut = performance.now(); box.style.transition = box.style.transform = ''; } });
+    // the page behind it is out of reach of VoiceOver and the Tab key too, until it starts to go
+    const pane = document.querySelector('.pane'); box.addEventListener('toggle', (e) => { if (e.newState === 'open' && low()) pane.inert = true; }); box.addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') pane.inert = false; }); addEventListener('resize', () => { if (open()) pane.inert = low(); });
+    addEventListener('pointerdown', (e) => { ate = low() && !box.contains(e.target) && (open() || (performance.now() - shut < 400 && !e.target.closest('[data-bell],[data-me]'))) ? e.timeStamp : 0; }, true);
+    addEventListener('click', (e) => { if (ate && e.detail && e.timeStamp - ate < 900) { e.preventDefault(); e.stopPropagation(); } ate = 0; }, true);
+  };
   const back = `<button type="button" class="btn bk" data-a="back" data-v="">${I.prev}<span>Back</span></button>`;
   const side = (now, inside) => `${inside ? back : ''}${brand}<button type="button" class="find" data-find aria-label="Search shows, films and people">${I.find}<span class="fw">Search</span>${HINT}</button><nav class="nav" aria-label="Pages">${nav(now)}</nav><div class="nav foot">${foot(now)}</div>`;
-  // the phone's bar is icons alone. The name's still there for VoiceOver
-  const tabs = (now) => NAV.map(([k, n]) => `${link(k, '', now).split('>')[0]}>${ico(k, k === now, 26)}<span>${n}</span></a>`).join('');
+  // the phone's bar: an icon with its word under it (the owner's: people asked for the words back)
+  const tabs = (now) => NAV.map(([k, n]) => `${link(k, '', now).split('>')[0]}>${ico(k, k === now, 24)}<span>${n}</span></a>`).join('');
   const still = () => { try { if (localStorage.getItem('tenner-motion') === '0') return true; } catch { /* storage off */ } return matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const lite = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType)); };
-  // About's pictures: the No. 1 for the top, the title on box 8's, ten posters, and more for the wall
+  // About's pictures: the No. 1 for the top, one for each box from nine to one, ten posters, and more for the wall
   function aboutPics(d = {}) {
     const art = (u, size) => { const m = /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+(\/[\w-]+\.(?:jpg|png|webp))$/.exec(u || ''); return m && `https://image.tmdb.org/t/p/${size}${m[1]}`; };
-    const shows = d.overall?.tv || [], wide = (d.overall?.movie || []).concat(shows).map((x) => art(x.backdrop, 'w1280')).filter(Boolean);
-    const one = shows.find((x) => art(x.backdrop, 'w300')), top = d.first || shows[0];   // the UK's No. 1 show, inside About's big 1
+    const shows = d.overall?.tv || [];
+    const one = shows.find((x) => art(x.backdrop, 'w300')), phone = matchMedia('(max-width: 760px)').matches, had = new Set(one && [one.backdrop]);   // a phone's boxes stand tall, so theirs are cropped round whoever's in them
+    const wides = [d.overall?.movie, shows, ...(d.services || []).flatMap((c) => [c.movie, c.tv])].flatMap((l) => l || []).filter((x) => x.backdrop && !had.has(x.backdrop) && had.add(x.backdrop)).map((x) => ({ k: x.type[0] + x.id, src: art(x.backdrop, phone ? 'w600_and_h900_face' : 'w1280') })).filter((x) => x.src);
+    const top = d.first || shows[0];   // the UK's No. 1 show, inside About's big 1
     return { one: one?.id === top?.id ? one : null, screen: one && art(one.backdrop, 'w600_and_h900_face'), haze: one && `${art(one.backdrop, 'w300')}?haze`,   // an address of its own: the plain one may be kept in a form that can't be read
-      posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), big: wide[0] };
+      posters: shows.map((x) => art(x.poster, 'w342')).filter(Boolean).slice(0, 10), many: [...new Set((d.services || []).flatMap((c) => [...(c.tv || []), ...(c.movie || [])]).map((x) => art(x.poster, 'w342')?.split('w342')[1]).filter(Boolean))].slice(10, 34), wides };
   }
   // titles like this one, best first, out of pool: the ones TMDB's members liked as well (also: their keys), then the closest in kind, of the same sort and about the same age
   const kinds = (t) => new Set(t.g.flatMap((g) => g.split(/ & | and /)).map((g) => g === 'Science Fiction' ? 'Sci-Fi' : g));
@@ -116,17 +140,22 @@
     const on = (d.services || []).map(only), all = (k) => [...new Map([only(d.overall), ...on].flatMap((x) => x[k]).map((x) => [x.id, x])).values()];   // (few of the ten are: each service's own fill it up)
     return { ...d, first: d.overall?.tv?.[0], overall: { tv: all('tv'), movie: all('movie') }, services: on };
   }
-  // on phones, which don't have the menu, Tenner's Instagram is pinned above the bar on every page
-  document.querySelector('.tabs[aria-label="Pages"]')?.insertAdjacentHTML('beforebegin', `<a class="btn ig" href="${INSTA}" target="_blank" rel="noopener">${I.insta}Instagram</a>`);
-  window.tnFrame = { back, ico, esc, curl, unshout, I, hint: HINT, pages, XMAS, ukDate, side, tabs, brand, bell, me, wall, tally, named, still, aboutPics, alike, charts };
+  // said once, for every page: the services in their usual order, a count with its word, what Base64 from a link or a passkey holds, and the UK chart's posters
+  const SERVICES = [['netflix', 'Netflix'], ['disney', 'Disney+'], ['prime', 'Prime Video'], ['hbomax', 'HBO Max'], ['paramount', 'Paramount+'], ['appletv', 'Apple TV'], ['now', 'NOW'], ['discovery', 'Discovery+'], ['free', 'Free to Watch']];
+  const num = (n) => n >= 0 && n < 1000 && n % 1 === 0 ? `${n}` : n.toLocaleString('en-GB'), many = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
+  const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const chartWall = () => charts().catch(() => null).then((d) => { const l = ['tv', 'movie'].flatMap((k) => d?.overall?.[k] || []).map((x) => String(x.poster || '').match(/\/[\w-]+\.(?:jpg|png|webp)$/)?.[0]).filter(Boolean).slice(0, 20), w = document.querySelector('.wall'); if (l.length && w) w.outerHTML = wall(l); });   // (no connection: the page does without them)
+  window.tnFrame = { SERVICES, num, many, bytes, chartWall, flow, sheet, back, ico, esc, curl, unshout, I, hint: HINT, NAMES, insta, pages, XMAS, ukDate, side, tabs, brand, bell, me, face, wall, splash, dear, tally, named, still, aboutPics, alike, charts };
   // once this page has loaded and gone quiet, About's script and pictures are fetched, so it's ready to go. Not on a slow connection or with data saver on
+  // resolves once every picture on the screen is in (looked at ten times a second), or after so long
+  const quiet = window.tnFrame.quiet = (most) => new Promise((done) => { const end = Date.now() + most, look = () => { if (Date.now() > end || ![...document.images].some((i) => { if (i.complete) return false; const r = i.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; })) done(); else setTimeout(look, 100); }; look(); });
   const src = document.currentScript.src;
   if (!document.querySelector('.ab')) addEventListener('load', () => setTimeout(async () => {
-    if (lite() || document.hidden) return;
+    await quiet(2e4); if (lite() || document.hidden) return;
     try {
       const p = aboutPics(await charts({ cache: 'force-cache' }));
       fetch(src.replace('frame.js', 'about.js'), { priority: 'low' }).catch(() => {});
-      const todo = [p.screen, p.haze, ...p.posters, p.big].filter(Boolean);
+      const todo = [p.screen, p.haze, ...p.posters, p.wides[0]?.src].filter(Boolean);
       const next = () => { const u = todo.shift(); if (!u) return; const i = new Image(); i.fetchPriority = 'low'; if (u === p.haze) i.crossOrigin = 'anonymous'; i.onload = i.onerror = next; i.src = u; };
       next(); next();   // two at a time, behind anything the page itself wants
     } catch { /* no connection: About fetches its own */ }
@@ -141,12 +170,22 @@
   }, { capture: true, passive: true });
   addEventListener('pointermove', (e) => { if (tap && e.isPrimary && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap.no = true; }, { capture: true, passive: true });
   addEventListener('scroll', (e) => { const now = Date.now(); rolled = [...rolled.filter(([el, t]) => el !== e.target && now - t < 100), [e.target, now]]; }, { capture: true, passive: true });
+  // the second click of a double click is for what was there at the first: never for something that's only just come up in its place
+  let first = null, face1 = ''; const ctl = 'button,a,summary,label,input,select,textarea';
+  addEventListener('click', (e) => {
+    if (!e.isTrusted) return; const b = e.target.closest?.(ctl) || null; if (e.detail < 2) { first = b; face1 = b?.innerHTML; return; }
+    if (b && !b.matches('[data-do=step]') && (b !== first || b.innerHTML !== face1)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   addEventListener('click', (e) => {
     const g = tap; tap = null; if (!g || !e.isTrusted || !e.detail) return;   // a mouse, a key, or our own code
     if (g.no || g.what !== what(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } else opened = { t: Date.now(), from: location.href, x: g.x, y: g.y, what: g.what };
   }, true);
-  // Sign Out, on every page. Your Watchlist and the rest go with you (leave() in store.js)
-  addEventListener('click', (e) => { if (!e.target.closest?.('[data-out]')) return; window.tnStore.account.leave(); });
+  // Sign Out, on every page: it asks first. Your Watchlist and the rest go with you (leave() in store.js)
+  addEventListener('click', (e) => {
+    const u = e.target.closest?.('[data-out]') && window.tnStore.account.user(); if (!u) return;
+    const [d, shut] = window.tnFrame.note(`${face(u, 'big')}<h2 id="noteH">Sign Out of Tenner?</h2><p class="dim" id="noteP">Everything’s saved to your account, ready for when you’re back.</p><div class="both"><button type="button" class="btn" data-p="stay">Stay</button><button type="button" class="btn pri" data-p="go">Sign Out</button></div>`);
+    d.classList.add('outs'); d.setAttribute('aria-describedby', 'noteP'); d.addEventListener('click', (x) => { const b = x.target.closest('[data-p]'); if (!b) return; shut(); if (b.dataset.p === 'go') window.tnStore.account.leave(); });
+  });
   // the picture behind a computer's frosted sidebar: the splash on Home now, and every other page keeps the last one
   let want = '';
   const wash = window.tnFrame.wash = (p) => {
@@ -228,11 +267,28 @@
     const l = document.querySelector('.live'); clearTimeout(said); l.innerHTML = `<div class="toast">${esc(m)}</div>`;
     said = setTimeout(() => { l.firstChild.classList.add('bye'); said = setTimeout(() => { l.innerHTML = ''; }, still() ? 0 : 240); }, 4000);
   };
+  // turning Family Mode off takes a sum, so it takes a grown-up. Resolves with whether they got it right
+  window.tnFrame.grown = () => new Promise((done) => {
+    const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 7); let ok = false;
+    const [d, shut] = note(`<h2 id="noteH">Ask a Grown-Up</h2><p class="dim" id="noteP">To turn Family Mode off, what’s ${a} times ${b}?</p><form novalidate><input class="in" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="${a} times ${b}"><p class="dim" role="status"></p><div class="both"><button class="btn pri">Turn Off</button><button type="button" class="btn" data-p="no">Cancel</button></div></form>`);
+    d.className = 'ask part sure'; d.setAttribute('aria-describedby', 'noteP'); const i = d.querySelector('input'); i.focus(); d.addEventListener('close', () => done(ok));
+    d.addEventListener('click', (e) => { if (e.target.closest('[data-p]')) shut(); });
+    d.addEventListener('submit', (e) => { e.preventDefault(); if (+i.value === a * b) { ok = true; shut(); } else { d.querySelector('[role=status]').textContent = i.value ? 'Not quite. Have another go' : 'Type the answer'; i.select(); } });
+  });
+  // a phone's bar holds a different set of buttons on each page: whatever doesn't fit gives way, the least needed first, until the rest does (the rules are beside .in-now in tenner.css)
+  const GIVES = ['word', 'xmas', 'ig', 'back', 'bell'];
+  window.tnFrame.fit = (top) => {
+    const m = top.querySelector('.mob'); if (!m?.offsetWidth) return;
+    const id = [innerWidth, document.fonts?.status, ...[...m.children].map((x) => x.className + (x.getAttribute('href') || '') + x.textContent)].join('|'); if (top.fitFor === id) return; top.fitFor = id;
+    const last = [...m.children].filter((x) => !x.matches('.tt')).at(-1), over = () => last.offsetLeft + last.offsetWidth > m.offsetWidth - 7; let n = 0;   // (8px is the bar's own margin)
+    top.dataset.tight = ''; while (n < GIVES.length && over()) top.dataset.tight = GIVES.slice(0, ++n).join(' ');
+  };
   // every popup opens the same way: over the page, with the focus on the popup itself, so no button's outlined until Tab is pressed
   const show = window.tnFrame.show = (d) => { document.querySelector('.app').append(d); d.tabIndex = -1; d.showModal(); d.focus(); };
   const note = window.tnFrame.note = (html, may) => {
     document.querySelector('.note-card')?.remove(); const d = document.createElement('dialog'); d.className = 'ask note-card'; d.setAttribute('aria-labelledby', 'noteH'); d.innerHTML = html;
-    const shut = soft(d, may); d.addEventListener('close', () => d.remove()); show(d); return [d, shut];
+    const shut = soft(d, may), away = () => { if (may?.() ?? true) shut(); }; addEventListener('popstate', away);   // (Back: a question never stays up over another page)
+    d.addEventListener('close', () => { removeEventListener('popstate', away); d.remove(); }); show(d); return [d, shut];
   };
   // the card that says you're signed in or out, on whichever page you're on. The ring round its X runs down as its five seconds do
   const card = (h, t) => {
@@ -248,8 +304,8 @@
   // Delete Account, from Settings or the Account page: first what you'd be giving up, then the device's own question, then it's gone and you're back on Home
   // (it has to be sure it's you first, which only the Account page can ask: from Settings you're taken there, to `go` on with it)
   window.tnFrame.part = (go) => {
-    const st = window.tnStore, A = st.account, n = st.saved.due().length, far = Object.keys(st.progress.all()).length, many = (x, w) => `${x.toLocaleString('en-GB')} ${w}${x === 1 ? '' : 's'}`;
-    let busy = false; const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up:</p><ul>${[
+    const st = window.tnStore, A = st.account, n = st.saved.due().length, far = Object.keys(st.progress.all()).length;
+    let busy = false; const [d, shut] = note(`<h2 id="noteH">Are You Sure You Want to Go?</h2><p class="dim" id="noteP">Your account is free, with no adverts. Here’s what you’d be giving up. You can save a backup first, under Your Data in Settings.</p><ul>${[
       [I.watchlist, 'Your Watchlist', n ? `${many(n, 'title')}, on every device` : 'Save anything, and see it on every device'],
       [I.tv, 'Your place in every show', far ? `You’re following ${many(far, 'show')}` : 'Pick up where you left off'],
       [I.bell, 'Alerts worth having', 'New episodes, new arrivals and what’s leaving soon'],
@@ -260,8 +316,8 @@
     // while it's deleting it stays put: a second Escape (or Android's Back) closes a dialog whatever 'cancel' says, so it comes straight back
     d.addEventListener('cancel', (e) => { if (busy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     d.addEventListener('close', (e) => { if (busy) { e.stopImmediatePropagation(); d.style.animation = 'none'; d.showModal(); d.focus(); } }, true);
-    const off = (e) => { if (!busy && (e.type === 'popstate' || !A.token())) shut(); };   // Back, or signed out in another window
-    addEventListener('popstate', off); addEventListener('tn:account', off); d.addEventListener('close', () => { removeEventListener('popstate', off); removeEventListener('tn:account', off); });
+    const off = () => { if (!busy && !A.token()) shut(); };   // signed out in another window
+    addEventListener('tn:account', off); d.addEventListener('close', () => removeEventListener('tn:account', off));
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-p]'); if (busy || d.classList.contains('bye')) return; if (b?.dataset.p === 'stay') { shut(); return; } if (!b) return;
       busy = true; d.querySelectorAll('.btn').forEach((x) => { x.disabled = true; }); say('One moment…');
@@ -274,7 +330,7 @@
         d.querySelectorAll('.btn').forEach((y) => { y.disabled = false; }); b.focus(); if (x.status === 423) { shut(); return; }
         say(x.data?.prove ? 'Your account hasn’t been deleted.' : x.status === 401 ? 'You’ve been signed out on this device, so nothing was deleted. Sign in again first.' : `Your account hasn’t been deleted. ${x.status ? x.message : 'Check your connection, then try again'}.`); return;
       }
-      try { sessionStorage.setItem('tenner-gone', '1'); sessionStorage.removeItem('tenner-want'); } catch { /* storage off */ } location.replace('./');
+      try { sessionStorage.setItem('tenner-gone', '1'); sessionStorage.removeItem('tenner-draft'); sessionStorage.removeItem('tenner-want'); } catch { /* storage off */ } location.replace('./');
     });
     if (go) d.querySelector('[data-p=go]').click();
   };
@@ -296,6 +352,8 @@
   // the page scrolls inside .body, and a popup inside its .sh-b, so the scrolling keys need the focus there: after a click in the menu or the strip, or as a popup opens, it's given it
   addEventListener('keydown', (e) => {
     if (!/^( |PageDown|PageUp|ArrowDown|ArrowUp|Home|End)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const p = HTMLElement.prototype.showPopover && [...document.querySelectorAll('[popover]:not(.tip)')].find((x) => x.matches(':popover-open'));   // a panel's open: the keys are for its own list, never the page behind it
+    if (p) { const l = [p, ...p.querySelectorAll('*')].find((x) => x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY)) || p; if (!l.contains(document.activeElement)) { l.tabIndex = -1; l.focus({ preventScroll: true }); } return; }
     const d = [...document.querySelectorAll('dialog[open]')].at(-1), box = (d || document).querySelector(d ? '.sh-b' : '.body'), a = document.activeElement;
     if (!box || box.contains(a) || a.matches('input,select,textarea') || (e.key === ' ' && a.matches('button'))) return;
     if (d) box.tabIndex = -1; box.focus({ preventScroll: true });
@@ -314,18 +372,45 @@
     const off = () => { clearTimeout(t); if (tip.matches('[style]')) { tip.hidePopover?.(); tip.removeAttribute('style'); } }, on = (b, wait) => { clearTimeout(t); t = setTimeout(() => { if (!b.isConnected || tip.matches('[style]') || !tip.showPopover) return; tip.showPopover(); const w = b.querySelector('span').getBoundingClientRect(), r = b.getBoundingClientRect(), slim = r.width < 100; tip.style.cssText = slim ? `left:${r.right + 12}px;top:${r.top + (r.height - tip.offsetHeight) / 2}px` : `left:${w.left + (w.width - tip.offsetWidth) / 2}px;top:${r.top - tip.offsetHeight - 6}px`; }, wait); };
     app.addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest('.fam-m'); if (b) { if (!b.contains(e.relatedTarget)) on(b, 250); } else off(); });
     app.addEventListener('focusin', (e) => { if (e.target.matches('.fam-m:focus-visible')) on(e.target, 0); }); app.addEventListener('focusout', off); addEventListener('keydown', (e) => { if (e.key === 'Escape') off(); }); addEventListener('resize', off); app.addEventListener('pointerleave', off); }
+  // your picture's panel: a card made of your own Watchlist's posters, then your pages and Sign Out. It grows out of the picture, as the notifications do from the bell
+  if (window.tnStore && !app.classList.contains('staff')) {
+    const st = window.tnStore, wide = document.createElement('div'), box = document.createElement('div'), many = (n) => n.toLocaleString('en-GB'), on = document.body.dataset.page;
+    wide.className = 'me-d'; app.querySelector('.pane').prepend(wide); box.className = 'me-p'; box.setAttribute('popover', 'auto'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Your account'); box.tabIndex = -1; app.append(box);
+    const art = () => locked() ? [] : [...new Set([...st.saved.due(), ...st.seen.list()].map((x) => /\/[\w-]+\.(?:jpg|png|webp)$/.exec(x.poster || '')?.[0]).filter(Boolean))].slice(0, 5).map((p) => `https://image.tmdb.org/t/p/w185${p}`);
+    const fill = (u) => {
+      const pics = art(), n = count(), row = (to, icon, h, c) => `<a href="${to}"${to[0] === '.' ? ` data-a="go" data-v="${to.slice(2)}"${!on && location.hash === to.slice(2) ? ' aria-current="page"' : ''}` : ''}>${icon}${h}${c && !locked() ? `<span class="ct">${many(c)}</span>` : ''}</a>`;
+      box.innerHTML = `<div class="me-c${pics.length > 2 ? ' pics' : ''}">${pics.length > 2 ? `<div aria-hidden="true">${pics.map((p) => `<img src="${p}" alt="">`).join('')}</div>` : ''}${face(u, 'big')}<p><b>${esc(u.name || 'Your Account')}</b><span>${locked() ? 'Family Mode is on' : `${many(n)} saved, ${many(st.seen.list().length)} watched`}</span></p></div>
+<button type="button" class="btn sq bl-q0" aria-label="Close" title="Close">${I.x}</button><nav class="nav" aria-label="Your account">${row('account.html', I.user, 'My Account')}${row('./#calendar', I.calendar, 'Calendar')}${row('./#collections', I.collections, 'Collections')}${row('./#watchlist', I.watchlist, 'Watchlist', n)}<hr><button type="button" class="out" data-out>${I.out}Sign Out</button></nav>`;
+    };
+    const up = () => !!box.showPopover && box.matches(':popover-open'), draw = () => { if (up()) box.hidePopover(); wide.innerHTML = me(0, on); app.classList.toggle('guest', !st.account.user()); };
+    draw(); addEventListener('tn:account', draw);
+    let shutAt = 0; if (box.showPopover) sheet(box, '.me-c');
+    box.addEventListener('toggle', (e) => { app.querySelectorAll('[data-me]').forEach((b) => b.setAttribute('aria-expanded', e.newState === 'open')); if (e.newState === 'closed') shutAt = performance.now(); });
+    app.addEventListener('pointerover', (e) => { if (e.target.closest('[data-me]')) art().forEach((p) => { new Image().src = p; }); });   // its posters are on their way before it's pressed
+    app.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-me]'); if (b) b.dataset.was = up() ? '1' : ''; }, true);
+    app.addEventListener('click', (e) => {
+      if (e.target.closest('.me-p :is(a,button)')) { box.hidePopover(); return; }
+      const b = e.target.closest('[data-me]'), u = b && st.account.user(); if (!u) return; if (!box.showPopover) { location.href = 'account.html'; return; }   /* (an iPhone from before iOS 17 has no panels) */ const was = b.dataset.was === '1'; b.dataset.was = '';
+      if (was || up() || performance.now() - shutAt < 60) { if (up()) box.hidePopover(); return; }
+      const r = b.getBoundingClientRect(), right = innerWidth < 761 ? 8 : innerWidth - r.right; app.querySelector('.fall')?.remove(); fill(u); box.style.cssText = `--my:${Math.round(r.bottom + 8)}px;--mx:${Math.round(right)}px;--mo:${Math.round(innerWidth - right - r.left - r.width / 2)}px`; box.showPopover(); flow(box.querySelectorAll('.me-c,.nav>:is(a,button)')); box.focus({ preventScroll: true });   // (at once: its toggle event comes after it's been seen)
+    });
+    app.addEventListener('focusin', (e) => { if (up() && !box.contains(e.target) && !e.target.closest('[data-me]')) box.hidePopover(); });   // (Tab past Sign Out)
+    document.addEventListener('pointerdown', (e) => { if (up() && !box.contains(e.target) && !e.target.closest('[data-me]')) box.hidePopover(); }, true);   // (iPhones before iOS 18.3 leave it open)
+    addEventListener('resize', () => { if (up()) box.hidePopover(); });
+  }
   if (!('page' in document.body.dataset)) return;
   // a picture that won't load leaves a space, never the browser's torn one (tenner.js does the same)
   addEventListener('error', (e) => { const i = e.target; if (i.nodeName === 'IMG' && !i.src.startsWith('data:')) i.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='; }, true);
   const on = document.body.dataset.page, page = on === 'legal' ? 'settings' : on;   // what's lit in the menu: Privacy and Terms are part of Settings, and somebody else's list is nowhere in it
   app.querySelector('.side').innerHTML = side(page); app.querySelector('.tabs').innerHTML = tabs('');
-  app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
+  app.querySelector('.top').innerHTML = `<div class="mob">${brand}${page === 'list' && window.tnStore.get('tenner-lock') === '1' ? `<button type="button" class="btn sq fam fam-m" aria-label="Family Mode is on. Turn off">${I.family}</button>` : ''}${insta}<button type="button" class="btn sq" data-find aria-label="Search">${I.find}</button><a class="btn sq" href="./#settings" aria-label="Settings">${I.gear}</a>${me(1, page)}</div>`;
+  const fits = () => window.tnFrame.fit(app.querySelector('.top')); fits(); addEventListener('resize', fits); document.fonts?.ready.then(fits);
   const body = app.querySelector('.body'); body.addEventListener('scroll', () => app.classList.toggle('moved', body.scrollTop > 24), { passive: true });   // (the line under the header once the page has moved, as on the main site)
-  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelectorAll('.mob>:is([href^=account],[data-bell])').forEach((x) => x.remove()); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); });
+  addEventListener('tn:account', () => { app.querySelector('.side .foot').innerHTML = foot(page); app.querySelectorAll('.mob>:is([href^=account],[data-me],[data-bell])').forEach((x) => x.remove()); app.querySelector('.mob').insertAdjacentHTML('beforeend', me(1, page)); fits(); });
   // Family Mode's switch here too (the main site has its own: `lock` in tenner.js). A page with titles on it, and nothing you could be typing, is drawn again without what it hides
-  const shows = /^(list|about|settings)$/.test(page);
-  app.addEventListener('click', (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); if (shows) location.reload(); });
+  const shows = /^(list|about|settings)$/.test(page), again = () => { if (shows) location.reload(); else dispatchEvent(new Event('tn:lock')); };   // (My Account has boxes to type in, so it only changes its pictures)
+  app.addEventListener('click', async (e) => { if (!e.target.closest('.fam-m')) return; const S = window.tnStore, on = S.get('tenner-lock') !== '1'; if (!on && !await window.tnFrame.grown()) return; S.put('tenner-lock', on ? '1' : null); app.querySelector('.fam-m').setAttribute('aria-checked', on); again(); });
   const was = locked(); if (shows) addEventListener('pageshow', (e) => { if (e.persisted && was !== locked()) location.reload(); });   // back here after it was changed on another page
-  addEventListener('storage', (e) => { if (e.key === 'tenner-motion') app.classList.toggle('still', still()); if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); if (shows) location.reload(); });
+  addEventListener('storage', (e) => { if (e.key === 'tenner-motion') app.classList.toggle('still', still()); if (e.key !== 'tenner-lock') return; app.querySelector('.fam-m').setAttribute('aria-checked', e.newValue === '1'); again(); });
   for (const n of ['tn:account', 'tn:saved', 'tn:marks', 'tn:prefs']) addEventListener(n, () => { app.querySelector('.side nav').innerHTML = nav(page); });
 })();
