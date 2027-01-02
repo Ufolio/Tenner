@@ -252,7 +252,9 @@ Mac. When in doubt, ask "would this look at home in Apple TV, Apple Music or the
 - Bump the version with every update: patch for fixes, minor for features, with sed over `site/*.html site/tenner.js site/sw.js site-worker/index.js`. The server only lets styles and scripts be kept if their version is its own.
 - After each update: a quick code check, and remove any code that's no longer used.
 - **A tap has to be meant.** One guard in `frame.js` covers every page: a touch opens nothing if the finger slid more than 10px, the page was moving, or what's under it changed. New gestures needn't check for themselves.
-- Test what you change (Playwright on phone and computer sizes); run the worker's auth tests after touching accounts.
+- **Quick and light (the owner's standing rule, 2 January 2027; it comes before any longer checking asked for elsewhere in this file):** when he asks for a change to the site, use as few tokens as possible, push it as soon as it's made, and leave the testing to him.
+  Before the push, only `node --check` on the scripts touched, the version and `headers.mjs`; after it, one look that the new version is being served. No screenshots, browser tests or long reports unless he asks. The hourly `look` and the daily check still run by themselves.
+  Accounts (`worker/`) are the exception: run its auth tests after touching them, and still ask first about money, anything that can't be undone, or people's accounts.
 
 ## After every push: check it's live and running (the owner's standing rule)
 `site-worker/index.js` marks every page `no-transform`: without it Cloudflare adds its analytics and a cookie, and Tenner promises neither.
