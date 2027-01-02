@@ -371,11 +371,11 @@
 /*.js
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-  X-Version: 4.2.7
+  X-Version: 4.2.8
 /*.css
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
-  X-Version: 4.2.7
+  X-Version: 4.2.8
 /*.txt
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
