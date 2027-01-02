@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, shrink-to-fit=no">
+  <title>Tenner: The UK’s Top 10 Shows and Films</title>
+  <meta name="description" content="See the UK’s Top 10 shows and films on Netflix, Disney+, Prime Video and more. Free, with no adverts.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" href="icon-96.png?v=2" type="image/png" sizes="96x96">
+  <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="search" type="application/opensearchdescription+xml" title="Tenner" href="opensearch.xml">
+  <meta name="apple-mobile-web-app-title" content="Tenner">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="preconnect" href="https://api.tenner.stream" crossorigin>
+  <script>/* Apple devices draw Tenner in their own San Francisco, so Inter is fetched early only everywhere else */
+  if(!/Mac|iPhone|iPad|iPod/.test(navigator.platform))["inter-latin"].forEach(function(f){var l=document.createElement("link");l.rel="preload";l.as="font";l.type="font/woff2";l.crossOrigin="";l.href="fonts/"+f+".woff2";document.head.appendChild(l)});</script>
+
+  <!-- Link previews in WhatsApp, iMessage, Messenger etc. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tenner">
+  <meta property="og:title" content="Tenner: The UK’s Top 10 Shows and Films">
+  <meta property="og:description" content="See the UK’s Top 10 shows and films on Netflix, Disney+, Prime Video and more. Free, with no adverts.">
+  <meta property="og:url" content="https://tenner.stream/">
+  <link rel="canonical" href="https://tenner.stream/prime">
+  <meta property="og:image" content="https://tenner.stream/og.jpg?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- the charts start downloading now, alongside the scripts, rather than once they've all run (tenner.js asks for these same addresses) -->
+  <script>/* Home itself, not a chart's page (tenner.stream/netflix), a title or another of Tenner's pages. js: the server's written-out chart is for whoever can't run scripts */
+  document.documentElement.classList.add("js");var tnHome=!location.search&&!location.hash&&!/\/[a-z0-9-]+$/.test(location.pathname)</script>
+  <script>/* and is shown the moment it's here, in Home's empty shape, before Tenner's own scripts have run. Not when what's been chosen on this device might rule it out (tnNo), or it's a page you're coming back to; and it's taken down if you choose such a thing while the charts are still on their way */
+  function tnNo(){var L=function(k){return localStorage.getItem("tenner-"+k)||""};return L("services")||L("lock")==="1"||/^(tv|movie)$/.test(L("kind"))||(L("hidden")||"{}")!=="{}"||/"no18":true/.test(L("settings"))}
+  function tnEarly(){try{var g=document.querySelector(".home:not(.deep)>.hero");if(!g)return;if(location.hash||history.state||tnNo()){if(g.querySelector(".early")){g.innerHTML="";g.className="hero gh"}return}
+  if(!window.tnPic||!g.matches(".gh:empty"))return;g.innerHTML='<div class="art early" aria-hidden="true"><div class="bg"></div><div class="shade"></div></div>';g.querySelector(".bg").style.backgroundImage="url("+tnPic+")";g.className="hero"}catch(e){}}</script>
+  <script>/* Home's big picture sets off as soon as the file that names it is here, not once every script has run (tenner.js takes that file from here) */
+  try{if(tnHome&&!tnNo())window.tnLead=fetch("data/featured.json",window.AbortSignal&&AbortSignal.timeout?{signal:AbortSignal.timeout(6e4)}:{}).then(function(r){return r.ok?r.json():null}).then(function(d){var l=d&&d.items||[],t=d&&d.lead?l.find(function(x){return x.id==d.lead}):l[Math.floor(Math.random()*8)],b=t&&t.backdrop,i=new Image;if(b)window.tnFirst=(t.type==="tv"?"t":"m")+t.id;if(b){i.fetchPriority="high";i.onload=function(){window.tnPic=i.src;tnEarly()};i.src=innerWidth*Math.min(devicePixelRatio||1,2)>1500&&!(navigator.connection&&navigator.connection.saveData)?b.replace("/w1280/","/w1920_and_h1080_multi_faces/"):b}if(b&&t.lg&&!/\.svg$/.test(t.lg)){var g=new Image;g.crossOrigin="anonymous";g.src="https://image.tmdb.org/t/p/w500/"+t.lg.split("/").pop()+"?logo"}return d}).catch(function(){})}catch(e){}</script>
+  <link rel="preload" href="data/trending.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/featured.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/browse.json" as="fetch" crossorigin fetchpriority="low">
+  <script>/* a file that didn't arrive (the connection dropped, or an update was going out): the page says so, rather than staying blank */
+  {let bad=0;const heard=function(e){if(/\/orders\.js/.test(e.filename||e.target.src||""))return;if(e.target===window?(e.filename||"").indexOf(location.origin)===0&&/\.js/.test(e.filename):e.target.matches("script,[rel=stylesheet]")&&(e.target.src||e.target.href||"").indexOf(location.origin)===0)bad=1};addEventListener("error",heard,true);
+  addEventListener("DOMContentLoaded",function(){removeEventListener("error",heard,true);if(!bad)return;const again=function(){location.reload()};
+    document.body.innerHTML='<main class="app" style="display:grid;place-content:center;min-height:100vh;padding:16px;text-align:center;font-family:system-ui,sans-serif"><div class="none" role="alert"><h1 style="font-size:24px;margin:0">Tenner Couldn’t Load</h1><p class="dim">Check your connection, then try again.</p><button type="button" class="btn">Try Again</button></div></main>';
+    document.documentElement.style.colorScheme="dark";document.querySelector(".btn").onclick=again;addEventListener("online",again)})}</script>
+  <style>@view-transition{navigation:auto}</style><script>/* coming from another of Tenner's pages, that one stays up until this one is drawn. Any other way in, what's here shows as it arrives */
+  if(document.referrer.indexOf(location.origin+"/")===0){var x=document.createElement("link");x.rel="expect";x.href="#drawn";x.blocking="render";document.head.appendChild(x)}</script>
+  <link rel="stylesheet" href="tenner.css?v=4.2.6">
+</head>
+<body>
+  <div class="app" id="app">
+    <a class="skip" href="#main">Skip to the page</a>
+    <div class="glows" aria-hidden="true"></div>
+    <aside class="side" aria-label="Sidebar"></aside>
+    <div class="pane">
+      <header class="top"></header>
+      <div class="body" id="main" tabindex="-1"></div>
+      <nav class="tabs" aria-label="Pages"></nav>
+      <div class="live" role="status"></div>
+    </div>
+  </div>
+  <script>/* Home's shape, until it's drawn */
+  if(tnHome)document.getElementById("main").innerHTML='<main class="home" data-k="home"><section class="hero gh"></section></main>',tnEarly()</script>
+  <noscript><style>.side,.tabs,.top{display:none}</style><p style="padding:24px">Turn on JavaScript for the whole of Tenner: every service’s charts, what’s new and where to watch.</p></noscript>
+  <script src="links.js?v=4.2.6"></script>
+  <script src="store.js?v=4.2.6"></script>
+  <script src="frame.js?v=4.2.6"></script>
+  <script src="bell.js?v=4.2.6"></script>
+  <script>/* the menu goes up now, before the page's own script is here */
+  try{if(!location.search&&!document.querySelector(".side").innerHTML)document.querySelector(".side").innerHTML=tnFrame.side((location.hash.slice(1)||"home").split("/")[0].replace(/^collections?$/,"browse"))}catch(e){}</script>
+  <script src="search.js?v=4.2.6"></script>
+  <script src="tenner.js?v=4.2.6"></script>
+<span id="drawn" hidden></span>
+</body>
+</html>
